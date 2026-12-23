@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		00C050750980640CDE983486 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C792A18A4C7BC6AE7B94C69C /* RootView.swift */; };
 		0474794A636CB02628796778 /* FeatureHR in Frameworks */ = {isa = PBXBuildFile; productRef = 62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */; };
+		32ADF951FD9591FC17E13ACF /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8BA3D82471429A22ED59DC /* AppDelegate.swift */; };
 		4372B93EDC5F988E53B95813 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 4F4139A9954300ECA0524EEC /* DesignSystem */; };
 		701D822071DAAADA3495FD88 /* FeatureWorkplace in Frameworks */ = {isa = PBXBuildFile; productRef = 3E0DD900EB6773ADF5195B44 /* FeatureWorkplace */; };
 		764673CB700BE9357B92B73D /* FeatureFinance in Frameworks */ = {isa = PBXBuildFile; productRef = 705508457E20C7D39FFA47CC /* FeatureFinance */; };
@@ -37,6 +38,7 @@
 		F2D12FC9ECF6F2E720535C0E /* AppShell.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AppShell.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F3EC7915D371DB33EDCCB9F9 /* CoreEntitlements */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreEntitlements; path = ../Packages/CoreEntitlements; sourceTree = SOURCE_ROOT; };
 		FDA26E19961281B41E3D89DE /* FeatureHR */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureHR; path = ../Packages/FeatureHR; sourceTree = SOURCE_ROOT; };
+		FE8BA3D82471429A22ED59DC /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -94,6 +96,7 @@
 		6CC510236074B5E454E7299E /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				FE8BA3D82471429A22ED59DC /* AppDelegate.swift */,
 				20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */,
 				06EE8A98C82A0520F393AE33 /* AppShellModel.swift */,
 				C792A18A4C7BC6AE7B94C69C /* RootView.swift */,
@@ -202,6 +205,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				32ADF951FD9591FC17E13ACF /* AppDelegate.swift in Sources */,
 				A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */,
 				A1D0FB2909E03305C302A322 /* AppShellModel.swift in Sources */,
 				00C050750980640CDE983486 /* RootView.swift in Sources */,
