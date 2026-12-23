@@ -102,4 +102,16 @@ public enum FiveLocale {
         formatter.maximumFractionDigits = 0
         return formatter.string(from: NSNumber(value: value)) ?? ""
     }
+
+    public static func formatDate(_ date: Date, locale: Locale, template: String = "MMMd") -> String {
+        let formatter = DateFormatter()
+        formatter.locale = westernDigits(for: locale)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.setLocalizedDateFormatFromTemplate(template)
+        return formatter.string(from: date)
+    }
+
+    public static func formatTime(_ date: Date, locale: Locale) -> String {
+        formatDate(date, locale: locale, template: "Hmm")
+    }
 }
