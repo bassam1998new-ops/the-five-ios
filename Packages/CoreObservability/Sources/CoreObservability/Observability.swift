@@ -55,7 +55,7 @@ public struct Observability: Sendable {
     ) {
         let sanitizedRequestId = requestId.map { ObservabilitySanitizer.sanitize($0) }
         storage.crashReporter.captureError(
-            error,
+            SanitizedError(error),
             requestId: sanitizedRequestId,
             metadata: ObservabilitySanitizer.sanitize(metadata: metadata)
         )
@@ -92,8 +92,8 @@ public struct Observability: Sendable {
     @discardableResult
     public static func start(
         configuration: ObservabilityConfiguration = .fromRuntime(),
-        crashReporter: any CrashReporter = NoOpCrashReporter(),
-        analyticsTracker: any AnalyticsTracker = NoOpAnalyticsTracker(),
+        crashReporter: (any CrashReporter)? = nil,
+        analyticsTracker: (any AnalyticsTracker)? = nil,
         signposter: OSSignposter = OSSignposter(
             subsystem: "space.thefive.app",
             category: "Observability"
@@ -105,6 +105,10 @@ public struct Observability: Sendable {
             analyticsTracker: analyticsTracker,
             signposter: signposter
         )
+    }
+
+    static func resetForTesting() {
+        shared.storage.resetToNoOps()
     }
 }
 
@@ -149,6 +153,13 @@ private final class ObservabilityStorage: Sendable {
     func replaceAnalyticsTracker(_ analyticsTracker: any AnalyticsTracker) {
         lock.withLock { state in
             state.analyticsTracker = analyticsTracker
+        }
+    }
+
+    func resetToNoOps() {
+        lock.withLock { state in
+            state.crashReporter = NoOpCrashReporter()
+            state.analyticsTracker = NoOpAnalyticsTracker()
         }
     }
 }

@@ -40,6 +40,44 @@ struct RequestIdMiddlewareTests {
         #expect(middleware.requestIdentifier(for: request, response: response) == "response-id")
     }
 
+    @Test func replacesInvalidIncomingRequestIdsWithUUID() throws {
+        let middleware = RequestIdMiddleware(observability: Observability())
+        let url = try #require(URL(string: "https://example.invalid/resource"))
+        let invalidValues = [
+            String(repeating: "a", count: 5000),
+            "person" + "@" + "example.invalid",
+            "bad id",
+            "id\n2",
+            "",
+            "   ",
+        ]
+        for invalid in invalidValues {
+            var request = URLRequest(url: url)
+            request.setValue(invalid, forHTTPHeaderField: "X-Request-Id")
+            let prepared = middleware.prepare(request)
+            let requestId = try #require(prepared.value(forHTTPHeaderField: "X-Request-Id"))
+            #expect(requestId != invalid)
+            #expect(UUID(uuidString: requestId) != nil)
+        }
+    }
+
+    @Test func replacesInvalidResponseRequestIdsWithValidRequestId() throws {
+        let middleware = RequestIdMiddleware(observability: Observability())
+        let requestURL = try #require(URL(string: "https://example.invalid/resource"))
+        var request = URLRequest(url: requestURL)
+        request.setValue("outgoing-id", forHTTPHeaderField: "X-Request-Id")
+        let url = try #require(request.url)
+        let response = try #require(
+            HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["X-Request-Id": String(repeating: "b", count: 5000)]
+            )
+        )
+        #expect(middleware.requestIdentifier(for: request, response: response) == "outgoing-id")
+    }
+
     @Test func staysQuietOnSuccessResponses() throws {
         let reporter = RecordingCrashReporter()
         let observability = Observability(
@@ -102,6 +140,7 @@ struct RequestIdMiddlewareTests {
         #expect(captured.metadata["path"] == "/resource")
         let combined = breadcrumb.metadata.values.joined() + captured.metadata.values.joined()
             + breadcrumb.message + captured.metadata.keys.joined()
+            + captured.error.sanitizedDescription
         #expect(combined.contains("Authorization") == false)
         #expect(combined.contains("Cookie") == false)
         #expect(combined.contains("token=leak") == false)
@@ -136,6 +175,7 @@ struct RequestIdMiddlewareTests {
         #expect(captured.metadata["path"] == "/resource")
         #expect(captured.metadata.values.joined().contains("secret=abc") == false)
         #expect(captured.metadata["Cookie"] == nil)
+        #expect(captured.error.sanitizedDescription.contains("secret=abc") == false)
     }
 }
 
@@ -143,6 +183,7 @@ private struct SampleNetworkError: Error {}
 
 private final class RecordingCrashReporter: CrashReporter, @unchecked Sendable {
     struct CapturedError: Sendable {
+        var error: SanitizedError
         var requestId: String?
         var metadata: [String: String]
     }
@@ -173,10 +214,9 @@ private final class RecordingCrashReporter: CrashReporter, @unchecked Sendable {
         lock.unlock()
     }
 
-    func captureError(_ error: any Error, requestId: String?, metadata: [String: String]) {
-        _ = error
+    func captureError(_ error: SanitizedError, requestId: String?, metadata: [String: String]) {
         lock.lock()
-        storedErrors.append(CapturedError(requestId: requestId, metadata: metadata))
+        storedErrors.append(CapturedError(error: error, requestId: requestId, metadata: metadata))
         lock.unlock()
     }
 }

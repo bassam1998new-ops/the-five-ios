@@ -3,6 +3,7 @@ import Foundation
 
 public struct RequestIdMiddleware: Sendable {
     public static let headerName = "X-Request-Id"
+    public static let maximumLength = 128
 
     private let observability: Observability
 
@@ -12,7 +13,9 @@ public struct RequestIdMiddleware: Sendable {
 
     public func prepare(_ request: URLRequest) -> URLRequest {
         var prepared = request
-        if headerValue(Self.headerName, in: prepared) == nil {
+        if let existing = headerValue(Self.headerName, in: prepared), Self.isValidRequestId(existing) {
+            prepared.setValue(existing, forHTTPHeaderField: Self.headerName)
+        } else {
             prepared.setValue(UUID().uuidString, forHTTPHeaderField: Self.headerName)
         }
         return prepared
@@ -22,10 +25,15 @@ public struct RequestIdMiddleware: Sendable {
         for request: URLRequest,
         response: HTTPURLResponse?
     ) -> String? {
-        if let responseValue = nonempty(response?.value(forHTTPHeaderField: Self.headerName)) {
-            return responseValue
+        let responseHeader = nonempty(response?.value(forHTTPHeaderField: Self.headerName))
+        if let responseHeader, Self.isValidRequestId(responseHeader) {
+            return responseHeader
         }
-        return headerValue(Self.headerName, in: request)
+        let requestHeader = headerValue(Self.headerName, in: request)
+        if let requestHeader, Self.isValidRequestId(requestHeader) {
+            return requestHeader
+        }
+        return nil
     }
 
     public func recordOutcome(
@@ -61,6 +69,22 @@ public struct RequestIdMiddleware: Sendable {
             requestId: requestId,
             metadata: metadata
         )
+    }
+
+    public static func isValidRequestId(_ value: String) -> Bool {
+        if value.isEmpty || value.count > maximumLength {
+            return false
+        }
+        if value.contains("@") {
+            return false
+        }
+        let allowed = CharacterSet(
+            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-:"
+        )
+        for scalar in value.unicodeScalars where allowed.contains(scalar) == false {
+            return false
+        }
+        return true
     }
 
     private func headerValue(_ name: String, in request: URLRequest) -> String? {

@@ -1,3 +1,5 @@
+import Foundation
+
 public struct ObservabilityBreadcrumb: Sendable, Equatable {
     public let category: String
     public let message: String
@@ -33,5 +35,52 @@ public struct ObservabilityStartResult: Sendable, Equatable {
         let components = duration.components
         return Double(components.seconds) * 1000
             + Double(components.attoseconds) / 1_000_000_000_000_000
+    }
+}
+
+public struct SanitizedError: Error, Sendable, Equatable, CustomStringConvertible {
+    public let domain: String
+    public let code: Int
+    public let typeName: String
+    public let sanitizedDescription: String
+
+    public var description: String {
+        sanitizedDescription
+    }
+
+    public init(
+        domain: String,
+        code: Int,
+        typeName: String,
+        sanitizedDescription: String
+    ) {
+        self.domain = domain
+        self.code = code
+        self.typeName = typeName
+        self.sanitizedDescription = sanitizedDescription
+    }
+
+    public init(_ error: any Error) {
+        if let sanitized = error as? SanitizedError {
+            self = sanitized
+            return
+        }
+        let nsError = error as NSError
+        var parts = [
+            nsError.localizedDescription,
+            String(describing: error),
+        ]
+        if let failingURL = nsError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String {
+            parts.append(failingURL)
+        }
+        if let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL {
+            parts.append(failingURL.absoluteString)
+        }
+        self.init(
+            domain: ObservabilitySanitizer.sanitize(nsError.domain),
+            code: nsError.code,
+            typeName: String(describing: type(of: error)),
+            sanitizedDescription: ObservabilitySanitizer.sanitize(parts.joined(separator: " "))
+        )
     }
 }

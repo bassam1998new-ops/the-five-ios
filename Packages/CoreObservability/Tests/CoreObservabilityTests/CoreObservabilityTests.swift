@@ -1,13 +1,18 @@
-@testable import CoreObservability
+import CoreObservability
 import Testing
 
 struct CoreObservabilityTests {
-    @Test func recordCanRunOffTheCallingTask() async {
-        let observability = Observability()
-        let finished = await Task.detached {
+    @Test func recordCanRunOffTheCallingTask() async throws {
+        let tracker = RecordingAnalyticsTracker()
+        let observability = Observability(
+            crashReporter: RecordingCrashReporter(),
+            analyticsTracker: tracker
+        )
+        await Task.detached {
             observability.record("scaffold.ready")
-            return true
         }.value
-        #expect(finished)
+        let event = try #require(tracker.events.first)
+        #expect(event.name == "scaffold.ready")
+        #expect(event.properties.isEmpty)
     }
 }

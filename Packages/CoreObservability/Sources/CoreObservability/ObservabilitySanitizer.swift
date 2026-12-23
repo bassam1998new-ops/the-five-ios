@@ -4,10 +4,24 @@ public enum ObservabilitySanitizer: Sendable {
     public static let redacted = "[REDACTED]"
 
     public static func sanitize(_ value: String) -> String {
-        var sanitized = stripQuery(from: value)
-        sanitized = replaceMatches(in: sanitized, pattern: bearerPattern)
-        sanitized = replaceMatches(in: sanitized, pattern: jwtPattern)
-        sanitized = replaceMatches(in: sanitized, pattern: emailPattern)
+        var sanitized = stripQueryAndFragment(from: value)
+        sanitized = replace(sanitized, regex: bearerRegex)
+        sanitized = replace(sanitized, regex: basicRegex)
+        sanitized = replace(sanitized, regex: cookieHeaderRegex)
+        sanitized = replace(sanitized, regex: setCookieHeaderRegex)
+        sanitized = replace(sanitized, regex: jsonSecretRegex)
+        sanitized = replace(sanitized, regex: inlineSecretRegex)
+        sanitized = replace(sanitized, regex: authTokenHeaderRegex)
+        sanitized = replace(sanitized, regex: fragmentTokenRegex)
+        sanitized = replace(sanitized, regex: jwtRegex)
+        sanitized = redactEmails(in: sanitized)
+        sanitized = redactEncodedEmails(in: sanitized)
+        sanitized = replace(sanitized, regex: gpsPairRegex)
+        sanitized = replace(sanitized, regex: gpsKeyValueRegex)
+        sanitized = replace(sanitized, regex: internationalPhoneRegex)
+        sanitized = replace(sanitized, regex: separatedPhoneRegex)
+        sanitized = replace(sanitized, regex: egyptianMobileRegex)
+        sanitized = replace(sanitized, regex: nationalIdRegex)
         return sanitized
     }
 
@@ -25,70 +39,125 @@ public enum ObservabilitySanitizer: Sendable {
     }
 
     public static func sanitize(path: String) -> String {
-        stripQuery(from: path)
+        stripQueryAndFragment(from: path)
     }
 
-    private static let sensitiveKeyFragments = [
+    private static let sensitiveTokens: Set<String> = [
         "authorization",
         "bearer",
         "cookie",
-        "set-cookie",
         "token",
         "secret",
         "password",
-        "api-key",
-        "apikey",
-        "x-api-key",
+        "pwd",
+        "otp",
+        "pin",
+        "csrf",
+        "credential",
         "dsn",
         "email",
         "phone",
+        "mobile",
         "ssn",
-        "national_id",
         "face",
         "liveness",
         "biometric",
+        "latitude",
+        "longitude",
+        "gps",
+        "lat",
+        "lng",
+        "coords",
+        "apikey",
     ]
 
-    private static var bearerPattern: String {
-        "(?i)\\bbearer\\s+\\S+"
-    }
+    private static let bearerRegex = compiled(#"(?i)\bbearer\s+\S+"#)
+    private static let basicRegex = compiled(#"(?i)\bbasic\s+\S+"#)
+    private static let cookieHeaderRegex = compiled(#"(?i)\bcookie\s*:\s*[^\r\n]+"#)
+    private static let setCookieHeaderRegex = compiled(#"(?i)\bset-cookie\s*:\s*[^\r\n]+"#)
+    private static let jsonSecretRegex = compiled(
+        #"(?i)"(?:password|token|api_key|apikey|client_secret|secret|csrf|"#
+            + #"otp|pin|credential|access_token|refresh_token)"\s*:\s*"[^"]*""#
+    )
+    private static let inlineSecretRegex = compiled(
+        #"(?i)\b(?:access_token|refresh_token|api_key|apikey|client_secret|"#
+            + #"password|pwd|secret|token)\s*[=:]\s*[^\s&]+"#
+    )
+    private static let authTokenHeaderRegex = compiled(#"(?i)\bx-auth-token\s*:\s*\S+"#)
+    private static let fragmentTokenRegex = compiled(#"(?i)#(?:access_token|id_token|token)=[^\s&]+"#)
+    private static let jwtRegex = compiled(
+        #"eyJ[A-Za-z0-9_-]{0,256}(?:\s+[A-Za-z0-9_-]+)*\s*\.\s*"#
+            + #"[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*\s*\.\s*"#
+            + #"[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*"#
+    )
+    private static let gpsPairRegex = compiled(#"-?\d{1,3}\.\d{2,}\s*,\s*-?\d{1,3}\.\d{2,}"#)
+    private static let gpsKeyValueRegex = compiled(
+        #"(?i)\b(?:latitude|longitude|coords|lat|lng)\s*[=:]\s*-?\d+(?:\.\d+)?"#
+    )
+    private static let internationalPhoneRegex = compiled(#"\+\d[\d\s().-]{6,18}\d"#)
+    private static let separatedPhoneRegex = compiled(
+        #"\b\d{2,4}[\s.-]\d{2,4}[\s.-]\d{2,4}(?:[\s.-]\d{2,4})?\b"#
+    )
+    private static let egyptianMobileRegex = compiled(#"\b01[0125]\d{8}\b"#)
+    private static let nationalIdRegex = compiled(#"\b\d{14}\b"#)
 
-    private static var jwtPattern: String {
-        "\\beyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b"
-    }
-
-    private static var emailPattern: String {
-        "[A-Za-z0-9._%+-]+" + "@" + "[A-Za-z0-9.-]+" + "\\." + "[A-Za-z]{2,}"
+    private static func compiled(_ pattern: String) -> NSRegularExpression {
+        do {
+            return try NSRegularExpression(pattern: pattern)
+        } catch {
+            preconditionFailure("Invalid sanitizer pattern")
+        }
     }
 
     private static func isSensitiveKey(_ key: String) -> Bool {
-        let lowered = key.lowercased()
-        return sensitiveKeyFragments.contains { fragment in
-            lowered.contains(fragment)
+        let tokens = keyTokens(key)
+        if tokens.contains(where: { sensitiveTokens.contains($0) }) {
+            return true
         }
+        if tokens.contains("api"), tokens.contains("key") {
+            return true
+        }
+        if tokens.contains("session"), tokens.contains("id") {
+            return true
+        }
+        if tokens.contains("national"), tokens.contains("id") {
+            return true
+        }
+        return false
     }
 
-    private static func stripQuery(from value: String) -> String {
-        if let components = URLComponents(string: value), components.query != nil {
-            var stripped = components
-            stripped.query = nil
-            stripped.fragment = nil
-            if let rebuilt = stripped.string {
-                return rebuilt
+    private static func keyTokens(_ key: String) -> [String] {
+        var tokens: [String] = []
+        var current = ""
+        let characters = Array(key)
+        for index in characters.indices {
+            let character = characters[index]
+            if character.isLetter == false, character.isNumber == false {
+                if current.isEmpty == false {
+                    tokens.append(current.lowercased())
+                    current = ""
+                }
+                continue
             }
-        }
-        if value.contains("?"), value.hasPrefix("/") || value.contains("://") {
-            if let index = value.firstIndex(of: "?") {
-                return String(value[..<index])
+            if character.isUppercase, current.isEmpty == false {
+                let previous = characters[index - 1]
+                let nextIsLowercase = index + 1 < characters.count && characters[index + 1].isLowercase
+                let shouldSplit = previous.isLowercase || previous.isNumber
+                    || (previous.isUppercase && nextIsLowercase)
+                if shouldSplit {
+                    tokens.append(current.lowercased())
+                    current = ""
+                }
             }
+            current.append(character)
         }
-        return value
+        if current.isEmpty == false {
+            tokens.append(current.lowercased())
+        }
+        return tokens
     }
 
-    private static func replaceMatches(in value: String, pattern: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return value
-        }
+    static func replace(_ value: String, regex: NSRegularExpression) -> String {
         let range = NSRange(value.startIndex ..< value.endIndex, in: value)
         return regex.stringByReplacingMatches(
             in: value,

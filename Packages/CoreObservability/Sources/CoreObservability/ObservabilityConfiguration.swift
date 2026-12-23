@@ -19,6 +19,24 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
             + "postHogHostConfigured: \(postHogHost != nil), secrets: redacted)"
     }
 
+    public var debugDescription: String {
+        description
+    }
+
+    public var customMirror: Mirror {
+        Mirror(
+            self,
+            children: [
+                "sentryDSN": isSentryEnabled ? "redacted" : "nil",
+                "postHogProjectKey": isPostHogEnabled ? "redacted" : "nil",
+                "postHogHost": postHogHost ?? "nil",
+                "isSentryEnabled": isSentryEnabled,
+                "isPostHogEnabled": isPostHogEnabled,
+            ],
+            displayStyle: .struct
+        )
+    }
+
     public init(
         sentryDSN: String? = nil,
         postHogProjectKey: String? = nil,
@@ -67,6 +85,14 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
         "POSTHOG_HOST",
     ]
 
+    private static let placeholderTokens = [
+        "TODO",
+        "FIXME",
+        "TBD",
+        "CHANGEME",
+        "PLACEHOLDER",
+    ]
+
     private static func configuredValue(_ raw: String?) -> String? {
         guard let raw else {
             return nil
@@ -75,16 +101,46 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
         if trimmed.isEmpty {
             return nil
         }
-        if trimmed.hasPrefix("$("), trimmed.hasSuffix(")") {
+        if isPlaceholder(trimmed) {
             return nil
         }
         return trimmed
     }
 
+    private static func isPlaceholder(_ value: String) -> Bool {
+        let uppercased = value.uppercased()
+        if placeholderTokens.contains(uppercased) {
+            return true
+        }
+        if uppercased.hasPrefix("YOUR_") {
+            return true
+        }
+        if value.hasPrefix("<"), value.hasSuffix(">") {
+            return true
+        }
+        if value.hasPrefix("$("), value.hasSuffix(")") {
+            return true
+        }
+        return false
+    }
+
     private static func httpsValue(_ raw: String?) -> String? {
-        guard let value = configuredValue(raw), let url = URL(string: value), url.scheme?.lowercased() == "https" else {
+        guard let value = configuredValue(raw), let components = URLComponents(string: value),
+              components.scheme?.lowercased() == "https", let host = components.host
+        else {
+            return nil
+        }
+        let trimmedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedHost.isEmpty {
+            return nil
+        }
+        if host.rangeOfCharacter(from: .whitespacesAndNewlines) != nil {
             return nil
         }
         return value
     }
 }
+
+extension ObservabilityConfiguration: CustomDebugStringConvertible {}
+
+extension ObservabilityConfiguration: CustomReflectable {}
