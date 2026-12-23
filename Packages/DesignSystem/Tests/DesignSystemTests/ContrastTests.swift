@@ -34,7 +34,51 @@ struct ContrastTests {
     }
 
     @Test func moduleAccentsMeetIconContrastOnWhite() throws {
-        let modules = [
+        for name in moduleAccentNames {
+            let color = try AssetCatalog.appearances(named: name).light
+            let ratio = FiveContrast.ratio(
+                foreground: color.srgb,
+                background: FiveSRGB(red: 1, green: 1, blue: 1)
+            )
+            #expect(ratio >= 3.0, "\(name) contrast \(ratio) < 3.0")
+        }
+    }
+
+    @Test func moduleAccentsMeetIconContrastOnSurfaces() throws {
+        for name in moduleAccentNames {
+            try assertContrast(name, on: "surface", dark: true, minimum: 3.0)
+            try assertContrast(name, on: "elevated", dark: true, minimum: 3.0)
+            try assertContrast(name, on: "surface", dark: false, minimum: 3.0)
+            try assertContrast(name, on: "grouped", dark: false, minimum: 3.0)
+        }
+        let leave = try AssetCatalog.appearances(named: "moduleAccentLeave").light
+        #expect(leave.red == 0xB3)
+        #expect(leave.green == 0x82)
+        #expect(leave.blue == 0x0B)
+        let teamDark = try AssetCatalog.appearances(named: "moduleAccentTeam").dark
+        #expect(teamDark.red == 0x8A)
+        #expect(teamDark.green == 0x5B)
+        #expect(teamDark.blue == 0xDB)
+        let financeDark = try AssetCatalog.appearances(named: "moduleAccentFinance").dark
+        #expect(financeDark.red == 0x44)
+        #expect(financeDark.green == 0x6C)
+        #expect(financeDark.blue == 0xEC)
+        let teamLight = try AssetCatalog.appearances(named: "moduleAccentTeam").light
+        #expect(teamLight.red == 0x7B)
+        #expect(teamLight.green == 0x46)
+        #expect(teamLight.blue == 0xD6)
+        let financeLight = try AssetCatalog.appearances(named: "moduleAccentFinance").light
+        #expect(financeLight.red == 0x2F)
+        #expect(financeLight.green == 0x5B)
+        #expect(financeLight.blue == 0xEA)
+        let leaveDark = try AssetCatalog.appearances(named: "moduleAccentLeave").dark
+        #expect(leaveDark.red == 0xB8)
+        #expect(leaveDark.green == 0x86)
+        #expect(leaveDark.blue == 0x0B)
+    }
+
+    private var moduleAccentNames: [String] {
+        [
             "moduleAccentLeave",
             "moduleAccentAttendance",
             "moduleAccentPayroll",
@@ -44,14 +88,6 @@ struct ContrastTests {
             "moduleAccentRequests",
             "moduleAccentPolicies",
         ]
-        for name in modules {
-            let color = try AssetCatalog.appearances(named: name).light
-            let ratio = FiveContrast.ratio(
-                foreground: color.srgb,
-                background: FiveSRGB(red: 1, green: 1, blue: 1)
-            )
-            #expect(ratio >= 3.0, "\(name) contrast \(ratio) < 3.0")
-        }
     }
 
     private func assertContrast(
