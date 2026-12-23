@@ -26,6 +26,9 @@ extension ObservabilitySanitizer {
     }
 
     static func redactGPSPairs(in value: String) -> String {
+        guard value.contains(where: isDigit) else {
+            return value
+        }
         var output = ""
         var index = value.startIndex
         while index < value.endIndex {
@@ -41,6 +44,9 @@ extension ObservabilitySanitizer {
     }
 
     static func redactSeparatedPhones(in value: String) -> String {
+        guard value.contains(where: isDigit) else {
+            return value
+        }
         var output = ""
         var index = value.startIndex
         while index < value.endIndex {
@@ -92,15 +98,12 @@ extension ObservabilitySanitizer {
 
     private static func jwtEnd(in value: String, from start: String.Index) -> String.Index? {
         var index = start
-        guard consumeJWTPart(in: value, index: &index, minimumLength: 3),
-              consumeJWTDot(in: value, index: &index),
-              consumeJWTPart(in: value, index: &index, minimumLength: 1),
-              consumeJWTDot(in: value, index: &index),
-              consumeJWTPart(in: value, index: &index, minimumLength: 1)
-        else {
-            return nil
-        }
-        return index
+        let parsed = consumeJWTPart(in: value, index: &index, minimumLength: 3)
+            && consumeJWTDot(in: value, index: &index)
+            && consumeJWTPart(in: value, index: &index, minimumLength: 1)
+            && consumeJWTDot(in: value, index: &index)
+            && consumeJWTPart(in: value, index: &index, minimumLength: 1)
+        return parsed ? index : nil
     }
 
     private static func consumeJWTPart(
@@ -215,13 +218,9 @@ extension ObservabilitySanitizer {
         return DecimalParse(value: parsed, fractionDigits: fractionDigits, end: index)
     }
 
-    private static func isLatitude(_ value: Double) -> Bool {
-        value >= -90 && value <= 90
-    }
+    private static func isLatitude(_ value: Double) -> Bool { value >= -90 && value <= 90 }
 
-    private static func isLongitude(_ value: Double) -> Bool {
-        value >= -180 && value <= 180
-    }
+    private static func isLongitude(_ value: Double) -> Bool { value >= -180 && value <= 180 }
 
     private static func skipInlineSpaces(in value: String, index: inout String.Index) {
         while index < value.endIndex, value[index] == " " || value[index] == "\t" {
