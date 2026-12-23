@@ -86,6 +86,8 @@ struct ObservabilityConfigurationTests {
             "$(POSTHOG_PROJECT_KEY)",
             "${POSTHOG_PROJECT_KEY}",
             "${SENTRY_DSN}",
+            "$POSTHOG_PROJECT_KEY",
+            "$SENTRY_DSN",
         ]
         for placeholder in placeholders {
             let configuration = ObservabilityConfiguration.load(
@@ -113,6 +115,36 @@ struct ObservabilityConfigurationTests {
         #expect(configuration.postHogHost == nil)
         #expect(configuration.sentryDSN == nil)
         #expect(configuration.postHogProjectKey == nil)
+    }
+
+    @Test func rejectsBareUnexpandedEnvironmentPlaceholders() {
+        let placeholders = [
+            "$POSTHOG_PROJECT_KEY",
+            "$SENTRY_DSN",
+            "$_PRIVATE_KEY",
+        ]
+        for placeholder in placeholders {
+            let configuration = ObservabilityConfiguration.load(
+                from: [
+                    "SENTRY_DSN": placeholder,
+                    "POSTHOG_PROJECT_KEY": placeholder,
+                    "POSTHOG_HOST": placeholder,
+                ]
+            )
+            #expect(configuration.isSentryEnabled == false)
+            #expect(configuration.isPostHogEnabled == false)
+            #expect(configuration.postHogHost == nil)
+        }
+    }
+
+    @Test func keepsNonPlaceholderDollarAmounts() {
+        let configuration = ObservabilityConfiguration.load(
+            from: [
+                "POSTHOG_PROJECT_KEY": "$5",
+            ]
+        )
+        #expect(configuration.isPostHogEnabled)
+        #expect(configuration.postHogProjectKey == "$5")
     }
 
     @Test func descriptionRedactsSecrets() {

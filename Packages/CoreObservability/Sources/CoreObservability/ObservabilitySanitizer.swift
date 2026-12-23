@@ -5,6 +5,7 @@ public enum ObservabilitySanitizer: Sendable {
 
     public static func sanitize(_ value: String) -> String {
         var sanitized = stripQueryAndFragment(from: value)
+        sanitized = redactOpaquePathTokens(in: sanitized)
         sanitized = redactSensitiveQueryItems(in: sanitized)
         sanitized = replace(sanitized, regex: bearerRegex)
         sanitized = replace(sanitized, regex: basicRegex)
@@ -21,6 +22,7 @@ public enum ObservabilitySanitizer: Sendable {
         sanitized = redactGPSPairs(in: sanitized)
         sanitized = replace(sanitized, regex: gpsKeyValueRegex)
         sanitized = replace(sanitized, regex: internationalPhoneRegex)
+        sanitized = replace(sanitized, regex: parenthesizedPhoneRegex)
         sanitized = redactSeparatedPhones(in: sanitized)
         sanitized = replace(sanitized, regex: egyptianMobileRegex)
         sanitized = replace(sanitized, regex: nationalIdRegex)
@@ -41,7 +43,7 @@ public enum ObservabilitySanitizer: Sendable {
     }
 
     public static func sanitize(path: String) -> String {
-        stripQueryAndFragment(from: path)
+        redactOpaquePathTokens(in: stripQueryAndFragment(from: path))
     }
 
     private static let sensitiveTokens: Set<String> = [
@@ -84,7 +86,7 @@ public enum ObservabilitySanitizer: Sendable {
     private static let jsonSecretRegex = compiled(
         #"(?i)(?:"|')?(?:password|token|api[_-]?key|apikey|client_secret|secret|csrf|"#
             + #"otp|pin|credential|access_token|refresh_token|auth|cookie|set-cookie|"#
-            + #"session(?:[_-]?(?:id|token))?)"(?:"|')?\s*:\s*(?:"[^"]*"|'[^']*')"#
+            + #"session(?:[_-]?(?:id|token))?)(?:"|')?\s*:\s*(?:"[^"]*"|'[^']*')"#
     )
     private static let inlineSecretRegex = compiled(
         #"(?i)(?:"|')?\b(?:access_token|refresh_token|api[_-]?key|apikey|client_secret|"#
@@ -98,9 +100,11 @@ public enum ObservabilitySanitizer: Sendable {
     private static let authTokenHeaderRegex = compiled(#"(?i)\bx-auth-token\s*:\s*\S+"#)
     private static let fragmentTokenRegex = compiled(#"(?i)#(?:access_token|id_token|token)=[^\s&]+"#)
     private static let gpsKeyValueRegex = compiled(
-        #"(?i)\b(?:latitude|longitude|coords|lat|lng)\s*[=:]\s*-?\d+(?:\.\d+)?"#
+        #"(?i)(?:"|')?\b(?:latitude|longitude|coords|lat|lng|lon)\b(?:"|')?"#
+            + #"\s*(?:[=:]\s*|\s+)-?\d+(?:\.\d+)?"#
     )
     private static let internationalPhoneRegex = compiled(#"\+\d[\d\s().-]{6,18}\d"#)
+    private static let parenthesizedPhoneRegex = compiled(#"\(\d{3}\)\s*\d{3}[-.\s]\d{4}"#)
     private static let egyptianMobileRegex = compiled(#"\b01[0125]\d{8}\b"#)
     private static let nationalIdRegex = compiled(#"\b\d{14}\b"#)
 

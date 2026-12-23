@@ -66,32 +66,6 @@ extension ObservabilitySanitizer {
         return output
     }
 
-    static func redactSensitiveQueryItems(in value: String) -> String {
-        guard value.contains("="), value.contains("?") || value.contains("&") else {
-            return value
-        }
-        var output = ""
-        var index = value.startIndex
-        while index < value.endIndex {
-            let character = value[index]
-            if character == "?" || character == "&" {
-                output.append(character)
-                let keyStart = value.index(after: index)
-                if let item = sensitiveQueryItem(in: value, from: keyStart) {
-                    output += value[keyStart ..< item.valueStart]
-                    output += redacted
-                    index = item.valueEnd
-                    continue
-                }
-                index = keyStart
-                continue
-            }
-            output.append(character)
-            index = value.index(after: index)
-        }
-        return output
-    }
-
     private static func isJWTStart(_ value: String, at index: String.Index) -> Bool {
         value[index...].hasPrefix("eyJ")
     }
@@ -160,7 +134,7 @@ extension ObservabilitySanitizer {
     private static func gpsPairMatch(in value: String, at index: String.Index) -> TextMatch? {
         guard isTokenBoundary(before: index, in: value),
               let first = parseDecimal(in: value, from: index),
-              first.fractionDigits >= 2
+              first.fractionDigits >= 4
         else {
             return nil
         }
@@ -178,7 +152,7 @@ extension ObservabilitySanitizer {
             return nil
         }
         guard let second = parseDecimal(in: value, from: cursor),
-              second.fractionDigits >= 2,
+              second.fractionDigits >= 4,
               isTokenBoundary(after: second.end, in: value),
               isWithin(first.value, limit: 90),
               isWithin(second.value, limit: 180)
@@ -264,10 +238,19 @@ extension ObservabilitySanitizer {
         if isISODatePrefix(groups: groups, separators: separators) {
             return false
         }
+        if isDayMonthYear(groups: groups, separators: separators) {
+            return false
+        }
+        if isInvoiceNumber(groups: groups, separators: separators) {
+            return false
+        }
         if isIPv4(groups: groups, separators: separators) {
             return false
         }
         if isDottedVersion(groups: groups, separators: separators) {
+            return false
+        }
+        if isDecimalMetricPair(groups: groups, separators: separators) {
             return false
         }
         let digitCount = groups.reduce(0) { $0 + $1.count }
@@ -288,6 +271,33 @@ extension ObservabilitySanitizer {
             && separators[1] == "-"
     }
 
+    private static func isDayMonthYear(groups: [String], separators: [Character]) -> Bool {
+        guard groups.count >= 3, separators.count >= 2 else {
+            return false
+        }
+        guard groups[0].count == 2, groups[1].count == 2, groups[2].count == 4 else {
+            return false
+        }
+        guard separators[0] == "-", separators[1] == "-" else {
+            return false
+        }
+        guard let day = Int(groups[0]), let month = Int(groups[1]) else {
+            return false
+        }
+        return day >= 1 && day <= 31 && month >= 1 && month <= 12
+    }
+
+    private static func isInvoiceNumber(groups: [String], separators: [Character]) -> Bool {
+        guard groups.count == 3, separators.count == 2 else {
+            return false
+        }
+        return groups[0].count == 2
+            && groups[1].count == 2
+            && groups[2].count == 4
+            && separators[0] == "-"
+            && separators[1] == "-"
+    }
+
     private static func isIPv4(groups: [String], separators: [Character]) -> Bool {
         guard groups.count == 4, separators.allSatisfy({ $0 == "." }) else {
             return false
@@ -298,6 +308,17 @@ extension ObservabilitySanitizer {
             }
             return octet >= 0 && octet <= 255
         }
+    }
+
+    private static func isDecimalMetricPair(groups: [String], separators: [Character]) -> Bool {
+        guard groups.count == 4, separators.count == 3 else {
+            return false
+        }
+        return separators[0] == "."
+            && separators[1] == " "
+            && separators[2] == "."
+            && groups[1].count == 2
+            && groups[3].count == 2
     }
 
     private static func isDottedVersion(groups: [String], separators: [Character]) -> Bool {
@@ -313,66 +334,6 @@ extension ObservabilitySanitizer {
 
     private static func isPhoneSeparator(_ character: Character) -> Bool {
         character == " " || character == "." || character == "-"
-    }
-
-    private struct QueryItemMatch {
-        var valueStart: String.Index
-        var valueEnd: String.Index
-    }
-
-    private static func sensitiveQueryItem(
-        in value: String,
-        from keyStart: String.Index
-    ) -> QueryItemMatch? {
-        var index = keyStart
-        while index < value.endIndex, isQueryKeyCharacter(value[index]) {
-            index = value.index(after: index)
-        }
-        guard index > keyStart, index < value.endIndex, value[index] == "=" else {
-            return nil
-        }
-        let key = String(value[keyStart ..< index]).lowercased()
-        guard sensitiveQueryKeys.contains(key) else {
-            return nil
-        }
-        let valueStart = value.index(after: index)
-        var valueEnd = valueStart
-        while valueEnd < value.endIndex, isQueryValueCharacter(value[valueEnd]) {
-            valueEnd = value.index(after: valueEnd)
-        }
-        return QueryItemMatch(valueStart: valueStart, valueEnd: valueEnd)
-    }
-
-    private static let sensitiveQueryKeys: Set<String> = [
-        "access_token",
-        "api-key",
-        "api_key",
-        "apikey",
-        "auth",
-        "authorization",
-        "client_secret",
-        "code",
-        "cookie",
-        "id_token",
-        "otp",
-        "password",
-        "pin",
-        "refresh_token",
-        "secret",
-        "session",
-        "session-token",
-        "session_id",
-        "session_token",
-        "token",
-    ]
-
-    private static func isQueryKeyCharacter(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber || character == "_" || character == "-"
-    }
-
-    private static func isQueryValueCharacter(_ character: Character) -> Bool {
-        character.isWhitespace == false && character != "&" && character != "#" && character != "\""
-            && character != "'"
     }
 
     private static func isDigit(_ character: Character) -> Bool {

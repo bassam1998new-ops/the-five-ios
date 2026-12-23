@@ -134,7 +134,28 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
         if value.contains("$("), value.contains(")") {
             return true
         }
+        if containsBareEnvironmentPlaceholder(value) {
+            return true
+        }
         return false
+    }
+
+    private static func containsBareEnvironmentPlaceholder(_ value: String) -> Bool {
+        var index = value.startIndex
+        while index < value.endIndex {
+            if value[index] == "$" {
+                let nameStart = value.index(after: index)
+                if nameStart < value.endIndex, isEnvironmentNameStart(value[nameStart]) {
+                    return true
+                }
+            }
+            index = value.index(after: index)
+        }
+        return false
+    }
+
+    private static func isEnvironmentNameStart(_ character: Character) -> Bool {
+        character.isASCII && (character.isUppercase || character == "_")
     }
 
     private static func httpsValue(_ raw: String?) -> String? {
