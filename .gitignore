@@ -21,7 +21,7 @@ xcuserdata/
 
 # Swift Package Manager
 .build/
-.swiftpm/xcode/package.xcworkspace/xcuserdata/
+.swiftpm/
 Package.resolved.bak
 
 # Signing, Secrets & Local Config (NEVER commit to public repo)
