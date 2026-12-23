@@ -1,5 +1,5 @@
-import Testing
 @testable import CoreObservability
+import Testing
 
 struct CoreObservabilityTests {
     @Test func recordCanRunOffTheCallingTask() async {

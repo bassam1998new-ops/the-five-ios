@@ -1,6 +1,6 @@
-import Testing
-@testable import CoreEntitlements
 import CoreContracts
+@testable import CoreEntitlements
+import Testing
 
 struct CoreEntitlementsTests {
     @Test func unknownCapabilityIsDenied() {

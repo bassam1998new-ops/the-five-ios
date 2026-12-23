@@ -1,5 +1,5 @@
-import Testing
 @testable import CoreAuth
+import Testing
 
 struct CoreAuthTests {
     @Test func sessionStartsSignedOut() async {
