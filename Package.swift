@@ -18,6 +18,11 @@ let package = Package(
         .library(name: "FeatureWorkplace", targets: ["FeatureWorkplace"]),
         .library(name: "FeatureFinance", targets: ["FeatureFinance"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.4.0"),
+    ],
     targets: [
         .target(
             name: "CoreContracts",
@@ -74,17 +79,28 @@ let package = Package(
             name: "CoreNetwork",
             dependencies: [
                 "CoreObservability",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ],
             path: "Packages/CoreNetwork/Sources/CoreNetwork",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
+            ],
+            plugins: [
+                .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator"),
             ]
         ),
         .testTarget(
             name: "CoreNetworkTests",
-            dependencies: ["CoreNetwork", "CoreObservability"],
+            dependencies: [
+                "CoreNetwork",
+                "CoreObservability",
+            ],
             path: "Packages/CoreNetwork/Tests/CoreNetworkTests",
+            resources: [
+                .copy("Fixtures"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),

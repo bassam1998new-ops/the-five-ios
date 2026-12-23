@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "data": {
+    "platform": "ios",
+    "minSupportedCode": 1,
+    "recommendedCode": 1,
+    "latestCode": 1,
+    "latestName": "1.0.0",
+    "updateUrl": "https://example.invalid/app",
+    "maintenanceEnabled": false,
+    "maintenanceTitleEn": null,
+    "maintenanceTitleAr": null,
+    "maintenanceBodyEn": null,
+    "maintenanceBodyAr": null,
+    "featureFlags": {}
+  },
+  "meta": {
+    "requestId": "req_config_1",
+    "serverTime": "2026-12-23T12:00:00Z"
+  }
+}
