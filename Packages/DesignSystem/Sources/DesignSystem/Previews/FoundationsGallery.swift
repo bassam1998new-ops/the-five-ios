@@ -1,8 +1,10 @@
+#if DEBUG
 import SwiftUI
 
 public struct FoundationsGallery: View {
     @State private var appearance: ColorScheme
     @State private var arabic: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
     public init(appearance: ColorScheme = .light, arabic: Bool = false) {
         _appearance = State(initialValue: appearance)
@@ -21,7 +23,7 @@ public struct FoundationsGallery: View {
                     moduleSection
                     typeSection(locale: locale)
                     digitsSection(locale: locale)
-                    radiusSection
+                    radiusSection(locale: locale)
                     glassSection
                 }
                 .padding(CGFloat.five.screenMargin)
@@ -32,6 +34,10 @@ public struct FoundationsGallery: View {
         .environment(\.locale, locale)
         .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
         .preferredColorScheme(appearance)
+    }
+
+    private var secondaryInk: Color {
+        contrast == .increased ? Color.five.increaseContrastInkSecondary : Color.five.inkSecondary
     }
 
     private var controls: some View {
@@ -75,7 +81,7 @@ public struct FoundationsGallery: View {
                     .foregroundStyle(Color.five.onPrimaryAction)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(Color.five.primaryAction, in: Capsule())
-                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(arabic ? "موافقة" : "Approve")
                 Circle()
                     .fill(Color.five.brandMark)
                     .frame(width: 8, height: 8)
@@ -113,19 +119,19 @@ public struct FoundationsGallery: View {
     private var moduleSection: some View {
         galleryCard(title: arabic ? "الوحدات" : "Modules") {
             swatchGrid([
-                ("Leave", Color.five.moduleAccentLeave),
-                ("Attendance", Color.five.moduleAccentAttendance),
-                ("Payroll", Color.five.moduleAccentPayroll),
-                ("Team", Color.five.moduleAccentTeam),
-                ("Workplace", Color.five.moduleAccentWorkplace),
-                ("Finance", Color.five.moduleAccentFinance),
-                ("Requests", Color.five.moduleAccentRequests),
-                ("Policies", Color.five.moduleAccentPolicies),
+                (arabic ? "إجازة" : "Leave", Color.five.moduleAccentLeave),
+                (arabic ? "حضور" : "Attendance", Color.five.moduleAccentAttendance),
+                (arabic ? "الرواتب" : "Payroll", Color.five.moduleAccentPayroll),
+                (arabic ? "الفريق" : "Team", Color.five.moduleAccentTeam),
+                (arabic ? "بيئة العمل" : "Workplace", Color.five.moduleAccentWorkplace),
+                (arabic ? "المالية" : "Finance", Color.five.moduleAccentFinance),
+                (arabic ? "الطلبات" : "Requests", Color.five.moduleAccentRequests),
+                (arabic ? "السياسات" : "Policies", Color.five.moduleAccentPolicies),
             ])
             HStack(spacing: CGFloat.five.space12) {
-                productDot("HR", Color.five.productTintHr)
-                productDot("Workplace", Color.five.productTintWorkplace)
-                productDot("Finance", Color.five.productTintFinance)
+                productDot(arabic ? "الموارد البشرية" : "HR", Color.five.productTintHr)
+                productDot(arabic ? "بيئة العمل" : "Workplace", Color.five.productTintWorkplace)
+                productDot(arabic ? "المالية" : "Finance", Color.five.productTintFinance)
             }
         }
     }
@@ -146,18 +152,21 @@ public struct FoundationsGallery: View {
     private func digitsSection(locale: Locale) -> some View {
         let amount = FiveLocale.formatDecimal(14250, locale: locale)
         let days = FiveLocale.formatInteger(12, locale: locale)
+        let unit = arabic ? "أيام" : "days"
         return galleryCard(title: arabic ? "الأرقام" : "Digits") {
-            Text("SAR \(amount) · 09:41 · \(days) \(arabic ? "أيام" : "days")")
+            Text("SAR \(amount) · 09:41 · \(days) \(unit)")
                 .font(Font.five.numbers(Font.five.body))
                 .foregroundStyle(Color.five.ink)
-                .accessibilityLabel("SAR \(amount), 09:41, \(days)")
+                .accessibilityLabel("SAR \(amount), 09:41, \(days) \(unit)")
         }
     }
 
-    private var radiusSection: some View {
+    private func radiusSection(locale: Locale) -> some View {
         galleryCard(title: arabic ? "الزوايا" : "Radii") {
             let outer = FiveRadius.sheetTop
             let inner = FiveRadius.innerRadius(outer: outer, padding: 16)
+            let outerText = FiveLocale.formatInteger(Int(outer), locale: locale)
+            let innerText = FiveLocale.formatInteger(Int(inner), locale: locale)
             ZStack(alignment: .topLeading) {
                 FiveRadius.continuous(outer)
                     .fill(Color.five.grouped)
@@ -167,9 +176,13 @@ public struct FoundationsGallery: View {
                     .padding(16)
                     .fiveElevation(.card)
             }
-            Text("outer 44 · inner \(Int(inner))")
-                .font(Font.five.caption)
-                .foregroundStyle(Color.five.inkSecondary)
+            Text(
+                arabic
+                    ? "خارجي \(outerText) · داخلي \(innerText)"
+                    : "outer \(outerText) · inner \(innerText)"
+            )
+            .font(Font.five.caption)
+            .foregroundStyle(secondaryInk)
         }
     }
 
@@ -271,7 +284,7 @@ private extension FoundationsGallery {
             .padding(.horizontal, 16)
             .frame(minHeight: CGFloat.five.minTapTarget)
             .fiveGlass(in: Capsule(), interactive: true)
-            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(title)
     }
 }
 
@@ -286,3 +299,4 @@ private extension FoundationsGallery {
 #Preview("Foundations Light AR") {
     FoundationsGallery(arabic: true)
 }
+#endif

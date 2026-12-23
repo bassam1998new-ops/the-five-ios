@@ -33,7 +33,7 @@ private struct FiveElevationModifier: ViewModifier {
                 )
                 .shadow(
                     color: Color.black.opacity(colorScheme == .dark ? 0.24 : 0.035),
-                    radius: 9,
+                    radius: 18,
                     y: 6
                 )
         case .floatingGlass:

@@ -40,15 +40,11 @@ struct LayoutAndTypeTests {
             let components = Locale.Components(locale: western)
             #expect(components.numberingSystem == Locale.NumberingSystem("latn"))
             let formatted = FiveLocale.formatDecimal(14250, locale: locale)
-            #expect(formatted.contains("0") || formatted.contains("1") || formatted.contains("4"))
-            #expect(!formatted.contains("٠"))
-            #expect(!formatted.contains("١"))
-            #expect(!formatted.contains("٢"))
-            #expect(!formatted.contains("٤"))
+            #expect(formatted == "14,250.00")
+            assertWesternDigitsOnly(formatted)
             let integer = FiveLocale.formatInteger(12, locale: locale)
-            #expect(integer.contains("1"))
-            #expect(integer.contains("2"))
-            #expect(!integer.contains("١"))
+            #expect(integer == "12")
+            assertWesternDigitsOnly(integer)
         }
     }
 
@@ -56,9 +52,7 @@ struct LayoutAndTypeTests {
         let roots = [TokenFixture.designSystemRootURL, TokenFixture.appShellRootURL]
         let forbidden = Set(["ttf", "otf"])
         for root in roots {
-            guard FileManager.default.fileExists(atPath: root.path) else {
-                continue
-            }
+            #expect(FileManager.default.fileExists(atPath: root.path), "Missing root \(root.path)")
             let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
             while let url = enumerator?.nextObject() as? URL {
                 #expect(!forbidden.contains(url.pathExtension.lowercased()), "Bundled font \(url.lastPathComponent)")
@@ -67,5 +61,47 @@ struct LayoutAndTypeTests {
         let infoPlist = TokenFixture.appShellRootURL.appendingPathComponent("Info.plist")
         let plist = try String(contentsOf: infoPlist, encoding: .utf8)
         #expect(!plist.contains("UIAppFonts"))
+        for name in ["project.yml", "AppShell.xcodeproj/project.pbxproj"] {
+            let url = TokenFixture.appShellRootURL.appendingPathComponent(name)
+            #expect(FileManager.default.fileExists(atPath: url.path), "Missing \(name)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            #expect(!text.contains("UIAppFonts"))
+            #expect(!text.lowercased().contains(".ttf"))
+            #expect(!text.lowercased().contains(".otf"))
+        }
+    }
+
+    @Test func catalogBundleContainsCompiledOrCopiedAssets() {
+        let hasCompiled = FiveColorCatalog.compiledCatalogURL().map {
+            FileManager.default.fileExists(atPath: $0.path)
+        } ?? false
+        let hasCopied = FiveColorCatalog.xcassetsURL() != nil
+        #expect(hasCompiled || hasCopied)
+        #expect(FiveColorCatalog.rgba(named: "canvas", dark: false) != nil)
+        #expect(FiveColorCatalog.rgba(named: "canvas", dark: true) != nil)
+    }
+
+    @Test func primitivesMatchTokensJSON() throws {
+        let tokens = try TokenFixture.loadTokens()
+        guard
+            let primitive = tokens["primitive"] as? [String: Any],
+            let color = primitive["color"] as? [String: Any],
+            let brand = color["brand"] as? [String: Any],
+            let brand700 = brand["700"] as? [String: Any],
+            let value = brand700["$value"] as? String
+        else {
+            Issue.record("tokens.json is missing primitive brand.700")
+            return
+        }
+        #expect(value == "#0011A8")
+        _ = FivePrimitives.Brand.b700
+        _ = FivePrimitives.Neutral.n950
+    }
+
+    private func assertWesternDigitsOnly(_ text: String) {
+        let eastern = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"]
+        for digit in eastern {
+            #expect(!text.contains(digit), "Eastern Arabic digit \(digit) in \(text)")
+        }
     }
 }

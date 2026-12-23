@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 #if canImport(UIKit)
@@ -84,7 +85,10 @@ public extension Color {
         public static let pastelPicker: [Color] = (0 ..< 9).map { asset("pastelPicker\($0)") }
 
         static func asset(_ name: String) -> Color {
-            Color(name, bundle: .module)
+            if FiveColorCatalog.namedColorExists(name) {
+                return Color(name, bundle: .module)
+            }
+            return FiveColorCatalog.fallbackColor(named: name) ?? Color(name, bundle: .module)
         }
     }
 }
@@ -120,6 +124,45 @@ public enum FiveColorCatalog {
 
     /// Resolves a catalog color for the given appearance. Used by contrast tests.
     public static func rgba(named name: String, dark: Bool) -> FiveSRGB? {
+        resolvedNamedColor(named: name, dark: dark) ?? parsedCatalogColor(named: name, dark: dark)
+    }
+
+    static func namedColorExists(_ name: String) -> Bool {
+        #if canImport(UIKit)
+        UIColor(named: name, in: .module, compatibleWith: nil) != nil
+        #elseif canImport(AppKit)
+        NSColor(named: name, bundle: .module) != nil
+        #else
+        false
+        #endif
+    }
+
+    static func fallbackColor(named name: String) -> Color? {
+        guard let light = parsedCatalogColor(named: name, dark: false) else {
+            return nil
+        }
+        #if canImport(UIKit)
+        return Color(
+            uiColor: UIColor { traits in
+                let dark = traits.userInterfaceStyle == .dark
+                let value = parsedCatalogColor(named: name, dark: dark) ?? light
+                return UIColor(red: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
+            }
+        )
+        #elseif canImport(AppKit)
+        return Color(
+            nsColor: NSColor(name: nil) { appearance in
+                let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                let value = parsedCatalogColor(named: name, dark: dark) ?? light
+                return NSColor(srgbRed: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
+            }
+        )
+        #else
+        return Color(.sRGB, red: light.red, green: light.green, blue: light.blue, opacity: light.alpha)
+        #endif
+    }
+
+    private static func resolvedNamedColor(named name: String, dark: Bool) -> FiveSRGB? {
         #if canImport(UIKit)
         let style: UIUserInterfaceStyle = dark ? .dark : .light
         let traits = UITraitCollection(userInterfaceStyle: style)
@@ -152,6 +195,77 @@ public enum FiveColorCatalog {
         #else
         return nil
         #endif
+    }
+
+    /// Native SwiftPM copies `Colors.xcassets` without compiling `Assets.car`.
+    static func parsedCatalogColor(named name: String, dark: Bool) -> FiveSRGB? {
+        guard let catalog = xcassetsURL() else {
+            return nil
+        }
+        let contents = catalog
+            .appendingPathComponent("\(name).colorset")
+            .appendingPathComponent("Contents.json")
+        guard
+            let data = try? Data(contentsOf: contents),
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let colors = object["colors"] as? [[String: Any]]
+        else {
+            return nil
+        }
+        for entry in colors {
+            let appearances = entry["appearances"] as? [[String: String]] ?? []
+            let isDark = appearances.contains { $0["appearance"] == "luminosity" && $0["value"] == "dark" }
+            let isHighContrast = appearances.contains { $0["appearance"] == "contrast" }
+            if isHighContrast {
+                continue
+            }
+            if isDark == dark, let parsed = parseComponents(entry) {
+                return parsed
+            }
+        }
+        return nil
+    }
+
+    static func xcassetsURL() -> URL? {
+        let bundle = Bundle.module
+        if let url = bundle.url(forResource: "Colors", withExtension: "xcassets") {
+            return url
+        }
+        let candidates = [
+            bundle.bundleURL.appendingPathComponent("Colors.xcassets"),
+            bundle.resourceURL?.appendingPathComponent("Colors.xcassets"),
+        ]
+        return candidates.compactMap(\.self).first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    static func compiledCatalogURL() -> URL? {
+        Bundle.module.url(forResource: "Assets", withExtension: "car")
+            ?? Bundle.module.resourceURL?.appendingPathComponent("Assets.car")
+    }
+
+    private static func parseComponents(_ entry: [String: Any]) -> FiveSRGB? {
+        guard
+            let color = entry["color"] as? [String: Any],
+            let components = color["components"] as? [String: String],
+            let red = parseComponent(components["red"]),
+            let green = parseComponent(components["green"]),
+            let blue = parseComponent(components["blue"]),
+            let alphaRaw = components["alpha"],
+            let alpha = Double(alphaRaw)
+        else {
+            return nil
+        }
+        return FiveSRGB(red: red, green: green, blue: blue, alpha: alpha)
+    }
+
+    private static func parseComponent(_ raw: String?) -> Double? {
+        guard let raw else {
+            return nil
+        }
+        if raw.hasPrefix("0x"), let value = Int(raw.dropFirst(2), radix: 16) {
+            return Double(value) / 255
+        }
+        return Double(raw)
     }
 }
 

@@ -11,8 +11,8 @@ struct ContrastTests {
         try assertContrast("onPrimaryAction", on: "primaryAction", dark: true, minimum: 4.5)
         try assertContrast("brandMark", on: "surface", dark: false, minimum: 4.5)
         try assertContrast("brandMark", on: "surface", dark: true, minimum: 4.5)
-        try assertHexContrast(foreground: "#D70015", background: "#FFFFFF", minimum: 4.5)
-        try assertHexContrast(foreground: "#FF7A7E", background: "#1C1C1E", minimum: 4.5)
+        try assertContrast("destructive", on: "surface", dark: false, minimum: 4.5)
+        try assertContrast("destructive", on: "surface", dark: true, minimum: 4.5)
     }
 
     @Test func statusBadgesMeetTextContrast() throws {
@@ -66,14 +66,5 @@ struct ContrastTests {
         let bgColor = dark ? bg.dark : bg.light
         let ratio = FiveContrast.ratio(foreground: fgColor.srgb, background: bgColor.srgb)
         #expect(ratio >= minimum, "\(foreground)/\(background) dark=\(dark) ratio \(ratio)")
-    }
-
-    private func assertHexContrast(foreground: String, background: String, minimum: Double) throws {
-        guard let fg = ColorParser.parse(foreground), let bg = ColorParser.parse(background) else {
-            Issue.record("Unable to parse contrast pair")
-            return
-        }
-        let ratio = FiveContrast.ratio(foreground: fg.srgb, background: bg.srgb)
-        #expect(ratio >= minimum)
     }
 }
