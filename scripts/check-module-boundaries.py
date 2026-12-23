@@ -186,6 +186,14 @@ def _skip_ws(text: str, index: int) -> int:
 
 
 def _read_ident(text: str, index: int) -> tuple[str | None, int]:
+    if index < len(text) and text[index] == "`":
+        end = text.find("`", index + 1)
+        if end == -1:
+            return None, index
+        inner = text[index + 1 : end]
+        if IDENT_RE.fullmatch(inner):
+            return inner, end + 1
+        return None, index
     match = IDENT_RE.match(text, index)
     if not match:
         return None, index
@@ -316,20 +324,62 @@ def source_import_violations(repo_root: Path) -> list[str]:
     return problems
 
 
+def strip_pbx_comments(pbxproj_text: str) -> str:
+    out: list[str] = []
+    i = 0
+    n = len(pbxproj_text)
+    while i < n:
+        if pbxproj_text[i] == '"':
+            start = i
+            i += 1
+            while i < n:
+                if pbxproj_text[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if pbxproj_text[i] == '"':
+                    i += 1
+                    break
+                i += 1
+            out.append(pbxproj_text[start:i])
+            continue
+        if pbxproj_text.startswith("//", i):
+            start = i
+            while i < n and pbxproj_text[i] != "\n":
+                i += 1
+            out.append(_preserve_newlines(pbxproj_text[start:i]))
+            continue
+        if pbxproj_text.startswith("/*", i):
+            start = i
+            i += 2
+            while i < n and not pbxproj_text.startswith("*/", i):
+                i += 1
+            if i < n:
+                i += 2
+            out.append(_preserve_newlines(pbxproj_text[start:i]))
+            continue
+        out.append(pbxproj_text[i])
+        i += 1
+    return "".join(out)
+
+
 def _pbx_objects(pbxproj_text: str) -> dict[str, str]:
+    text = strip_pbx_comments(pbxproj_text)
     objects: dict[str, str] = {}
-    for match in re.finditer(r"([A-Fa-f0-9]{24})\s+/\*.*?\*/\s*=\s*\{", pbxproj_text):
+    for match in re.finditer(r"([A-Fa-f0-9]{24})\s*=\s*\{", text):
         start = match.end() - 1
         depth = 0
         index = start
-        while index < len(pbxproj_text):
-            char = pbxproj_text[index]
+        while index < len(text):
+            char = text[index]
             if char == "{":
                 depth += 1
             elif char == "}":
                 depth -= 1
                 if depth == 0:
-                    objects[match.group(1)] = pbxproj_text[start : index + 1]
+                    body = text[start : index + 1]
+                    # TargetAttributes repeats target IDs without an isa key.
+                    if "isa =" in body:
+                        objects[match.group(1)] = body
                     break
             index += 1
     return objects

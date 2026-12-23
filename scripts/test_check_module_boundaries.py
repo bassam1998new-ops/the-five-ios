@@ -155,6 +155,27 @@ class ImportParsingTests(unittest.TestCase):
             ["FeatureHRKit", "FeatureWorkplaceExtra"],
         )
 
+    def test_backtick_escaped_feature_imports_are_detected(self):
+        source = """
+        import `FeatureWorkplace`
+        @testable import `FeatureHR`
+        public import `FeatureFinance`
+        import struct `FeatureHR`.FeatureHRRootView
+        """
+        self.assertEqual(
+            checker.imported_feature_modules(source),
+            ["FeatureWorkplace", "FeatureHR", "FeatureFinance", "FeatureHR"],
+        )
+
+    def test_backtick_imports_in_comments_and_strings_are_ignored(self):
+        source = '''
+        // import `FeatureHR`
+        /* import `FeatureWorkplace` */
+        let note = "import `FeatureFinance`"
+        import FeatureHR
+        '''
+        self.assertEqual(checker.imported_feature_modules(source), ["FeatureHR"])
+
 
 class SourceBoundaryTests(unittest.TestCase):
     def _repo(self) -> tempfile.TemporaryDirectory[str]:
@@ -198,6 +219,31 @@ class SourceBoundaryTests(unittest.TestCase):
                 any("FeatureHR" in item and "FeatureWorkplace" in item for item in problems)
             )
 
+    def test_backtick_cross_feature_import_fails(self):
+        with self._repo() as tmp:
+            root = Path(tmp)
+            write(
+                root / "Packages/FeatureHR/Sources/FeatureHR/Leak.swift",
+                "import `FeatureWorkplace`\n",
+            )
+            problems = checker.source_import_violations(root)
+            self.assertTrue(
+                any("FeatureHR" in item and "FeatureWorkplace" in item for item in problems)
+            )
+
+    def test_commented_cross_feature_import_does_not_fail(self):
+        with self._repo() as tmp:
+            root = Path(tmp)
+            write(
+                root / "Packages/FeatureHR/Sources/FeatureHR/Safe.swift",
+                """
+                // import FeatureWorkplace
+                /* import `FeatureFinance` */
+                import FeatureHR
+                """,
+            )
+            self.assertEqual(checker.source_import_violations(root), [])
+
     def test_appshell_path_outside_sources_or_tests_is_not_skipped(self):
         with self._repo() as tmp:
             root = Path(tmp)
@@ -237,6 +283,69 @@ class PbxprojTests(unittest.TestCase):
     def test_appshell_tests_may_link_feature_products(self):
         text = CLEAN_PBXPROJ.replace("name = AppShell;", "name = AppShellTests;")
         self.assertEqual(checker.pbxproj_violations(text), [])
+
+    def test_commented_feature_product_link_does_not_fail(self):
+        text = """
+		AAAAAAAAAAAAAAAABBBBBBBB /* Helper */ = {
+			isa = PBXNativeTarget;
+			name = Helper;
+			packageProductDependencies = (
+				/* 62C68E3C1EB4B7E3AE29AE80 */
+				// 62C68E3C1EB4B7E3AE29AE80
+			);
+			productName = Helper;
+		};
+		62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FeatureHR;
+		};
+        """
+        self.assertEqual(checker.pbxproj_violations(text), [])
+
+    def test_block_comment_cannot_hide_real_feature_link(self):
+        text = """
+		AAAAAAAAAAAAAAAABBBBBBBB /* Helper */ = {
+			isa = PBXNativeTarget;
+			name = Helper;
+			packageProductDependencies = (
+				62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */,
+			);
+			productName = Helper;
+		};
+		62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FeatureHR;
+		};
+        /*  CCCCCCCCCCCCCCCCCCCCCCCC = { isa = PBXNativeTarget; name = AppShell; } */
+        """
+        problems = checker.pbxproj_violations(text)
+        self.assertTrue(any("Helper" in item and "FeatureHR" in item for item in problems))
+
+    def test_commented_out_target_cannot_fake_appshell_allowance(self):
+        text = """
+		/* AAAAAAAAAAAAAAAABBBBBBBB = {
+			isa = PBXNativeTarget;
+			name = AppShell;
+			packageProductDependencies = (
+				62C68E3C1EB4B7E3AE29AE80
+			);
+		}; */
+		CCCCCCCCCCCCCCCCCCCCCCCC /* Helper */ = {
+			isa = PBXNativeTarget;
+			name = Helper;
+			packageProductDependencies = (
+				62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */,
+			);
+			productName = Helper;
+		};
+		62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FeatureHR;
+		};
+        """
+        problems = checker.pbxproj_violations(text)
+        self.assertTrue(any(item.startswith("pbxproj: Helper ") and "FeatureHR" in item for item in problems))
+        self.assertFalse(any(item.startswith("pbxproj: AppShell ") for item in problems))
 
 
 class GraphTests(unittest.TestCase):
