@@ -1,6 +1,6 @@
+@testable import CoreNetwork
 import CoreObservability
 import Testing
-@testable import CoreNetwork
 
 struct CoreNetworkTests {
     @Test func clientKeepsInjectedObservability() {

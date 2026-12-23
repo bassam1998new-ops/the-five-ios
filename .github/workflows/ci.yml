@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - staging
+      - main
+  push:
+    branches:
+      - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, test, and build
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Secret and public-repo hygiene scan
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          skip_dirs = {".git", ".build", "DerivedData", ".swiftpm"}
+          forbidden_suffixes = {".p8", ".p12", ".mobileprovision", ".cer", ".jks", ".keystore"}
+          private_repo_token = "The-Five-" + "Hr"
+          allowed_private_repo_paths = {
+              "docs/TEAM-HANDOFFS.md",
+              "docs/ROADMAP.md",
+              "docs/PUBLIC-REPO-HYGIENE.md",
+              "docs/DEFINITION-OF-DONE.md",
+              ".github/ISSUE_TEMPLATE/feature.md",
+              ".github/ISSUE_TEMPLATE/dependency.md",
+          }
+          patterns = [
+              ("private key", re.compile(r"BEGIN (?:RSA |OPENSSH |EC |ENCRYPTED )?PRIVATE KEY")),
+              ("DSN", re.compile(r"(?i)(https://[a-z0-9]+@[a-z0-9.-]*sentry\.io/\d+|ingest\.sentry\.io|\bdsn\s*[:=]\s*['\"]?https?://)")),
+              ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+              ("bearer token", re.compile(r"(?i)\b" + "Bear" + r"er\s+[A-Za-z0-9\-._~+/]{16,}=*")),
+              ("private backend repo", re.compile(re.escape(private_repo_token))),
+          ]
+
+          problems = []
+          for dirpath, dirnames, filenames in os.walk(root):
+              dirnames[:] = [name for name in dirnames if name not in skip_dirs]
+              for filename in filenames:
+                  path = Path(dirpath) / filename
+                  relative = path.relative_to(root).as_posix()
+                  suffix = path.suffix.lower()
+                  if suffix in forbidden_suffixes or filename.lower() in {"googleservice-info.plist"}:
+                      problems.append(f"{relative}: forbidden secret or signing file")
+                      continue
+                  if suffix in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip"}:
+                      continue
+                  try:
+                      text = path.read_text(encoding="utf-8")
+                  except (UnicodeDecodeError, OSError):
+                      continue
+                  for label, pattern in patterns:
+                      if not pattern.search(text):
+                          continue
+                      if label == "private backend repo" and relative in allowed_private_repo_paths:
+                          continue
+                      problems.append(f"{relative}: matched {label} hygiene rule")
+
+          if problems:
+              print("Public-repo hygiene scan failed:")
+              for problem in problems:
+                  print(f"  - {problem}")
+              sys.exit(1)
+          print("Public-repo hygiene scan passed.")
+          PY
+
+      - name: Select Xcode with Swift 6.2 or newer
+        run: |
+          set -euo pipefail
+          selected=""
+          best_version="0"
+          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
+            [ -d "$app" ] || continue
+            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
+            [ -n "$version" ] || continue
+            major="${version%%.*}"
+            if [ "$major" -ge 26 ]; then
+              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+                best_version="$version"
+                selected="$app"
+              fi
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
+            for app in /Applications/Xcode*.app; do
+              [ -e "$app" ] && echo "$app"
+            done
+            exit 1
+          fi
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcodebuild -version
+          swift --version
+
+      - name: Restore SwiftPM cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            Packages/CoreAuth/.build
+            Packages/CoreContracts/.build
+            Packages/CoreEntitlements/.build
+            Packages/CoreNetwork/.build
+            Packages/CoreObservability/.build
+            Packages/DesignSystem/.build
+            Packages/FeatureFinance/.build
+            Packages/FeatureHR/.build
+            Packages/FeatureWorkplace/.build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-
+
+      - name: Module boundary unit tests
+        run: python3 -m unittest scripts/test_check_module_boundaries.py
+
+      - name: Module boundary check
+        run: ./scripts/check-module-boundaries.sh
+
+      - name: Install SwiftLint
+        run: |
+          set -euo pipefail
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
+          swiftlint version
+
+      - name: SwiftLint
+        run: swiftlint lint --strict --config .swiftlint.yml
+
+      - name: Install SwiftFormat
+        run: |
+          set -euo pipefail
+          if ! command -v swiftformat >/dev/null 2>&1; then
+            brew install swiftformat
+          fi
+          swiftformat --version
+
+      - name: SwiftFormat
+        run: swiftformat --lint --config .swiftformat AppShell Packages
+
+      - name: Swift package tests
+        run: swift test
+
+      - name: Per-package tests
+        run: ./scripts/test-packages.sh
+
+      - name: AppShell Simulator build
+        run: |
+          set -euo pipefail
+          udid="$(python3 - <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          payload = json.loads(
+              subprocess.check_output(
+                  ["xcrun", "simctl", "list", "devices", "available", "-j"],
+                  text=True,
+              )
+          )
+          candidates = []
+          for runtime, devices in payload.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  name = device.get("name", "")
+                  if device.get("isAvailable") and name.startswith("iPhone"):
+                      candidates.append(device)
+          if not candidates:
+              sys.stderr.write("No available iPhone Simulator found.\n")
+              sys.exit(1)
+          chosen = next((device for device in candidates if device.get("state") == "Booted"), candidates[0])
+          sys.stderr.write(f"Using {chosen['name']} ({chosen['udid']})\n")
+          print(chosen["udid"])
+          PY
+          )"
+          start="$(python3 -c 'import time; print(time.time())')"
+          xcodebuild \
+            -project AppShell/AppShell.xcodeproj \
+            -scheme AppShell \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${udid}" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+          end="$(python3 -c 'import time; print(time.time())')"
+          python3 -c "print('AppShell Simulator build wall-clock seconds: {:.2f}'.format(float('${end}') - float('${start}')))"

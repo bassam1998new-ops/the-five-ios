@@ -1,5 +1,5 @@
-import Testing
 @testable import FeatureFinance
+import Testing
 
 struct FeatureFinanceTests {
     @Test @MainActor func exposesPublicEntryView() {

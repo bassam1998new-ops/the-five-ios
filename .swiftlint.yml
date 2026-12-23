@@ -1,0 +1,57 @@
+included:
+  - AppShell
+  - Packages
+
+excluded:
+  - .build
+  - DerivedData
+  - AppShell/AppShell.xcodeproj
+  - "**/.build"
+  - "**/DerivedData"
+  - "**/*.xcodeproj"
+
+opt_in_rules:
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+
+force_cast: error
+force_try: error
+force_unwrapping: error
+implicitly_unwrapped_optional: error
+
+trailing_comma:
+  mandatory_comma: true
+  severity: error
+
+identifier_name:
+  min_length: 2
+  excluded:
+    - id
+
+line_length:
+  warning: 120
+  error: 160
+  ignores_comments: true
+  ignores_urls: true
+
+custom_rules:
+  no_combine_observation:
+    name: "Observation only"
+    regex: '(ObservableObject|@StateObject|@ObservedObject|@EnvironmentObject)'
+    message: "Use @Observable. Do not use ObservableObject, @StateObject, @ObservedObject, or @EnvironmentObject."
+    severity: error
+  no_dispatch_queue:
+    name: "No DispatchQueue"
+    regex: '\bDispatchQueue\b'
+    message: "Use Swift Concurrency (async/await, actor) instead of DispatchQueue."
+    severity: error
+  no_hardcoded_v1_path:
+    name: "No hardcoded /v1 paths"
+    regex: '["'']/v1/'
+    message: "Do not hardcode /v1/ API paths. Generate the client from the OpenAPI spec."
+    severity: error
+  no_hardcoded_role_check:
+    name: "No hardcoded role checks"
+    regex: '(role|userRole|accountRole|memberRole)\s*(==|!=)\s*"(owner|hr|admin|manager)"|"(owner|admin|manager)"\s*(==|!=)\s*(role|userRole|accountRole|memberRole)|roles?\.contains\(\s*"(owner|hr|admin|manager)"'
+    message: "Do not branch on role names. Gate with CoreEntitlements capability checks."
+    severity: error

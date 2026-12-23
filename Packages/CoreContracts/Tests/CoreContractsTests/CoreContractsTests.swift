@@ -1,5 +1,5 @@
-import Testing
 @testable import CoreContracts
+import Testing
 
 struct CoreContractsTests {
     @Test func productIdentifiersAreStable() {

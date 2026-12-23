@@ -1,5 +1,5 @@
-import Testing
 @testable import FeatureWorkplace
+import Testing
 
 struct FeatureWorkplaceTests {
     @Test @MainActor func exposesPublicEntryView() {

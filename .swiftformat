@@ -1,0 +1,12 @@
+--swiftversion 6.0
+--languagemode 6
+--indent 4
+--tabwidth 4
+--maxwidth 120
+--linebreaks lf
+--trimwhitespace always
+--ifdef no-indent
+--indentcase false
+--commas always
+--stripunusedargs closure-only
+--exclude .build,DerivedData,*.xcodeproj,**/*.xcodeproj
