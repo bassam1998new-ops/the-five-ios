@@ -180,8 +180,8 @@ extension ObservabilitySanitizer {
         guard let second = parseDecimal(in: value, from: cursor),
               second.fractionDigits >= 2,
               isTokenBoundary(after: second.end, in: value),
-              isLatitude(first.value),
-              isLongitude(second.value)
+              isWithin(first.value, limit: 90),
+              isWithin(second.value, limit: 180)
         else {
             return nil
         }
@@ -218,9 +218,9 @@ extension ObservabilitySanitizer {
         return DecimalParse(value: parsed, fractionDigits: fractionDigits, end: index)
     }
 
-    private static func isLatitude(_ value: Double) -> Bool { value >= -90 && value <= 90 }
-
-    private static func isLongitude(_ value: Double) -> Bool { value >= -180 && value <= 180 }
+    private static func isWithin(_ value: Double, limit: Double) -> Bool {
+        value >= -limit && value <= limit
+    }
 
     private static func skipInlineSpaces(in value: String, index: inout String.Index) {
         while index < value.endIndex, value[index] == " " || value[index] == "\t" {
