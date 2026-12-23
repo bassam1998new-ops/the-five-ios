@@ -121,6 +121,19 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
         if value.hasPrefix("$("), value.hasSuffix(")") {
             return true
         }
+        if containsUnexpandedPlaceholder(value) {
+            return true
+        }
+        return false
+    }
+
+    private static func containsUnexpandedPlaceholder(_ value: String) -> Bool {
+        if value.contains("${"), value.contains("}") {
+            return true
+        }
+        if value.contains("$("), value.contains(")") {
+            return true
+        }
         return false
     }
 
