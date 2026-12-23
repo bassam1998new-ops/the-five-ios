@@ -9,5 +9,8 @@ public struct ScreenContainer<Content: View>: View {
 
     public var body: some View {
         content
+            .foregroundStyle(Color.five.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.five.canvas)
     }
 }

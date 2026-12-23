@@ -13,6 +13,9 @@ let package = Package(
     targets: [
         .target(
             name: "DesignSystem",
+            resources: [
+                .process("Resources"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
@@ -21,6 +24,9 @@ let package = Package(
         .testTarget(
             name: "DesignSystemTests",
             dependencies: ["DesignSystem"],
+            resources: [
+                .copy("Fixtures/tokens.json"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
