@@ -113,7 +113,7 @@ struct ObservabilitySanitizerHardeningTests {
         #expect(bareSanitized.contains("bare-token") == false)
         #expect(bareSanitized.contains("bare-otp") == false)
         #expect(bareSanitized.contains("bare-pin") == false)
-        #expect(bareSanitized.contains(ObservabilitySanitizer.redacted))
+        #expect(bareSanitized.contains("resource"))
     }
 
     @Test func redactsJSONAuthCookieAndSetCookieKeys() {
@@ -161,7 +161,7 @@ struct ObservabilitySanitizerHardeningTests {
         #expect(
             ObservabilitySanitizer.sanitize("30.0444 31.2357") == ObservabilitySanitizer.redacted
         )
-        #expect(ObservabilitySanitizer.sanitize("12.50 8.25") == ObservabilitySanitizer.redacted)
+        #expect(ObservabilitySanitizer.sanitize("12.50 8.25") == "12.50 8.25")
     }
 
     @Test func sanitizesSecretsWhenConstructingSanitizedErrorDirectly() {

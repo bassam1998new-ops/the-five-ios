@@ -33,7 +33,7 @@ struct ObservabilityRuntimeTests {
         let milliseconds = Double(median.components.seconds) * 1000
             + Double(median.components.attoseconds) / 1_000_000_000_000_000
         print("observability_start_median_ms=\(milliseconds)")
-        #expect(median < .milliseconds(250))
+        #expect(median < .milliseconds(50))
     }
 
     @Test func breadcrumbsEventsAndErrorsSanitizeBeforeAdapters() throws {
