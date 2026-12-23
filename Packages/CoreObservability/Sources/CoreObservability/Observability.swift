@@ -107,9 +107,11 @@ public struct Observability: Sendable {
         )
     }
 
+    #if DEBUG
     static func resetForTesting() {
         shared.storage.resetToNoOps()
     }
+    #endif
 }
 
 private final class ObservabilityStorage: Sendable {
@@ -156,10 +158,12 @@ private final class ObservabilityStorage: Sendable {
         }
     }
 
+    #if DEBUG
     func resetToNoOps() {
         lock.withLock { state in
             state.crashReporter = NoOpCrashReporter()
             state.analyticsTracker = NoOpAnalyticsTracker()
         }
     }
+    #endif
 }

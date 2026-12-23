@@ -54,15 +54,20 @@ public struct SanitizedError: Error, Sendable, Equatable, CustomStringConvertibl
         typeName: String,
         sanitizedDescription: String
     ) {
-        self.domain = domain
+        self.domain = ObservabilitySanitizer.sanitize(domain)
         self.code = code
-        self.typeName = typeName
-        self.sanitizedDescription = sanitizedDescription
+        self.typeName = ObservabilitySanitizer.sanitize(typeName)
+        self.sanitizedDescription = ObservabilitySanitizer.sanitize(sanitizedDescription)
     }
 
     public init(_ error: any Error) {
         if let sanitized = error as? SanitizedError {
-            self = sanitized
+            self.init(
+                domain: sanitized.domain,
+                code: sanitized.code,
+                typeName: sanitized.typeName,
+                sanitizedDescription: sanitized.sanitizedDescription
+            )
             return
         }
         let nsError = error as NSError
@@ -77,10 +82,10 @@ public struct SanitizedError: Error, Sendable, Equatable, CustomStringConvertibl
             parts.append(failingURL.absoluteString)
         }
         self.init(
-            domain: ObservabilitySanitizer.sanitize(nsError.domain),
+            domain: nsError.domain,
             code: nsError.code,
             typeName: String(describing: type(of: error)),
-            sanitizedDescription: ObservabilitySanitizer.sanitize(parts.joined(separator: " "))
+            sanitizedDescription: parts.joined(separator: " ")
         )
     }
 }

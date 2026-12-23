@@ -84,6 +84,8 @@ struct ObservabilityConfigurationTests {
             "YOUR_POSTHOG_KEY",
             "<posthog key>",
             "$(POSTHOG_PROJECT_KEY)",
+            "${POSTHOG_PROJECT_KEY}",
+            "${SENTRY_DSN}",
         ]
         for placeholder in placeholders {
             let configuration = ObservabilityConfiguration.load(
@@ -96,6 +98,21 @@ struct ObservabilityConfigurationTests {
             #expect(configuration.isSentryEnabled == false)
             #expect(configuration.isPostHogEnabled == false)
         }
+    }
+
+    @Test func rejectsUnexpandedBracePlaceholdersInDSNKeyAndHost() {
+        let configuration = ObservabilityConfiguration.load(
+            from: [
+                "SENTRY_DSN": "https://example.invalid/${SENTRY_DSN}",
+                "POSTHOG_PROJECT_KEY": "${POSTHOG_PROJECT_KEY}",
+                "POSTHOG_HOST": "https://${POSTHOG_HOST}",
+            ]
+        )
+        #expect(configuration.isSentryEnabled == false)
+        #expect(configuration.isPostHogEnabled == false)
+        #expect(configuration.postHogHost == nil)
+        #expect(configuration.sentryDSN == nil)
+        #expect(configuration.postHogProjectKey == nil)
     }
 
     @Test func descriptionRedactsSecrets() {
