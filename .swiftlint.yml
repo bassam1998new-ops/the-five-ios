@@ -13,6 +13,8 @@ excluded:
 opt_in_rules:
   - force_unwrapping
   - implicitly_unwrapped_optional
+  - accessibility_label_for_image
+  - accessibility_trait_for_button
 
 force_cast: error
 force_try: error
@@ -54,4 +56,9 @@ custom_rules:
     name: "No hardcoded role checks"
     regex: '(role|userRole|accountRole|memberRole)\s*(==|!=)\s*"(owner|hr|admin|manager)"|"(owner|admin|manager)"\s*(==|!=)\s*(role|userRole|accountRole|memberRole)|roles?\.contains\(\s*"(owner|hr|admin|manager)"'
     message: "Do not branch on role names. Gate with CoreEntitlements capability checks."
+    severity: error
+  no_secret_user_defaults:
+    name: "No secrets in UserDefaults or AppStorage"
+    regex: '(?i)(?:@AppStorage\s*\(\s*["''][^"'']*(?:token|secret|password|api[_-]?key|refresh[_-]?token|access[_-]?token|dsn)[^"'']*["'']|UserDefaults(?:\.[A-Za-z]+)?[^\n]{0,160}["''][^"'']*(?:token|secret|password|api[_-]?key|refresh[_-]?token|access[_-]?token|dsn)[^"'']*["''])'
+    message: "Do not store token, secret, password, apiKey, refreshToken, accessToken, or dsn values in UserDefaults or @AppStorage."
     severity: error
