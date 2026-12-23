@@ -13,6 +13,9 @@ let package = Package(
     targets: [
         .target(
             name: "DesignSystem",
+            resources: [
+                .process("Resources/Fonts"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),

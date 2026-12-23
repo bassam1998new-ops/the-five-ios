@@ -113,6 +113,9 @@ let package = Package(
         .target(
             name: "DesignSystem",
             path: "Packages/DesignSystem/Sources/DesignSystem",
+            resources: [
+                .process("Resources/Fonts"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
