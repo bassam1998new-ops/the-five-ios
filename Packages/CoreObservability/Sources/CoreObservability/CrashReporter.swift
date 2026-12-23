@@ -1,7 +1,7 @@
 public protocol CrashReporter: Sendable {
     func start(configuration: ObservabilityConfiguration)
     func addBreadcrumb(_ breadcrumb: ObservabilityBreadcrumb)
-    func captureError(_ error: any Error, requestId: String?, metadata: [String: String])
+    func captureError(_ error: SanitizedError, requestId: String?, metadata: [String: String])
 }
 
 public struct NoOpCrashReporter: CrashReporter {
@@ -15,7 +15,7 @@ public struct NoOpCrashReporter: CrashReporter {
         _ = breadcrumb
     }
 
-    public func captureError(_ error: any Error, requestId: String?, metadata: [String: String]) {
+    public func captureError(_ error: SanitizedError, requestId: String?, metadata: [String: String]) {
         _ = error
         _ = requestId
         _ = metadata
