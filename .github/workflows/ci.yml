@@ -19,7 +19,7 @@ concurrency:
 jobs:
   ci:
     name: Lint, test, and build
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Checkout

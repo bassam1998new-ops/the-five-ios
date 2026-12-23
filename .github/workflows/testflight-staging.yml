@@ -16,7 +16,7 @@ concurrency:
 jobs:
   secrets-gate:
     name: Check App Store Connect secrets
-    runs-on: macos-26
+    runs-on: macos-26-intel
     outputs:
       ready: ${{ steps.gate.outputs.ready }}
     steps:
@@ -49,7 +49,7 @@ jobs:
     name: Archive and upload to TestFlight
     needs: secrets-gate
     if: needs.secrets-gate.outputs.ready == 'true'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Checkout
