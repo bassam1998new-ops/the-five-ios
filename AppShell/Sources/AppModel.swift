@@ -58,6 +58,7 @@ final class AppModel {
     @ObservationIgnored private var features: Set<String> = []
     @ObservationIgnored private var dismissedUpdate = false
     @ObservationIgnored private var observation: Task<Void, Never>?
+    @ObservationIgnored private var arrival: HRSpaceDestination?
     @ObservationIgnored private var chosenSpace: (account: String, space: HRSpace)?
 
     init(
@@ -246,6 +247,20 @@ final class AppModel {
         guard spaces(in: workspace).contains(space) else { return }
         chosenSpace = (account(workspace), space)
         self.workspace = workspace
+    }
+
+    /// Changes space, then opens a page there.
+    func open(_ destination: HRSpaceDestination, in workspace: Workspace) {
+        let space = destination.space
+        guard destinations(in: workspace, space: space).contains(destination) else { return }
+        arrival = destination
+        choose(space, in: workspace)
+    }
+
+    /// The page the new space should start on, handed over once.
+    func takeArrival() -> HRSpaceDestination? {
+        defer { arrival = nil }
+        return arrival
     }
 
     private func account(_ workspace: Workspace) -> String {

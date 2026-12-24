@@ -57,6 +57,7 @@ public final class SafeWrite<Draft: Equatable & Sendable, Receipt: Sendable> {
             pending = (draft, UUID())
         }
         guard let pending else { return nil }
+        let wasUnconfirmed = unconfirmedDraft != nil
         let id = UUID()
         flight = id
         phase = .sending
@@ -69,7 +70,7 @@ public final class SafeWrite<Draft: Equatable & Sendable, Receipt: Sendable> {
             phase = .confirmed(receipt)
             return receipt
         case let .failure(problem):
-            if problem.leavesWriteUnconfirmed {
+            if problem.leavesWriteUnconfirmed || (wasUnconfirmed && problem.saysNothingAboutEarlierSend) {
                 phase = .unconfirmed(problem)
             } else {
                 if problem.kind == .keyReused {

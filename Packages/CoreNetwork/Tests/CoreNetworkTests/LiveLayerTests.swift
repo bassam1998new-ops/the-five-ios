@@ -177,6 +177,16 @@ struct SafeWriteTests {
         #expect(backend.keys[2] != backend.keys[3], "a confirmed action is finished, the next one is new")
     }
 
+    @Test func aLaterRefusalDoesNotForgetAnUnknownSend() async {
+        let backend = Backend([.failure(.init(.unreachable)), .failure(.init(.tooMany)), .success(7)])
+        let write = SafeWrite<String, Int> { _, key in backend.answer(key) }
+        await write.send("one")
+        await write.retry()
+        #expect(write.unconfirmedDraft == "one", "the first send may still have been saved")
+        #expect(await write.retry() == 7)
+        #expect(Set(backend.keys).count == 1)
+    }
+
     @Test func aReusedKeyIsReplaced() async {
         let backend = Backend([.failure(.init(.keyReused)), .success(1)])
         let write = SafeWrite<String, Int> { _, key in backend.answer(key) }

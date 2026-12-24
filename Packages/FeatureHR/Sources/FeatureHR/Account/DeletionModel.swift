@@ -3,7 +3,8 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// Deleting the account. After a lost answer only the same request is ever sent again.
+/// Deleting the account. After a lost answer nothing is sent again until the server says whether the
+/// account still exists. Deletion is one transaction there: all of it happened, or none of it.
 @MainActor
 @Observable
 final class DeletionModel {
@@ -16,6 +17,10 @@ final class DeletionModel {
     private(set) var isUnconfirmed = false
     /// The session ended while the outcome was unknown.
     private(set) var isProbablyDeleted = false
+    /// A check found the account untouched after a lost answer.
+    private(set) var isStillHere = false
+
+    private(set) var isChecking = false
 
     @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private let scope: SessionScope
@@ -55,32 +60,41 @@ final class DeletionModel {
 
     func submit() async {
         guard canSubmit else { return }
+        isStillHere = false
         await send()
     }
 
-    /// The same request with the same key.
+    /// Only reads. Asking again to delete could remove an account the person now wants to keep.
     func check() async {
-        guard isUnconfirmed else { return }
-        await send()
+        guard isUnconfirmed, !isChecking else { return }
+        isChecking = true
+        defer { isChecking = false }
+        let problem = await state.load { await api.accountDeletionState(scope) }
+        if let problem {
+            if problem.kind == .signedOut {
+                isUnconfirmed = false
+                isProbablyDeleted = true
+            }
+            return
+        }
+        guard state.value != nil else { return }
+        write.retire()
+        isUnconfirmed = false
+        isStillHere = true
+        typed = ""
     }
 
     private func send() async {
-        let wasUnconfirmed = isUnconfirmed
         if await write.send(Self.confirmation) != nil {
-            isUnconfirmed = false
             return
         }
         guard let problem = write.problem else { return }
         if problem.leavesWriteUnconfirmed {
             isUnconfirmed = true
-        } else if wasUnconfirmed, problem.kind == .signedOut {
-            isUnconfirmed = false
-            isProbablyDeleted = true
         } else if problem.kind == .conflict || problem.kind == .invalid {
             // A definite no. The server's current answer says why.
-            isUnconfirmed = false
             await load()
-        } else if !wasUnconfirmed, problem.affectsAccount {
+        } else if problem.affectsAccount {
             report(problem)
         }
     }

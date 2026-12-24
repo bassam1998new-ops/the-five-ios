@@ -59,6 +59,13 @@ struct DeletionSheet: View {
 
     @ViewBuilder
     private func request(_ state: AccountDeletionState) -> some View {
+        if model.isStillHere {
+            Section {
+                Text(copy("delete.still.here"))
+                    .font(Font.five.headline)
+                    .accessibilityIdentifier("delete-still-here")
+            }
+        }
         Section {
             Text(AccountCopy.format("delete.lead", language, state.workspace))
         }
@@ -123,14 +130,14 @@ struct DeletionSheet: View {
             Text(LiveCopy.text("live.unconfirmed.detail", language))
                 .font(Font.five.secondary)
                 .foregroundStyle(Color.five.inkSecondary)
-            if model.write.isSending {
-                ProgressView(copy("delete.busy"))
+            if model.isChecking {
+                ProgressView()
             }
             Button(LiveCopy.text("live.unconfirmed.check", language)) {
                 Task { await model.check() }
             }
             .frame(minHeight: CGFloat.five.minTapTarget)
-            .disabled(model.write.isSending)
+            .disabled(model.isChecking)
             .accessibilityIdentifier("delete-check")
         }
     }

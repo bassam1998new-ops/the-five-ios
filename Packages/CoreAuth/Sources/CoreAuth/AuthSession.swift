@@ -39,6 +39,7 @@ public actor AuthSession: SessionAuthorizationProviding {
     private var persistedRefresh: String?
     private var restoreBlocked = false
     private var retryAfter: Date?
+    private var retryError = SessionError.unavailable
     private var renewal: RenewalFlight?
     private var validationEpoch: UUID?
     private var transitionAttempt: AuthAttempt?
@@ -301,12 +302,13 @@ public extension AuthSession {
             guard holds(scope), !Task.isCancelled else { return false }
             failure = error
         }
-        switch failure as? SessionTransportFailure {
-        case .unavailable, .rateLimited: return false
-        default:
-            await revalidate()
+        let read = failure as? SessionTransportFailure
+        let rotation = failure as? SessionError
+        if read == .unavailable || read == .rateLimited || rotation == .unavailable || rotation == .rateLimited {
             return false
         }
+        await revalidate()
+        return false
     }
 
     func isCurrent(_ scope: SessionScope) -> Bool {
@@ -398,7 +400,7 @@ extension AuthSession {
         if let flight = renewal, flight.epoch == generation {
             return try await flight.task.value
         }
-        guard mayRetry else { throw SessionError.rateLimited }
+        guard mayRetry else { throw retryError }
         let epoch = generation
         let id = UUID()
         let task = Task { try await self.performRenewal(refreshToken: refreshToken, epoch: epoch, id: id) }
@@ -518,6 +520,13 @@ extension AuthSession {
     private func applyFailure(_ error: any Error, epoch: UUID, refreshing: Bool) throws -> SessionState {
         try requireGeneration(epoch)
         let failure = error as? SessionTransportFailure ?? .unavailable
+        if case .authorized = currentState, failure == .unavailable || failure == .rateLimited {
+            // No answer changes nothing. Only this request fails; the pages, their drafts and their
+            // unfinished writes stay, and the shell limits how long unconfirmed access lasts.
+            retryError = failure == .rateLimited ? .rateLimited : .unavailable
+            retryAfter = now().addingTimeInterval(failure == .rateLimited ? 30 : 5)
+            throw retryError
+        }
         switch failure {
         case .invalidRefresh where refreshing:
             invalidate()
@@ -534,6 +543,7 @@ extension AuthSession {
             return currentState
         case .rateLimited:
             retireScope()
+            retryError = .rateLimited
             retryAfter = now().addingTimeInterval(30)
             throw SessionError.rateLimited
         case let .refused(reason):
@@ -575,7 +585,7 @@ extension AuthSession {
 
     private func invalidate() {
         generation = UUID()
-        renewal?.task.cancel()
+        // Never cancelled: a rotation on its way finds the new generation and ends its own session.
         renewal = nil
         validationEpoch = nil
         transitionAttempt = nil

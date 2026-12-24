@@ -49,7 +49,7 @@ struct SessionOwnerTests {
         #expect(stored == "refresh-fixture-two")
     }
 
-    @Test func transientFailureKeepsStoredRefreshAndFencesOldScope() async throws {
+    @Test func transientFailureFailsOneRequestAndKeepsTheScope() async throws {
         let clock = TestClock()
         let store = TestRefreshStore()
         let service = TestSessionService(refreshResult: .failure(.rateLimited))
@@ -61,20 +61,16 @@ struct SessionOwnerTests {
         let valid = await session.isCurrent(scope)
         let state = await session.state()
         #expect(stored == "refresh-fixture-one")
-        #expect(!valid)
-        #expect(state == .unavailable)
-        _ = await session.revalidate()
+        #expect(!valid, "the rejected token is not usable")
+        #expect(state == .authorized(scope), "the pages and their drafts stay")
+        await expectError(.rateLimited) { _ = try await session.authorizedCredential(for: scope) }
         let before = await service.refreshCalls
-        #expect(before == 1)
+        #expect(before == 1, "no request leaves during the pause")
         clock.advance(by: 31)
         await service.setRefreshResult(.success(Self.rotatedTokens))
-        _ = await session.revalidate()
-        let recovered = await session.state()
-        guard case let .authorized(newScope) = recovered else {
-            Issue.record("Authorized recovery expected")
-            return
-        }
-        #expect(newScope.generation != scope.generation)
+        let renewed = try await session.authorizedCredential(for: scope)
+        #expect(renewed.accessToken == Self.rotatedTokens.accessToken)
+        #expect(await session.state() == .authorized(scope))
         let finalCalls = await service.refreshCalls
         #expect(finalCalls == 2)
     }

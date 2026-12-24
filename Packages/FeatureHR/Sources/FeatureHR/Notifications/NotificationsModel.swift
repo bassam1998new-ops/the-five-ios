@@ -130,6 +130,8 @@ enum NotificationRouting {
         ("/payslips-mine", [.employee(.payslips)]),
         ("/attendance-mine", [.employee(.attendance)]),
         ("/home/check-in", [.employee(.checkIn), .employee(.attendance)]),
+        // A decision on an attendance correction links here.
+        ("/home", [.employee(.attendance), .employee(.home), .management(.home)]),
         ("/documents-mine", [.employee(.documents)]),
         ("/me", [.employee(.me), .management(.profile)]),
     ]

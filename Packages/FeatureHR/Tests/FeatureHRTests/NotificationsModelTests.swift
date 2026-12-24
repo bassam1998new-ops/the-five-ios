@@ -16,6 +16,7 @@ struct NotificationsModelTests {
         #expect(route("/leave-mine?request=1") == .employee(.leave))
         #expect(route("/me") == .employee(.me))
         #expect(route("/meetings") == nil)
+        #expect(NotificationRouting.destination(for: "/home", allowed: { $0 == .employee(.home) }) == .employee(.home))
         #expect(route("/payslips-mine") == nil)
         #expect(route(nil) == nil)
     }

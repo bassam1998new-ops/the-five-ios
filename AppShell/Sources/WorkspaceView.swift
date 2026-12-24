@@ -50,6 +50,11 @@ struct SpaceView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { updateNotice }
+        .onAppear {
+            if let arrival = model.takeArrival() {
+                open(arrival)
+            }
+        }
     }
 
     private func members(of tab: HRSpaceTab) -> [HRSpaceDestination] {
@@ -89,7 +94,8 @@ struct SpaceView: View {
     private var context: HRFeatureContext {
         HRFeatureContext(
             scope: workspace.scope, api: model.api, space: space, organizationName: workspace.organizationName,
-            employeeID: workspace.employeeID, destinations: Set(destinations), features: workspace.features,
+            employeeID: workspace.employeeID, destinations: Set(destinations), everywhere: everywhere,
+            features: workspace.features,
             language: model.language, open: open, report: { model.report($0) },
             account: HRAccountActions(
                 setLanguage: { model.language = $0 }, signOut: { model.signOut() }
@@ -97,8 +103,15 @@ struct SpaceView: View {
         )
     }
 
+    private var everywhere: Set<HRSpaceDestination> {
+        Set(model.spaces(in: workspace).flatMap { model.destinations(in: workspace, space: $0) })
+    }
+
     private func open(_ destination: HRSpaceDestination) {
-        guard destinations.contains(destination) else { return }
+        guard destinations.contains(destination) else {
+            model.open(destination, in: workspace)
+            return
+        }
         let target = destination.shellTab
         paths[target] = rootPage(of: target) == destination ? [] : [destination]
         tab = target

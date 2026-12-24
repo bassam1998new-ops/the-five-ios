@@ -156,7 +156,8 @@ struct NotificationsSheet: View {
 
     private func open(_ item: NotificationItem) {
         Task { await model.markRead(item) }
-        if let destination = NotificationRouting.destination(for: item.targetSection, allowed: context.can) {
+        let allowed = context.everywhere
+        if let destination = NotificationRouting.destination(for: item.targetSection, allowed: allowed.contains) {
             dismiss()
             context.open(destination)
         }

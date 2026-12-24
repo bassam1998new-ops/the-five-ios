@@ -44,6 +44,14 @@ public struct APIProblem: Error, Equatable, Sendable {
         default: false
         }
     }
+
+    /// Refused before the server looked at the key, so an earlier send may still have been saved.
+    var saysNothingAboutEarlierSend: Bool {
+        switch kind {
+        case .tooMany, .signedOut, .denied, .updateRequired, .notAvailable: true
+        default: false
+        }
+    }
 }
 
 extension APIProblem {

@@ -94,17 +94,17 @@ struct DeletionModelTests {
         #expect(!blocked.canSubmit)
     }
 
-    @Test func aLostAnswerIsCheckedWithTheSameKey() async throws {
+    @Test func aFailedDeletionCanBeCheckedWithoutDeletingAnything() async throws {
         let (me, model) = try await ready(.employee)
         model.typed = "DELETE"
-        await me.server.failNext("/v1/account/deletion", .answerLost)
+        await me.server.failNext("/v1/account/deletion", .refused(status: 503, code: "service_unavailable"))
         await model.submit()
-        #expect(model.isUnconfirmed && model.isLocked && model.receipt == nil)
-        #expect(!model.canSubmit)
+        #expect(model.isUnconfirmed && model.isLocked && !model.canSubmit)
+        let sent = await me.server.writeKeys.count
         await model.check()
-        #expect(model.receipt != nil)
-        let keys = await me.server.writeKeys
-        #expect(keys.count == 2 && Set(keys).count == 1)
+        #expect(await me.server.writeKeys.count == sent, "a check never asks to delete")
+        #expect(model.isStillHere && !model.isLocked && model.typed.isEmpty)
+        #expect(model.receipt == nil)
     }
 
     @Test func aCheckThatFindsNoSessionSaysOnlyProbably() async throws {
@@ -112,7 +112,6 @@ struct DeletionModelTests {
         model.typed = "DELETE"
         await me.server.failNext("/v1/account/deletion", .answerLost)
         await model.submit()
-        await me.server.failNext("/v1/account/deletion", .refused(status: 401, code: "unauthenticated"))
         await model.check()
         #expect(model.isProbablyDeleted)
         #expect(model.receipt == nil)

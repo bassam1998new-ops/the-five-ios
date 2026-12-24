@@ -16,10 +16,13 @@ public struct HRFeatureContext {
     public let employeeID: UUID?
     /// Pages of the current space this person may open.
     public let destinations: Set<HRSpaceDestination>
+    /// Pages of every space this person may open. A notification can belong to the other space.
+    public let everywhere: Set<HRSpaceDestination>
     /// Server features that are on, by their name in `/v1/config`.
     public let features: Set<String>
     public let language: FiveAppLanguage
-    /// Opens a page in the current space. Does nothing for a page the person may not open.
+    /// Opens a page, changing space when it belongs to the other one. Does nothing for a page the
+    /// person may not open.
     public let open: @MainActor (HRSpaceDestination) -> Void
     /// Tell the shell when an answer means the account, its access or the app version changed.
     public let report: @MainActor (APIProblem) -> Void
@@ -27,7 +30,8 @@ public struct HRFeatureContext {
 
     public init(
         scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
-        destinations: Set<HRSpaceDestination>, features: Set<String>, language: FiveAppLanguage,
+        destinations: Set<HRSpaceDestination>, everywhere: Set<HRSpaceDestination>? = nil,
+        features: Set<String>, language: FiveAppLanguage,
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions
     ) {
@@ -37,6 +41,7 @@ public struct HRFeatureContext {
         self.organizationName = organizationName
         self.employeeID = employeeID
         self.destinations = destinations
+        self.everywhere = everywhere ?? destinations
         self.features = features
         self.language = language
         self.open = open
