@@ -139,18 +139,15 @@ struct HiringLinkForm: View {
 
     private var sendSection: some View {
         Section {
-            LiveWriteNotice(model.write, language: language) { link in
-                dismiss()
-                Task { await model.finish(link) }
-            }
+            OnceWriteNotice(write: model.write, language: language)
             if model.write.isSending {
                 ProgressView(copy("action.saving"))
                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-            } else if model.write.unconfirmedDraft == nil {
+            } else if model.write.phase != .unconfirmed {
                 FiveButton(copy("action.save")) {
                     Task {
                         await model.save()
-                        if case .confirmed = model.write.phase {
+                        if model.created != nil {
                             dismiss()
                         }
                     }

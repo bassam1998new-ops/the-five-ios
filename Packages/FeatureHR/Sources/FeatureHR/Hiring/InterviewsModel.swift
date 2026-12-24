@@ -6,8 +6,6 @@ import Observation
 @MainActor
 @Observable
 final class InterviewsModel {
-    typealias Write = SafeWrite<HiringInterviewChange, HiringInterview>
-
     enum Notice: Equatable {
         case saved(UUID)
         case changedElsewhere(String?)
@@ -15,16 +13,18 @@ final class InterviewsModel {
 
     let list = LiveLoad<HiringInterviewList>()
     var showsPast = false
-    private(set) var writes: [UUID: Write] = [:]
+    private(set) var writes: [UUID: RepeatableWrite] = [:]
     private(set) var notice: Notice?
-    /// Kept while a booking is not confirmed, so it cannot be booked twice.
-    private var forms: [String: InterviewFormModel] = [:]
+    /// New times that could not be checked stay, so the sheet reopens where it was.
+    private var forms: [UUID: InterviewFormModel] = [:]
 
+    @ObservationIgnored let context: HRFeatureContext
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
     init(context: HRFeatureContext) {
+        self.context = context
         api = context.api
         scope = context.scope
         report = context.report
@@ -62,53 +62,35 @@ final class InterviewsModel {
     }
 
     func form(for seed: InterviewFormModel.Seed) -> InterviewFormModel {
-        let key = seed.applicationID?.uuidString ?? ""
-        return keep(key) {
-            InterviewFormModel(api: api, scope: scope, seed: seed) { [weak self] in await self?.saved($0) }
-        }
+        InterviewFormModel(owner: self, seed: seed)
     }
 
     func form(rescheduling interview: HiringInterview) -> InterviewFormModel {
-        keep("reschedule-" + interview.id.uuidString) {
-            InterviewFormModel(api: api, scope: scope, rescheduling: interview) { [weak self] in
-                await self?.saved($0)
-            }
-        }
-    }
-
-    private func keep(_ key: String, _ make: () -> InterviewFormModel) -> InterviewFormModel {
-        if let form = forms[key], form.isLocked {
+        if let form = forms[interview.id], form.isLocked {
             return form
         }
-        let form = make()
-        forms[key] = form
+        let form = InterviewFormModel(owner: self, rescheduling: interview)
+        forms[interview.id] = form
         return form
     }
 
     func change(_ id: UUID, _ change: HiringInterviewChange) async {
         guard interview(id)?.status.isOpen == true else { return }
-        let write = writes[id] ?? makeWrite(id)
-        guard !write.isSending, write.unconfirmedDraft == nil else { return }
+        let write = writes[id] ?? RepeatableWrite()
+        guard !write.isLocked else { return }
         writes[id] = write
         notice = nil
-        await write.send(change)
-    }
-
-    private func makeWrite(_ id: UUID) -> Write {
-        Write { [weak self, api, scope] change, key in
-            let result = await api.updateHiringInterview(scope, key: key, id: id, change)
-            await self?.settle(id, result)
-            return result
+        let send: @MainActor () async -> Result<HiringInterview, APIProblem> = { [api, scope] in
+            await api.updateHiringInterview(scope, id: id, change)
         }
-    }
-
-    private func settle(_ id: UUID, _ result: Result<HiringInterview, APIProblem>) async {
-        guard writes[id] != nil else { return }
+        let isThere: RepeatableWrite.Check = { [weak self] in
+            await self?.check(id, change) ?? .failure(APIProblem(.unreachable))
+        }
+        let result = await write.run(send, check: isThere)
         switch result {
         case .success:
             writes[id] = nil
-            notice = .saved(id)
-            await reload()
+            await saved(id)
         case let .failure(problem):
             await tell(problem)
             if [.notFound, .conflict].contains(problem.kind) {
@@ -116,23 +98,30 @@ final class InterviewsModel {
                 notice = .changedElsewhere(problem.message)
                 await reload()
             }
+        case nil:
+            break
         }
     }
 
-    private func saved(_ result: Result<HiringInterview, APIProblem>) async {
-        switch result {
-        case let .success(interview):
-            notice = .saved(interview.id)
-            await reload()
+    /// Reads the interviews again and shows what they say now. There is no read of one interview.
+    func check(_ id: UUID, _ change: HiringInterviewChange) async -> Result<Bool, APIProblem> {
+        switch await api.hiringInterviews(scope) {
+        case let .success(value):
+            list.replace(value)
+            guard let interview = interview(id) else { return .failure(APIProblem(.notFound)) }
+            return .success(change.isApplied(to: interview))
         case let .failure(problem):
             await tell(problem)
-            if [.notFound, .conflict].contains(problem.kind) {
-                await reload()
-            }
+            return .failure(problem)
         }
     }
 
-    private func tell(_ problem: APIProblem) async {
+    func saved(_ id: UUID) async {
+        notice = .saved(id)
+        await reload()
+    }
+
+    func tell(_ problem: APIProblem) async {
         if problem.concernsSession {
             report(problem)
         }
@@ -142,7 +131,6 @@ final class InterviewsModel {
     }
 
     func forget(_ problem: APIProblem) async {
-        writes.values.forEach { $0.retire() }
         writes = [:]
         forms = [:]
         notice = nil

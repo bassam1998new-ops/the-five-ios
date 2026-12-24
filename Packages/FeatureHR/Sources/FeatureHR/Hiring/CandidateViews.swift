@@ -30,22 +30,33 @@ struct StageMoveNotices: View {
                 case let .gone(message):
                     Label(message ?? copy("move.gone"), systemImage: "info.circle")
                         .accessibilityIdentifier("move-gone")
+                case let .found(name, stage):
+                    Label(copy.format("move.found", name, copy.stage(stage)), systemImage: "checkmark.circle")
+                        .accessibilityIdentifier("move-found")
+                case let .notFound(name, stage):
+                    Label(copy.format("move.notFound", name, copy.stage(stage)), systemImage: "exclamationmark.circle")
+                        .accessibilityIdentifier("move-not-found")
                 case let .notSent(message):
                     Label(message ?? copy("move.notSent"), systemImage: "exclamationmark.circle")
                         .accessibilityIdentifier("move-not-sent")
                 }
             }
         }
-        if !model.unconfirmedMoves.isEmpty {
+        if !model.uncheckedMoves.isEmpty {
             Section(copy("move.unconfirmed")) {
-                ForEach(model.unconfirmedMoves, id: \.applicationID) { move in
-                    if let write = model.writes[move.applicationID] {
-                        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                            HiringRowText(title: model.candidate(move.candidateID)?.name ?? "", lines: [
-                                copy.format("move.path", copy.stage(move.from), copy.stage(move.to)),
-                            ])
-                            LiveWriteNotice(write, language: language) { _ in }
+                ForEach(model.uncheckedMoves, id: \.applicationID) { move in
+                    VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                        HiringRowText(title: model.candidate(move.candidateID)?.name ?? "", lines: [
+                            copy.format("move.path", copy.stage(move.from), copy.stage(move.to)),
+                            copy("recheck.failed"),
+                        ])
+                        Button(copy("recheck.action")) {
+                            Task { await model.check(move.applicationID) }
                         }
+                        .buttonStyle(.borderless)
+                        .disabled(model.checking.contains(move.applicationID))
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                        .accessibilityIdentifier("move-check")
                     }
                 }
             }

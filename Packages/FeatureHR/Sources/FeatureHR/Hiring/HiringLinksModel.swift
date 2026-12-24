@@ -21,19 +21,19 @@ final class HiringLinksModel {
     var channel = HiringLinksModel.channels[0]
     var isDefault = false
     private(set) var showsErrors = false
-    private(set) var write: SafeWrite<HiringLinkDraft, HiringLink>
+    /// A lost answer is never resent: the links load again and the person looks first.
+    let write = OnceWrite()
 
+    @ObservationIgnored private let context: HRFeatureContext
     @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
     init(context: HRFeatureContext) {
-        let api = context.api
-        let scope = context.scope
-        self.api = api
-        self.scope = scope
+        self.context = context
+        api = context.api
+        scope = context.scope
         report = context.report
-        write = SafeWrite { draft, key in await api.createHiringLink(scope, key: key, draft) }
     }
 
     var rows: [HiringLink] {
@@ -54,7 +54,7 @@ final class HiringLinksModel {
     }
 
     var isLocked: Bool {
-        write.isSending || write.unconfirmedDraft != nil
+        write.isLocked
     }
 
     func reload() async {
@@ -68,7 +68,7 @@ final class HiringLinksModel {
 
     func startNew() {
         created = nil
-        guard !isLocked else { return }
+        guard !write.isSending else { return }
         write.clear()
         roleID = linkableRoles.first?.id
         label = ""
@@ -106,20 +106,17 @@ final class HiringLinksModel {
             roleID: roleID, label: HiringInput.clean(label),
             labelArabic: HiringInput.clean(labelArabic).nilIfEmpty, channel: channel, isDefault: isDefault
         )
-        if let link = await write.send(draft) {
-            await finish(link)
-        } else if let problem = write.problem {
-            await tell(problem)
+        created = await write.run(context, reload: reload) { [api, scope] in
+            await api.createHiringLink(scope, draft)
+        }
+        // The session was told already; only the screen is left to clear.
+        if let problem = write.problem {
+            await forget(problem)
         }
     }
 
-    func finish(_ link: HiringLink) async {
-        created = link
-        await reload()
-    }
-
     func edited() {
-        if case .refused = write.phase {
+        if !write.isLocked {
             write.clear()
         }
     }
@@ -128,8 +125,11 @@ final class HiringLinksModel {
         if problem.concernsSession {
             report(problem)
         }
+        await forget(problem)
+    }
+
+    private func forget(_ problem: APIProblem) async {
         guard problem.removesAccess else { return }
-        write.retire()
         created = nil
         await list.refuse(problem)
         await roles.refuse(problem)

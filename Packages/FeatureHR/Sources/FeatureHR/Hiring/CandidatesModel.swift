@@ -14,6 +14,10 @@ final class CandidatesModel {
         /// They are already where this move would have put them, but no receipt says this move did it.
         case already(String, HiringStage)
         case gone(String?)
+        /// The answer was lost. Reading the person again shows them in the stage that was asked for.
+        case found(String, HiringStage)
+        /// The answer was lost and the move is not there.
+        case notFound(String, still: HiringStage)
         /// The stage could not be checked, so nothing was sent.
         case notSent(String?)
     }
@@ -25,8 +29,6 @@ final class CandidatesModel {
             application.id
         }
     }
-
-    typealias Write = SafeWrite<HiringStageMove, HiringStageReceipt>
 
     /// Stages come only with one candidate at a time, so this many are read at most.
     static let indexLimit = 200
@@ -44,8 +46,8 @@ final class CandidatesModel {
     private(set) var applications: [UUID: [HiringApplication]] = [:]
     private(set) var indexProblem: APIProblem?
     private(set) var isIndexing = false
-    private(set) var writes: [UUID: Write] = [:]
-    private(set) var moves: [UUID: HiringStageMove] = [:]
+    /// Moves whose answer was lost and that could not be checked yet, by application.
+    private(set) var unchecked: [UUID: HiringStageMove] = [:]
     private(set) var checking: Set<UUID> = []
     private(set) var notice: Notice?
 
@@ -143,14 +145,12 @@ final class CandidatesModel {
     // MARK: Moving
 
     /// Moves that must be checked before anything else is sent for that application.
-    var unconfirmedMoves: [HiringStageMove] {
-        moves.values.filter { writes[$0.applicationID]?.unconfirmedDraft != nil }
-            .sorted { $0.applicationID.uuidString < $1.applicationID.uuidString }
+    var uncheckedMoves: [HiringStageMove] {
+        unchecked.values.sorted { $0.applicationID.uuidString < $1.applicationID.uuidString }
     }
 
     func isBusy(_ application: UUID) -> Bool {
-        checking.contains(application) || writes[application]?.isSending == true
-            || writes[application]?.unconfirmedDraft != nil
+        checking.contains(application) || unchecked[application] != nil
     }
 
     /// The request names no expected stage, so the stage is read again just before sending.
@@ -163,10 +163,7 @@ final class CandidatesModel {
         defer { checking.remove(id) }
         notice = nil
         guard await isStill(move) else { return }
-        let write = writes[id] ?? makeWrite(move)
-        writes[id] = write
-        moves[id] = move
-        await write.send(move)
+        await settle(move, api.moveCandidate(scope, move))
     }
 
     private func isStill(_ move: HiringStageMove) async -> Bool {
@@ -193,36 +190,48 @@ final class CandidatesModel {
         }
     }
 
-    private func makeWrite(_ move: HiringStageMove) -> Write {
-        Write { [weak self, api, scope] draft, key in
-            let result = await api.moveCandidate(scope, key: key, draft)
-            // Handled here so that a first send and a later status check behave the same.
-            await self?.settle(draft, result)
-            return result
-        }
-    }
-
     private func settle(_ move: HiringStageMove, _ result: Result<HiringStageReceipt, APIProblem>) async {
-        let id = move.applicationID
-        guard writes[id] != nil else { return }
         let name = candidate(move.candidateID)?.name ?? ""
         switch result {
         case let .success(receipt):
-            writes[id] = nil
-            moves[id] = nil
             notice = .moved(name, from: receipt.from, to: receipt.to)
             await refresh(move.candidateID)
         case let .failure(problem):
             await tell(problem)
-            guard !problem.leavesWriteUnconfirmed, !problem.removesAccess else { return }
-            writes[id] = nil
-            moves[id] = nil
-            guard [.notFound, .conflict].contains(problem.kind) else {
+            guard !problem.removesAccess else { return }
+            if problem.leavesWriteUnconfirmed {
+                unchecked[move.applicationID] = move
+                await read(move, name: name)
+            } else if [.notFound, .conflict].contains(problem.kind) {
+                await refresh(move.candidateID)
+                notice = outcome(of: move, name: name, refusal: problem.message)
+            } else {
                 notice = .notSent(problem.message)
-                return
             }
-            await refresh(move.candidateID)
-            notice = outcome(of: move, name: name, refusal: problem.message)
+        }
+    }
+
+    /// Reads the person again for a move whose answer was lost. Nothing is sent.
+    func check(_ application: UUID) async {
+        guard let move = unchecked[application], !checking.contains(application) else { return }
+        checking.insert(application)
+        defer { checking.remove(application) }
+        await read(move, name: candidate(move.candidateID)?.name ?? "")
+    }
+
+    private func read(_ move: HiringStageMove, name: String) async {
+        let problem = await refresh(move.candidateID)
+        guard unchecked[move.applicationID] != nil else { return }
+        if let problem, problem.kind != .notFound {
+            return
+        }
+        unchecked[move.applicationID] = nil
+        let stage = applications[move.candidateID]?.first { $0.id == move.applicationID }?.stage
+        switch stage {
+        case move.to: notice = .found(name, move.to)
+        case move.from: notice = .notFound(name, still: move.from)
+        case let other?: notice = .stale(name, now: other)
+        case nil: notice = .gone(problem?.message)
         }
     }
 
@@ -235,15 +244,18 @@ final class CandidatesModel {
         return stage == move.to ? .already(name, stage) : .stale(name, now: stage)
     }
 
-    private func refresh(_ candidate: UUID) async {
+    @discardableResult
+    private func refresh(_ candidate: UUID) async -> APIProblem? {
         switch await api.hiringCandidate(scope, id: candidate) {
         case let .success(value):
             adopt(value)
+            return nil
         case let .failure(problem):
             // Better to show no stage than the old one.
             applications[candidate] = nil
             indexProblem = problem
             await tell(problem)
+            return problem
         }
     }
 
@@ -269,9 +281,7 @@ final class CandidatesModel {
     private func forget(_ problem: APIProblem) async {
         indexTicket = UUID()
         isIndexing = false
-        writes.values.forEach { $0.retire() }
-        writes = [:]
-        moves = [:]
+        unchecked = [:]
         applications = [:]
         notice = nil
         query = ""

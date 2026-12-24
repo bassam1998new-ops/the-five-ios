@@ -2483,6 +2483,23 @@
         }
       }
     },
+    "move.found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضاع رد الخادم، لكن %1$@ الآن في %2$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The answer was lost, but %1$@ is now in %2$@."
+          }
+        }
+      }
+    },
     "move.from": {
       "extractionState": "manual",
       "localizations": {
@@ -2530,6 +2547,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move %@ to another stage"
+          }
+        }
+      }
+    },
+    "move.notFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضاع رد الخادم ولم يتم النقل. %1$@ ما زال في %2$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The answer was lost and the move is not there. %1$@ is still in %2$@."
           }
         }
       }
@@ -2870,6 +2904,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Medium"
+          }
+        }
+      }
+    },
+    "recheck.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقق مرة أخرى"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        }
+      }
+    },
+    "recheck.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر التحقق من الحفظ. لم نرسل أي شيء مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't check whether this was saved. Nothing was sent again."
+          }
+        }
+      }
+    },
+    "recheck.notSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضاع رد الخادم والتغيير غير موجود. يمكنك المحاولة مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The answer was lost and the change is not there. You can try again."
+          }
+        }
+      }
+    },
+    "recheck.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضاع رد الخادم، لكن التغيير محفوظ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The answer was lost, but the change is saved."
           }
         }
       }

@@ -34,7 +34,11 @@ private struct HiringSetup {
     }
 
     func stageMoves() async -> Int {
-        await server.requests.filter { $0.hasPrefix("POST") && $0.hasSuffix("/stage") }.count
+        await sent("POST", ending: "/stage")
+    }
+
+    func sent(_ method: String, ending: String) async -> Int {
+        await server.requests.filter { $0.hasPrefix(method + " ") && $0.hasSuffix(ending) }.count
     }
 }
 
@@ -49,14 +53,40 @@ private func move(_ model: CandidatesModel, from: HiringStage, to: HiringStage) 
 @MainActor
 @Suite("Hiring pipeline")
 struct HiringPipelineTests {
-    @Test func aLostAnswerIsCheckedWithTheSameKeyAndMovesOnce() async throws {
+    @Test func aLostStageMoveIsSettledByReadingThePersonAgain() async throws {
         let setup = try await HiringSetup.open()
         let model = await setup.candidates()
         let change = try move(model, from: .screen, to: .interview)
         await setup.server.failNext("/stage", .answerLost)
         await model.move(change)
-        #expect(model.notice == nil, "no success without a receipt")
-        #expect(model.unconfirmedMoves == [change])
+        #expect(model.notice == .found("Nour Example", .interview))
+        #expect(await setup.stageMoves() == 1)
+        #expect(await setup.server.writeKeys.isEmpty)
+        #expect(model.uncheckedMoves.isEmpty)
+        #expect(model.entries(.interview).count == 1)
+        #expect(model.entries(.screen).isEmpty)
+    }
+
+    @Test func aMoveThatNeverArrivedIsSaidToBeMissing() async throws {
+        let setup = try await HiringSetup.open()
+        let model = await setup.candidates()
+        await setup.server.failNext("/stage", .offline)
+        try await model.move(move(model, from: .screen, to: .offer))
+        #expect(model.notice == .notFound("Nour Example", still: .screen))
+        #expect(await setup.stageMoves() == 1)
+        #expect(model.entries(.screen).count == 1)
+    }
+
+    @Test func aMoveThatCannotBeCheckedHoldsUntilItIs() async throws {
+        let setup = try await HiringSetup.open()
+        let model = await setup.candidates()
+        let change = try move(model, from: .screen, to: .interview)
+        await setup.server.failNext("/stage", .answerLost)
+        // The read just before sending gets through; the one after it does not.
+        await setup.server.failNext("/candidates/\(change.candidateID.uuidString.lowercased())", .offline, skipping: 1)
+        await model.move(change)
+        #expect(model.notice == nil)
+        #expect(model.uncheckedMoves == [change])
 
         await model.move(HiringStageMove(
             candidateID: change.candidateID, applicationID: change.applicationID, from: .screen, to: .lost,
@@ -64,13 +94,10 @@ struct HiringPipelineTests {
         ))
         #expect(await setup.stageMoves() == 1, "nothing else is sent until it is checked")
 
-        await model.writes[change.applicationID]?.retry()
-        let keys = await setup.server.writeKeys
-        #expect(keys.count == 2 && keys.first == keys.last)
-        #expect(model.unconfirmedMoves.isEmpty)
-        #expect(model.notice == .moved("Nour Example", from: .screen, to: .interview))
-        #expect(model.entries(.interview).count == 1)
-        #expect(model.entries(.screen).isEmpty)
+        await model.check(change.applicationID)
+        #expect(model.notice == .found("Nour Example", .interview))
+        #expect(model.uncheckedMoves.isEmpty)
+        #expect(await setup.stageMoves() == 1)
     }
 
     @Test func aStaleMoveSendsNothingAndSaysWhereThePersonIs() async throws {
@@ -93,7 +120,7 @@ struct HiringPipelineTests {
         try await model.move(move(model, from: .screen, to: .offer))
         #expect(model.notice == .notSent("The sample server refused this."))
         #expect(model.entries(.screen).count == 1)
-        #expect(model.unconfirmedMoves.isEmpty)
+        #expect(model.uncheckedMoves.isEmpty)
     }
 
     @Test func countsAreHiddenWhenOnePersonCannotBeRead() async throws {
@@ -115,15 +142,17 @@ struct HiringPipelineTests {
         let model = await setup.candidates()
         let id = try #require(model.entries(.screen).first?.candidate.id)
         await model.open(id)
+        let change = try move(model, from: .screen, to: .offer)
         await setup.server.failNext("/stage", .offline)
-        try await model.move(move(model, from: .screen, to: .offer))
-        #expect(!model.unconfirmedMoves.isEmpty && model.detail.value != nil)
+        await setup.server.failNext("/candidates/\(id.uuidString.lowercased())", .offline, skipping: 1)
+        await model.move(change)
+        #expect(!model.uncheckedMoves.isEmpty && model.detail.value != nil)
 
         await setup.server.setReach("candidates", "none", for: .owner)
         await setup.server.setReach("pipeline", "none", for: .owner)
         await model.reload()
         #expect(model.list.value == nil && model.detail.value == nil)
-        #expect(model.applications.isEmpty && model.unconfirmedMoves.isEmpty)
+        #expect(model.applications.isEmpty && model.uncheckedMoves.isEmpty)
         #expect(model.interviews.list.value == nil && model.roles.value == nil)
         #expect(model.list.problem?.kind == .denied)
         #expect(setup.reported.kinds == [.denied])
@@ -180,13 +209,60 @@ struct HiringFormTests {
         #expect(model.detail.value?.role.status == .open)
         await setup.server.failNext("/archive", .answerLost)
         await model.perform(.archive, on: role.id)
-        #expect(model.lastDone == nil)
-        await model.actions[role.id]?.retry()
-        #expect(model.lastDone?.action == .archive)
+        #expect(model.lastDone == nil, "no success without a receipt")
+        #expect(model.actions[role.id]?.phase == .found(true))
         #expect(model.detail.value?.role.status == .archived)
+        #expect(await setup.sent("POST", ending: "/archive") == 1)
     }
 
-    @Test func aLostBookingIsKeptAndSavedOnceThenMovedAndCancelled() async throws {
+    @Test func aLostRoleChangeIsReadBackAndNotResent() async throws {
+        let setup = try await HiringSetup.open()
+        let model = RolesModel(context: setup.context)
+        await model.reload()
+        let role = try #require(model.list.value?.roles.first { $0.title == "Sample Accountant" })
+        await model.open(role.id)
+        let form = model.form(editing: role)
+        form.city = "Sample Town"
+        await setup.server.failNext("/hiring/roles/", .offline)
+        await form.save()
+        #expect(form.update.phase == .found(false))
+        #expect(form.canSave && !form.isSaved)
+
+        await setup.server.failNext("/hiring/roles/", .answerLost)
+        await form.save()
+        #expect(form.update.phase == .found(true))
+        #expect(!form.canSave)
+        #expect(model.detail.value?.role.city == "Sample Town")
+        #expect(await setup.sent("PATCH", ending: role.id.uuidString.lowercased()) == 2)
+
+        await setup.server.failNext("/archive", .answerLost)
+        await setup.server.failNext("/hiring/roles/", .offline)
+        await model.perform(.archive, on: role.id)
+        #expect(model.actions[role.id]?.phase == .unchecked)
+        await model.perform(.archive, on: role.id)
+        #expect(await setup.sent("POST", ending: "/archive") == 1)
+        await model.actions[role.id]?.checkAgain()
+        #expect(model.actions[role.id]?.phase == .found(true))
+    }
+
+    @Test func aLostRoleCreateIsSentOnceAndTheListReloads() async throws {
+        let setup = try await HiringSetup.open()
+        let model = RolesModel(context: setup.context)
+        await model.reload()
+        let form = model.form(editing: nil)
+        form.title = "Sample Engineer"
+        await setup.server.failNext("/hiring/roles", .answerLost)
+        await form.save()
+        #expect(form.creation.phase == .unconfirmed)
+        #expect(!form.canSave && !form.isSaved)
+        await form.save()
+        #expect(await setup.sent("POST", ending: "/hiring/roles") == 1)
+        #expect(await setup.sent("GET", ending: "/hiring/roles") == 2)
+        #expect(model.rows.filter { $0.title == "Sample Engineer" }.count == 1)
+        #expect(model.form(editing: nil).canSave, "a new sheet starts clean after the person has looked")
+    }
+
+    @Test func aLostBookingIsSentOnceThenMovedAndCancelled() async throws {
         let setup = try await HiringSetup.open()
         let model = InterviewsModel(context: setup.context)
         await model.reload()
@@ -201,18 +277,26 @@ struct HiringFormTests {
         form.place = "https://meet.example.invalid/x"
         await setup.server.failNext("/hiring/interviews", .answerLost)
         await form.save()
-        #expect(model.form(for: .init()) === form, "reopening the sheet shows the same booking")
-        await form.write.retry()
-        #expect(model.upcoming().count == before + 1)
+        await form.save()
+        #expect(form.creation.phase == .unconfirmed)
+        #expect(await setup.sent("POST", ending: "/hiring/interviews") == 1)
+        #expect(model.upcoming().count == before + 1, "the list was loaded again")
 
         let booked = try #require(model.upcoming().first { $0.candidateName == "Mona Sample" })
         let again = model.form(rescheduling: booked)
         again.startsAt = booked.startsAt?.addingTimeInterval(7200) ?? Date()
+        await setup.server.failNext("/hiring/interviews/", .answerLost)
         await again.save()
+        #expect(again.update.phase == .found(true))
         #expect(model.interview(booked.id)?.startsAt == again.startsAt)
+        await setup.server.failNext("/hiring/interviews/", .offline)
+        await model.change(booked.id, .cancel)
+        #expect(model.writes[booked.id]?.phase == .found(false))
+        #expect(model.interview(booked.id)?.status == .scheduled)
         await model.change(booked.id, .cancel)
         #expect(model.interview(booked.id)?.status == .cancelled)
         #expect(model.past().contains { $0.id == booked.id })
+        #expect(await setup.sent("PATCH", ending: booked.id.uuidString.lowercased()) == 3)
     }
 
     @Test func theChosenTimeZoneKeepsTheHourPicked() async throws {
@@ -237,6 +321,15 @@ struct HiringFormTests {
         await model.save()
         #expect(model.created?.channel == "LinkedIn")
         #expect(model.rows.contains { $0.label == "Sample campaign" })
+
+        model.startNew()
+        model.label = "Sample second"
+        await setup.server.failNext("/hiring/links", .answerLost)
+        await model.save()
+        await model.save()
+        #expect(model.created == nil && model.write.phase == .unconfirmed)
+        #expect(await setup.sent("POST", ending: "/hiring/links") == 2)
+        #expect(model.rows.filter { $0.label == "Sample second" }.count == 1)
     }
 
     @Test func bothLanguagesHaveEveryString() throws {

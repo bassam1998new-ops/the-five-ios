@@ -1,4 +1,3 @@
-import CoreAuth
 import CoreNetwork
 import Foundation
 import Observation
@@ -51,12 +50,15 @@ final class RoleFormModel {
     var deadline: Date
     /// Shown only after a first try to save.
     private(set) var showsErrors = false
-    private(set) var write: SafeWrite<HiringRoleFields, HiringRole>
+    private(set) var isSaved = false
+    /// A new role: a lost answer is left for the person to look up.
+    let creation = OnceWrite()
+    /// A saved role: a lost answer is checked against the role.
+    let update = RepeatableWrite()
+    @ObservationIgnored private weak var owner: RolesModel?
 
-    init(
-        api: LiveAPI, scope: SessionScope, editing role: HiringRole?,
-        settled: @escaping @MainActor (Result<HiringRole, APIProblem>) async -> Void
-    ) {
+    init(owner: RolesModel, editing role: HiringRole?) {
+        self.owner = owner
         original = role
         title = role?.title ?? ""
         department = role?.department ?? ""
@@ -70,20 +72,19 @@ final class RoleFormModel {
         skills = role?.skills.joined(separator: ", ") ?? ""
         hasDeadline = role?.deadline != nil
         deadline = role?.deadline.flatMap(WorkplaceTime.noon(of:)) ?? Date()
-        let id = role?.id
-        write = SafeWrite { fields, key in
-            let result = if let id {
-                await api.updateHiringRole(scope, key: key, id: id, fields)
-            } else {
-                await api.createHiringRole(scope, key: key, fields)
-            }
-            await settled(result)
-            return result
-        }
+    }
+
+    var isSending: Bool {
+        creation.isSending || update.isSending
     }
 
     var isLocked: Bool {
-        write.isSending || write.unconfirmedDraft != nil
+        creation.isLocked || update.isLocked || update.phase == .found(true)
+    }
+
+    /// No second send while the answer is unknown, or once the change is known to be saved.
+    var canSave: Bool {
+        !isLocked && !isSaved
     }
 
     var skillList: [String] {
@@ -172,14 +173,45 @@ final class RoleFormModel {
 
     func save() async {
         showsErrors = true
-        guard errors.isEmpty, hasChanges, !isLocked else { return }
-        await write.send(changes)
+        guard errors.isEmpty, hasChanges, canSave, let owner else { return }
+        let fields = changes
+        guard let id = original?.id else { return await create(fields, owner) }
+        let result = await update.run {
+            await owner.api.updateHiringRole(owner.scope, id: id, fields)
+        }
+        check: {
+            await owner.check(id) { fields.isApplied(to: $0) }
+        }
+        switch result {
+        case let .success(role):
+            isSaved = true
+            await owner.refresh(role.id)
+        case let .failure(problem):
+            await owner.tell(problem)
+            if [.notFound, .conflict].contains(problem.kind) {
+                await owner.refresh(id)
+            }
+        case nil:
+            break
+        }
     }
 
-    /// A new edit makes an earlier refusal out of date.
-    func edited() {
-        if case .refused = write.phase {
-            write.clear()
+    private func create(_ fields: HiringRoleFields, _ owner: RolesModel) async {
+        let role = await creation.run(owner.context, reload: owner.reload) {
+            await owner.api.createHiringRole(owner.scope, fields)
         }
+        isSaved = role != nil
+        // The session was told already; only the screen is left to clear.
+        if let problem = creation.problem {
+            await owner.forget(problem)
+        }
+    }
+
+    /// A new edit makes an earlier answer out of date.
+    func edited() {
+        if !creation.isLocked {
+            creation.clear()
+        }
+        update.edited()
     }
 }

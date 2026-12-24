@@ -29,7 +29,7 @@ struct InterviewFormView: View {
             }
         }
         .environment(\.layoutDirection, language.layoutDirection)
-        .interactiveDismissDisabled(form.write.isSending)
+        .interactiveDismissDisabled(form.isSending)
         .onChange(of: form.draft) { form.edited() }
     }
 
@@ -89,15 +89,16 @@ struct InterviewFormView: View {
 
     private var sendSection: some View {
         Section {
-            LiveWriteNotice(form.write, language: language) { _ in close() }
-            if form.write.isSending {
+            OnceWriteNotice(write: form.creation, language: language)
+            RepeatableWriteNotice(write: form.update, language: language)
+            if form.isSending {
                 ProgressView(copy("action.saving"))
                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-            } else if form.write.unconfirmedDraft == nil {
+            } else if form.canSave {
                 FiveButton(copy("action.save")) {
                     Task {
                         await form.save()
-                        if case .confirmed = form.write.phase {
+                        if form.isSaved {
                             close()
                         }
                     }

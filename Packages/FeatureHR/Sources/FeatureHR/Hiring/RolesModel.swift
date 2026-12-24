@@ -14,22 +14,22 @@ final class RolesModel {
         case all, open, placed, archived
     }
 
-    typealias ActionWrite = SafeWrite<RoleAction, UUID>
-
     let list = LiveLoad<HiringRoleList>()
     let detail = LiveLoad<HiringRoleDetail>()
     var query = ""
     var filter = Filter.all
-    private(set) var actions: [UUID: ActionWrite] = [:]
+    private(set) var actions: [UUID: RepeatableWrite] = [:]
     private(set) var lastDone: (id: UUID, action: RoleAction)?
-    /// Kept while a save is not confirmed, so closing the sheet cannot send it twice.
-    private var forms: [UUID?: RoleFormModel] = [:]
+    /// An edit that could not be checked stays, so its sheet reopens where it was.
+    private var forms: [UUID: RoleFormModel] = [:]
 
+    @ObservationIgnored let context: HRFeatureContext
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
     init(context: HRFeatureContext) {
+        self.context = context
         api = context.api
         scope = context.scope
         report = context.report
@@ -58,38 +58,25 @@ final class RolesModel {
     }
 
     func form(editing role: HiringRole?) -> RoleFormModel {
-        if let form = forms[role?.id], form.isLocked {
+        guard let role else { return RoleFormModel(owner: self, editing: nil) }
+        if let form = forms[role.id], form.isLocked {
             return form
         }
-        let form = RoleFormModel(api: api, scope: scope, editing: role) { [weak self] result in
-            await self?.saved(result)
-        }
-        forms[role?.id] = form
+        let form = RoleFormModel(owner: self, editing: role)
+        forms[role.id] = form
         return form
     }
 
     func perform(_ action: RoleAction, on id: UUID) async {
-        let write = actions[id] ?? makeWrite(id)
-        guard !write.isSending, write.unconfirmedDraft == nil else { return }
+        let write = actions[id] ?? RepeatableWrite()
+        guard !write.isLocked else { return }
         actions[id] = write
         lastDone = nil
-        await write.send(action)
-    }
-
-    private func makeWrite(_ id: UUID) -> ActionWrite {
-        ActionWrite { [weak self, api, scope] action, key in
-            let result: Result<UUID, APIProblem> = switch action {
-            case .markFilled: await api.setHiringRoleStatus(scope, key: key, id: id, .placed).map(\.id)
-            case .reopen: await api.setHiringRoleStatus(scope, key: key, id: id, .open).map(\.id)
-            case .archive: await api.archiveHiringRole(scope, key: key, id: id)
-            }
-            await self?.settle(id, action, result)
-            return result
+        let result = await write.run {
+            await send(action, id)
+        } check: { [weak self] in
+            await self?.check(id) { $0.status == action.status } ?? .failure(APIProblem(.unreachable))
         }
-    }
-
-    private func settle(_ id: UUID, _ action: RoleAction, _ result: Result<UUID, APIProblem>) async {
-        guard actions[id] != nil else { return }
         switch result {
         case .success:
             actions[id] = nil
@@ -100,35 +87,66 @@ final class RolesModel {
             if [.notFound, .conflict].contains(problem.kind) {
                 await refresh(id)
             }
+        case nil:
+            break
         }
     }
 
-    private func saved(_ result: Result<HiringRole, APIProblem>) async {
-        switch result {
-        case let .success(role):
-            await refresh(role.id)
+    private func send(_ action: RoleAction, _ id: UUID) async -> Result<UUID, APIProblem> {
+        switch action {
+        case .markFilled: await api.setHiringRoleStatus(scope, id: id, .placed).map(\.id)
+        case .reopen: await api.setHiringRoleStatus(scope, id: id, .open).map(\.id)
+        case .archive: await api.archiveHiringRole(scope, id: id)
+        }
+    }
+
+    /// Reads the role again and shows what it says now.
+    func check(_ id: UUID, _ isThere: (HiringRole) -> Bool) async -> Result<Bool, APIProblem> {
+        switch await api.hiringRole(scope, id: id) {
+        case let .success(value):
+            if detail.value?.role.id == id {
+                detail.replace(value)
+            }
+            await reload()
+            return .success(isThere(value.role))
         case let .failure(problem):
             await tell(problem)
+            return .failure(problem)
         }
     }
 
-    private func refresh(_ id: UUID) async {
+    func refresh(_ id: UUID) async {
         if detail.value?.role.id == id {
             await open(id, fresh: false)
         }
         await reload()
     }
 
-    private func tell(_ problem: APIProblem) async {
+    func tell(_ problem: APIProblem) async {
         if problem.concernsSession {
             report(problem)
         }
+        await forget(problem)
+    }
+
+    /// Drops everything when the problem means it may no longer be seen.
+    func forget(_ problem: APIProblem) async {
         guard problem.removesAccess else { return }
-        actions.values.forEach { $0.retire() }
         actions = [:]
         forms = [:]
         lastDone = nil
         await list.refuse(problem)
         await detail.refuse(problem)
+    }
+}
+
+extension RoleAction {
+    /// The status the role has once the action is saved.
+    var status: HiringRole.Status {
+        switch self {
+        case .markFilled: .placed
+        case .reopen: .open
+        case .archive: .archived
+        }
     }
 }

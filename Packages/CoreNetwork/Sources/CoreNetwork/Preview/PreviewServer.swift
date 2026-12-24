@@ -44,8 +44,14 @@ public actor PreviewServer: ClientTransport {
         PreviewDina.handle,
     ]
 
+    private struct PendingFault {
+        let path: String
+        let fault: Fault
+        var skip: Int
+    }
+
     private var state = PreviewState()
-    private var faults: [(path: String, fault: Fault)] = []
+    private var faults: [PendingFault] = []
     private var replays: [String: PreviewReply] = [:]
     /// Method and path of every request, for tests.
     public private(set) var requests: [String] = []
@@ -58,9 +64,9 @@ public actor PreviewServer: ClientTransport {
         state.maintenance = maintenance
     }
 
-    /// Fails the next request whose path contains `path`.
-    public func failNext(_ path: String, _ fault: Fault) {
-        faults.append((path, fault))
+    /// Fails the next request whose path contains `path`, after letting `skipping` of them through.
+    public func failNext(_ path: String, _ fault: Fault, skipping: Int = 0) {
+        faults.append(PendingFault(path: path, fault: fault, skip: skipping))
     }
 
     /// Makes the server refuse to delete this person's account for the given reason.
@@ -91,7 +97,7 @@ public actor PreviewServer: ClientTransport {
         if let key = call.key {
             writeKeys.append(key)
         }
-        let fault = faults.firstIndex { call.path.contains($0.path) }.map { faults.remove(at: $0).fault }
+        let fault = nextFault(for: call.path)
         switch fault {
         case .offline: throw URLError(.notConnectedToInternet)
         case let .refused(status, code): return encoded(.refusal(status, code), call)
@@ -102,8 +108,18 @@ public actor PreviewServer: ClientTransport {
         }
     }
 
+    private func nextFault(for path: String) -> Fault? {
+        guard let index = faults.firstIndex(where: { path.contains($0.path) }) else { return nil }
+        if faults[index].skip > 0 {
+            faults[index].skip -= 1
+            return nil
+        }
+        return faults.remove(at: index).fault
+    }
+
     private func reply(_ call: PreviewRequest) -> PreviewReply {
-        guard let key = call.key else { return answer(call) }
+        // The contract gives hiring writes no key, so a repeat there is a second request.
+        guard let key = call.key, !call.path.contains("/hiring/") else { return answer(call) }
         let identity = call.token.map { $0 + key } ?? key
         if let saved = replays[identity] {
             return saved

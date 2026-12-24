@@ -1,4 +1,3 @@
-import CoreAuth
 import CoreNetwork
 import Foundation
 import Observation
@@ -36,12 +35,15 @@ final class InterviewFormModel {
     }
 
     private(set) var showsErrors = false
-    private(set) var write: SafeWrite<Draft, HiringInterview>
+    private(set) var isSaved = false
+    /// A new booking: a lost answer is left for the person to look up.
+    let creation = OnceWrite()
+    /// New times: a lost answer is checked against the interview.
+    let update = RepeatableWrite()
+    @ObservationIgnored private weak var owner: InterviewsModel?
 
-    init(
-        api: LiveAPI, scope: SessionScope, seed: Seed,
-        settled: @escaping @MainActor (Result<HiringInterview, APIProblem>) async -> Void
-    ) {
+    init(owner: InterviewsModel, seed: Seed) {
+        self.owner = owner
         original = nil
         applicationID = seed.applicationID
         candidateName = seed.candidateName ?? ""
@@ -49,18 +51,10 @@ final class InterviewFormModel {
         roleTitle = seed.roleTitle ?? ""
         startsAt = Self.nextHour()
         place = ""
-        write = SafeWrite { draft, key in
-            guard case let .create(interview) = draft else { return .failure(APIProblem(.invalid)) }
-            let result = await api.createHiringInterview(scope, key: key, interview)
-            await settled(result)
-            return result
-        }
     }
 
-    init(
-        api: LiveAPI, scope: SessionScope, rescheduling interview: HiringInterview,
-        settled: @escaping @MainActor (Result<HiringInterview, APIProblem>) async -> Void
-    ) {
+    init(owner: InterviewsModel, rescheduling interview: HiringInterview) {
+        self.owner = owner
         original = interview
         applicationID = interview.applicationID
         candidateName = interview.candidateName ?? ""
@@ -71,13 +65,6 @@ final class InterviewFormModel {
         place = interview.locationOrLink ?? ""
         if let start = interview.startsAt, let end = interview.endsAt, end > start {
             minutes = Int(end.timeIntervalSince(start) / 60)
-        }
-        let id = interview.id
-        write = SafeWrite { draft, key in
-            guard case let .reschedule(change) = draft else { return .failure(APIProblem(.invalid)) }
-            let result = await api.updateHiringInterview(scope, key: key, id: id, change)
-            await settled(result)
-            return result
         }
     }
 
@@ -107,8 +94,17 @@ final class InterviewFormModel {
         }
     }
 
+    var isSending: Bool {
+        creation.isSending || update.isSending
+    }
+
     var isLocked: Bool {
-        write.isSending || write.unconfirmedDraft != nil
+        creation.isLocked || update.isLocked || update.phase == .found(true)
+    }
+
+    /// No second send while the answer is unknown, or once the change is known to be saved.
+    var canSave: Bool {
+        !isLocked && !isSaved
     }
 
     var errors: [String: String] {
@@ -161,13 +157,52 @@ final class InterviewFormModel {
 
     func save() async {
         showsErrors = true
-        guard errors.isEmpty, !isLocked else { return }
-        await write.send(draft)
+        guard errors.isEmpty, canSave, let owner else { return }
+        switch draft {
+        case let .create(interview): await create(interview, owner)
+        case let .reschedule(change): await reschedule(change, owner)
+        }
+    }
+
+    private func create(_ draft: HiringInterviewDraft, _ owner: InterviewsModel) async {
+        let interview = await creation.run(owner.context, reload: owner.reload) {
+            await owner.api.createHiringInterview(owner.scope, draft)
+        }
+        if let interview {
+            isSaved = true
+            await owner.saved(interview.id)
+        } else if let problem = creation.problem, problem.removesAccess {
+            // The session was told already; only the screen is left to clear.
+            await owner.forget(problem)
+        }
+    }
+
+    private func reschedule(_ change: HiringInterviewChange, _ owner: InterviewsModel) async {
+        guard let id = original?.id else { return }
+        let result = await update.run {
+            await owner.api.updateHiringInterview(owner.scope, id: id, change)
+        }
+        check: {
+            await owner.check(id, change)
+        }
+        switch result {
+        case .success:
+            isSaved = true
+            await owner.saved(id)
+        case let .failure(problem):
+            await owner.tell(problem)
+            if [.notFound, .conflict].contains(problem.kind) {
+                await owner.reload()
+            }
+        case nil:
+            break
+        }
     }
 
     func edited() {
-        if case .refused = write.phase {
-            write.clear()
+        if !creation.isLocked {
+            creation.clear()
         }
+        update.edited()
     }
 }

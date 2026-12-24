@@ -101,16 +101,15 @@ struct RoleDetailView: View {
     @ViewBuilder
     private func actions(_ role: HiringRole) -> some View {
         let write = model.actions[id]
-        let isOpen = write?.unconfirmedDraft != nil
-        if role.status != .archived || isOpen {
+        if role.status != .archived || write != nil {
             Section {
                 if let write {
-                    LiveWriteNotice(write, language: language) { _ in }
+                    RepeatableWriteNotice(write: write, language: language)
                 }
                 if write?.isSending == true {
                     ProgressView(copy("action.saving"))
                         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-                } else if !isOpen {
+                } else if write?.isLocked != true, role.status != .archived {
                     FiveButton(copy("role.action.edit"), role: .secondary) {
                         form = model.form(editing: role)
                     }

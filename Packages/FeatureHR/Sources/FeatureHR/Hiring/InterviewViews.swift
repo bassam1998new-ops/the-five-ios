@@ -187,16 +187,15 @@ struct InterviewDetailView: View {
     @ViewBuilder
     private func actions(_ interview: HiringInterview) -> some View {
         let write = model.writes[id]
-        let isOpen = write?.unconfirmedDraft != nil
-        if interview.status.isOpen || isOpen {
+        if interview.status.isOpen || write != nil {
             Section {
                 if let write {
-                    LiveWriteNotice(write, language: language) { _ in }
+                    RepeatableWriteNotice(write: write, language: language)
                 }
                 if write?.isSending == true {
                     ProgressView(copy("action.saving"))
                         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-                } else if !isOpen {
+                } else if write?.isLocked != true, interview.status.isOpen {
                     FiveButton(copy("interview.action.reschedule"), role: .secondary) {
                         form = model.form(rescheduling: interview)
                     }

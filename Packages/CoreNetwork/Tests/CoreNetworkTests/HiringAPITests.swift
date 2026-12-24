@@ -9,20 +9,19 @@ struct HiringAPITests {
         try await SignedIn(person, server: PreviewServer(enabling: ["hiring"]))
     }
 
-    @Test func aLostCreateSavesOnceUnderTheSameKey() async throws {
+    @Test func aLostCreateIsSentOnceWithNoKey() async throws {
         let setup = try await signedIn()
         var fields = HiringRoleFields()
         fields.title = "Sample Engineer"
         fields.salaryMin = Decimal(string: "12500.5")
-        let key = UUID()
         await setup.server.failNext("/hiring/roles", .answerLost)
-        let lost = await setup.api.createHiringRole(setup.scope, key: key, fields)
+        let lost = await setup.api.createHiringRole(setup.scope, fields)
         #expect(throws: APIProblem.self) { try lost.get() }
-        let saved = try await setup.api.createHiringRole(setup.scope, key: key, fields).get()
-        #expect(saved.salaryMin == Decimal(string: "12500.5"))
         let roles = try await setup.api.hiringRoles(setup.scope).get().roles
-        #expect(roles.filter { $0.title == "Sample Engineer" }.count == 1)
-        #expect(await setup.server.writeKeys == [key.uuidString.lowercased(), key.uuidString.lowercased()])
+        let saved = roles.filter { $0.title == "Sample Engineer" }
+        #expect(saved.map(\.salaryMin) == [Decimal(string: "12500.5")])
+        #expect(await setup.server.requests.filter { $0 == "POST /v1/hiring/roles" }.count == 1)
+        #expect(await setup.server.writeKeys.isEmpty, "the contract declares no key for hiring")
     }
 
     @Test func salaryIsOnlyWhatTheServerSends() async throws {
