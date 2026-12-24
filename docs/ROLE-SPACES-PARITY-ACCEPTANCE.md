@@ -37,7 +37,9 @@ identity is distinct from account, session, organization and person identifiers.
 | Manager + linked employee | Management Dashboard | Switch to own Employee Space only. Manager team grants are limited to eligible reports, not all people; own data stays distinct. |
 | Owner + linked employee | Management Dashboard | Same switch behavior, no automatic personal records for a founder/admin seat. |
 | Recruiter or Finance + linked employee | Management Dashboard when actually granted | Only their effective Management capability set; personal payroll visibility does not grant management payroll or company finance. |
-| Management only, confirmed unlinked | Management Dashboard | No fabricated employee, attendance periods, personal balance, payslip, documents, or own-person mutation. An optional limited Work Space has its own explicit route/authority and Home/Me only if product owner approves that policy. |
+| Management only, confirmed unlinked, no verified Work Space grant | Management Dashboard | No Work Space switch; no fabricated employee, attendance periods, personal balance, payslip, documents, or own-person mutation. |
+| Management + verified limited Work Space, confirmed unlinked | Management Dashboard | Switch to the limited Work Space Home/Me only when expressly allowed and implemented. No personal employee routes or reads. Home can show an independently verified scoped attendance pulse or permitted support/management shortcut, never fabricated own data. |
+| Verified limited Work Space without Management grant, confirmed unlinked | First granted limited Home/Me | No Management option, personal employee ID, personal attendance, leave, pay, documents, or check-in. |
 | Verified linked employee with Management denied | Employee | Hide Management even if title says Owner, HR or Manager. |
 | Linked employee with an explicitly granted Management Dashboard despite their display title | Management Dashboard | Show the verified spaces and action scopes, regardless of display title. |
 | Unknown authority / identity / ambiguous grant | Unavailable or no authorized space, not a guessed personal landing | No cached protected routes, no permission prompts that bypass authority, no hidden actionable controls. |
@@ -52,6 +54,23 @@ A same-scope switch may retain navigation identifiers only when still permitted;
 never reuse protected row payloads across spaces. Verify the selected space and
 available choices are mirrored/announced correctly.
 
+**Approved limited Work Space:** a current staff member with a positively
+verified unlinked identity can have an explicit limited Work Space grant,
+not a fabricated personal employee record. Home and Me are the only
+limited destinations, and each still requires its own verified and implemented
+route. Unknown identity is not equivalent to verified unlinked identity.
+Home may show a separately authorized organization attendance pulse only if
+the current authority explicitly covers that pulse's scope and the source
+can establish its data. Do not infer organization-wide access from Management,
+a staff title, or a Work Space grant. The limited Me entry shows only verified
+account/settings information; never reuse linked-person profile data. Existing
+limited Work Space shortcuts may navigate to separately allowed management or
+support routes, not silently grant personal upload, leave, or check-in. If
+authority changes from linked to unlinked in the same session, retire personal
+rows, detail/draft, queries and in-flight callbacks before admitting the limited
+Home/Me. No personal request is sent even if an old linked screen or deep link
+tries to reopen.
+
 ## Employee capability matrix
 
 Personal data must be positively associated with the current linked employee
@@ -59,7 +78,7 @@ in the current scope. A missing section is not an empty list.
 
 | Native destination / workflow | Positive and edge-case acceptance | Refusal / isolation acceptance |
 |---|---|---|
-| Home / getting started | Own identity, shift and today status, only verified personal summaries, check-in or eligible help; actionable personal tiles and request/upload shortcuts. Distinguish not configured, unavailable and no upcoming action. | No fake clock state, balance or metric from failed input; no company trend or teammate count unless explicitly a separately authorized Management view. |
+| Home / getting started | Own identity, shift and today status, only verified personal summaries, check-in or eligible help; actionable personal tiles and request/upload shortcuts. Distinguish not configured, unavailable and no upcoming action. | No fake clock state, balance or metric from failed input; no company trend or teammate count from personal access. The approved limited Work Space organization pulse has its own independently authorized data scope. |
 | Check-in/out and help | Server-supported method and requirements; native authorization prompts only on actual user action. QR/manual/location/camera/face/evidence flow as supported; cancellation, unsupported method and denied OS permission; verify actual new attendance status/receipt on retry. | Never fabricate attendance success, bypass proof or store biometric/evidence data in public artifacts. Lost response rechecks original operation; no duplicate check-in/out. Require approved private fixture for device/authority proof. |
 | Attendance history | Own daily/monthly records and status; calendar/date filter, detail/back, correction/evidence requests and status; optional authorized work timer/board. Unavailable/missing schedule or incomplete session is not absence or zero work. | Reject foreign employee/date record, attachment and correction IDs. No team calendar or team verification action in own Attendance; optional scoped work board must be explicitly authorized and separated. |
 | Leave read | Authoritative leave types, balances, requested days/workdays and status/history where supplied. Search/filter/pagination describe received vs full history. Own detail, thread, reason, decision, same dates/calendar in EN/AR. | Reject other employee's request, unknown workdays, false zero, unsupported/inactive type; never derive totals from partial data. |
