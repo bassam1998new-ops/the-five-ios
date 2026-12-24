@@ -78,8 +78,10 @@ public struct DinaComposer: View {
                 .font(Font.five.headline)
                 .foregroundStyle(action == nil ? Color.five.inkTertiary : Color.five.ink)
                 .frame(width: CGFloat.five.minTapTarget, height: CGFloat.five.minTapTarget)
+                .contentShape(.interaction, Rectangle())
         }
         .buttonStyle(FivePressStyle())
+        .contentShape(.accessibility, Rectangle())
         .disabled(action == nil)
         .accessibilityLabel(label)
     }
