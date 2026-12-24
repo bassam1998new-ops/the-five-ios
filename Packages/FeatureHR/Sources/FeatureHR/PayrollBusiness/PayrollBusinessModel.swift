@@ -30,9 +30,7 @@ public enum PayrollBusinessReadState: Equatable, Sendable {
     case content(PayrollBusinessPayload)
 }
 
-public enum PayrollBusinessRow: Identifiable, Equatable, Sendable, CustomStringConvertible,
-    CustomDebugStringConvertible
-{
+public enum PayrollBusinessRow: Identifiable, Equatable, Sendable, PayrollBusinessRedacted {
     case run(PayrollBusinessRun)
     case employee(PayrollBusinessEmployee)
     case report(PayrollBusinessReport)
@@ -90,17 +88,19 @@ public final class PayrollBusinessModel {
     private var request = UUID()
     private var revealed = 0
 
-    public init(api: any PayrollBusinessReadProviding, authorization: any SessionAuthorizationProviding,
-                pageSize: Int = 20)
-    {
+    public init(
+        api: any PayrollBusinessReadProviding, authorization: any SessionAuthorizationProviding,
+        pageSize: Int = 20
+    ) {
         self.api = api
         self.authorization = authorization
         self.pageSize = min(100, max(1, pageSize))
     }
 
-    public func setAccess(scope: SessionScope?, grants: PayrollBusinessGrants = .unknown,
-                          authorityRevision: UUID? = nil)
-    {
+    public func setAccess(
+        scope: SessionScope?, grants: PayrollBusinessGrants = .unknown,
+        authorityRevision: UUID? = nil
+    ) {
         let revision = scope == nil ? nil : authorityRevision
         let effective = scope == nil || revision == nil ? .unknown : grants
         guard self.scope != scope || self.grants != effective || self.authorityRevision != revision else { return }
@@ -176,9 +176,10 @@ public final class PayrollBusinessModel {
         }
     }
 
-    private func apply(_ result: PayrollBusinessResult, scope: SessionScope, revision: UUID,
-                       destination: PayrollBusinessArea, amounts: Bool)
-    {
+    private func apply(
+        _ result: PayrollBusinessResult, scope: SessionScope, revision: UUID,
+        destination: PayrollBusinessArea, amounts: Bool
+    ) {
         switch result {
         case .denied:
             serverDeniedAreas.insert(destination)
@@ -209,9 +210,10 @@ public final class PayrollBusinessModel {
         }
     }
 
-    private func active(_ id: UUID, _ scope: SessionScope, _ revision: UUID,
-                        _ destination: PayrollBusinessArea) -> Bool
-    {
+    private func active(
+        _ id: UUID, _ scope: SessionScope, _ revision: UUID,
+        _ destination: PayrollBusinessArea
+    ) -> Bool {
         !Task.isCancelled && request == id && self
             .scope == scope && authorityRevision == revision && area == destination
     }
@@ -266,9 +268,9 @@ public final class PayrollBusinessModel {
         }
     }
 
-    private func listWindow(_ payload: PayrollBusinessPayload) -> (rows: [PayrollBusinessRow],
-                                                                   coverage: PayrollBusinessCoverage)?
-    {
+    private func listWindow(
+        _ payload: PayrollBusinessPayload
+    ) -> (rows: [PayrollBusinessRow], coverage: PayrollBusinessCoverage)? {
         switch payload {
         case let .runs(page): (page.rows.map(PayrollBusinessRow.run), page.coverage)
         case let .employees(page): (page.rows.map(PayrollBusinessRow.employee), page.coverage)

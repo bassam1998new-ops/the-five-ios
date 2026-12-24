@@ -55,9 +55,9 @@ public enum PayrollBusinessCoverage: Equatable, Sendable {
     case limited
 }
 
-public protocol PayrollBusinessRecord: Identifiable, Equatable, Sendable,
-    CustomStringConvertible, CustomDebugStringConvertible where ID == String
-{
+public typealias PayrollBusinessRedacted = CustomDebugStringConvertible & CustomStringConvertible
+
+public protocol PayrollBusinessRecord: Identifiable, Equatable, Sendable, PayrollBusinessRedacted where ID == String {
     var isValid: Bool { get }
 }
 
@@ -71,9 +71,7 @@ public extension PayrollBusinessRecord {
     }
 }
 
-public struct PayrollBusinessPage<Row: PayrollBusinessRecord>: Equatable, Sendable,
-    CustomStringConvertible, CustomDebugStringConvertible
-{
+public struct PayrollBusinessPage<Row: PayrollBusinessRecord>: Equatable, Sendable, PayrollBusinessRedacted {
     public let rows: [Row]
     public let coverage: PayrollBusinessCoverage
 

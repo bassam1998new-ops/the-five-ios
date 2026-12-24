@@ -177,9 +177,10 @@ private actor PayrollContractTransport: ClientTransport {
         self.json = json
     }
 
-    func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL,
-              operationID: String) async throws -> (HTTPResponse, HTTPBody?)
-    {
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL,
+        operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
         operations.append(operationID)
         return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(json))
     }

@@ -200,9 +200,10 @@ struct PayrollBusinessModelTests {
         .init(scope: scope, authorityRevision: revision, payload: payload, provenance: .syntheticReview)
     }
 
-    private func run(id: String = "00000000-0000-4000-8000-000000000001", period: String = "2027-01",
-                     status: PayrollBusinessRunStatus = .review) -> PayrollBusinessRun
-    {
+    private func run(
+        id: String = "00000000-0000-4000-8000-000000000001", period: String = "2027-01",
+        status: PayrollBusinessRunStatus = .review
+    ) -> PayrollBusinessRun {
         .init(id: id, period: period, status: status, employees: .verified(0),
               gross: money(100), deductions: money(100), net: money(0))
     }
@@ -265,9 +266,10 @@ private actor BusinessFixtureSource: PayrollBusinessReadProviding {
         amounts
     }
 
-    func read(area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
-              aggregateAmountsAllowed: Bool) async -> PayrollBusinessResult
-    {
+    func read(
+        area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
+        aggregateAmountsAllowed: Bool
+    ) async -> PayrollBusinessResult {
         count += 1
         amounts = aggregateAmountsAllowed
         return .success(snapshot)
@@ -278,9 +280,10 @@ private actor DeferredBusinessSource: PayrollBusinessReadProviding {
     private var response: CheckedContinuation<PayrollBusinessResult, Never>?
     private var started: CheckedContinuation<Void, Never>?
 
-    func read(area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
-              aggregateAmountsAllowed: Bool) async -> PayrollBusinessResult
-    {
+    func read(
+        area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
+        aggregateAmountsAllowed: Bool
+    ) async -> PayrollBusinessResult {
         await withCheckedContinuation { continuation in
             response = continuation
             started?.resume()
@@ -307,9 +310,10 @@ private actor DeniedBusinessSource: PayrollBusinessReadProviding {
         count
     }
 
-    func read(area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
-              aggregateAmountsAllowed: Bool) async -> PayrollBusinessResult
-    {
+    func read(
+        area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
+        aggregateAmountsAllowed: Bool
+    ) async -> PayrollBusinessResult {
         count += 1
         return .denied
     }

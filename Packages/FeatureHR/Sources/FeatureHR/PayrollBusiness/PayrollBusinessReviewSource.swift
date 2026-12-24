@@ -13,9 +13,10 @@ public struct PayrollBusinessReviewSource: PayrollBusinessReadProviding {
         revision = authorityRevision
     }
 
-    public func read(area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
-                     aggregateAmountsAllowed: Bool) async -> PayrollBusinessResult
-    {
+    public func read(
+        area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
+        aggregateAmountsAllowed: Bool
+    ) async -> PayrollBusinessResult {
         guard scope == self.scope, authorityRevision == revision else { return .authenticationRequired }
         let data = payload(area)
         return .success(.init(scope: scope, authorityRevision: revision,
@@ -78,8 +79,10 @@ public struct PayrollBusinessReviewSource: PayrollBusinessReadProviding {
     }
 
     private var invoices: [PayrollBusinessInvoice] {
-        [.init(id: "00000000-0000-4000-8000-000000000301", number: "REVIEW-001", status: "paid",
-               issuedDate: "2027-01-01", total: money(0))]
+        [
+            .init(id: "00000000-0000-4000-8000-000000000301", number: "REVIEW-001", status: "paid",
+                  issuedDate: "2027-01-01", total: money(0)),
+        ]
     }
 
     private func money(_ value: Int64) -> PayrollBusinessAmount {

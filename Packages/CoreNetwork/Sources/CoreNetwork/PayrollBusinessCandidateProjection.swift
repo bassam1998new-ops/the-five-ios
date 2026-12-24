@@ -5,9 +5,10 @@ import Foundation
 /// These projections prove the generated shape in synthetic tests, not server authority or data truth.
 /// No candidate is returned as a PayrollBusinessSnapshot or published by the app.
 enum PayrollBusinessCandidateProjection {
-    static func company(_ payload: Components.Schemas.CompanySettingsResponse,
-                        scope: SessionScope) -> PayrollBusinessContractCandidate
-    {
+    static func company(
+        _ payload: Components.Schemas.CompanySettingsResponse,
+        scope: SessionScope
+    ) -> PayrollBusinessContractCandidate {
         let data = payload.data
         guard payload.ok, let orgID = UUID(uuidString: scope.organizationID),
               UUID(uuidString: String(describing: data.id)) == orgID,
@@ -17,9 +18,12 @@ enum PayrollBusinessCandidateProjection {
 
     static func finance(_ payload: Components.Schemas.FinanceSummaryResponse) -> PayrollBusinessContractCandidate {
         // Do not inspect or retain any Payroll fields in customer Finance.
-        guard payload.ok, [payload.data.invoicesCount, payload.data.paidInvoicesTotalMinor,
-                           payload.data.openInvoicesTotalMinor].allSatisfy(validNonnegative)
-        else { return .unavailable }
+        guard payload.ok else { return .unavailable }
+        let totals = [
+            payload.data.invoicesCount, payload.data.paidInvoicesTotalMinor,
+            payload.data.openInvoicesTotalMinor,
+        ]
+        guard totals.allSatisfy(validNonnegative) else { return .unavailable }
         // The response does not certify the caller's organization or completeness/source truth.
         return .finance(.init(invoiceCount: .unavailable, paidInvoices: .unavailable, openInvoices: .unavailable))
     }
@@ -46,9 +50,9 @@ enum PayrollBusinessCandidateProjection {
                                    amount: .unavailable, invoices: nil))
     }
 
-    static func invoices(_ payload: Components.Schemas
-        .BillingInvoicesListResponse) -> PayrollBusinessContractCandidate
-    {
+    static func invoices(
+        _ payload: Components.Schemas.BillingInvoicesListResponse
+    ) -> PayrollBusinessContractCandidate {
         let data = payload.data
         guard payload.ok, data.limit == 20, data.offset == 0,
               data.invoices.count <= data.limit else { return .unavailable }

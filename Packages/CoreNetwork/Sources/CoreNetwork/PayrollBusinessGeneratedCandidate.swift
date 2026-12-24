@@ -20,9 +20,10 @@ struct PayrollBusinessGeneratedCandidate {
     private let scope: SessionScope
     private let authorization: any SessionAuthorizationProviding
 
-    init(serverURL: URL, network: NetworkClient, scope: SessionScope,
-         authorization: any SessionAuthorizationProviding, transport: any ClientTransport)
-    {
+    init(
+        serverURL: URL, network: NetworkClient, scope: SessionScope,
+        authorization: any SessionAuthorizationProviding, transport: any ClientTransport
+    ) {
         self.scope = scope
         self.authorization = authorization
         client = network.generatedScopedClient(serverURL: serverURL, scope: scope,

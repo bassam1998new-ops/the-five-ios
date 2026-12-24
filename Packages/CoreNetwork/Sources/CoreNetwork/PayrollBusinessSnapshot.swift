@@ -29,9 +29,10 @@ public struct PayrollBusinessFinance: Equatable, Sendable {
     public let paidInvoices: PayrollBusinessAmount
     public let openInvoices: PayrollBusinessAmount
 
-    public init(invoiceCount: PayrollBusinessCount,
-                paidInvoices: PayrollBusinessAmount, openInvoices: PayrollBusinessAmount)
-    {
+    public init(
+        invoiceCount: PayrollBusinessCount,
+        paidInvoices: PayrollBusinessAmount, openInvoices: PayrollBusinessAmount
+    ) {
         self.invoiceCount = invoiceCount
         self.paidInvoices = paidInvoices
         self.openInvoices = openInvoices
@@ -61,9 +62,10 @@ public struct PayrollBusinessBilling: Equatable, Sendable {
     public let amount: PayrollBusinessAmount
     public let invoices: PayrollBusinessPage<PayrollBusinessInvoice>?
 
-    public init(planName: String, status: String, renewalDate: String?, amount: PayrollBusinessAmount,
-                invoices: PayrollBusinessPage<PayrollBusinessInvoice>?)
-    {
+    public init(
+        planName: String, status: String, renewalDate: String?, amount: PayrollBusinessAmount,
+        invoices: PayrollBusinessPage<PayrollBusinessInvoice>?
+    ) {
         self.planName = planName
         self.status = status
         self.renewalDate = renewalDate
@@ -153,9 +155,10 @@ public struct PayrollBusinessSnapshot: Equatable, Sendable, CustomStringConverti
     public let payload: PayrollBusinessPayload
     public let provenance: PayrollBusinessProvenance
 
-    public init(scope: SessionScope, authorityRevision: UUID, payload: PayrollBusinessPayload,
-                provenance: PayrollBusinessProvenance)
-    {
+    public init(
+        scope: SessionScope, authorityRevision: UUID, payload: PayrollBusinessPayload,
+        provenance: PayrollBusinessProvenance
+    ) {
         self.scope = scope
         self.authorityRevision = authorityRevision
         self.payload = payload
@@ -192,9 +195,10 @@ public struct PayrollBusinessReadAPI: PayrollBusinessReadProviding {
         self.authorization = authorization
     }
 
-    public func read(area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
-                     aggregateAmountsAllowed: Bool) async -> PayrollBusinessResult
-    {
+    public func read(
+        area: PayrollBusinessArea, scope: SessionScope, authorityRevision: UUID,
+        aggregateAmountsAllowed: Bool
+    ) async -> PayrollBusinessResult {
         guard await authorization.isCurrent(scope) else { return .authenticationRequired }
         return .unavailable
     }
