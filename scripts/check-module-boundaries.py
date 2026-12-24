@@ -303,7 +303,7 @@ def imported_feature_modules(source: str) -> list[str]:
 
 def source_owner(relative: Path) -> str | None:
     parts = relative.parts
-    if len(parts) >= 2 and parts[0] == "AppShell" and parts[1] in {"Sources", "Tests"}:
+    if len(parts) >= 2 and parts[0] == "AppShell" and parts[1] in {"Sources", "Tests", "UnitTests"}:
         return "AppShell"
     if len(parts) >= 2 and parts[0] == "Packages" and parts[1] in FEATURE_SET:
         return parts[1]
