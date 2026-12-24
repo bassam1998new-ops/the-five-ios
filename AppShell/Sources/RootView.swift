@@ -14,6 +14,7 @@ struct RootView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var cover = PrivacyCover()
+    @State private var lockCover = ScreenLockCover()
 
     var body: some View {
         if let model {
@@ -27,9 +28,22 @@ struct RootView: View {
                     content: { accountDeletion(model) }
                 )
                 .safeAreaInset(edge: .top, spacing: 0) { previewLabel(model.language) }
+                // Stands in until the lock window is up, and keeps what is under it out of VoiceOver.
+                .overlay {
+                    if model.screenLock.isLocked {
+                        Color.five.canvas.ignoresSafeArea()
+                    }
+                }
+                .accessibilityHidden(model.screenLock.isLocked)
+                .preferredColorScheme(model.appearance.colorScheme)
                 .environment(\.locale, model.language.locale)
                 .environment(\.layoutDirection, model.language.layoutDirection)
+                .onChange(of: model.screenLock.isLocked, initial: true) { _, locked in
+                    lockCover.show(locked, model: model)
+                }
                 .onChange(of: scenePhase, initial: true) { _, phase in
+                    // Locks before the privacy cover lifts, so nothing shows in between.
+                    followLock(model, phase)
                     // The cover keeps salaries out of the app switcher. Pages keep their place.
                     cover.isVisible = phase != .active && !isPreview
                     if phase == .background {
@@ -46,6 +60,19 @@ struct RootView: View {
             GateView(gate: .unavailable, language: language)
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.layoutDirection)
+        }
+    }
+
+    private func followLock(_ model: AppModel, _ phase: ScenePhase) {
+        switch phase {
+        case .background: model.screenLock.enteredBackground()
+        case .active: model.screenLock.becameActive()
+        default: return
+        }
+        lockCover.show(model.screenLock.isLocked, model: model)
+        if phase == .active {
+            let reason = FiveFeatureLocalization.text("lock.reason.unlock", language: model.language, table: "Account")
+            Task { await model.screenLock.unlockOnItsOwn(reason: reason) }
         }
     }
 

@@ -9,8 +9,10 @@
 /* Begin PBXBuildFile section */
 		00C050750980640CDE983486 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C792A18A4C7BC6AE7B94C69C /* RootView.swift */; };
 		0474794A636CB02628796778 /* FeatureAuth in Frameworks */ = {isa = PBXBuildFile; productRef = CF69B1F4E93B1A4B55EAF8E3 /* FeatureAuth */; };
+		11332699C0729AAC0F32BFD1 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC25F18590C36C48DA7AB211 /* AppPreferences.swift */; };
 		19AC8D06D8104E1C5C323B49 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F55AF91B6BF028FB2DC0AB2 /* AppEnvironment.swift */; };
 		2BCB9582E584A92453C4068B /* PreviewLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C39766C3B0E2AC33BE4507A /* PreviewLaunch.swift */; };
+		2D3B9452DFEDDC29B406BFD6 /* AccountJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE353E0E290E7AA3B71D54BB /* AccountJourneyUITests.swift */; };
 		32ADF951FD9591FC17E13ACF /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8BA3D82471429A22ED59DC /* AppDelegate.swift */; };
 		39C06481376C3F0993C17D3F /* AccessJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB1EF4C55AF6DA3F15D244DA /* AccessJourneyUITests.swift */; };
 		4372B93EDC5F988E53B95813 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 4F4139A9954300ECA0524EEC /* DesignSystem */; };
@@ -20,6 +22,7 @@
 		6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */; };
 		6D24D03789531D67D9D09BEA /* AppShellSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */; };
 		701D822071DAAADA3495FD88 /* FeatureHR in Frameworks */ = {isa = PBXBuildFile; productRef = 62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */; };
+		71D6156F7C73B9EDE3C0797D /* ScreenLockCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9352F62D12462AAFDFFD2AA4 /* ScreenLockCover.swift */; };
 		720359AA888D4EF1C108A7F1 /* FeatureFinance in Frameworks */ = {isa = PBXBuildFile; productRef = 705508457E20C7D39FFA47CC /* FeatureFinance */; };
 		764673CB700BE9357B92B73D /* FeatureWorkplace in Frameworks */ = {isa = PBXBuildFile; productRef = 3E0DD900EB6773ADF5195B44 /* FeatureWorkplace */; };
 		78AC81A42F371181D926C070 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 08B31E67537C81F7F02A3CCF /* PrivacyInfo.xcprivacy */; };
@@ -29,6 +32,8 @@
 		981F2087E0CBA412DE59F1BC /* PrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0B52F88AE18F1C0646FD2B7 /* PrivacyCover.swift */; };
 		A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */; };
 		BE95D4250921E1AF8A0D6256 /* GateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C0B77D793EF4F7B71BD8BCF /* GateView.swift */; };
+		C45BA4C5A3F1359199618110 /* DeviceAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 433F2239E287DFC03F78EFF9 /* DeviceAuthenticator.swift */; };
+		CFE33AF2D8CE6F310C626DAB /* ScreenLockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3A9F40E0035087331FF536 /* ScreenLockView.swift */; };
 		D0BC640F3E854EB71BE5F206 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68CD82F6DC116AFF077DE88 /* AppModel.swift */; };
 		D0D10D211DAF7E3EE02ABD54 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 45DCA8314C310D34C3B9BEE5 /* InfoPlist.strings */; };
 		DA292C1B51E296048CEB1808 /* CoreContracts in Frameworks */ = {isa = PBXBuildFile; productRef = 806FCB8E2D635E581D054104 /* CoreContracts */; };
@@ -65,6 +70,7 @@
 		25F5D423A9744F884BC96129 /* FeatureWorkplace */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureWorkplace; path = ../Packages/FeatureWorkplace; sourceTree = SOURCE_ROOT; };
 		2C816E988525BE70A03536A7 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		3CC92DF9D7D65B69FD18361A /* FeatureAuth */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureAuth; path = ../Packages/FeatureAuth; sourceTree = SOURCE_ROOT; };
+		433F2239E287DFC03F78EFF9 /* DeviceAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceAuthenticator.swift; sourceTree = "<group>"; };
 		516654147E1B221D36C0283E /* FeatureFinance */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureFinance; path = ../Packages/FeatureFinance; sourceTree = SOURCE_ROOT; };
 		51AEE4D5E3F76DE128886DBD /* DesignSystem */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DesignSystem; path = ../Packages/DesignSystem; sourceTree = SOURCE_ROOT; };
 		5CE9137A3BCDEA8593AF5021 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -72,14 +78,17 @@
 		6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellSmokeTests.swift; sourceTree = "<group>"; };
 		6C39766C3B0E2AC33BE4507A /* PreviewLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewLaunch.swift; sourceTree = "<group>"; };
 		7C0B77D793EF4F7B71BD8BCF /* GateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateView.swift; sourceTree = "<group>"; };
+		7C3A9F40E0035087331FF536 /* ScreenLockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLockView.swift; sourceTree = "<group>"; };
 		7C3E5F13859ECD7CB3CE22E1 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
 		82764381F4D1766A5E74628A /* CoreNetwork */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreNetwork; path = ../Packages/CoreNetwork; sourceTree = SOURCE_ROOT; };
 		92E947D4B615725B9A2CE29F /* CoreObservability */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreObservability; path = ../Packages/CoreObservability; sourceTree = SOURCE_ROOT; };
+		9352F62D12462AAFDFFD2AA4 /* ScreenLockCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLockCover.swift; sourceTree = "<group>"; };
 		A85C8A4C1E05C06BE26311F3 /* WorkJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkJourneyUITests.swift; sourceTree = "<group>"; };
 		ADADFFC5AE0E45C880A51D1B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B0B52F88AE18F1C0646FD2B7 /* PrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyCover.swift; sourceTree = "<group>"; };
 		C1F6F959BCCFB80EE6D7244E /* CoreAuth */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreAuth; path = ../Packages/CoreAuth; sourceTree = SOURCE_ROOT; };
 		C792A18A4C7BC6AE7B94C69C /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		CC25F18590C36C48DA7AB211 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		DB1EF4C55AF6DA3F15D244DA /* AccessJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessJourneyUITests.swift; sourceTree = "<group>"; };
 		DEC9BDB67A0081D95A74B3F8 /* AppShellUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AppShellUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E72153B3187E70FC18EC9EDF /* AppShellTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AppShellTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -90,6 +99,7 @@
 		F68CD82F6DC116AFF077DE88 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		F6CF689DC1BE7EC9FF36EEE0 /* HRSpaceRouteLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceRouteLabels.swift; sourceTree = "<group>"; };
 		FDA26E19961281B41E3D89DE /* FeatureHR */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureHR; path = ../Packages/FeatureHR; sourceTree = SOURCE_ROOT; };
+		FE353E0E290E7AA3B71D54BB /* AccountJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountJourneyUITests.swift; sourceTree = "<group>"; };
 		FE8BA3D82471429A22ED59DC /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -157,12 +167,16 @@
 				FE8BA3D82471429A22ED59DC /* AppDelegate.swift */,
 				1F55AF91B6BF028FB2DC0AB2 /* AppEnvironment.swift */,
 				F68CD82F6DC116AFF077DE88 /* AppModel.swift */,
+				CC25F18590C36C48DA7AB211 /* AppPreferences.swift */,
 				20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */,
+				433F2239E287DFC03F78EFF9 /* DeviceAuthenticator.swift */,
 				7C0B77D793EF4F7B71BD8BCF /* GateView.swift */,
 				F6CF689DC1BE7EC9FF36EEE0 /* HRSpaceRouteLabels.swift */,
 				6C39766C3B0E2AC33BE4507A /* PreviewLaunch.swift */,
 				B0B52F88AE18F1C0646FD2B7 /* PrivacyCover.swift */,
 				C792A18A4C7BC6AE7B94C69C /* RootView.swift */,
+				9352F62D12462AAFDFFD2AA4 /* ScreenLockCover.swift */,
+				7C3A9F40E0035087331FF536 /* ScreenLockView.swift */,
 				7C3E5F13859ECD7CB3CE22E1 /* WorkspaceView.swift */,
 			);
 			path = Sources;
@@ -184,6 +198,7 @@
 			isa = PBXGroup;
 			children = (
 				DB1EF4C55AF6DA3F15D244DA /* AccessJourneyUITests.swift */,
+				FE353E0E290E7AA3B71D54BB /* AccountJourneyUITests.swift */,
 				1183722228FC5C4FF94E6F8A /* AppJourney.swift */,
 				6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */,
 				1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */,
@@ -341,12 +356,16 @@
 				32ADF951FD9591FC17E13ACF /* AppDelegate.swift in Sources */,
 				19AC8D06D8104E1C5C323B49 /* AppEnvironment.swift in Sources */,
 				D0BC640F3E854EB71BE5F206 /* AppModel.swift in Sources */,
+				11332699C0729AAC0F32BFD1 /* AppPreferences.swift in Sources */,
 				A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */,
+				C45BA4C5A3F1359199618110 /* DeviceAuthenticator.swift in Sources */,
 				BE95D4250921E1AF8A0D6256 /* GateView.swift in Sources */,
 				9370EFE8FA321A62D69658EA /* HRSpaceRouteLabels.swift in Sources */,
 				2BCB9582E584A92453C4068B /* PreviewLaunch.swift in Sources */,
 				981F2087E0CBA412DE59F1BC /* PrivacyCover.swift in Sources */,
 				00C050750980640CDE983486 /* RootView.swift in Sources */,
+				71D6156F7C73B9EDE3C0797D /* ScreenLockCover.swift in Sources */,
+				CFE33AF2D8CE6F310C626DAB /* ScreenLockView.swift in Sources */,
 				521A2FC69BC25FF04606BF79 /* WorkspaceView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -356,6 +375,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				39C06481376C3F0993C17D3F /* AccessJourneyUITests.swift in Sources */,
+				2D3B9452DFEDDC29B406BFD6 /* AccountJourneyUITests.swift in Sources */,
 				94ACD5DECFACE8EB4C9744FE /* AppJourney.swift in Sources */,
 				6D24D03789531D67D9D09BEA /* AppShellSmokeTests.swift in Sources */,
 				6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */,

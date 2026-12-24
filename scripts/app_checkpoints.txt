@@ -40,3 +40,5 @@ app-en-payroll-run
 app-en-payroll-confirm
 app-en-task-form
 app-ar-dina-answer
+app-en-screen-lock
+app-en-appearance-dark

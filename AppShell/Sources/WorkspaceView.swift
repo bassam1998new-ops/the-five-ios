@@ -98,7 +98,9 @@ struct SpaceView: View {
             features: workspace.features,
             language: model.language, open: open, report: { model.report($0) },
             account: HRAccountActions(
-                setLanguage: { model.language = $0 }, signOut: { model.signOut() }
+                setLanguage: { model.language = $0 }, signOut: { model.signOut() },
+                appearance: model.appearance, setAppearance: { model.appearance = $0 },
+                screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) }
             )
         )
     }

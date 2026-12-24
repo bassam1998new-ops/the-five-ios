@@ -54,6 +54,12 @@ final class AppModel {
         didSet { preferences.language = language }
     }
 
+    var appearance: AppAppearance {
+        didSet { preferences.appearance = appearance }
+    }
+
+    let screenLock: ScreenLockModel
+
     @ObservationIgnored private let owner: AuthSession
     @ObservationIgnored private let configuration: any LaunchConfigurationProviding
     @ObservationIgnored private let preferences: AppPreferences
@@ -61,13 +67,17 @@ final class AppModel {
     @ObservationIgnored private var features: Set<String> = []
     @ObservationIgnored private var dismissedUpdate = false
     @ObservationIgnored private var observation: Task<Void, Never>?
+    @ObservationIgnored private let passwordLinks: any AuthWorkflowServing
+    /// True once this run has seen an account, so the first "signed out" at launch is not a sign-out.
+    @ObservationIgnored private var sawAccount = false
     @ObservationIgnored private var deletionLease: SuspendedAccountLease?
     @ObservationIgnored private var arrival: HRSpaceDestination?
     @ObservationIgnored private var chosenSpace: (account: String, space: HRSpace)?
 
     init(
         connection: ServerConnection, store: any RefreshCredentialStore, preferences: AppPreferences,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        authenticator: any DeviceAuthenticating = DeviceAuthenticator(), locksAskOnTheirOwn: Bool = true
     ) {
         owner = AuthSession(store: store, transport: connection.sessionTransport, now: now)
         auth = AuthFeatureModel(session: owner, workflow: connection.authWorkflow)
@@ -75,7 +85,13 @@ final class AppModel {
         configuration = connection.launchConfiguration
         self.preferences = preferences
         self.now = now
+        passwordLinks = connection.authWorkflow
         language = preferences.language
+        appearance = preferences.appearance
+        screenLock = ScreenLockModel(
+            settings: preferences.screenLock, authenticator: authenticator, asksOnItsOwn: locksAskOnTheirOwn,
+            save: { preferences.screenLock = $0 }
+        )
     }
 
     // MARK: Launch and foreground
@@ -108,7 +124,10 @@ final class AppModel {
         phase = .running
         observe()
         if first, workspace == nil {
-            await owner.restore()
+            // No saved sign-in, or the server ended it: nothing is left to lock.
+            if await owner.restore() == .signedOut {
+                screenLock.reset()
+            }
         } else {
             await confirmAccess()
         }
@@ -163,6 +182,13 @@ final class AppModel {
     }
 
     private func apply(_ next: SessionState) async {
+        switch next {
+        case .signedOut where sawAccount:
+            sawAccount = false
+            screenLock.reset()
+        case .signedOut, .validating: break
+        default: sawAccount = true
+        }
         if case let .authorized(scope) = next {
             if workspace?.scope != scope {
                 workspace = nil
@@ -246,11 +272,16 @@ final class AppModel {
     }
 
     func signOut() {
+        screenLock.reset()
         workspace = nil
         accessUnverified = false
         chosenSpace = nil
         dropAccountDeletion()
         Task { _ = await auth.signOut() }
+    }
+
+    func sendPasswordLink(to email: String) async throws {
+        try await passwordLinks.requestPasswordReset(email: email)
     }
 
     /// The server just told a page something about the account itself.
@@ -261,9 +292,11 @@ final class AppModel {
         default: break
         }
     }
+}
 
-    // MARK: Spaces
+// MARK: Spaces
 
+extension AppModel {
     private var policy: HRSpaceRoutingPolicy {
         HRSpaceRoutingPolicy(implementedRoutes: HRFeaturePages.implemented)
     }
@@ -307,29 +340,5 @@ final class AppModel {
 
     private func account(_ workspace: Workspace) -> String {
         workspace.scope.userID + "/" + workspace.scope.organizationID
-    }
-}
-
-/// Small choices that are not personal data.
-@MainActor
-struct AppPreferences {
-    private static let languageKey = "app-language"
-    let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    var language: FiveAppLanguage {
-        get {
-            if let saved = defaults.string(forKey: Self.languageKey).flatMap(FiveAppLanguage.init(rawValue:)) {
-                return saved
-            }
-            return Locale.preferredLanguages.first?.hasPrefix("ar") == true ? .arabic : .english
-        }
-        nonmutating set {
-            defaults.set(newValue.rawValue, forKey: Self.languageKey)
-            AppLanguageHeader.current.set(newValue.rawValue)
-        }
     }
 }

@@ -227,4 +227,43 @@ struct AppModelTests {
         model.accountDeletionClosed()
         #expect(model.accountDeletion == nil)
     }
+
+    @Test func appearanceAndTheLockAreKeptOnThisDevice() throws {
+        let defaults = try #require(UserDefaults(suiteName: "app-preferences-tests-\(UUID().uuidString)"))
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.appearance == .system)
+        #expect(preferences.screenLock == ScreenLockSettings())
+        preferences.appearance = .dark
+        preferences.screenLock = ScreenLockSettings(isOn: true, delay: .atOnce)
+        let reopened = AppPreferences(defaults: defaults)
+        #expect(reopened.appearance == .dark)
+        #expect(reopened.screenLock == ScreenLockSettings(isOn: true, delay: .atOnce))
+    }
+
+    @Test func theFirstLaunchKeepsTheLockAndSigningOutDropsIt() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "app-lock-tests-\(UUID().uuidString)"))
+        AppPreferences(defaults: defaults).screenLock = ScreenLockSettings(isOn: true)
+        let model = try AppModel(
+            connection: #require(ServerConnection.preview(PreviewServer())),
+            store: PreviewCredentialStore(PreviewPerson.employee.refreshCredential),
+            preferences: AppPreferences(defaults: defaults)
+        )
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        #expect(model.screenLock.isLocked)
+        model.signOut()
+        #expect(!model.screenLock.isLocked)
+        #expect(!AppPreferences(defaults: defaults).screenLock.isOn)
+    }
+
+    @Test func aLockWithNoSavedSignInIsDropped() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "app-lock-tests-\(UUID().uuidString)"))
+        AppPreferences(defaults: defaults).screenLock = ScreenLockSettings(isOn: true)
+        let model = try AppModel(
+            connection: #require(ServerConnection.preview(PreviewServer())),
+            store: PreviewCredentialStore(), preferences: AppPreferences(defaults: defaults)
+        )
+        await model.activate()
+        #expect(!model.screenLock.isLocked)
+    }
 }

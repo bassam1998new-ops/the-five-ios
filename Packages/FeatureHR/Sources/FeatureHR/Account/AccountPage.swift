@@ -9,6 +9,7 @@ struct AccountPage: View {
     @State private var account: AccountModel
     @State private var sessions: SessionsModel
     @State private var deletion: DeletionModel
+    @State private var password: PasswordLinkModel
     @State private var showsSessions = false
     @State private var showsDeletion = false
 
@@ -17,6 +18,10 @@ struct AccountPage: View {
         _account = State(initialValue: AccountModel(api: context.api, scope: context.scope, report: context.report))
         _sessions = State(initialValue: SessionsModel(api: context.api, scope: context.scope, report: context.report))
         _deletion = State(initialValue: DeletionModel(api: context.api, scope: context.scope, report: context.report))
+        _password = State(initialValue: PasswordLinkModel(
+            api: context.api, scope: context.scope, report: context.report,
+            request: context.account.sendPasswordLink
+        ))
     }
 
     var body: some View {
@@ -28,12 +33,13 @@ struct AccountPage: View {
             }
             AccountSettingsSections(
                 context: context,
+                password: password,
                 openSessions: { showsSessions = true },
                 openDeletion: { showsDeletion = true }
             )
         }
-        .task(id: context.language) { await account.load() }
-        .refreshable { await account.load() }
+        .task(id: context.language) { await load() }
+        .refreshable { await load() }
         .sheet(item: $account.editor) { editor in
             ProfileEditSheet(editor: editor, model: account, language: context.language)
         }
@@ -44,5 +50,10 @@ struct AccountPage: View {
             SessionsPage(model: sessions, context: context)
         }
         .accessibilityIdentifier("account-page")
+    }
+
+    private func load() async {
+        await account.load()
+        await password.load(profileEmail: account.linked?.email)
     }
 }

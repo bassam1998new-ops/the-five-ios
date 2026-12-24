@@ -64,12 +64,26 @@ public struct HRAccountActions {
     public let setLanguage: @MainActor (FiveAppLanguage) -> Void
     /// Clears this device first, so it also works after the account was deleted.
     public let signOut: @MainActor () -> Void
+    public let appearance: AppAppearance
+    public let setAppearance: @MainActor (AppAppearance) -> Void
+    /// Nil when this build cannot lock the screen.
+    public let screenLock: ScreenLockModel?
+    /// Emails a password link. Throws `AuthWorkflowFailure`.
+    public let sendPasswordLink: (@MainActor (String) async throws -> Void)?
 
     public init(
         setLanguage: @escaping @MainActor (FiveAppLanguage) -> Void,
-        signOut: @escaping @MainActor () -> Void
+        signOut: @escaping @MainActor () -> Void,
+        appearance: AppAppearance = .system,
+        setAppearance: @escaping @MainActor (AppAppearance) -> Void = { _ in },
+        screenLock: ScreenLockModel? = nil,
+        sendPasswordLink: (@MainActor (String) async throws -> Void)? = nil
     ) {
         self.setLanguage = setLanguage
         self.signOut = signOut
+        self.appearance = appearance
+        self.setAppearance = setAppearance
+        self.screenLock = screenLock
+        self.sendPasswordLink = sendPasswordLink
     }
 }

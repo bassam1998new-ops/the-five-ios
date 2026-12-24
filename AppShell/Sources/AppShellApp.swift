@@ -43,7 +43,6 @@ struct AppShellApp: App {
             )
         } else if PreviewLaunch.isRequested {
             RootView(model: model, isPreview: true)
-                .preferredColorScheme(galleryAppearance)
         } else {
             RootView(model: model)
         }

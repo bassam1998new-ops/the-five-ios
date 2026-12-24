@@ -1,1 +1,2 @@
 "CFBundleDisplayName" = "The Five";
+"NSFaceIDUsageDescription" = "يستخدم The Five بصمة الوجه لفتح التطبيق عند تشغيل قفل الشاشة.";

@@ -197,3 +197,13 @@ extension String? {
         return text
     }
 }
+
+public extension LiveAPI {
+    /// The address the person signs in with, as the server knows it.
+    func ownEmail(_ scope: SessionScope) async -> Result<String?, APIProblem> {
+        await read(scope) { client in
+            let email = try await client.getSession(.init()).ok.body.json.data.email
+            return Optional(email).nonBlank
+        }
+    }
+}

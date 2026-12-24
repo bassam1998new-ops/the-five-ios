@@ -81,6 +81,7 @@ targets:
         CFBundleLocalizations: [en, ar]
         FIVE_API_BASE_URL: "$(FIVE_API_BASE_URL)"
         ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: "The Five uses Face ID to unlock the app when screen lock is on."
         SENTRY_DSN: "$(SENTRY_DSN)"
         POSTHOG_PROJECT_KEY: "$(POSTHOG_PROJECT_KEY)"
         POSTHOG_HOST: "$(POSTHOG_HOST)"

@@ -7,6 +7,7 @@ struct AccountSettingsSections: View {
     static let privacyAddress = "https://thefive.space/company/privacy"
 
     let context: HRFeatureContext
+    let password: PasswordLinkModel
     let openSessions: () -> Void
     let openDeletion: () -> Void
 
@@ -28,6 +29,15 @@ struct AccountSettingsSections: View {
             .accessibilityIdentifier("account-language")
             button("settings.devices", symbol: "laptopcomputer.and.iphone", id: "account-devices", action: openSessions)
         }
+        Section(copy("appearance.title")) {
+            ForEach(AppAppearance.allCases, id: \.self) { choice in
+                AccountChoiceRow(
+                    title: copy("appearance.\(choice.rawValue)"), isChosen: context.account.appearance == choice,
+                    id: "appearance-\(choice.rawValue)"
+                ) { context.account.setAppearance(choice) }
+            }
+        }
+        AccountSecuritySections(context: context, password: password)
         Section {
             link("settings.privacy", Self.privacyAddress, id: "account-privacy")
             link("settings.terms", Self.termsAddress, id: "account-terms")

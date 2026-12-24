@@ -1,1 +1,2 @@
 "CFBundleDisplayName" = "The Five";
+"NSFaceIDUsageDescription" = "The Five uses Face ID to unlock the app when screen lock is on.";
