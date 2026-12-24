@@ -12,10 +12,7 @@ struct TakeoverJourneyDetail: View {
     var body: some View {
         List {
             Section {
-                TakeoverRichRow(
-                    title: record.type,
-                    status: .init(kind: record.status, label: record.statusLabel(arabic: arabic))
-                )
+                TakeoverJourneyRequestSummary(arabic: arabic, record: record)
             } footer: {
                 if record.isLocalSample {
                     Text(copy.text("Saved locally. Nothing was sent.", "تم الحفظ محليًا. لم يُرسل شيء."))
@@ -34,7 +31,7 @@ struct TakeoverJourneyDetail: View {
                 if !record.isLocalSample, record.type == copy.text("Annual leave", "إجازة سنوية") {
                     TakeoverRichRow(
                         title: copy.text("Current sample annual balance", "الرصيد السنوي التجريبي الحالي"),
-                        value: copy.days(12)
+                        value: copy.days(TakeoverJourneyBalance.sample.remaining)
                     )
                 }
             } header: {
@@ -59,6 +56,64 @@ struct TakeoverJourneyDetail: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+}
+
+/// One purposeful detail header, not a repeated list-row card.
+private struct TakeoverJourneyRequestSummary: View {
+    let arabic: Bool
+    let record: TakeoverJourneyRecord
+
+    @Environment(\.dynamicTypeSize) private var dynamicType
+
+    var body: some View {
+        Group {
+            if dynamicType.isAccessibilitySize || dynamicType == .xxLarge || dynamicType == .xxxLarge {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    symbol
+                    content
+                }
+            } else {
+                HStack(alignment: .center, spacing: CGFloat.five.space12) {
+                    symbol
+                    content
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CGFloat.five.space12)
+    }
+
+    private var symbol: some View {
+        Image(systemName: record.isLocalSample ? "doc.text" : "calendar")
+            .font(Font.five.title2)
+            .foregroundStyle(Color.five.moduleAccentLeave)
+            .frame(width: 44, height: 44)
+            .background(Color.five.grouped, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityHidden(true)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+            Text(record.type)
+                .font(Font.five.title2)
+                .foregroundStyle(Color.five.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .center, spacing: 6) {
+                Circle()
+                    .fill(record.status.foreground)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(record.statusLabel(arabic: arabic))
+                    .font(Font.five.secondary.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(record.status.foreground)
+            .padding(.horizontal, CGFloat.five.space12)
+            .padding(.vertical, CGFloat.five.space8)
+            .background(record.status.background, in: Capsule())
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

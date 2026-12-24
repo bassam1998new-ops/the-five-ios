@@ -57,6 +57,7 @@ struct TakeoverJourneyCopy {
 struct TakeoverJourneyHome: View {
     let arabic: Bool
     let latest: TakeoverJourneyRecord?
+    let onRequest: () -> Void
 
     private var copy: TakeoverJourneyCopy {
         .init(arabic: arabic)
@@ -65,23 +66,11 @@ struct TakeoverJourneyHome: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                    Text(copy.text("Annual leave remaining", "المتبقي من الإجازة السنوية"))
-                        .font(Font.five.secondary)
-                        .foregroundStyle(Color.five.inkSecondary)
-                        .accessibilityIdentifier("journey-home")
-                    Text(copy.days(12))
-                        .font(Font.five.numbers(Font.five.largeTitle))
-                        .foregroundStyle(Color.five.ink)
-                    ProgressView(value: 8, total: 20)
-                        .tint(Color.five.moduleAccentLeave)
-                        .accessibilityLabel(copy.text("Annual leave used", "الإجازة السنوية المستخدمة"))
-                        .accessibilityValue(copy.text("8 of 20 days", "8 من 20 يومًا"))
-                    Text(copy.text("8 of 20 days used", "تم استخدام 8 من 20 يومًا"))
-                        .font(Font.five.footnote)
-                        .foregroundStyle(Color.five.inkSecondary)
-                }
-                .padding(.vertical, CGFloat.five.space8)
+                TakeoverJourneyBalanceHero(
+                    arabic: arabic,
+                    balance: .sample,
+                    onRequest: onRequest
+                )
                 NavigationLink(value: TakeoverJourneyRoute.myLeave) {
                     TakeoverRichRow(
                         title: copy.text("My leave", "إجازاتي"),
@@ -167,7 +156,7 @@ struct TakeoverJourneyLeaveList: View {
                             Button {
                                 session.pageLimit += 3
                             } label: {
-                                Text(copy.text("Show more", "عرض المزيد"))
+                                Text(moreTitle)
                                     .font(Font.five.headline)
                                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
                             }
@@ -215,9 +204,11 @@ struct TakeoverJourneyLeaveList: View {
                 .accessibilityIdentifier("journey-leave-count")
             if hasFilter, !visible.isEmpty {
                 VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                    Text(copy.filterTitle(session.filter))
-                        .font(Font.five.footnote)
-                        .foregroundStyle(Color.five.inkSecondary)
+                    if session.filter != .all {
+                        Text(copy.filterTitle(session.filter))
+                            .font(Font.five.footnote)
+                            .foregroundStyle(Color.five.inkSecondary)
+                    }
                     Button(copy.text("Clear filters", "مسح التصفية")) { session.clearFilters() }
                         .font(Font.five.footnote.weight(.semibold))
                         .frame(minHeight: CGFloat.five.minTapTarget)
@@ -226,6 +217,11 @@ struct TakeoverJourneyLeaveList: View {
             }
         }
         .textCase(nil)
+    }
+
+    private var moreTitle: String {
+        let count = FiveLocale.formatInteger(min(3, records.count - visible.count), locale: copy.locale)
+        return copy.text("Show \(count) more", "عرض المزيد (\(count))")
     }
 
     private var resultCount: String {

@@ -170,19 +170,21 @@ struct TakeoverJourneySession {
         hrPath.removeLast()
     }
 
-    mutating func submitReview() {
+    @discardableResult
+    mutating func submitReview() -> Int? {
         guard
             hrPath.last == .reviewLeave,
             let snapshot = reviewSnapshot,
             snapshot == draft,
             snapshot.isValid
-        else { return }
+        else { return nil }
 
         let id = 1000 + localReceipts.count
         localReceipts.append(LocalReceipt(id: id, draft: snapshot))
         hrPath = [.myLeave, .leaveReceipt(id)]
         draft = TakeoverJourneyDraft()
         reviewSnapshot = nil
+        return id
     }
 
     mutating func showReceiptRecord(_ id: Int) {

@@ -7,6 +7,7 @@ public struct TakeoverJourneyGallery: View {
     private let linkedProducts: Bool
     @State private var arabic: Bool
     @State private var session: TakeoverJourneySession
+    @State private var actionFeedback: FiveActionFeedback?
 
     public init(
         appearance: ColorScheme = .light,
@@ -37,6 +38,7 @@ public struct TakeoverJourneyGallery: View {
         .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
         .preferredColorScheme(appearance)
         .tint(Color.five.ink)
+        .fiveActionFeedback(actionFeedback)
     }
 
     private var tabShell: some View {
@@ -61,7 +63,8 @@ public struct TakeoverJourneyGallery: View {
             NavigationStack(path: $session.hrPath) {
                 TakeoverJourneyHome(
                     arabic: arabic,
-                    latest: session.records(arabic: arabic).first
+                    latest: session.records(arabic: arabic).first,
+                    onRequest: { session.openRequest() }
                 )
                 .toolbar {
                     ToolbarItem(placement: .navigation) { productMenu }
@@ -124,12 +127,21 @@ public struct TakeoverJourneyGallery: View {
                 typeID: typeID,
                 range: snapshot.range,
                 note: snapshot.note,
-                onSubmit: { session.submitReview() },
+                onSubmit: saveSample,
                 onEdit: { session.editReview() }
             )
         } else {
             unavailable
         }
+    }
+
+    private func saveSample() {
+        guard session.submitReview() != nil else { return }
+        actionFeedback = FiveActionFeedback(
+            id: UUID(),
+            kind: .success,
+            announcement: localized("Sample saved. Nothing was sent.", "تم حفظ الطلب التجريبي. لم يُرسل شيء.")
+        )
     }
 
     @ViewBuilder
@@ -160,6 +172,7 @@ public struct TakeoverJourneyGallery: View {
             } label: {
                 HStack(spacing: CGFloat.five.space8) {
                     Image(systemName: productSymbol(session.product))
+                        .foregroundStyle(Color.five.brandMark)
                         .accessibilityHidden(true)
                     Text(productName(session.product))
                     Image(systemName: "chevron.down")
@@ -173,9 +186,14 @@ public struct TakeoverJourneyGallery: View {
             .accessibilityLabel(localized("Switch product", "تبديل المنتج"))
             .accessibilityValue(productName(session.product))
         } else {
-            Text(productName(.hr))
-                .font(Font.five.headline)
-                .accessibilityIdentifier("journey-product-title")
+            HStack(spacing: CGFloat.five.space8) {
+                Image(systemName: productSymbol(.hr))
+                    .foregroundStyle(Color.five.brandMark)
+                    .accessibilityHidden(true)
+                Text(productName(.hr))
+            }
+            .font(Font.five.headline)
+            .accessibilityIdentifier("journey-product-title")
         }
     }
 }
