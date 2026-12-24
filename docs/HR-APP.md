@@ -44,8 +44,9 @@ which features are on, so a page behind a 501 stays hidden in a real build.
 | Area | Server today | In the app |
 |---|---|---|
 | Sign-in, second factor, terms, devices, deletion | Live | Built, deletion also from a suspended workspace |
+| Password link, appearance, screen lock | Live, or needs no server | Built. The lock is off by default |
 | Leave: balances, quote, request, withdraw, history | Live | Built |
-| Payslips | Live, no PDF file yet | Built, no PDF button |
+| Payslips | Live, PDF route answers 501 | Built, PDF button hidden until switched on |
 | Approvals: leave and attendance corrections | Live | Built |
 | Profile, notifications | Live | Built, push not connected |
 | Attendance history, documents, places | Answers 501 | Built, hidden until switched on |
