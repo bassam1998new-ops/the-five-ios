@@ -57,19 +57,37 @@ public struct FiveToast: View {
     }
 }
 
+@MainActor
+enum FiveToastExpiry {
+    static func dismiss(after delay: Duration, action: () -> Void) async {
+        do {
+            try await Task.sleep(for: delay)
+        } catch {
+            return
+        }
+        guard !Task.isCancelled else {
+            return
+        }
+        action()
+    }
+}
+
 public struct FiveToastHost: View {
     @Binding private var isPresented: Bool
+    private let presentationID: UUID?
     private let message: String
     private let undoTitle: String?
     private let onUndo: (() -> Void)?
 
     public init(
         isPresented: Binding<Bool>,
+        presentationID: UUID? = nil,
         message: String,
         undoTitle: String? = nil,
         onUndo: (() -> Void)? = nil
     ) {
         _isPresented = isPresented
+        self.presentationID = presentationID
         self.message = message
         self.undoTitle = undoTitle
         self.onUndo = onUndo
@@ -79,9 +97,10 @@ public struct FiveToastHost: View {
         if isPresented {
             FiveToast(message: message, undoTitle: undoTitle, onUndo: onUndo)
                 .padding(.horizontal, CGFloat.five.screenMargin)
-                .task(id: isPresented) {
-                    try? await Task.sleep(for: .seconds(FiveMotion.toastAutoDismiss))
-                    isPresented = false
+                .task(id: presentationID?.uuidString ?? message) {
+                    await FiveToastExpiry.dismiss(after: .seconds(FiveMotion.toastAutoDismiss)) {
+                        isPresented = false
+                    }
                 }
         }
     }

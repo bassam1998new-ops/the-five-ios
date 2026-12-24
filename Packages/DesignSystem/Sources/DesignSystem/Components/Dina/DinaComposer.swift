@@ -6,9 +6,9 @@ public struct DinaComposer: View {
     private let addLabel: String
     private let micLabel: String
     private let sendLabel: String
-    private let onAdd: () -> Void
-    private let onMic: () -> Void
-    private let onSend: () -> Void
+    private let onAdd: (() -> Void)?
+    private let onMic: (() -> Void)?
+    private let onSend: (() -> Void)?
     @FocusState.Binding private var isFocused: Bool
 
     public init(
@@ -18,9 +18,9 @@ public struct DinaComposer: View {
         addLabel: String,
         micLabel: String,
         sendLabel: String,
-        onAdd: @escaping () -> Void = {},
-        onMic: @escaping () -> Void = {},
-        onSend: @escaping () -> Void = {}
+        onAdd: (() -> Void)? = nil,
+        onMic: (() -> Void)? = nil,
+        onSend: (() -> Void)? = nil
     ) {
         _text = text
         _isFocused = isFocused
@@ -50,11 +50,11 @@ public struct DinaComposer: View {
     }
 
     private var canSend: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        onSend != nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var sendButton: some View {
-        Button(action: onSend) {
+        Button { onSend?() } label: {
             Image(systemName: "arrow.up")
                 .font(Font.five.headline)
                 .foregroundStyle(Color.five.onPrimaryAction)
@@ -70,14 +70,15 @@ public struct DinaComposer: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private func iconButton(systemName: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func iconButton(systemName: String, label: String, action: (() -> Void)?) -> some View {
+        Button { action?() } label: {
             FiveSymbolImage(name: systemName)
                 .font(Font.five.headline)
                 .foregroundStyle(Color.five.ink)
                 .frame(width: CGFloat.five.minTapTarget, height: CGFloat.five.minTapTarget)
         }
         .buttonStyle(FivePressStyle())
+        .disabled(action == nil)
         .accessibilityLabel(label)
     }
 }

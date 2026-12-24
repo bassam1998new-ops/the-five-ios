@@ -11,6 +11,9 @@ public struct FiveTabBar: View {
     private let addLabel: String
     private let micLabel: String
     private let sendLabel: String
+    private let onAdd: (() -> Void)?
+    private let onMic: (() -> Void)?
+    private let onSend: ((String) -> Bool)?
     @FocusState private var composerFocused: Bool
 
     public init(
@@ -19,7 +22,10 @@ public struct FiveTabBar: View {
         composerPlaceholder: String = "Ask Dina...",
         addLabel: String = "Add",
         micLabel: String = "Microphone",
-        sendLabel: String = "Send"
+        sendLabel: String = "Send",
+        onAdd: (() -> Void)? = nil,
+        onMic: (() -> Void)? = nil,
+        onSend: ((String) -> Bool)? = nil
     ) {
         self.model = model
         self.arabic = arabic
@@ -27,6 +33,9 @@ public struct FiveTabBar: View {
         self.addLabel = addLabel
         self.micLabel = micLabel
         self.sendLabel = sendLabel
+        self.onAdd = onAdd
+        self.onMic = onMic
+        self.onSend = onSend
     }
 
     public var body: some View {
@@ -67,9 +76,10 @@ public struct FiveTabBar: View {
             addLabel: addLabel,
             micLabel: micLabel,
             sendLabel: sendLabel,
-            onSend: {
-                model.composerText = ""
-                model.setComposerFocused(false)
+            onAdd: onAdd,
+            onMic: onMic,
+            onSend: onSend.map { accept in
+                { model.submitComposer(using: accept) }
             }
         )
         .padding(.horizontal, CGFloat.five.screenMargin)

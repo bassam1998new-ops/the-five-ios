@@ -21,6 +21,8 @@ struct GalleryCopy {
     var secondary: String
     var ghost: String
     var loading: String
+    var loadingContent: String
+    var lockedHint: String
     var confirm: String
     var notifications: String
     var settings: String
@@ -95,6 +97,8 @@ struct GalleryCopy {
         secondary: "Secondary",
         ghost: "Ghost",
         loading: "Saving",
+        loadingContent: "Loading",
+        lockedHint: "Locked",
         confirm: "Confirm",
         notifications: "Notifications",
         settings: "Settings",
@@ -170,6 +174,8 @@ struct GalleryCopy {
         secondary: "ثانوي",
         ghost: "شفاف",
         loading: "جار الحفظ",
+        loadingContent: "جار التحميل",
+        lockedHint: "مقفل",
         confirm: "تأكيد",
         notifications: "الإشعارات",
         settings: "الإعدادات",

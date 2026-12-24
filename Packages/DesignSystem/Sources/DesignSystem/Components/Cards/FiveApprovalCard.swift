@@ -90,8 +90,12 @@ public struct FiveApprovalCard: View {
                 status: statusLabel
             )
         )
-        .accessibilityAction(named: approveActionName, onApprove)
-        .accessibilityAction(named: rejectActionName, onReject)
+        .accessibilityActions {
+            if showsDecision {
+                Button(approveActionName, action: onApprove)
+                Button(rejectActionName, action: onReject)
+            }
+        }
     }
 
     private var initials: String {

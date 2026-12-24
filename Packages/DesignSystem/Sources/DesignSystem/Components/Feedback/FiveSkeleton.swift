@@ -41,7 +41,11 @@ public struct FiveSkeleton: View {
 }
 
 public struct FiveSkeletonGroup: View {
-    public init() {}
+    private let loadingLabel: String
+
+    public init(loadingLabel: String = "Loading") {
+        self.loadingLabel = loadingLabel
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space12) {
@@ -50,6 +54,7 @@ public struct FiveSkeletonGroup: View {
             FiveSkeleton(height: 16)
             FiveSkeleton(height: 56)
         }
-        .accessibilityLabel("Loading")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(loadingLabel)
     }
 }

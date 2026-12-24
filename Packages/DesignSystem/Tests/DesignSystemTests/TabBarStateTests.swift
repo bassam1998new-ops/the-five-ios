@@ -53,6 +53,31 @@ struct TabBarStateTests {
         #expect(model.canSend == false)
     }
 
+    @Test func sendOnlyClearsAnAcceptedUnchangedDraft() {
+        let model = FiveTabBarModel(selectedTab: .dina, isComposerFocused: true, composerText: "Hello")
+        var attempts: [String] = []
+        model.submitComposer { message in
+            attempts.append(message)
+            return false
+        }
+        #expect(model.composerText == "Hello")
+        #expect(model.isComposerFocused)
+        model.submitComposer { message in
+            attempts.append(message)
+            model.composerText = "Next draft"
+            return true
+        }
+        #expect(model.composerText == "Next draft")
+        #expect(model.isComposerFocused)
+        model.submitComposer { message in
+            attempts.append(message)
+            return true
+        }
+        #expect(attempts == ["Hello", "Hello", "Next draft"])
+        #expect(model.composerText.isEmpty)
+        #expect(!model.isComposerFocused)
+    }
+
     @Test func notificationBadgeFollowsFlag() {
         let model = FiveTabBarModel()
         #expect(model.showsNotificationDot == false)

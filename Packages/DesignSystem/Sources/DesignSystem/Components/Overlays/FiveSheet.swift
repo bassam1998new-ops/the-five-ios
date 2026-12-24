@@ -31,7 +31,7 @@ public struct FiveSheet<Content: View>: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(grabber ? .visible : .hidden)
         #if os(iOS)
-        .presentationCornerRadius(FiveRadius.sheetTop)
+            .presentationCornerRadius(FiveRadius.sheetTop)
         #endif
     }
 }

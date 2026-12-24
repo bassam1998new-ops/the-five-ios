@@ -69,14 +69,20 @@ public struct ComponentsGallery: View {
         }
     }
 
-    private var showsTabBar: Bool { section == .top || section == .overview }
-    private var showsTopChrome: Bool { section != .cards && section != .states }
+    private var showsTabBar: Bool {
+        section == .top || section == .overview
+    }
+
+    private var showsTopChrome: Bool {
+        section != .cards && section != .states
+    }
 
     @ViewBuilder
     private var topChrome: some View {
         if section == .switcher {
             ProductSwitcher(
                 model: linkedSwitcher,
+                lockedHint: copy.lockedHint,
                 presentsSheetOnAppear: true
             )
         } else {
@@ -85,7 +91,8 @@ public struct ComponentsGallery: View {
                 title: copy.brand,
                 switcher: linkedSwitcher,
                 notificationsLabel: copy.notifications,
-                settingsLabel: copy.settings
+                settingsLabel: copy.settings,
+                lockedHint: copy.lockedHint
             )
         }
     }
@@ -350,7 +357,7 @@ extension ComponentsGallery {
                 actionTitle: copy.create,
                 action: {}
             )
-            FiveSkeletonGroup()
+            FiveSkeletonGroup(loadingLabel: copy.loadingContent)
             FiveErrorState(
                 title: copy.errorTitle,
                 explanation: copy.errorBody,

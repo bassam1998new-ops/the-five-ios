@@ -16,6 +16,7 @@ public struct FiveTopBar: View {
     private let confirmLabel: String
     private let notificationsLabel: String
     private let settingsLabel: String
+    private let lockedHint: String
     private let menuLabel: String
     private let waveformLabel: String
     private let backLabel: String
@@ -40,6 +41,7 @@ public struct FiveTopBar: View {
         notificationsLabel: String = "Notifications",
         settingsLabel: String = "Settings",
         menuLabel: String = "Menu",
+        lockedHint: String = "Locked",
         waveformLabel: String = "Voice",
         backLabel: String = "Back",
         onBack: @escaping () -> Void = {},
@@ -62,6 +64,7 @@ public struct FiveTopBar: View {
         self.notificationsLabel = notificationsLabel
         self.settingsLabel = settingsLabel
         self.menuLabel = menuLabel
+        self.lockedHint = lockedHint
         self.waveformLabel = waveformLabel
         self.backLabel = backLabel
         self.onBack = onBack
@@ -98,6 +101,7 @@ public struct FiveTopBar: View {
             if let switcher {
                 ProductSwitcher(
                     model: switcher,
+                    lockedHint: lockedHint,
                     onSelect: onSelectProduct,
                     onLocked: onLockedProduct
                 )

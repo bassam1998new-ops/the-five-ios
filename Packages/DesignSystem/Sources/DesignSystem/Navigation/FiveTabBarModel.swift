@@ -93,6 +93,15 @@ public final class FiveTabBarModel {
         !isCompact
     }
 
+    func submitComposer(using accept: (String) -> Bool) {
+        let draft = composerText
+        guard canSend, accept(draft), composerText == draft else {
+            return
+        }
+        composerText = ""
+        setComposerFocused(false)
+    }
+
     public func select(_ tab: FiveTab) {
         selectedTab = tab
         if tab != .dina {
