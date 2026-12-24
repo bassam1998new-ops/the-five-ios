@@ -53,12 +53,37 @@ public struct Observability: Sendable {
         requestId: String?,
         metadata: [String: String]
     ) {
-        let sanitizedRequestId = requestId.map { ObservabilitySanitizer.sanitize($0) }
+        let safeID = SafeHTTPFailureMetadata.requestID(requestId)
         storage.crashReporter.captureError(
             SanitizedError(error),
-            requestId: sanitizedRequestId,
-            metadata: ObservabilitySanitizer.sanitize(metadata: metadata)
+            requestId: safeID,
+            metadata: SafeHTTPFailureMetadata.fields(
+                method: metadata["method"],
+                statusCode: metadata["statusCode"].flatMap(Int.init),
+                requestID: safeID
+            )
         )
+    }
+
+    /// Only fixed transport context: a known static route template is optional.
+    /// Raw paths, URLs, response bodies and user-entered descriptions are never accepted.
+    public func recordHTTPFailure(
+        _ error: any Error,
+        requestId: String?,
+        method: String?,
+        statusCode: Int?,
+        routeTemplate: StaticString? = nil
+    ) {
+        let safeID = SafeHTTPFailureMetadata.requestID(requestId)
+        let fields = SafeHTTPFailureMetadata.fields(
+            method: method,
+            statusCode: statusCode,
+            requestID: safeID,
+            routeTemplate: routeTemplate
+        )
+        let reporter = storage.crashReporter
+        reporter.addBreadcrumb(ObservabilityBreadcrumb(category: "http", message: "X-Request-Id", metadata: fields))
+        reporter.captureError(SanitizedError(error), requestId: safeID, metadata: fields)
     }
 
     @discardableResult

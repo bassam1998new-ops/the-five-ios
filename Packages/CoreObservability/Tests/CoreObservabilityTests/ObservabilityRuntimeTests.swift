@@ -85,9 +85,10 @@ struct ObservabilityRuntimeTests {
 
         let captured = try #require(reporter.errors.first)
         #expect(captured.requestId == "req-1")
-        #expect(captured.metadata["Authorization"] == ObservabilitySanitizer.redacted)
-        #expect(captured.metadata["email"] == ObservabilitySanitizer.redacted)
-        #expect(captured.metadata["path"]?.contains("token=abc") == false)
+        #expect(captured.metadata["Authorization"] == nil)
+        #expect(captured.metadata["email"] == nil)
+        #expect(captured.metadata["path"] == nil)
+        #expect(captured.metadata["requestId"] == "req-1")
         #expect(captured.error.typeName.contains("SampleObservabilityError"))
     }
 

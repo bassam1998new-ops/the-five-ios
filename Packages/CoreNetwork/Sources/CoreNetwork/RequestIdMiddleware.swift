@@ -39,7 +39,8 @@ public struct RequestIdMiddleware: Sendable {
     public func recordOutcome(
         request: URLRequest,
         response: HTTPURLResponse?,
-        error: (any Error)?
+        error: (any Error)?,
+        routeTemplate: StaticString? = nil
     ) {
         let statusCode = response?.statusCode
         let failed = error != nil || (statusCode.map { $0 >= 400 } ?? false)
@@ -47,27 +48,12 @@ public struct RequestIdMiddleware: Sendable {
             return
         }
 
-        let requestId = requestIdentifier(for: request, response: response)
-        var metadata: [String: String] = [
-            "method": request.httpMethod ?? "GET",
-            "path": ObservabilitySanitizer.sanitize(path: request.url?.path ?? ""),
-        ]
-        if let requestId {
-            metadata["requestId"] = requestId
-        }
-        if let statusCode {
-            metadata["statusCode"] = String(statusCode)
-        }
-
-        observability.addBreadcrumb(
-            category: "http",
-            message: Self.headerName,
-            metadata: metadata
-        )
-        observability.captureError(
+        observability.recordHTTPFailure(
             error ?? HTTPFailure(statusCode: statusCode ?? 0),
-            requestId: requestId,
-            metadata: metadata
+            requestId: requestIdentifier(for: request, response: response),
+            method: request.httpMethod ?? "GET",
+            statusCode: statusCode,
+            routeTemplate: routeTemplate
         )
     }
 

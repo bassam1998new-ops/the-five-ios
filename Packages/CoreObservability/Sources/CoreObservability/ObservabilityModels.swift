@@ -48,44 +48,53 @@ public struct SanitizedError: Error, Sendable, Equatable, CustomStringConvertibl
         sanitizedDescription
     }
 
+    /// Do not forward arbitrary caller strings to an adapter.
     public init(
         domain: String,
         code: Int,
-        typeName: String,
-        sanitizedDescription: String
+        typeName _: String,
+        sanitizedDescription _: String
     ) {
-        self.domain = ObservabilitySanitizer.sanitize(domain)
-        self.code = code
-        self.typeName = ObservabilitySanitizer.sanitize(typeName)
-        self.sanitizedDescription = ObservabilitySanitizer.sanitize(sanitizedDescription)
+        let safeDomain = Self.allowedDomain(domain)
+        self.domain = safeDomain
+        self.code = Self.allowedCode(code, domain: safeDomain)
+        self.typeName = ObservabilitySanitizer.redacted
+        self.sanitizedDescription = ObservabilitySanitizer.redacted
     }
 
     public init(_ error: any Error) {
         if let sanitized = error as? SanitizedError {
-            self.init(
-                domain: sanitized.domain,
-                code: sanitized.code,
-                typeName: sanitized.typeName,
-                sanitizedDescription: sanitized.sanitizedDescription
-            )
+            self = sanitized
             return
         }
         let nsError = error as NSError
-        var parts = [
-            nsError.localizedDescription,
-            String(describing: error),
-        ]
-        if let failingURL = nsError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String {
-            parts.append(failingURL)
+        let safeDomain = Self.allowedDomain(nsError.domain)
+        domain = safeDomain
+        code = Self.allowedCode(nsError.code, domain: safeDomain)
+        // The concrete type is useful; its instance, descriptions, userInfo and URLs are not.
+        typeName = Self.allowedTypeName(String(describing: type(of: error)))
+        sanitizedDescription = ObservabilitySanitizer.redacted
+    }
+
+    private static let systemDomains: Set<String> = [
+        NSURLErrorDomain,
+        NSCocoaErrorDomain,
+        NSPOSIXErrorDomain,
+    ]
+
+    private static func allowedDomain(_ value: String) -> String {
+        systemDomains.contains(value) ? value : ObservabilitySanitizer.redacted
+    }
+
+    private static func allowedCode(_ value: Int, domain: String) -> Int {
+        systemDomains.contains(domain) ? value : 0
+    }
+
+    private static func allowedTypeName(_ value: String) -> String {
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._")
+        guard !value.isEmpty, value.utf8.count <= 120, value.unicodeScalars.allSatisfy(allowed.contains) else {
+            return ObservabilitySanitizer.redacted
         }
-        if let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL {
-            parts.append(failingURL.absoluteString)
-        }
-        self.init(
-            domain: nsError.domain,
-            code: nsError.code,
-            typeName: String(describing: type(of: error)),
-            sanitizedDescription: parts.joined(separator: " ")
-        )
+        return value
     }
 }

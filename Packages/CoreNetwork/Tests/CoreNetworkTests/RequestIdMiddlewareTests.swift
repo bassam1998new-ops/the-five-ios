@@ -129,7 +129,12 @@ struct RequestIdMiddlewareTests {
             )
         )
 
-        client.requestIdMiddleware.recordOutcome(request: request, response: response, error: nil)
+        client.requestIdMiddleware.recordOutcome(
+            request: request,
+            response: response,
+            error: nil,
+            routeTemplate: "/resource"
+        )
 
         #expect(reporter.breadcrumbs.count == 1)
         #expect(reporter.errors.count == 1)
@@ -140,7 +145,8 @@ struct RequestIdMiddlewareTests {
         #expect(captured.requestId == "fail-id")
         #expect(captured.metadata["method"] == "POST")
         #expect(captured.metadata["statusCode"] == "503")
-        #expect(captured.metadata["path"] == "/resource")
+        #expect(captured.metadata["routeTemplate"] == "/resource")
+        #expect(captured.metadata["path"] == nil)
         let combined = breadcrumb.metadata.values.joined() + captured.metadata.values.joined()
             + breadcrumb.message + captured.metadata.keys.joined()
             + captured.error.sanitizedDescription
@@ -159,7 +165,7 @@ struct RequestIdMiddlewareTests {
             analyticsTracker: NoOpAnalyticsTracker()
         )
         let middleware = RequestIdMiddleware(observability: observability)
-        let requestURL = try #require(URL(string: "https://example.invalid/resource?secret=abc"))
+        let requestURL = try #require(URL(string: "https://example.invalid/people/Synthetic-Person?secret=abc"))
         var request = URLRequest(url: requestURL)
         request.httpMethod = "GET"
         request.setValue("throw-id", forHTTPHeaderField: "X-Request-Id")
@@ -175,7 +181,9 @@ struct RequestIdMiddlewareTests {
         #expect(breadcrumb.metadata["requestId"] == "throw-id")
         let captured = try #require(reporter.errors.first)
         #expect(captured.requestId == "throw-id")
-        #expect(captured.metadata["path"] == "/resource")
+        #expect(captured.metadata["routeTemplate"] == nil)
+        #expect(captured.metadata["path"] == nil)
+        #expect(captured.metadata.values.joined().contains("Synthetic-Person") == false)
         #expect(captured.metadata.values.joined().contains("secret=abc") == false)
         #expect(captured.metadata["Cookie"] == nil)
         #expect(captured.error.sanitizedDescription.contains("secret=abc") == false)
