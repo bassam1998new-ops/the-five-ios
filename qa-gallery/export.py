@@ -8,12 +8,12 @@ from pathlib import Path
 
 source, dest = Path(sys.argv[1]), Path(sys.argv[2])
 dest.mkdir(exist_ok=True, parents=True)
-expected = {f"gallery-{lang}-{screen}" for lang in ("en", "ar") for screen in ("approval", "composer", "states", "states-detail", "switcher-dark")}
+expected = {f"gallery-{lang}-{screen}" for lang in ("en", "ar") for screen in ("approval", "composer-draft", "switcher-dark")}
 found = set()
 for test in json.loads((source / "manifest.json").read_text()):
     for item in test["attachments"]:
         name = item.get("suggestedHumanReadableName", "")
-        match = re.match(r"(gallery-(?:en|ar)-(?:states-detail|switcher-dark|approval|composer|states))(?=[_. -]|$)", name)
+        match = re.match(r"(gallery-(?:en|ar)-(?:switcher-dark|approval|composer-draft))(?=[_. -]|$)", name)
         if not match:
             continue
         key = match.group(1)

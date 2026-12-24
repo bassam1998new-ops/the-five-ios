@@ -1,7 +1,7 @@
-name: Native gallery review
+name: Native proposal comparison
 on:
   push:
-    branches: ['qa/ios-design-evidence-20261224']
+    branches: ['qa/ios-design-proposal-20261224']
     paths: ['.github/workflows/qa-gallery-evidence.yml','qa-gallery/**']
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
       - name: Deliver only named native fixture PNGs for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: synthetic-native-gallery
+          name: synthetic-native-proposal
           path: ${{ runner.temp }}/native-review/
           retention-days: 1
           compression-level: 0

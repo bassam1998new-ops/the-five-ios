@@ -1,0 +1,235 @@
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveButton.swift b/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveButton.swift
+index ddd0f86..2352bbb 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveButton.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveButton.swift
+@@ -12,6 +12,7 @@ public struct FiveButton: View {
+     private let role: FiveButtonRole
+     private let isLoading: Bool
+     private let isDisabled: Bool
++    private let minimumHeight: CGFloat?
+     private let action: () -> Void
+
+     public init(
+@@ -19,6 +20,7 @@ public struct FiveButton: View {
+         role: FiveButtonRole = .primary,
+         isLoading: Bool = false,
+         isDisabled: Bool = false,
++        minimumHeight: CGFloat? = nil,
+         action: @escaping () -> Void
+     ) {
+         self.title = title
+@@ -26,6 +28,7 @@ public struct FiveButton: View {
+         self.isLoading = isLoading
+         self.isDisabled = isDisabled
+         self.action = action
++        self.minimumHeight = minimumHeight
+     }
+
+     public var body: some View {
+@@ -57,7 +60,7 @@ public struct FiveButton: View {
+     }
+
+     private var height: CGFloat {
+-        role == .primary ? FiveButtonMetrics.primaryHeight : CGFloat.five.minTapTarget
++        max(minimumHeight ?? 0, role == .primary ? FiveButtonMetrics.primaryHeight : CGFloat.five.minTapTarget)
+     }
+
+     private var foreground: Color {
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveDecisionRow.swift b/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveDecisionRow.swift
+index 88282b0..bc31296 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveDecisionRow.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Components/Buttons/FiveDecisionRow.swift
+@@ -44,6 +44,7 @@ public struct FiveDecisionRow: View {
+                 role: .destructive,
+                 isLoading: rejectLoading,
+                 isDisabled: rejectDisabled,
++                minimumHeight: FiveButtonMetrics.primaryHeight,
+                 action: onReject
+             )
+         }
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Components/Cards/FiveApprovalCard.swift b/Packages/DesignSystem/Sources/DesignSystem/Components/Cards/FiveApprovalCard.swift
+index e3429fc..6ea1615 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Components/Cards/FiveApprovalCard.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Components/Cards/FiveApprovalCard.swift
+@@ -90,6 +90,7 @@ public struct FiveApprovalCard: View {
+                 status: statusLabel
+             )
+         )
++        .accessibilityValue("\(dateRange), \(balance)")
+         .accessibilityActions {
+             if showsDecision {
+                 Button(approveActionName, action: onApprove)
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Components/Dina/DinaComposer.swift b/Packages/DesignSystem/Sources/DesignSystem/Components/Dina/DinaComposer.swift
+index ffdf2bf..881a927 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Components/Dina/DinaComposer.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Components/Dina/DinaComposer.swift
+@@ -34,9 +34,10 @@ public struct DinaComposer: View {
+     }
+
+     public var body: some View {
+-        HStack(spacing: CGFloat.five.space8) {
++        HStack(alignment: .bottom, spacing: CGFloat.five.space8) {
+             iconButton(systemName: "plus", label: addLabel, action: onAdd)
+-            TextField(placeholder, text: $text)
++            TextField(placeholder, text: $text, axis: .vertical)
++                .lineLimit(1 ... 3)
+                 .font(Font.five.body)
+                 .foregroundStyle(Color.five.ink)
+                 .focused($isFocused)
+@@ -45,8 +46,9 @@ public struct DinaComposer: View {
+             sendButton
+         }
+         .padding(.horizontal, CGFloat.five.space8)
++        .padding(.vertical, 6)
+         .frame(minHeight: 56)
+-        .fiveGlass(in: Capsule(), interactive: true)
++        .fiveGlass(in: FiveRadius.continuous(FiveRadius.sheetCard), interactive: true)
+     }
+
+     private var canSend: Bool {
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Components/Overlays/FiveSheet.swift b/Packages/DesignSystem/Sources/DesignSystem/Components/Overlays/FiveSheet.swift
+index 5a33321..70e5f22 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Components/Overlays/FiveSheet.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Components/Overlays/FiveSheet.swift
+@@ -17,13 +17,6 @@ public struct FiveSheet<Content: View>: View {
+
+     public var body: some View {
+         VStack(spacing: 0) {
+-            if grabber {
+-                Capsule()
+-                    .fill(Color.five.hairline)
+-                    .frame(width: 36, height: 5)
+-                    .padding(.top, CGFloat.five.space8)
+-                    .accessibilityHidden(true)
+-            }
+             content
+                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+         }
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Navigation/ProductSwitcher.swift b/Packages/DesignSystem/Sources/DesignSystem/Navigation/ProductSwitcher.swift
+index e1c6f79..54cb7f9 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Navigation/ProductSwitcher.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Navigation/ProductSwitcher.swift
+@@ -76,6 +76,7 @@ public struct FiveProductSwitcherModel: Equatable {
+ public struct ProductSwitcher: View {
+     private let model: FiveProductSwitcherModel
+     private let brandTitle: String
++    private let sheetTitle: String?
+     private let standaloneTitle: String
+     private let lockedHint: String
+     private let onSelect: (FiveProductItem) -> Void
+@@ -86,6 +87,7 @@ public struct ProductSwitcher: View {
+     public init(
+         model: FiveProductSwitcherModel,
+         brandTitle: String = "The Five",
++        sheetTitle: String? = nil,
+         standaloneTitle: String = "The Five",
+         lockedHint: String = "Locked",
+         presentsSheetOnAppear: Bool = false,
+@@ -94,6 +96,7 @@ public struct ProductSwitcher: View {
+     ) {
+         self.model = model
+         self.brandTitle = brandTitle
++        self.sheetTitle = sheetTitle
+         self.standaloneTitle = standaloneTitle
+         self.lockedHint = lockedHint
+         self.presentsSheetOnAppear = presentsSheetOnAppear
+@@ -170,16 +173,26 @@ public struct ProductSwitcher: View {
+
+     private var switcherSheet: some View {
+         FiveSheet(isPresented: $isPresented, grabber: true) {
+-            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+-                Text(brandTitle)
+-                    .font(Font.five.sheetTitle)
+-                    .foregroundStyle(Color.five.ink)
+-                    .accessibilityAddTraits(.isHeader)
+-                ForEach(model.visibleProducts) { product in
+-                    productRow(product)
++            ScrollView {
++                VStack(alignment: .leading, spacing: CGFloat.five.space16) {
++                    Text(sheetTitle ?? brandTitle)
++                        .font(Font.five.sheetTitle)
++                        .foregroundStyle(Color.five.ink)
++                        .accessibilityAddTraits(.isHeader)
++                    VStack(spacing: 0) {
++                        ForEach(model.visibleProducts) { product in
++                            if product.id != model.visibleProducts.first?.id {
++                                Divider().padding(.leading, CGFloat.five.space40)
++                            }
++                            productRow(product)
++                        }
++                    }
++                    .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.card))
+                 }
++                .padding(.horizontal, CGFloat.five.screenMargin)
++                .padding(.top, CGFloat.five.space24)
++                .padding(.bottom, CGFloat.five.space16)
+             }
+-            .padding(CGFloat.five.screenMargin)
+         }
+     }
+
+@@ -218,10 +231,10 @@ public struct ProductSwitcher: View {
+             }
+             .padding(.horizontal, CGFloat.five.space12)
+             .frame(maxWidth: .infinity, minHeight: CGFloat.five.rowMinHeight, alignment: .leading)
+-            .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
++            .contentShape(Rectangle())
+         }
+         .buttonStyle(.plain)
+         .accessibilityLabel(product.showsLockIcon ? "\(product.name), \(lockedHint)" : product.name)
+-        .accessibilityAddTraits(.isButton)
++        .accessibilityAddTraits(product.id == model.currentProductID ? [.isButton, .isSelected] : .isButton)
+     }
+ }
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGallery.swift b/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGallery.swift
+index e0199b4..e952085 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGallery.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGallery.swift
+@@ -82,6 +82,7 @@ public struct ComponentsGallery: View {
+         if section == .switcher {
+             ProductSwitcher(
+                 model: linkedSwitcher,
++                sheetTitle: copy.switchProduct,
+                 lockedHint: copy.lockedHint,
+                 presentsSheetOnAppear: true
+             )
+@@ -301,7 +302,7 @@ extension ComponentsGallery {
+             status: .pending,
+             statusLabel: copy.pending,
+             dateRange: FiveDateChipFormat.string(for: sampleDate, locale: locale),
+-            balance: "\(balance) \(copy.days)",
++            balance: "\(copy.leaveBalance): \(balance) \(copy.days)",
+             approveTitle: copy.approve,
+             rejectTitle: copy.reject,
+             approveActionName: copy.approve,
+diff --git a/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGalleryCopy.swift b/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGalleryCopy.swift
+index eb83455..d03752e 100644
+--- a/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGalleryCopy.swift
++++ b/Packages/DesignSystem/Sources/DesignSystem/Previews/ComponentsGalleryCopy.swift
+@@ -15,6 +15,8 @@ struct GalleryCopy {
+     var cards: String
+     var dina: String
+     var states: String
++    var switchProduct: String
++    var leaveBalance: String
+     var products: String
+     var approve: String
+     var reject: String
+@@ -91,6 +93,8 @@ struct GalleryCopy {
+         cards: "Cards",
+         dina: "Dina",
+         states: "States",
++        switchProduct: "Switch product",
++        leaveBalance: "Leave balance",
+         products: "Products",
+         approve: "Approve",
+         reject: "Reject",
+@@ -168,6 +172,8 @@ struct GalleryCopy {
+         cards: "البطاقات",
+         dina: "دينا",
+         states: "الحالات",
++        switchProduct: "تبديل المنتج",
++        leaveBalance: "رصيد الإجازات",
+         products: "المنتجات",
+         approve: "موافقة",
+         reject: "رفض",

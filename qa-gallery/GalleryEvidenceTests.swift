@@ -13,11 +13,15 @@ final class AppShellSmokeTests: XCTestCase {
     @MainActor
     func testGallery() throws {
         let app = XCUIApplication()
-        for (locale, cards, states, fixtureName, ask, finance) in [
-            ("en", "Cards", "States", "Noura Alharbi", "Ask Dina...", "Finance"),
-            ("ar", "البطاقات", "الحالات", "نورة الحربي", "اسأل دينا...", "المالية")
+        for (locale, cards, fixtureName, finance) in [
+            ("en", "Cards", "Noura Alharbi", "Finance"),
+            ("ar", "البطاقات", "نورة الحربي", "المالية")
         ] {
+            let draft = locale == "ar"
+                ? "أريد مراجعة رصيد الإجازات قبل أن أقدّم طلب إجازة يوم الخميس القادم. هل تكفي أيامي المتبقية؟"
+                : "Please check my leave balance before I request next Thursday off. Do I have enough days available?"
             func launch(_ section: String, _ appearance: String = "light") {
+                app.launchEnvironment["FIVE_REVIEW_DRAFT"] = draft
                 app.launchArguments = ["--components-gallery", "--gallery-section", section,
                                        "--locale", locale, "--appearance", appearance,
                                        "-AppleLanguages", "(\(locale))", "-AppleLocale", locale == "ar" ? "ar_SA" : "en_US"]
@@ -38,15 +42,11 @@ final class AppShellSmokeTests: XCTestCase {
             XCTAssertTrue(card.exists && card.frame.intersects(app.frame))
             capture(app, "\(locale)-approval")
             for _ in 0..<3 { scroll.swipeUp() }
-            let composer = app.textFields[ask]
+            let composer = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
             XCTAssertTrue(composer.exists && composer.isHittable)
-            capture(app, "\(locale)-composer")
-
-            launch("states")
-            XCTAssertTrue(app.staticTexts[states].waitForExistence(timeout: 20))
-            capture(app, "\(locale)-states")
-            for _ in 0..<2 { app.scrollViews.firstMatch.swipeUp() }
-            capture(app, "\(locale)-states-detail")
+            XCTAssertTrue((composer.value as? String)?.contains(locale == "ar" ? "الإجازات" : "leave balance") == true)
+            composer.tap()
+            capture(app, "\(locale)-composer-draft")
 
             launch("switcher", "dark")
             let locked = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", finance)).firstMatch
