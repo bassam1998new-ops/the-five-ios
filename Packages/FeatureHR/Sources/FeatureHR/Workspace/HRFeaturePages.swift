@@ -10,6 +10,7 @@ public enum HRFeaturePages {
         .management(.home), .management(.requests), .management(.leaves),
         .employee(.attendance), .employee(.documents), .management(.documents), .management(.attendance),
         .management(.workplaces),
+        .management(.finance), .management(.reports), .management(.audit),
         .employee(.me), .management(.profile),
         .management(.people),
     ]
@@ -28,6 +29,9 @@ public enum HRFeaturePages {
         case .management(.documents): DocumentsPage(context: context, audience: .everyone)
         case .management(.attendance): TeamAttendancePage(context: context)
         case .management(.workplaces): PlacesPage(context: context)
+        case .management(.finance): FinancePage(context: context)
+        case .management(.reports): ReportsPage(context: context)
+        case .management(.audit): AuditLogPage(context: context)
         case .employee(.me), .management(.profile): AccountPage(context: context)
         case .management(.people): PeopleView(context: context)
         default:
