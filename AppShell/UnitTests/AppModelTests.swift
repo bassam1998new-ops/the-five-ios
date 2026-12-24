@@ -4,7 +4,6 @@ import CoreContracts
 import CoreEntitlements
 import CoreNetwork
 import DesignSystem
-import FeatureAuth
 import Foundation
 import Testing
 

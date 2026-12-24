@@ -54,9 +54,6 @@ xcodebuild "${common[@]}" -skipPackagePluginValidation build-for-testing
 stage="verify compiled feature catalogs"
 app="$qa_root/DerivedData/Build/Products/Debug-iphonesimulator/AppShell.app"
 resources="Packages/DesignSystem/Sources/DesignSystem/Resources"
-# Require both named journey catalogs and check every actual feature catalog in the bundle.
-test -f "$resources/EmployeeJourney.xcstrings"
-test -f "$resources/ManagementJourney.xcstrings"
 for source in "$resources"/*.xcstrings; do
     table="$(basename "$source" .xcstrings)"
     for lang in en ar; do
@@ -64,7 +61,7 @@ for source in "$resources"/*.xcstrings; do
         [[ -n "$catalog" && "$catalog" != *$'\n'* ]]
         plutil -lint "$catalog"
         plutil -convert xml1 -o "$qa_root/$table-$lang.plist" "$catalog"
-        summary "$(python3 scripts/employee_journey_evidence.py catalog \
+        summary "$(python3 scripts/app_evidence.py catalog \
             "$source" "$qa_root/$table-$lang.plist" "$lang")"
     done
 done
@@ -77,14 +74,25 @@ xcrun simctl launch "$udid" space.thefive.app
 xcrun simctl terminate "$udid" space.thefive.app
 summary "Simulator boot, app installation and process launch passed."
 
-stage="run XCTest shell and approved design smoke"
+stage="build the release configuration"
+xcodebuild -project AppShell/AppShell.xcodeproj -scheme AppShell -configuration Release \
+    -destination "generic/platform=iOS Simulator" -derivedDataPath "$qa_root/DerivedData" \
+    CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation build
+release="$qa_root/DerivedData/Build/Products/Release-iphonesimulator/AppShell.app"
+test -f "$release/PrivacyInfo.xcprivacy"
+if grep -rqa "preview.example.invalid" "$release"; then
+    echo "The preview server must not be in a release build." >&2
+    exit 1
+fi
+summary "Release configuration builds, without the preview server."
+
+stage="run unit and UI tests"
 result="$qa_root/Smoke.xcresult"
+# Every test function in the app's own targets must run; a lost file cannot pass quietly.
+minimum_tests="$(grep -rhE '@Test|func test[A-Z]' AppShell/UnitTests AppShell/UITests | wc -l | tr -d ' ')"
 set +e
 xcodebuild "${common[@]}" \
     -parallel-testing-enabled NO \
-    -only-testing:AppShellUITests/AppShellSmokeTests \
-    -only-testing:AppShellUITests/EmployeeJourneyUITests \
-    -only-testing:AppShellUITests/HRSpaceJourneyUITests \
     -resultBundlePath "$result" \
     test-without-building
 native_exit=$?
@@ -93,20 +101,20 @@ set -e
 stage="verify XCTest result bundle"
 xcrun xcresulttool get test-results summary --path "$result" > "$qa_root/result.json"
 set +e
-result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" 10 2>&1)"
+result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" "$minimum_tests" 2>&1)"
 result_exit=$?
 set -e
 summary "$result_summary"
-summary "Scope: seven existing shell/employee tests plus three synthetic HR-space journeys (management-first, linked and limited space isolation, actual read-only detail/search/filter and route switching). Live authority, live data, real sends/decisions, paste, broader controls, other iOS versions, physical devices and signing remain unverified."
+summary "Scope: the app against its in-process preview server. Live data, real accounts, devices and signing are not covered."
 # Never upload result bundles, generic attachments or diagnostics. On a failure,
 # the exact synthetic checkpoint set may be partial and the original test gate still fails.
 if [[ "${PUBLIC_JOURNEY_EVIDENCE:-false}" == "true" ]]; then
-    stage="validate bounded synthetic employee and HR-space screenshots"
+    stage="validate named preview screenshots"
     xcrun xcresulttool export attachments --path "$result" --output-path "$qa_root/attachments"
     set +e
-    python3 scripts/employee_journey_evidence.py export "$qa_root/attachments" \
-        "${RUNNER_TEMP:?runner temp required}/employee-journey-previews" "$qa_root/result.json" \
-        "$sha" "$name" "$runtime" "$native_exit"
+    python3 scripts/app_evidence.py export "$qa_root/attachments" \
+        "${RUNNER_TEMP:?runner temp required}/app-previews" "$qa_root/result.json" \
+        "$sha" "$name" "$runtime" "$native_exit" "$minimum_tests"
     evidence_exit=$?
     set -e
     if [[ "$evidence_exit" -ne 0 ]]; then exit "$evidence_exit"; fi

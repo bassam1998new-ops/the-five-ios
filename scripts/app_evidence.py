@@ -15,30 +15,10 @@ else:
     from simulator_evidence import verify_summary
 
 
-EMPLOYEE_EXPECTED = tuple(
-    f"employee-{lang}-{step}" for lang in ("en", "ar")
-    for step in ("01-signin", "03-home", "04-leave", "05-detail")
-) + (
-    "employee-en-02-mfa", "employee-en-to-ar-06-language-switch",
-    "employee-ar-06-post-signout", "employee-ar-07-second-account",
-)
-SPACE_EXPECTED = (
-    "hr-space-en-01-linked-management",
-    "hr-space-en-02-linked-leave-detail",
-    "hr-space-en-03-employee-attendance",
-    "hr-space-en-04-management-request-detail",
-    "hr-space-en-05-management-hiring-detail",
-    "hr-space-en-06-management-dina-thread",
-    "hr-space-ar-01-limited-workspace",
-    "hr-space-ar-02-management-person-detail",
-)
-EXPECTED = EMPLOYEE_EXPECTED + SPACE_EXPECTED
-EXPECTED_TEST_COUNT = 10
-MAX_IMAGES = 20
-MAX_BYTES = 12 * 1024 ** 2
-AR_INITIAL_SIGNIN = "employee-ar-01-signin"
-AR_POST_SIGNOUT = "employee-ar-06-post-signout"
-EXPECTED_IDENTICAL_RETURN = frozenset((AR_INITIAL_SIGNIN, AR_POST_SIGNOUT))
+CHECKPOINTS = Path(__file__).with_name("app_checkpoints.txt")
+EXPECTED = tuple(CHECKPOINTS.read_text(encoding="utf-8").split())
+MAX_IMAGES = 60
+MAX_BYTES = 40 * 1024 ** 2
 
 
 def verify_catalog(source, compiled, language):
@@ -81,11 +61,10 @@ def png_dimensions(raw):
     raise ValueError("Missing PNG end")
 
 
-def export(source, target, summary, sha, device, runtime, native_exit):
+def export(source, target, summary, sha, device, runtime, native_exit, minimum=1):
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
     pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. -]|$)")
     found, digests = {}, {}
-    identical_return = False
     for test in manifest:
         for attachment in test["attachments"]:
             match = pattern.match(attachment.get("suggestedHumanReadableName", ""))
@@ -100,34 +79,18 @@ def export(source, target, summary, sha, device, runtime, native_exit):
             digest = hashlib.sha256(raw).hexdigest()
             if name in found:
                 raise ValueError(f"Duplicate native checkpoint name: {name}")
-            prior = digests.get(digest)
-            if prior is not None:
-                # The tested sign-out deliberately returns to the empty initial sign-in UI.
-                # Only this exact pair may match, and only if both original PNG bytes agree.
-                if frozenset((prior, name)) != EXPECTED_IDENTICAL_RETURN or found[prior][0].read_bytes() != raw:
-                    raise ValueError(f"Unexpected identical native checkpoints: {prior} and {name}")
-                identical_return = True
-            else:
-                digests[digest] = name
+            if digest in digests:
+                raise ValueError(f"Identical screenshots: {digests[digest]} and {name}")
+            digests[digest] = name
             found[name] = (file, {
                 "file": name + ".png", "width": width, "height": height,
                 "bytes": len(raw), "sha256": digest,
             })
 
-    delivered = dict(found)
-    omitted_return = None
-    if identical_return:
-        _, return_info = delivered.pop(AR_POST_SIGNOUT)
-        omitted_return = {
-            "validated_checkpoint": return_info,
-            "identical_to": found[AR_INITIAL_SIGNIN][1]["file"],
-            "reason": "Actual post-signout screenshot exactly matches initial sign-in; redundant PNG omitted.",
-        }
-
     missing = sorted(set(EXPECTED) - found.keys())
     counts = json.loads(summary.read_text(encoding="utf-8"))
     try:
-        verify_summary(counts, EXPECTED_TEST_COUNT)
+        verify_summary(counts, minimum)
         result_ok = native_exit == 0
     except ValueError:
         result_ok = False
@@ -139,27 +102,20 @@ def export(source, target, summary, sha, device, runtime, native_exit):
         )},
         "missing_checkpoints": missing,
         "validated_checkpoint_count": len(found),
-        "identical_return_checkpoint": omitted_return,
-        "captures": [delivered[name][1] for name in EXPECTED if name in delivered],
+        "captures": [found[name][1] for name in EXPECTED if name in found],
         "scope": (
-            "Debug synthetic employee A and B and HR-space management/employee/linked/limited accounts; "
-            "in-process services only. No live authentication, paste, hosted data, real account, "
-            "signing, provider call, decision or device proof. Partial evidence is not a pass."
+            "Debug build against the in-process preview server with invented data. Not proof of a live "
+            "server, a real account, signing or a physical device. Partial evidence is not a pass."
         ),
     }
     payload = (json.dumps(metadata, indent=2, ensure_ascii=False) + "\n").encode()
-    if len(found) > MAX_IMAGES or sum(info["bytes"] for _, info in delivered.values()) + len(payload) > MAX_BYTES:
-        raise ValueError("Synthetic evidence exceeds the approved 20-image / 12-MiB cap")
+    if len(found) > MAX_IMAGES or sum(info["bytes"] for _, info in found.values()) + len(payload) > MAX_BYTES:
+        raise ValueError("Synthetic evidence exceeds the image or size cap")
     target.mkdir(parents=True, exist_ok=False)
-    for file, info in delivered.values():
+    for file, info in found.values():
         shutil.copyfile(file, target / info["file"])
     (target / "manifest.json").write_bytes(payload)
-    print(
-        f"{'COMPLETE' if metadata['complete'] else 'PARTIAL'}: {len(found)}/{len(EXPECTED)} named native checkpoints; "
-        f"{len(delivered)} original PNGs delivered"
-    )
-    if omitted_return:
-        print("Validated AR post-signout frame is byte-identical to initial AR sign-in; redundant PNG omitted.")
+    print(f"{'COMPLETE' if metadata['complete'] else 'PARTIAL'}: {len(found)}/{len(EXPECTED)} named screenshots")
     return metadata["complete"]
 
 
@@ -168,13 +124,13 @@ if __name__ == "__main__":
         if len(sys.argv) == 5 and sys.argv[1] == "catalog":
             count = verify_catalog(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4])
             print(f"Compiled {sys.argv[4]} {Path(sys.argv[2]).stem} catalog: {count} exact keys")
-        elif len(sys.argv) == 9 and sys.argv[1] == "export":
+        elif len(sys.argv) == 10 and sys.argv[1] == "export":
             complete = export(
                 Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]),
-                sys.argv[5], sys.argv[6], sys.argv[7], int(sys.argv[8])
+                sys.argv[5], sys.argv[6], sys.argv[7], int(sys.argv[8]), int(sys.argv[9])
             )
             raise SystemExit(0 if complete else 2)
         else:
-            raise ValueError("Usage: catalog SOURCE COMPILED_XML LANGUAGE | export SOURCE TARGET SUMMARY SHA DEVICE RUNTIME EXIT")
+            raise ValueError("Usage: catalog SOURCE COMPILED_XML LANGUAGE | export SOURCE TARGET SUMMARY SHA DEVICE RUNTIME EXIT MINIMUM_TESTS")
     except (OSError, ValueError, TypeError, KeyError) as error:
-        raise SystemExit(f"Employee journey evidence invalid: {error}") from error
+        raise SystemExit(f"App evidence invalid: {error}") from error

@@ -193,6 +193,7 @@ jobs:
           set -euo pipefail
           ./scripts/sync-openapi.sh --check
           ./scripts/test-sync-openapi.sh
+          python3 -m unittest scripts/test_compose_openapi.py
 
       - name: CoreNetwork OpenAPI build
         run: |
@@ -234,7 +235,7 @@ jobs:
         run: ./scripts/test-packages.sh
 
       - name: Simulator evidence unit tests
-        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_employee_journey_evidence.py
+        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_app_evidence.py
 
   simulator_qa:
     name: Simulator launch and UI smoke
@@ -282,12 +283,12 @@ jobs:
           PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
         run: bash scripts/ci-simulator-qa.sh
 
-      - name: Deliver only bounded synthetic employee checkpoints
+      - name: Deliver only named preview screenshots
         if: always() && !github.event.repository.private
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-employee-journey-previews
-          path: ${{ runner.temp }}/employee-journey-previews
+          name: native-app-previews
+          path: ${{ runner.temp }}/app-previews
           if-no-files-found: ignore
           retention-days: 1
           compression-level: 0
