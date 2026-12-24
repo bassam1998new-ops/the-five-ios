@@ -7,6 +7,7 @@ import SwiftUI
 public enum HRFeaturePages {
     public static let implemented: Set<HRSpaceDestination> = [
         .employee(.home), .employee(.leave), .employee(.payslips),
+        .management(.home), .management(.requests), .management(.leaves),
     ]
 
     @ViewBuilder
@@ -15,6 +16,9 @@ public enum HRFeaturePages {
         case .employee(.home): EmployeeHomeView(context: context)
         case .employee(.leave): LeaveView(context: context)
         case .employee(.payslips): PayslipsView(context: context)
+        case .management(.home): ManagementHomePage(context: context)
+        case .management(.requests): ApprovalsPage(source: .inbox, context: context)
+        case .management(.leaves): ApprovalsPage(source: .teamLeave, context: context)
         default:
             EmptyView()
         }

@@ -1,0 +1,120 @@
+import CoreNetwork
+import DesignSystem
+import SwiftUI
+
+/// The requests inbox and the team leave list.
+struct ApprovalsPage: View {
+    private let language: FiveAppLanguage
+    @State private var model: ApprovalsModel
+    @State private var selected: ApprovalItem.ID?
+
+    init(source: ApprovalsModel.Source, context: HRFeatureContext) {
+        language = context.language
+        _model = State(initialValue: ApprovalsModel(source: source, context: context))
+    }
+
+    private var copy: ApprovalsCopy {
+        ApprovalsCopy(language: language)
+    }
+
+    private var isTeam: Bool {
+        model.source == .teamLeave
+    }
+
+    var body: some View {
+        List {
+            ApprovalNotices(model: model, language: language)
+            unconfirmed
+            filters
+            results
+        }
+        .searchable(text: $model.query, prompt: copy("search"))
+        .refreshable { await model.reload() }
+        .task { await model.reload() }
+        .onChange(of: model.status) { Task { await model.reload(fresh: true) } }
+        .onChange(of: model.notice) {
+            if model.notice != nil {
+                selected = nil
+            }
+        }
+        .navigationDestination(item: $selected) { id in
+            ApprovalDetailView(model: model, id: id, language: language)
+        }
+        .accessibilityIdentifier(isTeam ? "team-leave" : "requests-inbox")
+    }
+
+    @ViewBuilder
+    private var unconfirmed: some View {
+        if !model.unconfirmed.isEmpty {
+            Section(copy("list.unconfirmed")) {
+                ForEach(model.unconfirmed) { row($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var filters: some View {
+        if isTeam, model.load.problem?.kind != .denied {
+            Section {
+                Picker(copy("status.filter"), selection: $model.status) {
+                    Text(copy("status.all")).tag(TeamLeaveRequest.Status?.none)
+                    ForEach(TeamLeaveRequest.Status.allCases, id: \.self) { status in
+                        Text(copy.status(status)).tag(TeamLeaveRequest.Status?.some(status))
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("approvals-status-filter")
+            }
+        } else if !isTeam, model.load.value != nil {
+            Section {
+                Picker(copy("filter.type"), selection: $model.kind) {
+                    Text(filterTitle("filter.all", nil)).tag(ApprovalItem.Kind?.none)
+                    Text(filterTitle("filter.attendance", .attendance)).tag(ApprovalItem.Kind?.some(.attendance))
+                    Text(filterTitle("filter.leave", .leave)).tag(ApprovalItem.Kind?.some(.leave))
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("approvals-type-filter")
+            }
+        }
+    }
+
+    private var results: some View {
+        Section {
+            if model.load.value == nil || model.load.problem != nil {
+                LiveStateView(model.load, language: language, retry: { await model.reload() }, content: { _ in
+                    EmptyView()
+                })
+            }
+            if model.load.value != nil {
+                if model.rows.isEmpty {
+                    Text(emptyText)
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.inkSecondary)
+                        .accessibilityIdentifier("approvals-empty")
+                } else {
+                    ForEach(model.rows) { row($0) }
+                }
+            }
+        }
+    }
+
+    private var emptyText: String {
+        if model.load.value?.isEmpty == false {
+            return copy("list.noMatch")
+        }
+        return copy(isTeam ? "team.empty" : "inbox.empty")
+    }
+
+    private func filterTitle(_ key: String, _ kind: ApprovalItem.Kind?) -> String {
+        copy.format(key, copy.number(model.count(kind)))
+    }
+
+    private func row(_ item: ApprovalItem) -> some View {
+        Button {
+            selected = item.id
+        } label: {
+            ApprovalRow(item: item, language: language, marksDecision: isTeam)
+        }
+        .buttonStyle(.plain)
+    }
+}

@@ -20,6 +20,7 @@ public actor PreviewServer: ClientTransport {
         PreviewAccounts.handle,
         PreviewLeave.handle,
         PreviewPayslips.handle,
+        PreviewApprovals.handle,
     ]
 
     private var state = PreviewState()
