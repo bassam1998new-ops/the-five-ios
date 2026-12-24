@@ -169,6 +169,54 @@ extension SessionOwnerTests {
         #expect(calls == 1)
     }
 
+    @Test func stateChangesPublishRevocationTriggeredByFeatureRenewal() async throws {
+        let store = TestRefreshStore()
+        let service = TestSessionService(refreshResult: .failure(.invalidRefresh))
+        let session = AuthSession(store: store, transport: service)
+        let stream = await session.stateChanges()
+        var iterator = stream.makeAsyncIterator()
+        let initial = await iterator.next()
+        #expect(initial == .signedOut)
+        let attempt = try await session.beginAuthentication()
+        let validating = await iterator.next()
+        #expect(validating == .validating)
+        let state = try await session.establish(Self.firstTokens, expectedUserID: "fixture-user", attempt: attempt)
+        let published = await iterator.next()
+        #expect(published == state)
+        guard case let .authorized(scope) = state else {
+            Issue.record("Expected authorized fixture")
+            return
+        }
+        let old = try await session.authorizedCredential(for: scope)
+        await expectError(.signedOut) { _ = try await session.refreshCredential(after: old) }
+        let revoked = await iterator.next()
+        #expect(revoked == .signedOut)
+        let valid = await session.isCurrent(scope)
+        #expect(!valid)
+    }
+
+    @Test func stateChangesNeverCoalesceTheRequiredValidationClear() async throws {
+        let session = AuthSession(store: TestRefreshStore(), transport: TestSessionService())
+        let scope = try await establish(session)
+        let stream = await session.stateChanges()
+        // Complete the revalidation before consuming anything from the stream.
+        let recovered = await session.revalidate()
+        var iterator = stream.makeAsyncIterator()
+        let initial = await iterator.next()
+        let intermediate = await iterator.next()
+        let final = await iterator.next()
+        #expect(initial == .authorized(scope))
+        #expect(intermediate == .validating)
+        #expect(final == recovered)
+        guard case let .authorized(newScope) = recovered else {
+            Issue.record("Expected active revalidation")
+            return
+        }
+        #expect(newScope.generation != scope.generation)
+        let oldValid = await session.isCurrent(scope)
+        #expect(!oldValid)
+    }
+
     @Test func staleRestoreCannotRetireANewerAuthenticationAttempt() async throws {
         let gate = TestRefreshGate()
         let store = TestRefreshStore(initial: "refresh-fixture-one")

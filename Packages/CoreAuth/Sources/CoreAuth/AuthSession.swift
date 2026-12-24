@@ -21,7 +21,16 @@ public actor AuthSession: SessionAuthorizationProviding {
     private let store: any RefreshCredentialStore
     private let transport: any SessionTransport
     private let now: @Sendable () -> Date
-    private var currentState = SessionState.signedOut
+    private var stateObservers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
+    private var currentState = SessionState.signedOut {
+        didSet {
+            guard oldValue != currentState else { return }
+            for observer in stateObservers.values {
+                observer.yield(currentState)
+            }
+        }
+    }
+
     private var generation = UUID()
     private var candidate: Candidate?
     private var access: SessionCredential?
@@ -53,6 +62,23 @@ public actor AuthSession: SessionAuthorizationProviding {
 
     public func state() -> SessionState {
         currentState
+    }
+
+    /// A current snapshot and lossless state changes, including network-triggered revocation.
+    /// Keep one observer in the app coordinator; apply scope changes and clear protected data together.
+    public func stateChanges() -> AsyncStream<SessionState> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<SessionState>.makeStream()
+        stateObservers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeStateObserver(id) }
+        }
+        continuation.yield(currentState)
+        return stream
+    }
+
+    private func removeStateObserver(_ id: UUID) {
+        stateObservers[id] = nil
     }
 
     public func isSignedIn() -> Bool {
