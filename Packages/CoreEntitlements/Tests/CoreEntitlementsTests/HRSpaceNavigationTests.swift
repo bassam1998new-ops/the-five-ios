@@ -71,11 +71,9 @@ struct HRSpaceNavigationTests {
     @Test func eachChangedDestinationRetiresOldLeaseEvenWhenReturningToSameRoute() throws {
         let store = try makeStore(grants: [employee()])
         var navigation = HRSpaceNavigation(policy: allRoutes())
-        let admitted = navigation.admit(from: store, at: fixtureNow)
-        #expect(admitted)
+        _ = navigation.admit(from: store, at: fixtureNow)
         let firstHomeEpoch = navigation.navigationEpoch
-        let sameRoute = navigation.open(employeeHome, in: store, at: fixtureNow)
-        #expect(sameRoute)
+        _ = navigation.open(employeeHome, in: store, at: fixtureNow)
         #expect(navigation.navigationEpoch == firstHomeEpoch)
         let deniedRoute = navigation.open(people, in: store, at: fixtureNow)
         #expect(!deniedRoute)

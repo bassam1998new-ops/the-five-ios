@@ -48,11 +48,6 @@ public struct ManagementHomeView: View {
                     .accessibilityIdentifier("management-open-people")
                 }
             }
-            if model.grants.tasks != .denied {
-                Section(copy.text("myDay")) {
-                    taskContent
-                }
-            }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -90,40 +85,6 @@ public struct ManagementHomeView: View {
                 }
             }
             .padding(.vertical, CGFloat.five.space8)
-        }
-    }
-
-    @ViewBuilder
-    private var taskContent: some View {
-        switch model.tasks {
-        case .idle, .loading: ProgressView(copy.common("loading"))
-        case .denied: ManagementStateRow(copy.common("accessDenied"), icon: "lock")
-        case .unavailable:
-            ManagementStateRow(
-                copy.text("tasksUnavailable"), icon: "exclamationmark.circle", retryLabel: copy.common("retry"),
-                retry: { Task { await model.loadTasks() } }
-            )
-        case .empty: ManagementStateRow(copy.text("tasksEmpty"), icon: "checklist")
-        case let .content(window):
-            if window.coverage == .receivedOnly {
-                Text(copy.text("tasksReceived")).font(Font.five.hint).foregroundStyle(Color.five.inkSecondary)
-            }
-            ForEach(window.rows) { task in
-                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                    ManagementRecordRow(
-                        title: task.title,
-                        subtitle: copy.text("priority.\(task.priority.rawValue)"),
-                        status: copy.text(task.done ? "task.done" : "task.open"), opensDetail: false
-                    )
-                    if let due = task.dueLocalDate {
-                        Text("\(copy.text("due")): \(copy.day(due))").font(Font.five.hint)
-                    }
-                    if let note = task.notes, !note.isEmpty {
-                        Text(note).font(Font.five.secondary)
-                    }
-                }
-                .accessibilityIdentifier("management-task-row")
-            }
         }
     }
 }

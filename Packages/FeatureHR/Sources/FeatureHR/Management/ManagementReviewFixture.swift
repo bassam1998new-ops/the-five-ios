@@ -79,23 +79,10 @@ public struct ManagementReviewAccount: Sendable {
         ]
     }
 
-    var taskRows: [ManagementTask] {
-        [
-            ManagementTask(
-                id: id(20), ownerUserID: context.userID, title: "Sample review of workforce records",
-                notes: nil, priority: .normal, dueLocalDate: "2027-01-31", done: false
-            ),
-            ManagementTask(
-                id: id(21), ownerUserID: context.userID, title: "Sample completed checklist",
-                notes: nil, priority: .low, dueLocalDate: nil, done: true
-            ),
-        ]
-    }
-
     var grants: ManagementReadGrants {
         if sample == .limited {
             return ManagementReadGrants(
-                home: .granted, approvals: .denied, people: .denied, personDetails: .denied, tasks: .granted
+                home: .granted, approvals: .denied, people: .denied, personDetails: .denied, tasks: .denied
             )
         }
         return ManagementReadGrants(
@@ -105,7 +92,7 @@ public struct ManagementReviewAccount: Sendable {
             )),
             people: .granted(Set(peopleRows.map(\.id))),
             personDetails: .granted(Set(peopleRows.prefix(1).map(\.id))),
-            tasks: .granted
+            tasks: .denied
         )
     }
 
@@ -176,9 +163,9 @@ public struct ManagementReviewFixture: ManagementReadAPIProviding {
         return .success(ManagementPersonDetail(person: person, endDate: nil, managerName: "Sample manager"))
     }
 
-    public func myTasks(scope: SessionScope) async -> ManagementReadResult<ManagementReadWindow<ManagementTask>> {
-        guard let account = account(for: scope) else { return .denied }
-        return .success(ManagementReadWindow(rows: account.taskRows, coverage: .complete))
+    public func myTasks(scope _: SessionScope) async -> ManagementReadResult<ManagementReadWindow<ManagementTask>> {
+        // The composed app has one Work Tools Tasks destination; no duplicate fixture ledger.
+        .denied
     }
 
     private func account(for scope: SessionScope) -> ManagementReviewAccount? {

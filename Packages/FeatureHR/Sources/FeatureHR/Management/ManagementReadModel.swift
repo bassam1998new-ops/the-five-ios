@@ -68,9 +68,8 @@ public final class ManagementReadModel {
     }
 
     public func loadHome() async {
-        async let identity: Void = loadDashboard()
-        async let day: Void = loadTasks()
-        _ = await (identity, day)
+        // Tasks is a separate admitted destination, not another Home data source.
+        await loadDashboard()
     }
 
     public func loadDashboard() async {

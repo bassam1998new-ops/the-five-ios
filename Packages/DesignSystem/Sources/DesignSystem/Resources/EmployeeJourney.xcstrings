@@ -2891,6 +2891,23 @@
         }
       }
     },
+    "space.myDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My Day"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\u064a\u0648\u0645\u064a"
+          }
+        }
+      }
+    },
     "space.route.archive": {
       "extractionState": "manual",
       "localizations": {

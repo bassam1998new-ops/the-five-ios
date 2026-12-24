@@ -93,6 +93,14 @@ struct HRSpaceShell<Content: View>: View {
 
     private var accountMenu: some View {
         Menu {
+            if model.availableSpaceDestinations.contains(.management(.tasks)) {
+                Button {
+                    model.openSpaceDestination(.management(.tasks))
+                } label: {
+                    Label(copy("space.myDay"), systemImage: "checklist")
+                }
+                .accessibilityIdentifier("hr-space-my-day")
+            }
             Button(copy("shell.languageEnglish")) { model.changeLanguage(.english) }
             Button(copy("shell.languageArabic")) { model.changeLanguage(.arabic) }
             Button(copy("shell.signOut"), role: .destructive) { model.signOut() }
