@@ -15,7 +15,7 @@ final class HRSpaceJourneyUITests: XCTestCase {
 
         try signIn(app, account: "management")
         try require(app.staticTexts["management-workspace-name"], visible: true)
-        XCTAssertFalse(app.buttons["hr-space-switch"].exists)
+        XCTAssertFalse(identified(app, "hr-space-switch").exists)
         XCTAssertFalse(app.tabBars.buttons["Leave"].exists)
         XCTAssertFalse(app.staticTexts["Sample employee only"].exists)
         app.terminate()
@@ -45,13 +45,13 @@ final class HRSpaceJourneyUITests: XCTestCase {
 
         try signIn(app, account: "work")
         try require(app.staticTexts["hr-space-limited-home"], visible: true)
-        XCTAssertFalse(app.buttons["hr-space-switch"].exists)
+        XCTAssertFalse(identified(app, "hr-space-switch").exists)
         XCTAssertFalse(app.tabBars.buttons[leave].exists)
         try signOut(app)
 
         try signIn(app, account: "denied")
         try require(app.staticTexts["hr-space-unavailable"], visible: true)
-        XCTAssertFalse(app.buttons["hr-space-switch"].exists)
+        XCTAssertFalse(identified(app, "hr-space-switch").exists)
         XCTAssertFalse(app.staticTexts["management-workspace-name"].exists)
         XCTAssertFalse(app.staticTexts["hr-space-limited-home"].exists)
         try tap(app.buttons["shell-sign-out"])
@@ -89,8 +89,8 @@ final class HRSpaceJourneyUITests: XCTestCase {
         try require(app.staticTexts["management-workspace-name"], visible: true)
         XCTAssertFalse(app.buttons["dina-review-history-row"].exists)
         XCTAssertFalse(app.buttons["hwt-open-record"].exists)
-        try tap(app.buttons["hr-space-account"])
-        try tap(app.buttons["hr-space-my-day"])
+        try tap(identified(app, "hr-space-account"))
+        try tap(identified(app, "hr-space-my-day"))
         try require(app.buttons["hwt-open-record"].firstMatch, visible: true)
         try tap(app.tabBars.buttons["Home"])
         try require(app.staticTexts["management-workspace-name"], visible: true)
@@ -99,8 +99,8 @@ final class HRSpaceJourneyUITests: XCTestCase {
 
     @MainActor
     private func openPage(_ app: XCUIApplication, key: String) throws {
-        try tap(app.buttons["hr-space-pages"])
-        try tap(app.buttons["hr-space-page-\(key)"])
+        try tap(identified(app, "hr-space-pages"))
+        try tap(identified(app, "hr-space-page-\(key)"))
     }
 
     @MainActor
@@ -142,15 +142,15 @@ final class HRSpaceJourneyUITests: XCTestCase {
 
     @MainActor
     private func switchSpace(_ app: XCUIApplication, identifier: String) throws {
-        try tap(app.buttons["hr-space-switch"])
-        try tap(app.buttons[identifier])
+        try tap(identified(app, "hr-space-switch"))
+        try tap(identified(app, identifier))
     }
 
     @MainActor
     private func signOut(_ app: XCUIApplication, myDayUnavailable: Bool = false) throws {
-        try tap(app.buttons["hr-space-account"])
+        try tap(identified(app, "hr-space-account"))
         if myDayUnavailable {
-            XCTAssertFalse(app.buttons["hr-space-my-day"].exists)
+            XCTAssertFalse(identified(app, "hr-space-my-day").exists)
         }
         try tap(app.buttons["shell-sign-out"].firstMatch)
         try require(app.buttons["auth-sign-in"], visible: true)
@@ -158,15 +158,29 @@ final class HRSpaceJourneyUITests: XCTestCase {
     }
 
     @MainActor
-    private func tap(_ element: XCUIElement) throws {
-        try require(element, visible: true)
+    private func identified(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @MainActor
+    private func tap(
+        _ element: XCUIElement,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        try require(element, visible: true, file: file, line: line)
         element.tap()
     }
 
     @MainActor
-    private func require(_ element: XCUIElement, visible: Bool = false) throws {
+    private func require(
+        _ element: XCUIElement,
+        visible: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
         guard element.waitForExistence(timeout: 20) else {
-            XCTFail("Expected space checkpoint: \(element.identifier)")
+            XCTFail("Expected native space checkpoint is missing", file: file, line: line)
             throw SpaceCheckpointError.notReady
         }
         if visible {
@@ -175,7 +189,7 @@ final class HRSpaceJourneyUITests: XCTestCase {
                 object: element
             )
             guard XCTWaiter.wait(for: [expectation], timeout: 10) == .completed else {
-                XCTFail("Space checkpoint not hittable: \(element.identifier)")
+                XCTFail("Native space checkpoint is not hittable", file: file, line: line)
                 throw SpaceCheckpointError.notReady
             }
         }
@@ -230,7 +244,7 @@ private extension HRSpaceJourneyUITests {
     @MainActor
     func verifyEmployeeOnly(_ app: XCUIApplication) throws {
         try require(app.staticTexts["Sample employee only"], visible: true)
-        XCTAssertFalse(app.buttons["hr-space-switch"].exists)
+        XCTAssertFalse(identified(app, "hr-space-switch").exists)
         XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
         try tap(app.tabBars.buttons["Leave"])
         let row = app.buttons["employee-leave-row"].firstMatch
@@ -254,10 +268,23 @@ private extension HRSpaceJourneyUITests {
         try tap(app.buttons["management-open-requests"])
         let row = app.buttons["management-request-row"].firstMatch
         try require(row, visible: true)
-        try tap(app.descendants(matching: .any)["management-request-status"].firstMatch)
-        try tap(app.buttons["Approved"].firstMatch)
+        try tap(identified(app, "management-request-status"))
+        let option = identified(app, "management-request-status-approved")
+        // Native Picker options can be exposed as menu items instead of buttons.
+        if option.waitForExistence(timeout: 5) {
+            try tap(option)
+        } else {
+            try tap(app.menuItems.matching(NSPredicate(format: "label == %@", "Approved")).firstMatch)
+        }
         try require(row, visible: true)
+        let filtered = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "Sample medical leave B"),
+            object: row
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [filtered], timeout: 10), .completed)
         XCTAssertTrue(row.label.contains("Sample medical leave B"))
+        XCTAssertTrue(row.label.contains("Approved"))
+        XCTAssertEqual(app.buttons.matching(identifier: "management-request-row").count, 1)
         try tap(row)
         let close = app.buttons["management-detail-close"]
         try require(close, visible: true)
