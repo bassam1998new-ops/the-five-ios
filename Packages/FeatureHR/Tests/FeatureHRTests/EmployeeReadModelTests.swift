@@ -153,6 +153,13 @@ private actor FixtureAuthorization: SessionAuthorizationProviding {
     func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
         throw SessionError.signedOut
     }
+
+    /// This read-model test seam never issues credentials; it conservatively retires a matching scope.
+    func rejectCredential(_ rejected: SessionCredential) async {
+        if rejected.scope == scope {
+            scope = nil
+        }
+    }
 }
 
 private actor FixtureEmployeeAPI: EmployeeReadAPIProviding {

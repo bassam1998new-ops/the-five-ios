@@ -129,8 +129,6 @@ public extension SessionAuthorizationProviding {
     func prepareRead(for scope: SessionScope) async -> Bool {
         await isCurrent(scope)
     }
-
-    func rejectCredential(_ rejected: SessionCredential) async {}
 }
 
 /// Identity comes from generated /session; its org_id is not a physical workplace header.

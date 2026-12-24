@@ -125,12 +125,18 @@ struct EmployeeReadProjectionTests {
     """#
 }
 
-private struct EmployeeReadFixtureAuthorization: SessionAuthorizationProviding {
+private actor EmployeeReadFixtureAuthorization: SessionAuthorizationProviding {
     let scope: SessionScope
+    private let revision = UUID()
+    private var retired = false
+
+    init(scope: SessionScope) {
+        self.scope = scope
+    }
 
     func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
-        guard scope == self.scope else { throw SessionError.staleSession }
-        return SessionCredential(scope: scope, accessToken: "synthetic", revision: UUID())
+        guard scope == self.scope, !retired else { throw SessionError.staleSession }
+        return SessionCredential(scope: scope, accessToken: "synthetic", revision: revision)
     }
 
     func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
@@ -138,7 +144,13 @@ private struct EmployeeReadFixtureAuthorization: SessionAuthorizationProviding {
     }
 
     func isCurrent(_ scope: SessionScope) async -> Bool {
-        scope == self.scope
+        scope == self.scope && !retired
+    }
+
+    func rejectCredential(_ rejected: SessionCredential) async {
+        if rejected.scope == scope, rejected.revision == revision {
+            retired = true
+        }
     }
 }
 

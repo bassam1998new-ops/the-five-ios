@@ -287,6 +287,40 @@ extension SessionOwnerTests {
         #expect(restored == .unavailable)
     }
 
+    @Test func existentialRejectionRetiresOnlyTheCurrentCredentialAndPublishesScopeLoss() async throws {
+        let store = TestRefreshStore()
+        let session = AuthSession(store: store, transport: TestSessionService())
+        let scope = try await establish(session)
+        let authorization: any SessionAuthorizationProviding = session
+        let stream = await session.stateChanges()
+        var iterator = stream.makeAsyncIterator()
+        let initial = await iterator.next()
+        #expect(initial == .authorized(scope))
+
+        let old = try await authorization.authorizedCredential(for: scope)
+        let replacement = try await authorization.refreshCredential(after: old)
+        await authorization.rejectCredential(old)
+        let afterStale = await authorization.isCurrent(scope)
+        let retained = try await authorization.authorizedCredential(for: scope)
+        #expect(afterStale)
+        #expect(retained.revision == replacement.revision)
+
+        await authorization.rejectCredential(replacement)
+        let state = await session.state()
+        let valid = await authorization.isCurrent(scope)
+        let saved = try store.read()
+        #expect(state == .unavailable)
+        #expect(!valid)
+        #expect(saved == Self.rotatedTokens.refreshToken)
+        // Do not hang a failing test waiting for an event the incorrect owner never emitted.
+        guard state == .unavailable else { return }
+        let revoked = await iterator.next()
+        #expect(revoked == .unavailable)
+        await expectError(.unavailable) {
+            _ = try await authorization.authorizedCredential(for: scope)
+        }
+    }
+
     @Test func secondRejectedAccessRetainsRefreshButRetiresScope() async throws {
         let store = TestRefreshStore()
         let session = AuthSession(store: store, transport: TestSessionService())

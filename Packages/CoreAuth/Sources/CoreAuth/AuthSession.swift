@@ -298,7 +298,7 @@ extension AuthSession {
         return try checkedCredential(rejected.scope)
     }
 
-    public func rejectCredential(_ rejected: SessionCredential) {
+    public func rejectCredential(_ rejected: SessionCredential) async {
         guard let access, access.scope == rejected.scope, access.revision == rejected.revision else { return }
         candidate?.rejected = true
         retireScope()
