@@ -59,16 +59,15 @@ final class AutomationsModel {
     }
 
     private func settle(_ sent: AutomationChange, _ result: Result<DinaAutomationReceipt, APIProblem>) async {
-        switch result {
-        case let .success(receipt):
-            done = copy.filled("automations.\(receipt.action.rawValue).done", sent.name)
-            await load()
-        case let .failure(problem):
+        if case let .failure(problem) = result, problem.kind != .savedEarlier {
             note(problem)
             if [.notFound, .denied, .conflict].contains(problem.kind) {
                 await load()
             }
+            return
         }
+        done = copy.filled("automations.\(sent.action.rawValue).done", sent.name)
+        await load()
     }
 
     private func note(_ problem: APIProblem) {

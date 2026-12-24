@@ -124,16 +124,21 @@ final class ApprovalsModel {
                 await api.decideCorrection(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
             }
             // Handled here so that a first send and a later status check behave the same.
-            await self?.settle(id, result)
+            await self?.settle(id, draft.verdict, result)
             return result
         }
     }
 
-    private func settle(_ id: ApprovalItem.ID, _ result: Result<DecisionReceipt, APIProblem>) async {
+    private func settle(
+        _ id: ApprovalItem.ID, _ verdict: ApprovalVerdict, _ result: Result<DecisionReceipt, APIProblem>
+    ) async {
         guard writes[id] != nil else { return }
         switch result {
         case let .success(receipt):
-            await apply(receipt, to: id)
+            await apply(receipt.verdict, periods: receipt.payrollRevisionPeriods, to: id)
+        case let .failure(problem) where problem.kind == .savedEarlier:
+            // The server matched the key to this same verdict. The paid months are not known here.
+            await apply(verdict, periods: [], to: id)
         case let .failure(problem):
             tell(problem)
             guard [.notFound, .conflict, .denied, .outcomeUnknown, .keyReused].contains(problem.kind) else { return }
@@ -147,13 +152,13 @@ final class ApprovalsModel {
         }
     }
 
-    private func apply(_ receipt: DecisionReceipt, to id: ApprovalItem.ID) async {
+    private func apply(_ verdict: ApprovalVerdict, periods: [String], to id: ApprovalItem.ID) async {
         writes[id] = nil
         held[id] = nil
-        notice = .decided(id, receipt.verdict)
-        payrollMonths = Set(payrollMonths).union(receipt.payrollRevisionPeriods).sorted()
+        notice = .decided(id, verdict)
+        payrollMonths = Set(payrollMonths).union(periods).sorted()
         if let rows = load.value {
-            load.replace(rows.compactMap { updated($0, id, receipt.verdict) })
+            load.replace(rows.compactMap { updated($0, id, verdict) })
         }
         await reload()
     }

@@ -104,7 +104,8 @@ final class MyAttendanceModel {
             return
         }
         showsInvalid = false
-        if await write.send(request) != nil {
+        await write.send(request)
+        if write.isSaved {
             await confirmed()
         } else {
             note(write.problem)
@@ -117,7 +118,7 @@ final class MyAttendanceModel {
 
     /// Called when the form closes. A finished request leaves a clean form behind.
     func closeForm() {
-        if case .confirmed = write.phase {
+        if write.isSaved {
             reason = ""
         }
         showsInvalid = false

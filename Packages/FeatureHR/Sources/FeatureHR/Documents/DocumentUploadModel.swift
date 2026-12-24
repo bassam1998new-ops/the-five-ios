@@ -97,7 +97,8 @@ final class DocumentUploadModel {
             employeeID: employeeID, title: name, kind: kind, storagePath: path,
             contentType: file.contentType, byteSize: file.data.count
         )
-        if await write.send(document) != nil {
+        await write.send(document)
+        if write.isSaved {
             return true
         }
         note(write.problem)

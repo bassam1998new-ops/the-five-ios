@@ -2,9 +2,9 @@ import CoreNetwork
 import DesignSystem
 import SwiftUI
 
-/// Shown only for the server's receipt.
+/// Shown only once the server confirmed the request. Its details appear only with a receipt.
 struct LeaveReceiptView: View {
-    let receipt: LeaveReceipt
+    let receipt: LeaveReceipt?
     let copy: LeaveCopy
     let open: (UUID) -> Void
     let done: () -> Void
@@ -22,12 +22,14 @@ struct LeaveReceiptView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("leave-receipt")
-                Text(copy.days(receipt.workdays))
-                    .font(Font.five.secondary)
-                    .foregroundStyle(Color.five.inkSecondary)
-                FiveStatusBadge(kind: copy.badge(receipt.status), label: copy.status(receipt.status))
-                FiveButton(copy.text("receipt.view")) { open(receipt.id) }
-                    .accessibilityIdentifier("leave-receipt-view")
+                if let receipt {
+                    Text(copy.days(receipt.workdays))
+                        .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveStatusBadge(kind: copy.badge(receipt.status), label: copy.status(receipt.status))
+                    FiveButton(copy.text("receipt.view")) { open(receipt.id) }
+                        .accessibilityIdentifier("leave-receipt-view")
+                }
                 FiveButton(copy.text("receipt.done"), role: .secondary, action: done)
                     .accessibilityIdentifier("leave-receipt-done")
             }

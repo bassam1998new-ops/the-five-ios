@@ -52,7 +52,7 @@ public actor PreviewServer: ClientTransport {
 
     private var state = PreviewState()
     private var faults: [PendingFault] = []
-    private var replays: [String: PreviewReply] = [:]
+    private var replays = PreviewReplays()
     /// Method and path of every request, for tests.
     public private(set) var requests: [String] = []
     /// Idempotency key of every write, for tests.
@@ -100,11 +100,13 @@ public actor PreviewServer: ClientTransport {
         let fault = nextFault(for: call.path)
         switch fault {
         case .offline: throw URLError(.notConnectedToInternet)
-        case let .refused(status, code): return encoded(.refusal(status, code), call)
+        case let .refused(status, code): return encoded(.refusal(status, code))
         case .answerLost:
             _ = reply(call)
             throw URLError(.networkConnectionLost)
-        case nil: return encoded(reply(call), call)
+        case nil:
+            let (result, isStored) = reply(call)
+            return encoded(result, isStored: isStored)
         }
     }
 
@@ -117,19 +119,12 @@ public actor PreviewServer: ClientTransport {
         return faults.remove(at: index).fault
     }
 
-    private func reply(_ call: PreviewRequest) -> PreviewReply {
-        // The contract gives hiring writes no key, so a repeat there is a second request.
-        guard let key = call.key, !call.path.contains("/hiring/") else { return answer(call) }
-        let identity = call.token.map { $0 + key } ?? key
-        if let saved = replays[identity] {
-            return saved
+    private func reply(_ call: PreviewRequest) -> (PreviewReply, Bool) {
+        // A closed account is refused before any stored answer is looked at.
+        if let refusal = PreviewAccountArea.closedAccountGate(call, &state) {
+            return (refusal, false)
         }
-        let result = answer(call)
-        switch result {
-        case .success, .created: replays[identity] = result
-        case .file, .failure: break
-        }
-        return result
+        return replays.reply(to: call) { answer(call) }
     }
 
     private func answer(_ call: PreviewRequest) -> PreviewReply {
@@ -141,7 +136,7 @@ public actor PreviewServer: ClientTransport {
         return .refusal(501, "not_available", "This is not available in the app yet.")
     }
 
-    private func encoded(_ reply: PreviewReply, _ call: PreviewRequest) -> (HTTPResponse, HTTPBody?) {
+    private func encoded(_ reply: PreviewReply, isStored: Bool = false) -> (HTTPResponse, HTTPBody?) {
         let status: Int
         let payload: PreviewJSON
         switch reply {
@@ -167,10 +162,11 @@ public actor PreviewServer: ClientTransport {
             ]
         }
         let data = (try? JSONSerialization.data(withJSONObject: payload.foundation)) ?? Data()
-        return (
-            HTTPResponse(status: .init(code: status), headerFields: [.contentType: "application/json"]),
-            HTTPBody(data)
-        )
+        var headers: HTTPFields = [.contentType: "application/json"]
+        if isStored, let name = HTTPField.Name(APIProblem.replayedHeader) {
+            headers[name] = "true"
+        }
+        return (HTTPResponse(status: .init(code: status), headerFields: headers), HTTPBody(data))
     }
 }
 

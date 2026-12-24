@@ -63,6 +63,11 @@ public final class LeaveFormModel {
         return nil
     }
 
+    /// The server has the request. After a check there may be no receipt.
+    public var isSent: Bool {
+        write.isSaved
+    }
+
     /// Nothing may be edited while a send is running or its fate is unknown.
     public var isLocked: Bool {
         write.isSending || write.unconfirmedDraft != nil
@@ -156,7 +161,8 @@ public final class LeaveFormModel {
     public func send() async {
         guard let submission = write.unconfirmedDraft ?? submission else { return }
         scheduleChanged = false
-        if await write.send(submission) == nil {
+        await write.send(submission)
+        if !write.isSaved {
             await handleRefusal(of: submission)
         }
     }
@@ -181,7 +187,7 @@ public final class LeaveFormModel {
 
     /// The request was sent and its receipt has been seen.
     public func reset() {
-        guard receipt != nil else { return }
+        guard isSent else { return }
         write.clear()
         reason = ""
         start = today.nextLikelyWorkday

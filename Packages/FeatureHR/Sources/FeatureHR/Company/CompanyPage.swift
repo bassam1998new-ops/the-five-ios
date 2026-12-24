@@ -74,7 +74,7 @@ struct CompanyPage: View {
 
     private var actions: some View {
         Section {
-            if case .confirmed = model.write.phase, model.changes.isEmpty {
+            if model.write.isSaved, model.changes.isEmpty {
                 Label(copy("saved"), systemImage: "checkmark.circle")
                     .accessibilityIdentifier("company-saved")
             }

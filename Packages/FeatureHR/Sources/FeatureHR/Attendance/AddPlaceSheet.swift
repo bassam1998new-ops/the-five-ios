@@ -10,7 +10,7 @@ struct AddPlaceSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if case .confirmed = model.write.phase {
+                if model.write.isSaved {
                     receipt
                 } else {
                     fields

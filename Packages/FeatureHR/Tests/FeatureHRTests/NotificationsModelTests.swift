@@ -34,9 +34,12 @@ struct NotificationsModelTests {
         #expect(model.failedWrite?.unconfirmedDraft == .one(id: items[0].id))
         await model.markRead(items[1])
         #expect(model.unreadCount == 2, "one unconfirmed row does not lock the others")
-        let receipt = try #require(await model.failedWrite?.retry())
-        await model.confirmed(receipt)
+        let write = try #require(model.failedWrite)
+        await write.retry()
+        #expect(write.isSaved)
+        await model.confirmed(nil)
         #expect(model.failedWrite == nil)
+        #expect(model.unreadCount == 2)
         let keys = await me.server.writeKeys
         #expect(keys.first == keys.last && keys.count == 3)
 

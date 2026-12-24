@@ -26,8 +26,10 @@ How the HR part of the app works, what it can do, and what still depends on the 
 - One key per action, kept across retries. A new edit gets a new key.
 - Success is shown only from the server's answer. If the answer is lost, the page offers one thing: check the request,
   with the same key.
-- Some routes take no key: hiring, tasks, projects, calendar, assets and support tickets. The app never sends those again
-  by itself. It reads the record or the list again and lets the person look.
+- A repeated key gets only a few stored fields back, marked as a repeat. When they are not the whole answer, the app
+  says the change was saved, shows no details and reloads.
+- For hiring, tasks, projects, calendar, assets and support tickets the app uses a new key on every send and never sends
+  them again by itself. It reads the record or the list again and lets the person look.
 - A payroll run is read again before each step. If its figures changed, nothing is sent.
 - Payroll amounts are hundredths in every currency. Invoices use the currency's own smallest unit.
 - Nothing personal is written to disk. Temporary files are removed when the page closes, and everything is cleared on

@@ -64,19 +64,18 @@ final class DinaMemoryModel {
     }
 
     private func settle(_ result: Result<UUID, APIProblem>, done: String, clearsDraft: Bool) async {
-        switch result {
-        case .success:
-            notice = copy(done)
-            if clearsDraft {
-                draft = ""
-            }
-            await load()
-        case let .failure(problem):
+        if case let .failure(problem) = result, problem.kind != .savedEarlier {
             note(problem)
             if problem.kind == .notFound {
                 await load()
             }
+            return
         }
+        notice = copy(done)
+        if clearsDraft {
+            draft = ""
+        }
+        await load()
     }
 
     private func note(_ problem: APIProblem) {

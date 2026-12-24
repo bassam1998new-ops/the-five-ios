@@ -40,7 +40,8 @@ struct MyAttendanceTests {
         model.reason = "Forgot my card"
         await model.send()
         #expect(model.write.unconfirmedDraft != nil)
-        #expect(await model.write.retry() != nil)
+        await model.write.retry()
+        #expect(model.write.isSaved)
         await model.confirmed()
         let keys = await employee.server.writeKeys
         #expect(keys.count == 2 && keys[0] == keys[1])
@@ -124,7 +125,8 @@ struct AttendanceAdminTests {
         await server.failNext("/attendance/places", .answerLost)
         await model.save()
         #expect(model.write.unconfirmedDraft != nil)
-        #expect(await model.write.retry()?.name == "Sample Branch")
+        await model.write.retry()
+        #expect(model.write.isSaved)
         await model.load()
         #expect(model.places.value?.filter { $0.name == "Sample Branch" }.count == 1)
     }

@@ -78,8 +78,9 @@ struct PushRegistrationTests {
         await me.server.failNext("/v1/push/tokens", .answerLost)
         await push.signedIn(me.scope)
         await push.refresh()
+        await push.refresh()
         let keys = await me.server.writeKeys
-        #expect(keys.count == 2)
+        #expect(keys.count == 2, "the repeat confirmed it, so nothing more is sent")
         #expect(Set(keys).count == 1)
     }
 

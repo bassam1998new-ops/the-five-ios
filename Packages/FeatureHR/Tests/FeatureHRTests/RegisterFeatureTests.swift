@@ -75,7 +75,8 @@ struct RegisterFeatureTests {
         await signedIn.server.failNext("/v1/company/settings", .answerLost)
         await model.save()
         #expect(model.write.unconfirmedDraft != nil)
-        #expect(await model.write.retry() != nil)
+        await model.write.retry()
+        #expect(model.write.isSaved)
         await model.saved()
         let keys = await signedIn.server.writeKeys
         #expect(keys.count == 2 && keys[0] == keys[1])

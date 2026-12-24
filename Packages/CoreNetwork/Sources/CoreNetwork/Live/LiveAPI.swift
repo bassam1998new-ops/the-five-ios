@@ -45,6 +45,7 @@ public struct LiveAPI: Sendable {
 
     /// `key` identifies one user action. Send the same key and the same content on every retry.
     /// A confirmed answer is always returned: the change was saved whatever happened to the screen.
+    /// A repeated key may answer with `.savedEarlier`, which is a confirmation too.
     func write<Value: Sendable>(
         _ scope: SessionScope,
         key: UUID,
@@ -93,7 +94,9 @@ struct ProblemMiddleware: ClientMiddleware {
         if let content, let data = try? await Data(collecting: content, upTo: Self.limit) {
             envelope = try? JSONDecoder().decode(Components.Schemas.ErrorEnvelope.self, from: data)
         }
-        throw APIProblem(status: response.status.code, envelope: envelope)
+        throw APIProblem(
+            status: response.status.code, envelope: envelope, isStoredAnswer: APIProblem.isStored(response)
+        )
     }
 }
 

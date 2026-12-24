@@ -46,11 +46,12 @@ struct EmployeeAPITests {
         await me.server.failNext("/v1/leave/requests", .answerLost)
         let lost = await me.api.createLeaveRequest(me.scope, key: key, draft)
         #expect(lost == .failure(APIProblem(.unreachable)))
-        let receipt = try await me.api.createLeaveRequest(me.scope, key: key, draft).get()
-        #expect(receipt.status == .pending)
-        #expect(receipt.workdays == Decimal(draft.workdays))
+        let checked = await me.api.createLeaveRequest(me.scope, key: key, draft)
+        #expect(checked.problem?.kind == .savedEarlier)
         let mine = try await me.api.leaveRequests(me.scope, of: .me).get()
-        #expect(mine.filter { $0.startDate == draft.startDate }.map(\.id) == [receipt.id])
+        let saved = mine.filter { $0.startDate == draft.startDate }
+        #expect(saved.count == 1)
+        let receipt = try #require(saved.first)
 
         let other = try await SignedIn(.lead, server: me.server)
         let stolen = await other.api.cancelLeaveRequest(other.scope, key: UUID(), id: receipt.id)

@@ -109,7 +109,8 @@ final class PayrollSettingsModel {
         guard canSave else { return }
         let change = change
         write.retire()
-        if await write.send(change) != nil {
+        await write.send(change)
+        if write.isSaved {
             await saved()
         } else {
             await note(write.problem)

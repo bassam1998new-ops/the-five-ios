@@ -95,10 +95,10 @@ public struct LiveProblemView: View {
 public struct LiveWriteNotice<Draft: Equatable & Sendable, Receipt: Sendable>: View {
     private let write: SafeWrite<Draft, Receipt>
     private let language: FiveAppLanguage
-    private let onConfirmed: (Receipt) -> Void
+    private let onConfirmed: (Receipt?) -> Void
 
     public init(
-        _ write: SafeWrite<Draft, Receipt>, language: FiveAppLanguage, onConfirmed: @escaping (Receipt) -> Void
+        _ write: SafeWrite<Draft, Receipt>, language: FiveAppLanguage, onConfirmed: @escaping (Receipt?) -> Void
     ) {
         self.write = write
         self.language = language
@@ -107,7 +107,7 @@ public struct LiveWriteNotice<Draft: Equatable & Sendable, Receipt: Sendable>: V
 
     public var body: some View {
         switch write.phase {
-        case .idle, .sending, .confirmed:
+        case .idle, .sending, .confirmed, .savedEarlier:
             EmptyView()
         case let .refused(problem):
             Text(problem.message ?? LiveCopy.title(problem, language: language))
@@ -130,7 +130,9 @@ public struct LiveWriteNotice<Draft: Equatable & Sendable, Receipt: Sendable>: V
                     .fixedSize(horizontal: false, vertical: true)
                 Button(LiveCopy.text("live.unconfirmed.check", language)) {
                     Task {
-                        if let receipt = await write.retry() {
+                        let receipt = await write.retry()
+                        // Nil receipt with a saved change means the server no longer has the details.
+                        if write.isSaved {
                             onConfirmed(receipt)
                         }
                     }

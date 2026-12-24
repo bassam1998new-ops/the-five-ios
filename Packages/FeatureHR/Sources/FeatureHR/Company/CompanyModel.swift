@@ -61,7 +61,8 @@ final class CompanyModel {
         errors = Self.validate(changed)
         guard errors.isEmpty else { return }
         let change = write.unconfirmedDraft ?? CompanyChange(values: changed, stamp: base.stamp)
-        if await write.send(change) != nil {
+        await write.send(change)
+        if write.isSaved {
             await saved()
         } else if let problem = write.problem {
             context.noteEmployeeProblem(problem)

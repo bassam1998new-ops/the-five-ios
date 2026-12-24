@@ -93,7 +93,8 @@ public final class PersonModel {
     private func send(_ change: PersonChange) async {
         savedKey = nil
         sent = change
-        if await write.send(change) != nil {
+        await write.send(change)
+        if write.isSaved {
             await confirmed()
         } else if case let .refused(problem) = write.phase {
             context.noteEmployeeProblem(problem)

@@ -96,7 +96,7 @@ struct PayrollSettingsPage: View {
                 .disabled(!model.canSave)
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("payroll-settings-save")
-            if case .confirmed = model.write.phase {
+            if model.write.isSaved {
                 Text(copy("settings.saved"))
                     .font(Font.five.headline)
                     .foregroundStyle(Color.five.ink)

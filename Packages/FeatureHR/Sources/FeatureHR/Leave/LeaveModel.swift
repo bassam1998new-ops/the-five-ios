@@ -96,7 +96,8 @@ public final class LeaveModel {
     public func withdraw(_ id: UUID) async {
         changedElsewhere = nil
         let write = cancelWrite(for: id)
-        if await write.send(id) != nil {
+        await write.send(id)
+        if write.isSaved {
             await withdrawConfirmed(id)
         } else {
             await withdrawRefused(id)

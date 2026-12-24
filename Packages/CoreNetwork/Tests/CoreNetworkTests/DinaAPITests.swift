@@ -131,7 +131,7 @@ struct DinaAPITests {
         let lost = await setup.api.addDinaMemory(setup.scope, key: key, text: "Likes tables")
         #expect(lost.problemKind == .unreachable)
         let checked = await setup.api.addDinaMemory(setup.scope, key: key, text: "Likes tables")
-        #expect(checked.problemKind == nil)
+        #expect(checked.problemKind == .savedEarlier)
         let rows = try await setup.api.dinaMemories(setup.scope).get()
         #expect(rows.filter { $0.text == "Likes tables" }.count == 1)
     }

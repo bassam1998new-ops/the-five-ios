@@ -161,7 +161,7 @@ final class DinaChatModel {
         guard let halted, let run = halted.run else { return }
         let result = await context.api.cancelDinaRun(context.scope, key: UUID(), runID: run)
         // "Not found" means the run already ended, so there is nothing left running.
-        if case let .failure(problem) = result, problem.kind != .notFound {
+        if case let .failure(problem) = result, ![.notFound, .savedEarlier].contains(problem.kind) {
             finish(halted.entry, .stopped(serverUnsure: true))
             note(problem)
         }

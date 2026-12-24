@@ -165,16 +165,14 @@ struct SafeWriteTests {
         #expect(backend.keys[0] == backend.keys[1])
     }
 
-    @Test func aRefusalKeepsTheKeyUntilTheDraftChanges() async {
+    @Test func aRefusedKeyIsNotUsedAgain() async {
         let backend = Backend([.failure(.init(.tooMany)), .failure(.init(.invalid)), .success(1), .success(2)])
         let write = SafeWrite<String, Int> { _, key in backend.answer(key) }
         await write.send("one")
         await write.send("one")
         await write.send("changed")
         await write.send("changed")
-        #expect(backend.keys[0] == backend.keys[1])
-        #expect(backend.keys[1] != backend.keys[2])
-        #expect(backend.keys[2] != backend.keys[3], "a confirmed action is finished, the next one is new")
+        #expect(Set(backend.keys).count == 4, "the server would repeat a refusal, and a confirmed action is finished")
     }
 
     @Test func aLaterRefusalDoesNotForgetAnUnknownSend() async {

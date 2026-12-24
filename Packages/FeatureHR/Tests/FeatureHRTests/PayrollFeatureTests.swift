@@ -119,8 +119,11 @@ struct PayrollFeatureTests {
         await signedIn.server.failNext("/v1/payroll/runs", .answerLost)
         await model.create()
         #expect(model.write.unconfirmedDraft?.period == model.months[0])
-        let receipt = await model.write.retry()
-        #expect(receipt?.period == model.months[0])
+        await model.write.retry()
+        guard case .savedEarlier = model.write.phase else {
+            Issue.record("expected a confirmation without details")
+            return
+        }
         await model.load()
         #expect(model.runs.value?.items.count == before + 1)
         #expect(await Set(signedIn.server.writeKeys).count == 2)

@@ -20,8 +20,8 @@ struct LeaveRequestForm: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let receipt = form.receipt {
-                    LeaveReceiptView(receipt: receipt, copy: copy, open: open, done: close)
+                if form.isSent {
+                    LeaveReceiptView(receipt: form.receipt, copy: copy, open: open, done: close)
                 } else {
                     draft
                 }
@@ -165,7 +165,7 @@ struct LeaveRequestForm: View {
             Button(copy.text("request.send")) {
                 Task {
                     await form.send()
-                    if form.receipt != nil {
+                    if form.isSent {
                         await model.refresh()
                     }
                 }

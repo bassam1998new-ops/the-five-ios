@@ -165,7 +165,7 @@ final class PayrollRunModel {
     private func settle() async {
         let problem = write.problem
         switch write.phase {
-        case .confirmed, .refused:
+        case .confirmed, .savedEarlier, .refused:
             await load()
         default:
             break

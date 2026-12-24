@@ -100,7 +100,8 @@ final class AccountModel {
         let phone = AccountInput.normalized(phoneDraft)
         phoneError = AccountInput.isPhone(phone) ? nil : "phone.invalid"
         guard phoneError == nil else { return }
-        if await phoneWrite.send(.phone(phone)) != nil {
+        await phoneWrite.send(.phone(phone))
+        if phoneWrite.isSaved {
             await saved("phone.done")
         }
     }
@@ -111,7 +112,8 @@ final class AccountModel {
         nameError = AccountInput.isName(name) ? nil : "emergency.invalidName"
         phoneError = AccountInput.isPhone(phone) ? nil : "emergency.invalidPhone"
         guard nameError == nil, phoneError == nil else { return }
-        if await contactWrite.send(.emergencyContact(name: name, phone: phone)) != nil {
+        await contactWrite.send(.emergencyContact(name: name, phone: phone))
+        if contactWrite.isSaved {
             await saved("emergency.done")
         }
     }

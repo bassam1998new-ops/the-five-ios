@@ -66,7 +66,8 @@ final class SessionsModel {
 
     func signOutOthers() async {
         notice = nil
-        if await others.send("others") != nil {
+        await others.send("others")
+        if others.isSaved {
             await othersConfirmed()
         }
     }

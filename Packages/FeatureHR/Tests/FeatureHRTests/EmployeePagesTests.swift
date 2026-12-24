@@ -56,14 +56,16 @@ struct LeaveFormTests {
         await model.form.send()
         #expect(model.form.isLocked)
         #expect(model.form.receipt == nil)
-        #expect(await model.form.write.retry() != nil)
+        await model.form.write.retry()
+        #expect(model.form.isSent)
+        #expect(model.form.receipt == nil, "a repeat brings no details, so none are shown")
         await model.refresh()
         #expect(model.allRequests.count == count + 1)
         let keys = await page.server.writeKeys
         #expect(keys.count == 2)
         #expect(Set(keys).count == 1)
         model.form.reset()
-        #expect(model.form.receipt == nil)
+        #expect(!model.form.isSent)
     }
 
     @Test func moreThanTheBalanceCannotBeSent() async throws {
@@ -101,6 +103,22 @@ struct EmployeeHomeTests {
         await model.withdraw(open.id)
         #expect(model.request(open.id)?.status == .cancelled)
         #expect(model.changedElsewhere == nil)
+    }
+
+    @Test func aLostWithdrawalIsConfirmedByCheckingAndReloads() async throws {
+        let page = try await EmployeePage()
+        let model = try LeaveModel(context: page.context)
+        await model.load()
+        let open = try #require(model.allRequests.first { $0.status.isOpen })
+        await page.server.failNext("/cancel", .answerLost)
+        await model.withdraw(open.id)
+        let write = model.cancelWrite(for: open.id)
+        #expect(write.unconfirmedDraft == open.id)
+        await write.retry()
+        #expect(write.isSaved)
+        await model.withdrawConfirmed(open.id)
+        #expect(model.request(open.id)?.status == .cancelled)
+        #expect(await Set(page.server.writeKeys).count == 1)
     }
 
     @Test func oneFailingCardLeavesTheOthers() async throws {

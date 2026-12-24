@@ -43,7 +43,11 @@ struct AccountModelTests {
         #expect(model.notice == nil)
         model.edit(.emergency)
         #expect(model.emergencyDraft.name == "Sami Sample", "the form keeps what is being checked")
-        #expect(await model.contactWrite.retry()?.changed == true)
+        await model.contactWrite.retry()
+        #expect(model.contactWrite.isSaved)
+        await model.saved("emergency.done")
+        #expect(model.notice == "emergency.done")
+        #expect(model.linked?.emergencyContact?.name == "Sami Sample")
         let keys = await me.server.writeKeys
         #expect(keys.count == 2 && Set(keys).count == 1)
     }
@@ -63,8 +67,10 @@ struct AccountModelTests {
         await me.server.failNext("/v1/account/sessions/sign-out-all", .answerLost)
         await model.signOutOthers()
         #expect(model.notice == nil)
-        #expect(await model.others.retry() != nil)
+        await model.others.retry()
+        #expect(model.others.isSaved)
         await model.othersConfirmed()
+        #expect(model.notice == .othersSignedOut)
         #expect(model.sessions.value?.map(\.id) == [current.id])
     }
 }

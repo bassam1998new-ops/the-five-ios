@@ -89,7 +89,8 @@ final class PayrollRunsModel {
     func create() async {
         guard !write.isSending, write.unconfirmedDraft == nil, let currency = currency.value else { return }
         write.retire()
-        if await write.send(PayrollNewRun(period: period, currency: currency)) != nil {
+        await write.send(PayrollNewRun(period: period, currency: currency))
+        if write.isSaved {
             await load()
         } else {
             await note(write.problem)

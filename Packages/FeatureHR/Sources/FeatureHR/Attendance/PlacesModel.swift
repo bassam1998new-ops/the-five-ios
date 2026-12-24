@@ -82,7 +82,8 @@ final class PlacesModel {
             return
         }
         showsInvalid = false
-        if await write.send(place) != nil {
+        await write.send(place)
+        if write.isSaved {
             await load()
         } else {
             note(write.problem)
@@ -90,7 +91,7 @@ final class PlacesModel {
     }
 
     func closeForm() {
-        if case .confirmed = write.phase {
+        if write.isSaved {
             draft = PlaceDraft()
         }
         showsInvalid = false

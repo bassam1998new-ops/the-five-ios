@@ -108,6 +108,8 @@ struct PayrollCreateView: View {
             Form {
                 if case let .confirmed(receipt) = model.write.phase {
                     receiptSection(receipt)
+                } else if model.write.isSaved {
+                    savedSection
                 } else {
                     formSection
                 }
@@ -167,6 +169,16 @@ struct PayrollCreateView: View {
             Button(copy("create.open")) { close(receipt.id) }
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("payroll-create-open")
+        }
+    }
+
+    /// The server confirmed the run but no longer says which one it was. The list behind shows it.
+    private var savedSection: some View {
+        Section {
+            Text(LiveCopy.text("live.savedEarlier", copy.language))
+                .font(Font.five.headline)
+                .foregroundStyle(Color.five.ink)
+                .accessibilityIdentifier("payroll-create-done")
         }
     }
 

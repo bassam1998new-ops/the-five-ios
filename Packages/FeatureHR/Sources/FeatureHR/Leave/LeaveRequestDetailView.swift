@@ -117,10 +117,10 @@ struct LeaveRequestDetailView: View {
                 Text(copy.text("withdraw.message"))
             }
         }
-        LiveWriteNotice(write, language: model.context.language) { id in
-            Task { await model.withdrawConfirmed(id) }
+        LiveWriteNotice(write, language: model.context.language) { _ in
+            Task { await model.withdrawConfirmed(request.id) }
         }
-        if request.status == .cancelled, case .confirmed = write.phase {
+        if request.status == .cancelled, write.isSaved {
             EmployeeNote(text: copy.text("withdraw.done"))
                 .accessibilityIdentifier("leave-withdrawn")
         }

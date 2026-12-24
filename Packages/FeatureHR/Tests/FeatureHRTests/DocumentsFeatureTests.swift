@@ -88,12 +88,13 @@ struct DocumentsFeatureTests {
         #expect(await model.submit() == false)
         #expect(model.write.unconfirmedDraft != nil)
         #expect(await model.submit() == false, "only the status check is allowed now")
-        #expect(await model.write.retry() != nil)
+        await model.write.retry()
+        #expect(model.write.isSaved)
 
         let requests = await employee.server.requests
         #expect(requests.filter { $0.hasPrefix("PUT ") }.count == 1)
         let keys = await employee.server.writeKeys
-        #expect(keys.count == 3 && keys[1] == keys[2], "one for the upload, then the same one twice")
+        #expect(keys.count == 3 && keys[1] == keys[2], "one for the upload link, then one for the record and its check")
         let list = try await employee.api.documents(employee.scope, employeeID: context.employeeID).get()
         #expect(list.filter { $0.title == "card" }.count == 1)
     }

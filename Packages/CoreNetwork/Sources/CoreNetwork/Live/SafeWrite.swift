@@ -13,6 +13,8 @@ public final class SafeWrite<Draft: Equatable & Sendable, Receipt: Sendable> {
         case idle
         case sending
         case confirmed(Receipt)
+        /// Confirmed by a repeated send, which carries no receipt.
+        case savedEarlier
         case refused(APIProblem)
         /// It may have been saved. Offer `retry`, not a new send.
         case unconfirmed(APIProblem)
@@ -34,6 +36,14 @@ public final class SafeWrite<Draft: Equatable & Sendable, Receipt: Sendable> {
         return false
     }
 
+    /// The server has confirmed the change, with or without a receipt.
+    public var isSaved: Bool {
+        switch phase {
+        case .confirmed, .savedEarlier: true
+        default: false
+        }
+    }
+
     /// The draft that must be checked before anything else is sent.
     public var unconfirmedDraft: Draft? {
         guard case .unconfirmed = phase else { return nil }
@@ -47,6 +57,7 @@ public final class SafeWrite<Draft: Equatable & Sendable, Receipt: Sendable> {
         }
     }
 
+    /// Returns the receipt. Use `isSaved` to learn whether the change was saved.
     @discardableResult
     public func send(_ draft: Draft) async -> Receipt? {
         guard !isSending else { return nil }
@@ -70,12 +81,14 @@ public final class SafeWrite<Draft: Equatable & Sendable, Receipt: Sendable> {
             phase = .confirmed(receipt)
             return receipt
         case let .failure(problem):
-            if problem.leavesWriteUnconfirmed || (wasUnconfirmed && problem.saysNothingAboutEarlierSend) {
+            if problem.kind == .savedEarlier {
+                self.pending = nil
+                phase = .savedEarlier
+            } else if problem.leavesWriteUnconfirmed || (wasUnconfirmed && problem.saysNothingAboutEarlierSend) {
                 phase = .unconfirmed(problem)
             } else {
-                if problem.kind == .keyReused {
-                    self.pending = nil
-                }
+                // The server keeps a refusal under its key, so the next send needs a new one.
+                self.pending = nil
                 phase = .refused(problem)
             }
             return nil

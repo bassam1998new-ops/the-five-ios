@@ -290,6 +290,23 @@
         }
       }
     },
+    "live.savedEarlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ هذا بالفعل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This was already saved."
+          }
+        }
+      }
+    },
     "live.retry": {
       "extractionState": "manual",
       "localizations": {

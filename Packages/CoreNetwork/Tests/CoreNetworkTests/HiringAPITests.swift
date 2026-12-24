@@ -21,7 +21,7 @@ struct HiringAPITests {
         let saved = roles.filter { $0.title == "Sample Engineer" }
         #expect(saved.map(\.salaryMin) == [Decimal(string: "12500.5")])
         #expect(await setup.server.requests.filter { $0 == "POST /v1/hiring/roles" }.count == 1)
-        #expect(await setup.server.writeKeys.count == 1, "the server refuses a change with no key")
+        #expect(await setup.server.writeKeys.count == 1)
     }
 
     @Test func salaryIsOnlyWhatTheServerSends() async throws {

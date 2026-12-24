@@ -54,19 +54,18 @@ final class DinaModel {
     }
 
     private func settle(_ id: UUID, _ result: Result<UUID, APIProblem>) async {
-        switch result {
-        case .success:
-            deletedOne = true
-            if chat.conversationID == id {
-                await chat.startNew()
-            }
-            await load()
-        case let .failure(problem):
+        if case let .failure(problem) = result, problem.kind != .savedEarlier {
             note(problem)
             if problem.kind == .notFound {
                 await load()
             }
+            return
         }
+        deletedOne = true
+        if chat.conversationID == id {
+            await chat.startNew()
+        }
+        await load()
     }
 
     private func forget() {

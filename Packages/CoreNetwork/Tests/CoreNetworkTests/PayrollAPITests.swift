@@ -83,19 +83,16 @@ struct PayrollAPITests {
         }
     }
 
-    @Test func aRepeatedCreateAnswerStillNamesTheMonth() async throws {
+    @Test func onlyAMarkedRepeatMayLackTheDetails() async throws {
         let me = try await owner()
-        let id = PreviewClock.id(799)
-        let api = me.answering(FixedPayrollAnswer(
-            data: #"{"id":"\#(id)","status":"draft"}"#, status: .created, replayed: true
-        ))
-        let receipt = try await api.createPayrollRun(me.scope, key: UUID(), period: "2026-03", currency: "EGP").get()
-        #expect(receipt.id == UUID(uuidString: id))
-        #expect(receipt.period == "2026-03" && receipt.currency == "EGP")
+        let data = #"{"id":"\#(PreviewClock.id(799))","status":"draft"}"#
+        let marked = me.answering(FixedPayrollAnswer(data: data, status: .created, replayed: true))
+        let repeated = await marked.createPayrollRun(me.scope, key: UUID(), period: "2026-03", currency: "EGP")
+        #expect(refusal(repeated) == .savedEarlier)
 
-        let short = me.answering(FixedPayrollAnswer(data: #"{"id":"\#(id)","status":"draft"}"#, status: .created))
-        let unmarked = await short.createPayrollRun(me.scope, key: UUID(), period: "2026-03", currency: "EGP")
-        #expect(refusal(unmarked) == .unreachable, "only a marked repeat may be completed")
+        let unmarked = me.answering(FixedPayrollAnswer(data: data, status: .created))
+        let short = await unmarked.createPayrollRun(me.scope, key: UUID(), period: "2026-03", currency: "EGP")
+        #expect(refusal(short) == .unreachable)
     }
 
     @Test func payrollNeedsCompanyWideAccessAndTheFeature() async throws {

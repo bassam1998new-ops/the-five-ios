@@ -57,6 +57,11 @@ struct PayrollStepSection: View {
                 .font(Font.five.headline)
                 .foregroundStyle(Color.five.ink)
                 .accessibilityIdentifier("payroll-step-done")
+        case .savedEarlier:
+            Text(LiveCopy.text("live.savedEarlier", copy.language))
+                .font(Font.five.headline)
+                .foregroundStyle(Color.five.ink)
+                .accessibilityIdentifier("payroll-step-done")
         case let .refused(problem):
             Text(problem.message ?? LiveCopy.title(problem, language: copy.language))
                 .font(Font.five.secondary)

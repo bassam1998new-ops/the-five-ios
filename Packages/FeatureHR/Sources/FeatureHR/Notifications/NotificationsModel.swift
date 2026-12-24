@@ -71,24 +71,26 @@ final class NotificationsModel {
     }
 
     /// Also the end of a later check that came back confirmed.
-    func confirmed(_ receipt: NotificationReadReceipt) async {
+    func confirmed(_ receipt: NotificationReadReceipt?) async {
         if let failedTarget {
             writes[failedTarget] = nil
         }
         failedTarget = nil
-        unreadCount = receipt.unreadCount
+        // Without a receipt, the reload brings the count.
+        unreadCount = receipt?.unreadCount ?? unreadCount
         await load()
     }
 
     private func mark(_ target: NotificationReadTarget) async {
         let write = writes[target] ?? makeWrite()
         writes[target] = write
-        if let receipt = await write.send(target) {
+        let receipt = await write.send(target)
+        if write.isSaved {
             writes[target] = nil
             if failedTarget == target {
                 failedTarget = nil
             }
-            unreadCount = receipt.unreadCount
+            unreadCount = receipt?.unreadCount ?? unreadCount
             await load()
         } else if let problem = write.problem {
             failedTarget = target

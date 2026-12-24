@@ -107,10 +107,18 @@ public actor PushRegistration {
             pending = Attempt(scope: scope, registration: registration, key: UUID())
         }
         guard let pending else { return }
-        if case .success = await api.registerPushToken(scope, key: pending.key, registration: registration) {
-            confirmed = (scope, registration)
-            self.pending = nil
+        switch await api.registerPushToken(scope, key: pending.key, registration: registration) {
+        case .success: break
+        case let .failure(problem) where problem.kind == .savedEarlier: break
+        case let .failure(problem):
+            // The server keeps a refusal under its key, so the next attempt needs a new one.
+            if !problem.leavesWriteUnconfirmed {
+                self.pending = nil
+            }
+            return
         }
+        confirmed = (scope, registration)
+        self.pending = nil
     }
 
     private func remove() async {

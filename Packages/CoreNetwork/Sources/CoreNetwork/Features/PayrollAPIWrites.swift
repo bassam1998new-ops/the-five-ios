@@ -1,19 +1,12 @@
 import CoreAuth
 import Foundation
-import HTTPTypes
 import OpenAPIRuntime
 
 public extension LiveAPI {
-    /// A repeated answer for this key carries only the new run's id, so the month and currency are put
-    /// back from the request the server has matched that key to.
     func createPayrollRun(
         _ scope: SessionScope, key: UUID, period: String, currency: String
     ) async -> Result<PayrollRunReceipt, APIProblem> {
-        let api = LiveAPI(
-            serverURL: serverURL, network: network, authorization: authorization,
-            transport: ReplayedRunReceipt(inner: transport, period: period, currency: currency)
-        )
-        return await api.write(scope, key: key) { client, header in
+        await write(scope, key: key) { client, header in
             let data = try await client.createHrPayrollRun(
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(period: period, currency: currency))
@@ -77,30 +70,5 @@ public extension LiveAPI {
 private extension Decimal {
     var payrollWire: Double {
         NSDecimalNumber(decimal: self).doubleValue
-    }
-}
-
-private struct ReplayedRunReceipt: ClientTransport {
-    let inner: any ClientTransport
-    let period: String
-    let currency: String
-
-    func send(
-        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        let (response, content) = try await inner.send(
-            request, body: body, baseURL: baseURL, operationID: operationID
-        )
-        guard response.status == .created, let content,
-              let replayed = HTTPField.Name("Idempotency-Replayed"), response.headerFields[replayed] == "true"
-        else { return (response, content) }
-        let bytes = try await Data(collecting: content, upTo: 64 * 1024)
-        guard var envelope = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-              var receipt = envelope["data"] as? [String: Any]
-        else { return (response, HTTPBody(bytes)) }
-        receipt["period"] = receipt["period"] ?? period
-        receipt["currency"] = receipt["currency"] ?? currency
-        envelope["data"] = receipt
-        return try (response, HTTPBody(JSONSerialization.data(withJSONObject: envelope)))
     }
 }

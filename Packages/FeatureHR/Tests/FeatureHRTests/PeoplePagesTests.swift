@@ -79,7 +79,8 @@ struct PeopleDirectoryTests {
         #expect(model.draft.jobTitle == "Senior designer", "an unknown outcome keeps what was typed")
         await model.setStatus(.onLeave)
 
-        #expect(await model.write.retry() != nil)
+        await model.write.retry()
+        #expect(model.write.isSaved)
         await model.confirmed()
         #expect(model.savedKey == "saved.details")
         #expect(model.record.value?.title == "Senior designer")
