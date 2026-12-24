@@ -30,7 +30,8 @@ public extension View {
     }
 }
 
-/// A scrollable sheet with native detents and a close control that remains reachable.
+/// Read-only content with native detents and a Close control that remains reachable.
+/// Editable sheets need a separate cancellation and confirmation flow.
 public struct FiveNativeActionSheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     private let title: String
