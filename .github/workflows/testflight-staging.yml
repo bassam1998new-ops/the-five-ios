@@ -1,9 +1,8 @@
 name: TestFlight Staging
 
+# Owner hold: #2 has not provisioned a dedicated staging identity or
+# approved signing. A manual run reports the hold, never publishes a build.
 on:
-  push:
-    branches:
-      - staging
   workflow_dispatch:
 
 permissions:
@@ -15,7 +14,7 @@ concurrency:
 
 jobs:
   secrets-gate:
-    name: Check App Store Connect secrets
+    name: Owner release hold (no signing)
     runs-on: macos-26-intel
     outputs:
       ready: ${{ steps.gate.outputs.ready }}
@@ -28,34 +27,16 @@ jobs:
             exit 1
           fi
 
-      - name: Require App Store Connect secrets
+      - name: Report owner release hold
         id: gate
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          set -euo pipefail
-          missing=0
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do
-            value="$(printenv "$name" || true)"
-            if [ -z "$value" ]; then
-              echo "Missing required secret: $name"
-              missing=1
-            fi
-          done
-          if [ "$missing" -eq 1 ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=TestFlight upload skipped::Required App Store Connect secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, and APPLE_TEAM_ID are absent. Upload is blocked on issue #2. Only the AppShell scheme exists today; staging and prod signing schemes land with #2."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "All required App Store Connect secrets are present."
-          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=TestFlight on hold::Issue #2 requires a dedicated staging bundle ID, scheme, signing configuration, and owner approval. No signing or upload attempted."
 
   upload:
     name: Archive and upload to TestFlight
     needs: secrets-gate
+    # Keep the existing archive scaffold blocked until #2 is explicitly approved.
     if: needs.secrets-gate.outputs.ready == 'true'
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -123,6 +104,7 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$archive_path" \
+            -skipPackagePluginValidation \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
             -allowProvisioningUpdates \

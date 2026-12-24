@@ -187,6 +187,17 @@ jobs:
           set -euo pipefail
           ./scripts/check-module-boundaries.sh
 
+      - name: OpenAPI snapshot integrity and sync regressions
+        run: |
+          set -euo pipefail
+          ./scripts/sync-openapi.sh --check
+          ./scripts/test-sync-openapi.sh
+
+      - name: CoreNetwork OpenAPI build
+        run: |
+          set -euo pipefail
+          swift build --package-path Packages/CoreNetwork
+
       - name: Install SwiftLint
         run: |
           set -euo pipefail
@@ -217,50 +228,53 @@ jobs:
           set -euo pipefail
           swiftformat --lint --config .swiftformat Package.swift AppShell Packages
 
-      - name: Swift package tests
-        run: swift test
-
-      - name: Per-package tests
+      - name: Workspace and independent package tests
+        # test-packages.sh already tests the root workspace once.
         run: ./scripts/test-packages.sh
 
-      - name: AppShell Simulator build
+      - name: Simulator evidence unit tests
+        run: python3 -m unittest scripts/test_simulator_evidence.py
+
+  simulator_qa:
+    name: Simulator launch and UI smoke
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode with Swift 6.2 or newer
         run: |
           set -euo pipefail
-          udid="$(python3 - <<'PY'
-          import json
-          import subprocess
-          import sys
+          selected=""
+          best_version="0"
+          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
+            [ -d "$app" ] || continue
+            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
+            [ -n "$version" ] || continue
+            major="${version%%.*}"
+            if [ "$major" -ge 26 ]; then
+              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+                best_version="$version"
+                selected="$app"
+              fi
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
+            for app in /Applications/Xcode*.app; do
+              [ -e "$app" ] && echo "$app"
+            done
+            exit 1
+          fi
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcodebuild -version
+          swift --version
 
-          payload = json.loads(
-              subprocess.check_output(
-                  ["xcrun", "simctl", "list", "devices", "available", "-j"],
-                  text=True,
-              )
-          )
-          candidates = []
-          for runtime, devices in payload.get("devices", {}).items():
-              if "iOS" not in runtime:
-                  continue
-              for device in devices:
-                  name = device.get("name", "")
-                  if device.get("isAvailable") and name.startswith("iPhone"):
-                      candidates.append(device)
-          if not candidates:
-              sys.stderr.write("No available iPhone Simulator found.\n")
-              sys.exit(1)
-          chosen = next((device for device in candidates if device.get("state") == "Booted"), candidates[0])
-          sys.stderr.write(f"Using {chosen['name']} ({chosen['udid']})\n")
-          print(chosen["udid"])
-          PY
-          )"
-          start="$(python3 -c 'import time; print(time.time())')"
-          xcodebuild \
-            -project AppShell/AppShell.xcodeproj \
-            -scheme AppShell \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=${udid}" \
-            -derivedDataPath DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            clean build
-          end="$(python3 -c 'import time; print(time.time())')"
-          python3 -c "print('AppShell Simulator build wall-clock seconds: {:.2f}'.format(float('${end}') - float('${start}')))"
+      - name: Boot, install, launch, and run the AppShell UI test
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/ci-simulator-qa.sh

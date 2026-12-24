@@ -103,13 +103,13 @@ struct RequestIdMiddlewareTests {
         #expect(reporter.errors.isEmpty)
     }
 
-    @Test func recordsSanitizedContextOnHTTPFailure() throws {
+    @Test func clientRecordsOneSanitizedHTTPFailureWithInjectedReporter() throws {
         let reporter = RecordingCrashReporter()
         let observability = Observability(
             crashReporter: reporter,
             analyticsTracker: NoOpAnalyticsTracker()
         )
-        let middleware = RequestIdMiddleware(observability: observability)
+        let client = NetworkClient(observability: observability)
         let email = "person" + "@" + "example.invalid"
         let requestURL = try #require(
             URL(string: "https://example.invalid/resource?token=leak&email=\(email)")
@@ -129,7 +129,10 @@ struct RequestIdMiddlewareTests {
             )
         )
 
-        middleware.recordOutcome(request: request, response: response, error: nil)
+        client.requestIdMiddleware.recordOutcome(request: request, response: response, error: nil)
+
+        #expect(reporter.breadcrumbs.count == 1)
+        #expect(reporter.errors.count == 1)
 
         let breadcrumb = try #require(reporter.breadcrumbs.first)
         #expect(breadcrumb.metadata["requestId"] == "fail-id")
