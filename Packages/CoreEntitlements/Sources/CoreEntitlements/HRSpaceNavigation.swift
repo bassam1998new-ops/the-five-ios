@@ -111,6 +111,18 @@ public struct HRSpaceNavigation: Equatable, Sendable {
         return employeeID
     }
 
+    /// This permits presentation only. A Home route, staff role, employee link or team access
+    /// cannot establish the separately verified organization-wide pulse.
+    public func hasVerifiedEmployeeOrganizationPulse(
+        in store: EntitlementStore,
+        at now: Date = .now
+    ) -> Bool {
+        guard visibleDestination(in: store, at: now) == .employee(.home),
+              let grant = store.session(at: now)?.hrSpaceGrant(for: .employee, at: now)
+        else { return false }
+        return grant.organizationPulseAccess == .verifiedOrganization
+    }
+
     /// Call in the same shell transaction that clears protected feature models and native paths.
     public mutating func clear() {
         boundScope = nil

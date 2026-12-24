@@ -109,33 +109,88 @@ struct HRSpaceNavigationTests {
         #expect(!unavailable)
     }
 
-    @Test func limitedWorkSpaceRequiresExplicitPolicyAndNeverPersonalSubject() throws {
+    @Test func explicitlyEligibleLimitedWorkSpaceIsHomeAndMeOnly() throws {
         let unlinked = HRSpaceGrant(
             space: .employee, access: .granted,
             destinations: [employeeHome, me, leave, .employee(.payslips), .employee(.checkIn)],
             employeeIdentity: .unlinked
         )
         let store = try makeStore(grants: [management(), unlinked])
-        var held = HRSpaceNavigation(policy: allRoutes())
-        let heldAdmission = held.admit(from: store, at: fixtureNow)
-        #expect(heldAdmission)
-        #expect(!held.canSwitchSpace(in: store, at: fixtureNow))
-        var allowed = HRSpaceNavigation(policy: allRoutes(allowsLimited: true))
-        let allowedAdmission = allowed.admit(from: store, at: fixtureNow)
-        #expect(allowedAdmission)
-        #expect(allowed.canSwitchSpace(in: store, at: fixtureNow))
-        let switched = allowed.select(space: .employee, in: store, at: fixtureNow)
+        var navigation = HRSpaceNavigation(policy: allRoutes())
+        let admitted = navigation.admit(from: store, at: fixtureNow)
+        #expect(admitted)
+        #expect(navigation.visibleDestination(in: store, at: fixtureNow) == managementHome)
+        #expect(navigation.canSwitchSpace(in: store, at: fixtureNow))
+        let switched = navigation.select(space: .employee, in: store, at: fixtureNow)
         #expect(switched)
-        #expect(allowed.availableDestinations(in: store, space: .employee, at: fixtureNow) == [employeeHome, me])
-        let personalRefused = allowed.open(leave, in: store, at: fixtureNow)
+        #expect(navigation.visibleDestination(in: store, at: fixtureNow) == employeeHome)
+        #expect(navigation.availableDestinations(in: store, space: .employee, at: fixtureNow) == [employeeHome, me])
+        let personalRefused = navigation.open(leave, in: store, at: fixtureNow)
         #expect(!personalRefused)
-        #expect(allowed.ownEmployeeID(for: leave, in: store, at: fixtureNow) == nil)
+        #expect(navigation.ownEmployeeID(for: leave, in: store, at: fixtureNow) == nil)
+        #expect(!navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+
+        let limitedOnly = try makeStore(grants: [unlinked])
+        let limitedAdmission = navigation.admit(from: limitedOnly, at: fixtureNow)
+        #expect(limitedAdmission)
+        #expect(navigation.visibleDestination(in: limitedOnly, at: fixtureNow) == employeeHome)
+        #expect(!navigation.canSwitchSpace(in: limitedOnly, at: fixtureNow))
+
+        let managementOnly = try makeStore(grants: [management()])
+        let managementAdmission = navigation.admit(from: managementOnly, at: fixtureNow)
+        #expect(managementAdmission)
+        #expect(!navigation.canSwitchSpace(in: managementOnly, at: fixtureNow))
 
         let unknownStore = try makeStore(grants: [
             HRSpaceGrant(space: .employee, access: .granted, destinations: [employeeHome, me]),
         ])
-        let unknownAdmission = allowed.admit(from: unknownStore, at: fixtureNow)
+        let unknownAdmission = navigation.admit(from: unknownStore, at: fixtureNow)
         #expect(!unknownAdmission)
+
+        let noSharedGrant = try makeStore(grants: [
+            HRSpaceGrant(space: .employee, access: .granted, destinations: [leave], employeeIdentity: .unlinked),
+        ])
+        let noSharedAdmission = navigation.admit(from: noSharedGrant, at: fixtureNow)
+        #expect(!noSharedAdmission)
+    }
+
+    @Test func organizationPulseHasIndependentPositiveScopeEvenInLimitedWorkSpace() throws {
+        let scope = fixtureEntitlementScope()
+        let denied = HRSpaceGrant(
+            space: .employee, access: .granted, destinations: [employeeHome, me],
+            employeeIdentity: .unlinked, organizationPulseAccess: .denied
+        )
+        var store = try makeStore(grants: [management(), denied], scope: scope)
+        var navigation = HRSpaceNavigation(policy: allRoutes())
+        let admitted = navigation.admit(from: store, at: fixtureNow)
+        #expect(admitted)
+        let switched = navigation.select(space: .employee, in: store, at: fixtureNow)
+        #expect(switched)
+        #expect(!navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+
+        let verified = HRSpaceGrant(
+            space: .employee, access: .granted, destinations: [employeeHome, me],
+            employeeIdentity: .unlinked, organizationPulseAccess: .verifiedOrganization
+        )
+        let pending = store.beginRefresh()
+        let ticket = try #require(pending)
+        let accepted = store.accept(snapshot(scope, grants: [verified]), for: ticket, at: fixtureNow)
+        #expect(accepted)
+        #expect(!navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+        let fresh = navigation.admit(from: store, at: fixtureNow)
+        #expect(fresh)
+        #expect(navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+        #expect(navigation.ownEmployeeID(for: leave, in: store, at: fixtureNow) == nil)
+        let openedMe = navigation.open(me, in: store, at: fixtureNow)
+        #expect(openedMe)
+        #expect(!navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+        let reopenedHome = navigation.open(employeeHome, in: store, at: fixtureNow)
+        #expect(reopenedHome)
+        #expect(navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+
+        store.invalidate()
+        #expect(!navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: fixtureNow))
+        #expect(navigation.visibleDestination(in: store, at: fixtureNow) == nil)
     }
 
     @Test func revocationAndSameIdentityRefreshFenceOldSelectionAndSubject() throws {
@@ -246,6 +301,8 @@ extension HRSpaceNavigationTests {
             [management(), management()],
             [HRSpaceGrant(space: .management, access: .granted, destinations: [employeeHome])],
             [HRSpaceGrant(space: .employee, access: .denied, destinations: [leave])],
+            [HRSpaceGrant(space: .employee, access: .granted, destinations: [me],
+                          employeeIdentity: .unlinked, organizationPulseAccess: .verifiedOrganization)],
             [HRSpaceGrant(space: .management, access: .granted, destinations: [managementHome],
                           employeeIdentity: .linked(employeeID: employeeID))],
         ]
@@ -277,11 +334,10 @@ extension HRSpaceNavigationTests {
 }
 
 private extension HRSpaceNavigationTests {
-    func allRoutes(allowsLimited: Bool = false) -> HRSpaceRoutingPolicy {
+    func allRoutes() -> HRSpaceRoutingPolicy {
         HRSpaceRoutingPolicy(
             implementedRoutes: Set(HRSpaceDestination.ordered(for: .management) + HRSpaceDestination
-                .ordered(for: .employee)),
-            allowsLimitedEmployeeSpace: allowsLimited
+                .ordered(for: .employee))
         )
     }
 

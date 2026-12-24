@@ -15,6 +15,13 @@ public enum HREmployeeIdentity: Equatable, Sendable {
     case linked(employeeID: UUID)
 }
 
+/// A separate all-company Home pulse decision, not a consequence of space or team access.
+public enum EmployeeOrganizationPulseAccess: Equatable, Sendable {
+    case unknown
+    case denied
+    case verifiedOrganization
+}
+
 /// Credential-free, projected authority. These types are not a wire contract and are never
 /// inferred from role names, a logged-in identity, or legacy product capabilities.
 public struct HRSpaceGrant: Equatable, Sendable {
@@ -22,40 +29,45 @@ public struct HRSpaceGrant: Equatable, Sendable {
     public let access: HRSpaceAccess
     public let destinations: Set<HRSpaceDestination>
     public let employeeIdentity: HREmployeeIdentity
+    public let organizationPulseAccess: EmployeeOrganizationPulseAccess
 
     public init(
         space: HRSpace,
         access: HRSpaceAccess,
         destinations: Set<HRSpaceDestination> = [],
-        employeeIdentity: HREmployeeIdentity = .unknown
+        employeeIdentity: HREmployeeIdentity = .unknown,
+        organizationPulseAccess: EmployeeOrganizationPulseAccess = .unknown
     ) {
         self.space = space
         self.access = access
         self.destinations = destinations
         self.employeeIdentity = employeeIdentity
+        self.organizationPulseAccess = organizationPulseAccess
     }
 
     var isValid: Bool {
         guard destinations.allSatisfy({ $0.space == space }) else { return false }
         if access != .granted {
             return destinations.isEmpty && employeeIdentity == .unknown
+                && organizationPulseAccess != .verifiedOrganization
         }
-        return space == .employee || employeeIdentity == .unknown
+        if space == .management {
+            return employeeIdentity == .unknown && organizationPulseAccess == .unknown
+        }
+        if organizationPulseAccess == .verifiedOrganization {
+            return employeeIdentity != .unknown && destinations.contains(.employee(.home))
+        }
+        return true
     }
 }
 
 /// Local implementation readiness intersects authoritative space and destination grants.
-/// Unlinked Work Space admission requires a separate approved policy, off by default.
+/// Explicitly eligible unlinked staff keep the reviewed shared Home/Me experience.
 public struct HRSpaceRoutingPolicy: Equatable, Sendable {
     private let implementedRoutes: Set<HRSpaceDestination>
-    private let allowsLimitedEmployeeSpace: Bool
 
-    public init(
-        implementedRoutes: Set<HRSpaceDestination> = [],
-        allowsLimitedEmployeeSpace: Bool = false
-    ) {
+    public init(implementedRoutes: Set<HRSpaceDestination> = []) {
         self.implementedRoutes = implementedRoutes
-        self.allowsLimitedEmployeeSpace = allowsLimitedEmployeeSpace
     }
 
     public static let unverified = Self()
@@ -80,7 +92,7 @@ public struct HRSpaceRoutingPolicy: Equatable, Sendable {
             switch grant.employeeIdentity {
             case .linked: return routes
             case .unlinked:
-                return allowsLimitedEmployeeSpace ? routes.filter { !$0.requiresVerifiedEmployee } : []
+                return routes.filter { !$0.requiresVerifiedEmployee }
             case .unknown: return []
             }
         }

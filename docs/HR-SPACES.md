@@ -17,11 +17,15 @@ The current shell and existing synthetic employee journey are unchanged.
   destinations, plus the personal check-in flow. Verified own-employment identity is required
   for personal attendance, pay, leave, documents and check-in. A person identifier is not an
   employee identifier, and personal results must still be checked against the resolved subject.
-- Shared Work Space eligibility is separate from employment linkage. The current web
-  experience supports explicitly eligible unlinked staff with only Home/Me. That native
-  option is off by default pending owner confirmation; the policy can represent it without
-  fabricating an employee, granting personal routes or assuming access. Unknown linkage denies
-  Employee Space; even explicit unlinked eligibility cannot authorize personal features.
+- Shared Work Space eligibility is separate from employment linkage. The owner selected
+  preserving the reviewed web experience: explicitly eligible, verified unlinked staff
+  may use only Home/Me. That behavior requires both an affirmative space grant and
+  independently granted, implemented shared destinations. No staff role alone creates it.
+  Unknown linkage denies Employee Space; unlinked eligibility never authorizes personal features.
+- An optional organization-wide Home pulse needs its own verified organization-wide grant.
+  Home access, team-scoped access, role, and linked employment do not grant it. Unknown
+  or denied pulse authority hides the aggregate; the data source must independently check
+  the current organization and permission before providing real values.
 - Each route is independently granted and intersects implemented destinations. Direct typed
   route requests do not silently switch spaces. An explicit switch replaces the current route
   and native navigation epoch rather than carrying private detail paths between spaces.
@@ -61,7 +65,7 @@ native build, API call, write, deployment or live permission change is supplied 
 ## Synthetic acceptance
 
 Focused pure tests cover dual-eligible Management-first, employee-only, management-only,
-neither, unknown, unimplemented dashboard, explicit limited unlinked admission off/on,
+neither, unknown, unimplemented dashboard, explicit limited unlinked admission, independent organization pulse denial/verification,
 personal-subject refusal, switched-route epoch changes, cross-space link refusal, hidden HR,
 malformed/duplicate grants, same-scope authority refresh, revoked routes, wrong organization,
 expiry and sign-out. The eventual combined native proof must also verify data clearing across
