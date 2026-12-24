@@ -14,9 +14,7 @@ public enum ManagementReadCoverage: Equatable, Sendable {
     case complete
 }
 
-public struct ManagementReadWindow<Row: Equatable & Sendable>: Equatable, Sendable,
-    CustomStringConvertible, CustomDebugStringConvertible
-{
+public struct ManagementReadWindow<Row: Equatable & Sendable>: Equatable, Sendable {
     public let rows: [Row]
     public let coverage: ManagementReadCoverage
 
@@ -63,9 +61,7 @@ public enum ManagementApprovalKind: String, CaseIterable, Hashable, Sendable {
     case ai
 }
 
-public struct ManagementApprovalKey: Hashable, Sendable, Identifiable, CustomStringConvertible,
-    CustomDebugStringConvertible
-{
+public struct ManagementApprovalKey: Hashable, Sendable, Identifiable {
     public let kind: ManagementApprovalKind
     public let recordID: UUID
 
@@ -87,9 +83,7 @@ public struct ManagementApprovalKey: Hashable, Sendable, Identifiable, CustomStr
     }
 }
 
-public struct ManagementApproval: Identifiable, Equatable, Sendable, CustomStringConvertible,
-    CustomDebugStringConvertible
-{
+public struct ManagementApproval: Identifiable, Equatable, Sendable {
     public let id: ManagementApprovalKey
     public let title: String
     public let subtitle: String
@@ -117,9 +111,7 @@ public struct ManagementApproval: Identifiable, Equatable, Sendable, CustomStrin
     }
 }
 
-public struct ManagementPersonSubject: Hashable, Sendable, Identifiable, CustomStringConvertible,
-    CustomDebugStringConvertible
-{
+public struct ManagementPersonSubject: Hashable, Sendable, Identifiable {
     public let employeeID: UUID
     public let personID: UUID
 
@@ -142,9 +134,7 @@ public struct ManagementPersonSubject: Hashable, Sendable, Identifiable, CustomS
 }
 
 /// Directory-level fields only. Never derive detail access from a directory row.
-public struct ManagementPerson: Identifiable, Equatable, Sendable, CustomStringConvertible,
-    CustomDebugStringConvertible
-{
+public struct ManagementPerson: Identifiable, Equatable, Sendable {
     public let id: ManagementPersonSubject
     public let name: String
     public let jobTitle: String?
@@ -233,6 +223,11 @@ public struct ManagementTask: Identifiable, Equatable, Sendable, CustomStringCon
     }
 }
 
+extension ManagementReadWindow: CustomStringConvertible, CustomDebugStringConvertible {}
+extension ManagementApprovalKey: CustomStringConvertible, CustomDebugStringConvertible {}
+extension ManagementApproval: CustomStringConvertible, CustomDebugStringConvertible {}
+extension ManagementPersonSubject: CustomStringConvertible, CustomDebugStringConvertible {}
+extension ManagementPerson: CustomStringConvertible, CustomDebugStringConvertible {}
 public protocol ManagementReadAPIProviding: Sendable {
     func dashboard(scope: SessionScope) async -> ManagementReadResult<ManagementDashboardIdentity>
 

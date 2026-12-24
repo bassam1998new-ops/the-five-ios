@@ -183,13 +183,14 @@ struct ManagementReadModelTests {
     }
 
     private func makeFixture() -> ManagementReviewFixture {
-        ManagementReviewFixture(accounts: [ManagementReviewAccount(
+        let account = ManagementReviewAccount(
             context: SessionContext(
                 userID: "sample-user-a", sessionID: "sample-session-a",
                 organizationID: "sample-org-a", personID: "sample-person-a", isActive: true
             ),
             sample: .workforce
-        )])
+        )
+        return ManagementReviewFixture(accounts: [account])
     }
 }
 
@@ -286,9 +287,8 @@ private actor ManagementProbeAPI: ManagementReadAPIProviding {
     ) async -> ManagementReadResult<ManagementReadWindow<ManagementApproval>> {
         calls += 1
         kinds.append(kind)
-        let result: ManagementReadResult<ManagementReadWindow<ManagementApproval>> = if let overrideResult =
-            approvalOverrides[kind]
-        {
+        let overrideResult = approvalOverrides[kind]
+        let result = if let overrideResult {
             overrideResult
         } else {
             await fixture.approvals(scope: scope, kind: kind)

@@ -95,15 +95,20 @@ public final class ManagementReadModel {
         }
         let result = await api.dashboard(scope: scope)
         guard await finish(scope, request: request, lane: .dashboard) else { return }
+        dashboard = dashboardState(result, scope: scope)
+    }
+
+    private func dashboardState(
+        _ result: ManagementReadResult<ManagementDashboardIdentity>, scope: SessionScope
+    ) -> ManagementReadState<ManagementDashboardIdentity> {
         switch result {
         case let .success(identity):
             guard identity.userID == scope.userID, identity.organizationID == scope.organizationID else {
-                dashboard = .unavailable
-                return
+                return .unavailable
             }
-            dashboard = .content(identity)
-        case .denied: dashboard = .denied
-        case .authenticationRequired, .unavailable: dashboard = .unavailable
+            return .content(identity)
+        case .denied: return .denied
+        case .authenticationRequired, .unavailable: return .unavailable
         }
     }
 
@@ -278,15 +283,17 @@ public extension ManagementReadModel {
         }
         let result = await api.people(scope: scope)
         guard await finish(scope, request: request, lane: .people) else { return }
-        if case let .success(window) = result,
-           Set(window.rows.map(\.id.employeeID)).count != window.rows.count
-           || Set(window.rows.map(\.id.personID)).count != window.rows.count
-        {
+        if case let .success(window) = result, !hasUniquePeopleSubjects(window.rows) {
             people = .unavailable
             return
         }
         people = windowState(result, id: \.id) { permitted.contains($0.id) }
         visiblePeopleLimit = pageSize
+    }
+
+    private func hasUniquePeopleSubjects(_ rows: [ManagementPerson]) -> Bool {
+        Set(rows.map(\.id.employeeID)).count == rows.count
+            && Set(rows.map(\.id.personID)).count == rows.count
     }
 
     func loadPerson(_ subject: ManagementPersonSubject) async {

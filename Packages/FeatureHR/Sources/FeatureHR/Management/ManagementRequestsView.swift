@@ -43,7 +43,7 @@ public struct ManagementRequestsView: View {
         .refreshable { await model.loadApprovals() }
         .onChange(of: model.accessRevision) { _, _ in selection = nil }
         .sheet(item: $selection) { key in
-            ManagementPresentation(copy: copy, close: { selection = nil }) {
+            ManagementPresentation(copy: copy, close: closeDetail) {
                 if let row = model.approvalRecord(key) {
                     Section {
                         ManagementDetailField(title: copy.text("kind"), value: copy.kind(row.id.kind))
@@ -63,6 +63,10 @@ public struct ManagementRequestsView: View {
                 }
             }
         }
+    }
+
+    private func closeDetail() {
+        selection = nil
     }
 
     @ViewBuilder

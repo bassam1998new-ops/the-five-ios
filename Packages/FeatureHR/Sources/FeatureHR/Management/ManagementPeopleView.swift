@@ -43,12 +43,20 @@ public struct ManagementPeopleView: View {
         .task(id: model.accessRevision) { await model.loadPeople() }
         .refreshable { await model.loadPeople() }
         .onChange(of: model.accessRevision) { _, _ in selection = nil }
-        .sheet(item: $selection, onDismiss: { model.clearPersonDetail() }) { subject in
-            ManagementPresentation(copy: copy, close: { selection = nil }) {
+        .sheet(item: $selection, onDismiss: clearDetail) { subject in
+            ManagementPresentation(copy: copy, close: closeDetail) {
                 personContent(subject)
             }
             .task(id: subject) { await model.loadPerson(subject) }
         }
+    }
+
+    private func clearDetail() {
+        model.clearPersonDetail()
+    }
+
+    private func closeDetail() {
+        selection = nil
     }
 
     @ViewBuilder
