@@ -31,8 +31,10 @@ struct TakeoverJourneyStateTests {
         state.draft.typeID = "sample-unpaid"
         state.draft.note = "Synthetic sample"
         state.beginReview()
-        state.submitReview()
-        state.submitReview()
+        let created = state.submitReview()
+        let duplicate = state.submitReview()
+        #expect(created == 1000)
+        #expect(duplicate == nil)
 
         let samples = state.records(arabic: false).filter(\.isLocalSample)
         #expect(samples.count == 1)
@@ -74,6 +76,34 @@ struct TakeoverJourneyStateTests {
         state.submitReview()
         #expect(state.hrPath.last == .reviewLeave)
         #expect(state.records(arabic: false).count == 6)
+    }
+
+    @Test func sampleBalanceIsARealRatioAndUnaffectedByLocalReceipt() {
+        let before = TakeoverJourneyBalance.sample
+        #expect(before.remaining == 12)
+        #expect(before.entitlement == 20)
+        #expect(before.used == 8)
+        #expect(before.fractionRemaining == 0.6)
+        var state = TakeoverJourneySession(start: .review)
+        let receipt = state.submitReview()
+        #expect(receipt != nil)
+        #expect(TakeoverJourneyBalance.sample == before)
+    }
+
+    @Test @MainActor func balanceFocalSurfaceKeepsInkAndGaugeLegible() throws {
+        for dark in [false, true] {
+            let surface = try #require(FiveColorCatalog.rgba(named: "surface", dark: dark))
+            let brand = try #require(FiveColorCatalog.rgba(named: "brandMark", dark: dark))
+            let ink = try #require(FiveColorCatalog.rgba(named: "ink", dark: dark))
+            let a = TakeoverJourneyBalanceHero.brandTintOpacity
+            let tinted = FiveSRGB(
+                red: surface.red * (1 - a) + brand.red * a,
+                green: surface.green * (1 - a) + brand.green * a,
+                blue: surface.blue * (1 - a) + brand.blue * a
+            )
+            #expect(FiveContrast.ratio(foreground: ink, background: tinted) >= 4.5)
+            #expect(FiveContrast.ratio(foreground: brand, background: tinted) >= 3.0)
+        }
     }
 
     @Test func refreshPreservesExpandedLocalScope() {
