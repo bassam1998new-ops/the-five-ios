@@ -93,7 +93,7 @@ struct DocumentsFeatureTests {
         let requests = await employee.server.requests
         #expect(requests.filter { $0.hasPrefix("PUT ") }.count == 1)
         let keys = await employee.server.writeKeys
-        #expect(keys.count == 2 && keys[0] == keys[1])
+        #expect(keys.count == 3 && keys[1] == keys[2], "one for the upload, then the same one twice")
         let list = try await employee.api.documents(employee.scope, employeeID: context.employeeID).get()
         #expect(list.filter { $0.title == "card" }.count == 1)
     }

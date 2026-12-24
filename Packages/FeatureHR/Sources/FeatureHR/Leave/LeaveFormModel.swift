@@ -49,8 +49,8 @@ public final class LeaveFormModel {
     public init(context: HRFeatureContext, today: LeaveDay) {
         self.context = context
         self.today = today
-        start = today.adding(days: 1)
-        end = today.adding(days: 1)
+        start = today.nextLikelyWorkday
+        end = today.nextLikelyWorkday
         write = SafeWrite { submission, key in
             await context.api.createLeaveRequest(context.scope, key: key, submission)
         }
@@ -184,7 +184,7 @@ public final class LeaveFormModel {
         guard receipt != nil else { return }
         write.clear()
         reason = ""
-        start = today.adding(days: 1)
+        start = today.nextLikelyWorkday
         end = start
         quoted = nil
     }

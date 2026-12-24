@@ -154,10 +154,14 @@ struct SpaceView: View {
                     .accessibilityIdentifier(option == .management ? "hr-space-management" : "hr-space-employee")
                 }
             } label: {
-                Label(shortName(space), systemImage: "chevron.up.chevron.down")
-                    .labelStyle(.titleAndIcon)
-                    .font(Font.five.secondary.weight(.semibold))
-                    .frame(minHeight: CGFloat.five.minTapTarget)
+                // Not a Label: a toolbar shows only the icon of one.
+                HStack(spacing: CGFloat.five.space4) {
+                    Text(shortName(space))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .imageScale(.small)
+                }
+                .font(Font.five.secondary.weight(.semibold))
+                .frame(minHeight: CGFloat.five.minTapTarget)
             }
             .accessibilityLabel(copy("space.switch"))
             .accessibilityValue(name(space))

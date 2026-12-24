@@ -9,7 +9,7 @@ struct HiringAPITests {
         try await SignedIn(person, server: PreviewServer(enabling: ["hiring"]))
     }
 
-    @Test func aLostCreateIsSentOnceWithNoKey() async throws {
+    @Test func aLostCreateIsSentOnce() async throws {
         let setup = try await signedIn()
         var fields = HiringRoleFields()
         fields.title = "Sample Engineer"
@@ -21,7 +21,7 @@ struct HiringAPITests {
         let saved = roles.filter { $0.title == "Sample Engineer" }
         #expect(saved.map(\.salaryMin) == [Decimal(string: "12500.5")])
         #expect(await setup.server.requests.filter { $0 == "POST /v1/hiring/roles" }.count == 1)
-        #expect(await setup.server.writeKeys.isEmpty, "the contract declares no key for hiring")
+        #expect(await setup.server.writeKeys.count == 1, "the server refuses a change with no key")
     }
 
     @Test func salaryIsOnlyWhatTheServerSends() async throws {

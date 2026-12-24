@@ -46,6 +46,18 @@ public struct LeaveDay: Equatable, Comparable, Hashable, Sendable {
         return LeaveDay(Self.calendar.date(byAdding: components, to: date) ?? date)
     }
 
+    /// The next Monday to Thursday. Weekends differ between companies, and these are outside the usual
+    /// ones, so a new request does not open on a day off. The server still counts the working days.
+    public var nextLikelyWorkday: LeaveDay {
+        let next = adding(days: 1)
+        return switch Self.calendar.component(.weekday, from: next.date) {
+        case 1: next.adding(days: 1)
+        case 6: next.adding(days: 3)
+        case 7: next.adding(days: 2)
+        default: next
+        }
+    }
+
     /// Both ends counted.
     public func span(to end: LeaveDay) -> Int {
         (Self.calendar.dateComponents([.day], from: date, to: end.date).day ?? 0) + 1

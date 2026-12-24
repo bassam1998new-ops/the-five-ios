@@ -149,3 +149,13 @@ struct EmployeeCopyTests {
         #expect(money.contains("10,350.50 EGP"))
     }
 }
+
+struct LeaveDefaultDayTests {
+    @Test(arguments: [
+        ("2026-12-24", "2026-12-28"), ("2026-12-25", "2026-12-28"), ("2026-12-26", "2026-12-28"),
+        ("2026-12-27", "2026-12-28"), ("2026-12-28", "2026-12-29"), ("2026-12-30", "2026-12-31"),
+    ])
+    func aNewRequestDoesNotOpenOnAUsualDayOff(today: String, expected: String) throws {
+        #expect(try #require(LeaveDay(today)).nextLikelyWorkday.key == expected)
+    }
+}

@@ -26,6 +26,7 @@ struct ApprovalDetailView: View {
                     .accessibilityIdentifier("approval-gone")
             }
         }
+        .accessibilityIdentifier("approval-detail")
         .navigationTitle(copy("detail.title"))
         .sheet(isPresented: $rejecting) {
             ApprovalRejectSheet(kind: id.kind, language: language) { reason in
@@ -61,13 +62,13 @@ struct ApprovalDetailView: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(copy.format(
                     "correction.body", request.employeeName, copy.punch(request.punch),
-                    FiveLocalization.isolateLTR(request.time)
+                    copy.time(request.time)
                 ))
                 .font(Font.five.body)
                 .fixedSize(horizontal: false, vertical: true)
                 fact("detail.record", copy.punch(request.punch))
                 fact("detail.date", copy.day(request.date))
-                fact("detail.time", FiveLocalization.isolateLTR(request.time))
+                fact("detail.time", copy.time(request.time))
                 optionalFact("detail.reason", request.reason)
                 optionalFact("detail.question", request.question)
             }

@@ -8,13 +8,8 @@ final class AccountJourneyUITests: XCTestCase {
 
     @MainActor func testScreenLockKeepsThePage() {
         let journey = openAccount(extra: ["--preview-unlock"])
-        let toggle = journey.app.switches.matching(identifier: "screen-lock-toggle").firstMatch
+        let toggle = journey.reach("screen-lock-toggle")
         journey.expect(toggle)
-        var swipes = 0
-        while !toggle.isHittable, swipes < 6 {
-            journey.app.swipeUp(velocity: .slow)
-            swipes += 1
-        }
         // The switch sits at the trailing end of its row.
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         journey.tap("screen-lock-delay-0")
@@ -37,8 +32,7 @@ final class AccountJourneyUITests: XCTestCase {
     @MainActor
     private func openAccount(extra: [String] = []) -> AppJourney {
         let journey = AppJourney(self, "en", person: "employee", extra: extra)
-        journey.expect(journey.app.tabBars.firstMatch)
-        journey.app.tabBars.firstMatch.buttons.element(boundBy: 2).tap()
+        journey.openLastTab()
         journey.expect(journey.element("account-page"))
         return journey
     }

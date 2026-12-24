@@ -40,18 +40,35 @@ struct AppJourney {
     }
 
     func expect(_ target: XCUIElement, _ note: String = "", file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(target.waitForExistence(timeout: 15), "Missing \(target) \(note)", file: file, line: line)
+        guard !target.waitForExistence(timeout: 15) else { return }
+        // Only sample data is ever on screen here.
+        XCTFail("Missing \(target) \(note)\nOn screen:\n\(app.debugDescription)", file: file, line: line)
     }
 
     func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let target = button(id).waitForExistence(timeout: 10) ? button(id) : element(id)
+        let target = reach(id)
         expect(target, id, file: file, line: line)
+        target.tap()
+    }
+
+    /// Scrolls down to a control. A list does not create the rows that are still below the screen.
+    @discardableResult
+    func reach(_ id: String) -> XCUIElement {
+        var target = button(id).waitForExistence(timeout: 3) ? button(id) : element(id)
         var swipes = 0
-        while !target.isHittable, swipes < 6 {
+        while !(target.exists && target.isHittable), swipes < 8 {
             app.swipeUp(velocity: .slow)
             swipes += 1
+            target = button(id).exists ? button(id) : element(id)
         }
-        target.tap()
+        return target
+    }
+
+    /// The last tab is the person's own page in the employee space.
+    func openLastTab() {
+        let bar = app.tabBars.firstMatch
+        expect(bar)
+        bar.buttons.element(boundBy: bar.buttons.count - 1).tap()
     }
 
     /// Taps a button in the dialog on top. It may share its name with the button that opened it.

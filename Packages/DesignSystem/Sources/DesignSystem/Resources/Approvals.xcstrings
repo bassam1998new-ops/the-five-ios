@@ -177,13 +177,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ يطلب %2$@ الساعة %3$@."
+            "value": "%1$@ يطلب تعديل الوقت. %2$@: %3$@."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ asks to %2$@ at %3$@."
+            "value": "%1$@ asks for a different time. %2$@: %3$@."
           }
         }
       }
@@ -1373,7 +1373,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "check-in"
+            "value": "Check in"
           }
         }
       }
@@ -1390,7 +1390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "check-out"
+            "value": "Check out"
           }
         }
       }

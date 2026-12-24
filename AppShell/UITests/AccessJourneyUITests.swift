@@ -20,6 +20,7 @@ final class AccessJourneyUITests: XCTestCase {
         journey.capture("signin")
         signIn(journey, "mfa")
         journey.type("246810", into: "auth-code")
+        journey.tap("auth-verify")
         journey.expect(journey.app.tabBars.firstMatch)
         journey.tap("hr-space-account")
         journey.tap("shell-sign-out")
@@ -42,12 +43,11 @@ final class AccessJourneyUITests: XCTestCase {
     @MainActor func testManagementOpensFirstAndSwitchesToEmployee() {
         let journey = AppJourney(self, "en", person: "lead")
         journey.expect(journey.button("hr-space-switch"))
-        let management = journey.button("hr-space-switch").value as? String
+        journey.expect(journey.element("management-open-requests"))
         journey.tap("hr-space-switch")
         journey.tap("hr-space-employee")
-        let changed = NSPredicate(format: "value != %@", management ?? "")
-        expectation(for: changed, evaluatedWith: journey.button("hr-space-switch"))
-        waitForExpectations(timeout: 10)
+        journey.expect(journey.button("home-request-leave"))
+        XCTAssertEqual(journey.button("hr-space-switch").value as? String, "Employee Space")
         journey.capture("employee-space")
     }
 

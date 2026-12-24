@@ -27,7 +27,7 @@ struct RootView: View {
                     onDismiss: { model.accountDeletionClosed() },
                     content: { accountDeletion(model) }
                 )
-                .safeAreaInset(edge: .top, spacing: 0) { previewLabel(model.language) }
+                .overlay(alignment: .top) { previewLabel(model.language) }
                 // Stands in until the lock window is up, and keeps what is under it out of VoiceOver.
                 .overlay {
                     if model.screenLock.isLocked {
@@ -129,11 +129,12 @@ struct RootView: View {
     private func previewLabel(_ language: FiveAppLanguage) -> some View {
         if isPreview {
             Text(FiveLocalization.text("fixture.previewOnly", language: language))
-                .font(Font.five.hint)
+                .font(.caption2)
+                .dynamicTypeSize(.large)
                 .foregroundStyle(Color.five.inkSecondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CGFloat.five.space4)
-                .background(Color.five.canvas)
+                // In the gap under the status bar, so it never covers a control or moves a page.
+                .offset(y: -CGFloat.five.space12)
+                .allowsHitTesting(false)
                 .accessibilityIdentifier("preview-label")
         }
     }

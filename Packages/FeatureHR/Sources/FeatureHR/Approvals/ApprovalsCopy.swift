@@ -74,8 +74,19 @@ struct ApprovalsCopy {
         case let .leave(request):
             "\(days(request.workdays)) · \(range(request.startDate, request.endDate))"
         case let .correction(request):
-            "\(punch(request.punch)) · \(day(request.date)) · \(FiveLocalization.isolateLTR(request.time))"
+            "\(punch(request.punch)) · \(day(request.date)) · \(time(request.time))"
         }
+    }
+
+    /// The company's own clock reading, written like every other time in the app.
+    func time(_ clock: String) -> String {
+        guard let date = WorkplaceTime.instant(day: "2026-01-01", clock: clock) else { return clock }
+        let formatter = DateFormatter()
+        formatter.locale = FiveLocale.westernDigits(for: language.locale)
+        formatter.timeZone = WorkplaceTime.calendar.timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 
     func punch(_ punch: WaitingCorrection.Punch) -> String {

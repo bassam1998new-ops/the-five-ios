@@ -35,7 +35,7 @@ final class WorkJourneyUITests: XCTestCase {
         let rows = journey.app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'approval-row-lv'"))
         journey.expect(rows.firstMatch)
         rows.firstMatch.tap()
-        journey.expect(journey.button("approval-reject"))
+        journey.expect(journey.element("approval-detail"))
         journey.capture("request-detail")
         journey.tap("approval-reject")
         XCTAssertFalse(journey.button("approval-reject-confirm").isEnabled, "A reason is required")
@@ -46,8 +46,7 @@ final class WorkJourneyUITests: XCTestCase {
 
     @MainActor func testDeleteAccountNeedsTheWordAndGivesAReceipt() {
         let journey = AppJourney(self, "en", person: "employee")
-        journey.expect(journey.app.tabBars.firstMatch)
-        journey.app.tabBars.firstMatch.buttons.element(boundBy: 2).tap()
+        journey.openLastTab()
         journey.tap("account-delete")
         journey.expect(journey.element("delete-confirm-field"))
         XCTAssertFalse(journey.button("delete-submit").isEnabled)

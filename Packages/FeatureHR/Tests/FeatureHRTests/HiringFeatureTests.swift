@@ -61,7 +61,7 @@ struct HiringPipelineTests {
         await model.move(change)
         #expect(model.notice == .found("Nour Example", .interview))
         #expect(await setup.stageMoves() == 1)
-        #expect(await setup.server.writeKeys.isEmpty)
+        #expect(await setup.server.writeKeys.count == 1)
         #expect(model.uncheckedMoves.isEmpty)
         #expect(model.entries(.interview).count == 1)
         #expect(model.entries(.screen).isEmpty)
