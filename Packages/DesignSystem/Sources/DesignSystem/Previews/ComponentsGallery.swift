@@ -16,7 +16,6 @@ public struct ComponentsGallery: View {
     @State private var checkSelected = true
     @State private var iconSelection = "calendar"
     @State private var swatchSelection = 0
-    @State private var toastPresented = true
     @State private var selectedProductID = "hr"
     @State private var composerText: String
     @FocusState private var composerFocused: Bool
@@ -129,7 +128,7 @@ public struct ComponentsGallery: View {
         case .states:
             statesSection
         case .switcher:
-            switcherPreview
+            ComponentsGallerySwitcherPreview(current: linkedSwitcher.currentProduct, currentTitle: copy.currentProduct)
         }
     }
 
@@ -379,27 +378,6 @@ extension ComponentsGallery {
             )
             FiveToast(message: copy.toast, undoTitle: copy.undo, onUndo: {})
         }
-    }
-
-    private var switcherPreview: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space24) {
-            Divider()
-            if let current = linkedSwitcher.currentProduct {
-                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
-                    Text(copy.currentProduct)
-                        .font(Font.five.secondary)
-                        .foregroundStyle(Color.five.inkSecondary)
-                    Text(current.name)
-                        .font(Font.five.largeTitle)
-                        .foregroundStyle(Color.five.ink)
-                    Text(current.shortDescription)
-                        .font(Font.five.body)
-                        .foregroundStyle(Color.five.inkSecondary)
-                }
-                .accessibilityElement(children: .contain)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 #endif
