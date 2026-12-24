@@ -34,8 +34,6 @@ public actor PreviewServer: ClientTransport {
         PreviewSearch.handle,
         PreviewOversight.handle,
         PreviewHiring.handle,
-        // Last, so a fuller people handler listed above it wins.
-        PreviewDocuments.ownerNames,
     ]
 
     private var state = PreviewState()
