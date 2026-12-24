@@ -51,16 +51,22 @@ common=(
 # OpenAPI generator plugin; the plugin still runs and must compile successfully.
 xcodebuild "${common[@]}" -skipPackagePluginValidation build-for-testing
 
-stage="verify compiled employee journey catalog"
+stage="verify compiled feature catalogs"
 app="$qa_root/DerivedData/Build/Products/Debug-iphonesimulator/AppShell.app"
-for lang in en ar; do
-    catalog="$(find "$app" -path "*/$lang.lproj/EmployeeJourney.strings" -type f -print -quit)"
-    test -n "$catalog"
-    plutil -lint "$catalog"
-    plutil -convert xml1 -o "$qa_root/$lang.plist" "$catalog"
-    summary "$(python3 scripts/employee_journey_evidence.py catalog \
-        Packages/DesignSystem/Sources/DesignSystem/Resources/EmployeeJourney.xcstrings \
-        "$qa_root/$lang.plist" "$lang")"
+resources="Packages/DesignSystem/Sources/DesignSystem/Resources"
+# Require both named journey catalogs and check every actual feature catalog in the bundle.
+test -f "$resources/EmployeeJourney.xcstrings"
+test -f "$resources/ManagementJourney.xcstrings"
+for source in "$resources"/*.xcstrings; do
+    table="$(basename "$source" .xcstrings)"
+    for lang in en ar; do
+        catalog="$(find "$app" -path "*/$lang.lproj/$table.strings" -type f -print)"
+        [[ -n "$catalog" && "$catalog" != *$'\n'* ]]
+        plutil -lint "$catalog"
+        plutil -convert xml1 -o "$qa_root/$table-$lang.plist" "$catalog"
+        summary "$(python3 scripts/employee_journey_evidence.py catalog \
+            "$source" "$qa_root/$table-$lang.plist" "$lang")"
+    done
 done
 
 stage="install and launch app"
@@ -78,6 +84,7 @@ xcodebuild "${common[@]}" \
     -parallel-testing-enabled NO \
     -only-testing:AppShellUITests/AppShellSmokeTests \
     -only-testing:AppShellUITests/EmployeeJourneyUITests \
+    -only-testing:AppShellUITests/HRSpaceJourneyUITests \
     -resultBundlePath "$result" \
     test-without-building
 native_exit=$?
@@ -86,15 +93,15 @@ set -e
 stage="verify XCTest result bundle"
 xcrun xcresulttool get test-results summary --path "$result" > "$qa_root/result.json"
 set +e
-result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" 7 2>&1)"
+result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" 10 2>&1)"
 result_exit=$?
 set -e
 summary "$result_summary"
-summary "Scope: foreground shell, native English/Arabic product selection, status-area pixel stability, multiline draft and keyboard controls; synthetic employee auth/MFA, Home, read-only Leave, sign-out and account isolation. Live authority, live data, other iOS versions, physical devices and signing remain unverified."
+summary "Scope: seven existing shell/employee tests plus three synthetic HR-space journeys (management-first, linked and limited space isolation, actual read-only detail/search/filter and route switching). Live authority, live data, real sends/decisions, paste, broader controls, other iOS versions, physical devices and signing remain unverified."
 # Never upload result bundles, generic attachments or diagnostics. On a failure,
 # the exact synthetic checkpoint set may be partial and the original test gate still fails.
 if [[ "${PUBLIC_JOURNEY_EVIDENCE:-false}" == "true" ]]; then
-    stage="validate bounded synthetic employee screenshots"
+    stage="validate bounded synthetic employee and HR-space screenshots"
     xcrun xcresulttool export attachments --path "$result" --output-path "$qa_root/attachments"
     set +e
     python3 scripts/employee_journey_evidence.py export "$qa_root/attachments" \

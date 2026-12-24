@@ -6,9 +6,11 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.employee_journey_evidence import (
-    AR_INITIAL_SIGNIN, AR_POST_SIGNOUT, EXPECTED, export, png_dimensions, verify_catalog,
+    AR_INITIAL_SIGNIN, AR_POST_SIGNOUT, EMPLOYEE_EXPECTED, EXPECTED, SPACE_EXPECTED,
+    EXPECTED_TEST_COUNT, MAX_IMAGES, export, png_dimensions, verify_catalog,
 )
 
 
@@ -41,9 +43,52 @@ class EmployeeEvidenceTests(unittest.TestCase):
         (source / "manifest.json").write_text(json.dumps([{"attachments": attachments}]))
         summary = root / "result.json"
         summary.write_text(json.dumps(dict(
-            totalTestCount=7, passedTests=7, failedTests=0, skippedTests=0, expectedFailures=0
+            totalTestCount=EXPECTED_TEST_COUNT, passedTests=EXPECTED_TEST_COUNT, failedTests=0, skippedTests=0, expectedFailures=0
         )))
         return source, summary
+
+    def test_combined_gate_preserves_employee_checkpoints_and_requires_all_space_tests(self):
+        self.assertEqual(len(EMPLOYEE_EXPECTED), 12)
+        self.assertEqual(len(SPACE_EXPECTED), 8)
+        self.assertEqual(len(EXPECTED), MAX_IMAGES)
+        self.assertEqual(EXPECTED_TEST_COUNT, 10)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, summary = self.evidence(root, EXPECTED)
+            old_summary = json.loads(summary.read_text(encoding="utf-8"))
+            old_summary.update(totalTestCount=7, passedTests=7)
+            summary.write_text(json.dumps(old_summary), encoding="utf-8")
+            output = root / "output"
+            self.assertFalse(export(source, output, summary, "fixture-head", "phone", "runtime", 0))
+            result = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+            self.assertFalse(result["complete"])
+            self.assertEqual(result["validated_checkpoint_count"], len(EXPECTED))
+
+    def test_employee_only_captures_never_satisfy_combined_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, summary = self.evidence(root, EMPLOYEE_EXPECTED)
+            output = root / "output"
+            self.assertFalse(export(source, output, summary, "fixture-head", "phone", "runtime", 0))
+            result = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["missing_checkpoints"], sorted(SPACE_EXPECTED))
+
+    def test_space_duplicate_digest_still_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, summary = self.evidence(root, SPACE_EXPECTED[:2], duplicate=True)
+            with self.assertRaisesRegex(ValueError, "Unexpected identical native checkpoints"):
+                export(source, root / "output", summary, "fixture-head", "phone", "runtime", 0)
+
+    def test_combined_total_byte_cap_is_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, summary = self.evidence(root, EXPECTED)
+            cap = max(p.stat().st_size for p in source.glob("*.png")) + 100
+            with patch("scripts.employee_journey_evidence.MAX_BYTES", cap):
+                with self.assertRaisesRegex(ValueError, "Synthetic evidence exceeds"):
+                    export(source, root / "output", summary, "fixture-head", "phone", "runtime", 0)
+            self.assertFalse((root / "output").exists())
 
     def test_exact_bounded_set_and_no_generic_attachments(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -51,11 +96,11 @@ class EmployeeEvidenceTests(unittest.TestCase):
             source, summary = self.evidence(root, EXPECTED)
             output = root / "output"
             self.assertTrue(export(source, output, summary, "fixture-head", "phone", "runtime", 0))
-            self.assertEqual(len(list(output.glob("*.png"))), 12)
+            self.assertEqual(len(list(output.glob("*.png"))), len(EXPECTED))
             self.assertFalse((output / "private.txt").exists())
             result = json.loads((output / "manifest.json").read_text())
             self.assertTrue(result["complete"])
-            self.assertEqual(result["validated_checkpoint_count"], 12)
+            self.assertEqual(result["validated_checkpoint_count"], len(EXPECTED))
             self.assertIsNone(result["identical_return_checkpoint"])
             self.assertTrue((output / (AR_POST_SIGNOUT + ".png")).exists())
 
@@ -68,10 +113,10 @@ class EmployeeEvidenceTests(unittest.TestCase):
                 self.assertTrue(export(source, output, summary, "fixture-head", "phone", "runtime", 0))
                 result = json.loads((output / "manifest.json").read_text())
                 self.assertTrue(result["complete"])
-                self.assertEqual(result["validated_checkpoint_count"], 12)
+                self.assertEqual(result["validated_checkpoint_count"], len(EXPECTED))
                 self.assertEqual(result["missing_checkpoints"], [])
-                self.assertEqual(len(result["captures"]), 11)
-                self.assertEqual(len(list(output.glob("*.png"))), 11)
+                self.assertEqual(len(result["captures"]), len(EXPECTED) - 1)
+                self.assertEqual(len(list(output.glob("*.png"))), len(EXPECTED) - 1)
                 self.assertTrue((output / (AR_INITIAL_SIGNIN + ".png")).exists())
                 self.assertFalse((output / (AR_POST_SIGNOUT + ".png")).exists())
                 omitted = result["identical_return_checkpoint"]
@@ -113,7 +158,7 @@ class EmployeeEvidenceTests(unittest.TestCase):
             self.assertFalse(export(source, output, summary, "fixture-head", "phone", "runtime", 1))
             result = json.loads((output / "manifest.json").read_text())
             self.assertEqual(len(result["captures"]), 2)
-            self.assertEqual(len(result["missing_checkpoints"]), 10)
+            self.assertEqual(len(result["missing_checkpoints"]), len(EXPECTED) - 2)
 
     def test_duplicate_or_truncated_png_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

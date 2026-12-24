@@ -15,13 +15,26 @@ else:
     from simulator_evidence import verify_summary
 
 
-EXPECTED = tuple(
+EMPLOYEE_EXPECTED = tuple(
     f"employee-{lang}-{step}" for lang in ("en", "ar")
     for step in ("01-signin", "03-home", "04-leave", "05-detail")
 ) + (
     "employee-en-02-mfa", "employee-en-to-ar-06-language-switch",
     "employee-ar-06-post-signout", "employee-ar-07-second-account",
 )
+SPACE_EXPECTED = (
+    "hr-space-en-01-linked-management",
+    "hr-space-en-02-linked-leave-detail",
+    "hr-space-en-03-employee-attendance",
+    "hr-space-en-04-management-request-detail",
+    "hr-space-en-05-management-hiring-detail",
+    "hr-space-en-06-management-dina-thread",
+    "hr-space-ar-01-limited-workspace",
+    "hr-space-ar-02-management-person-detail",
+)
+EXPECTED = EMPLOYEE_EXPECTED + SPACE_EXPECTED
+EXPECTED_TEST_COUNT = 10
+MAX_IMAGES = 20
 MAX_BYTES = 12 * 1024 ** 2
 AR_INITIAL_SIGNIN = "employee-ar-01-signin"
 AR_POST_SIGNOUT = "employee-ar-06-post-signout"
@@ -114,7 +127,7 @@ def export(source, target, summary, sha, device, runtime, native_exit):
     missing = sorted(set(EXPECTED) - found.keys())
     counts = json.loads(summary.read_text(encoding="utf-8"))
     try:
-        verify_summary(counts, 7)
+        verify_summary(counts, EXPECTED_TEST_COUNT)
         result_ok = native_exit == 0
     except ValueError:
         result_ok = False
@@ -129,19 +142,20 @@ def export(source, target, summary, sha, device, runtime, native_exit):
         "identical_return_checkpoint": omitted_return,
         "captures": [delivered[name][1] for name in EXPECTED if name in delivered],
         "scope": (
-            "Debug synthetic employee A and B, in-process services only. No live authentication, "
-            "paste, hosted data, real account, signing or device proof. Partial evidence is not a pass."
+            "Debug synthetic employee A and B and HR-space management/employee/linked/limited accounts; "
+            "in-process services only. No live authentication, paste, hosted data, real account, "
+            "signing, provider call, decision or device proof. Partial evidence is not a pass."
         ),
     }
     payload = (json.dumps(metadata, indent=2, ensure_ascii=False) + "\n").encode()
-    if len(found) > 12 or sum(info["bytes"] for _, info in delivered.values()) + len(payload) > MAX_BYTES:
-        raise ValueError("Synthetic evidence exceeds the approved 12-image / 12-MiB cap")
+    if len(found) > MAX_IMAGES or sum(info["bytes"] for _, info in delivered.values()) + len(payload) > MAX_BYTES:
+        raise ValueError("Synthetic evidence exceeds the approved 20-image / 12-MiB cap")
     target.mkdir(parents=True, exist_ok=False)
     for file, info in delivered.values():
         shutil.copyfile(file, target / info["file"])
     (target / "manifest.json").write_bytes(payload)
     print(
-        f"{'COMPLETE' if metadata['complete'] else 'PARTIAL'}: {len(found)}/12 named native checkpoints; "
+        f"{'COMPLETE' if metadata['complete'] else 'PARTIAL'}: {len(found)}/{len(EXPECTED)} named native checkpoints; "
         f"{len(delivered)} original PNGs delivered"
     )
     if omitted_return:
@@ -153,7 +167,7 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) == 5 and sys.argv[1] == "catalog":
             count = verify_catalog(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4])
-            print(f"Compiled {sys.argv[4]} EmployeeJourney catalog: {count} exact keys")
+            print(f"Compiled {sys.argv[4]} {Path(sys.argv[2]).stem} catalog: {count} exact keys")
         elif len(sys.argv) == 9 and sys.argv[1] == "export":
             complete = export(
                 Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]),

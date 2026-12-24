@@ -6,47 +6,11 @@ final class HRSpaceJourneyUITests: XCTestCase {
     func testLinkedManagementFirstAndEmployeeOnlyIsolationEN() throws {
         let app = launch(arabic: false)
         try signIn(app, account: "linked")
-        try require(app.staticTexts["management-workspace-name"], visible: true)
-        XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
-        try switchSpace(app, identifier: "hr-space-employee")
-        try require(app.staticTexts["Sample linked employee"], visible: true)
-        try tap(app.tabBars.buttons["Leave"])
-        let row = app.buttons["employee-leave-row"].firstMatch
-        try require(row, visible: true)
-        XCTAssertTrue(row.label.contains("Sample linked leave"))
-        try tap(row)
-        try require(app.buttons["employee-leave-close"], visible: true)
-        // Foreground admission discards the personal stack before fresh Management-first admission.
-        XCUIDevice.shared.press(.home)
-        app.activate()
-        try require(app.staticTexts["management-workspace-name"], visible: true)
-        XCTAssertFalse(app.buttons["employee-leave-close"].exists)
-        XCTAssertFalse(row.exists)
-        try switchSpace(app, identifier: "hr-space-employee")
-        try require(app.staticTexts["Sample linked employee"], visible: true)
-        XCTAssertFalse(row.exists)
-        try switchSpace(app, identifier: "hr-space-management")
-        try require(app.staticTexts["management-workspace-name"], visible: true)
-        XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
+        try verifyLinkedManagementAndLeave(app)
         try signOut(app)
 
         try signIn(app, account: "employee")
-        try require(app.staticTexts["Sample employee only"], visible: true)
-        XCTAssertFalse(app.buttons["hr-space-switch"].exists)
-        XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
-        try tap(app.tabBars.buttons["Leave"])
-        try require(row, visible: true)
-        XCTAssertTrue(row.label.contains("Sample employee leave"))
-        try tap(app.tabBars.buttons["Attendance"])
-        try require(app.descendants(matching: .any)["employee-attendance-day-row"].firstMatch, visible: true)
-        try tap(app.tabBars.buttons["Payslips"])
-        try require(app.descendants(matching: .any)["employee-payslip-row"].firstMatch, visible: true)
-        try tap(app.tabBars.buttons["Home"])
-        try openPage(app, key: "space.route.documents")
-        try require(app.staticTexts["Sample employment document"], visible: true)
-        try tap(app.tabBars.buttons["Me"])
-        try require(app.descendants(matching: .any)["employee-self-profile-identity"], visible: true)
-        try require(app.staticTexts["Sample specialist"])
+        try verifyEmployeeOnly(app)
         try signOut(app)
 
         try signIn(app, account: "management")
@@ -70,13 +34,14 @@ final class HRSpaceJourneyUITests: XCTestCase {
         XCTAssertFalse(app.tabBars.buttons[leave].exists)
         XCTAssertFalse(app.buttons["employee-leave-row"].exists)
         XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-ar-01-limited-workspace")
         try tap(app.tabBars.buttons["\u{0623}\u{0646}\u{0627}"])
         try require(app.descendants(matching: .any)["employee-self-profile-identity"], visible: true)
         XCTAssertFalse(app.staticTexts["Sample specialist"].exists)
         XCTAssertFalse(app.staticTexts["Sample team"].exists)
         try switchSpace(app, identifier: "hr-space-management")
         try require(app.staticTexts["management-workspace-name"], visible: true)
-        try signOut(app)
+        try signOut(app, myDayUnavailable: true)
 
         try signIn(app, account: "work")
         try require(app.staticTexts["hr-space-limited-home"], visible: true)
@@ -91,6 +56,9 @@ final class HRSpaceJourneyUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["hr-space-limited-home"].exists)
         try tap(app.buttons["shell-sign-out"])
         try require(app.buttons["auth-sign-in"], visible: true)
+
+        try signIn(app, account: "management")
+        try verifyArabicManagementPersonDetail(app)
         app.terminate()
     }
 
@@ -99,18 +67,15 @@ final class HRSpaceJourneyUITests: XCTestCase {
         let app = launch(arabic: false)
         try signIn(app, account: "management")
         try require(app.staticTexts["management-workspace-name"], visible: true)
-        try tap(app.buttons["management-open-requests"])
-        try require(app.descendants(matching: .any)["management-request-row"].firstMatch, visible: true)
-        try tap(app.tabBars.buttons["People"])
-        try require(app.descendants(matching: .any)["management-person-row"].firstMatch, visible: true)
-        try tap(app.tabBars.buttons["Hiring"])
-        try require(app.buttons["hwt-open-record"].firstMatch, visible: true)
+        try verifyRequestFilterAndDetail(app)
+        try verifyPeopleSearch(app)
+        try verifyHiringDetail(app)
+
         try tap(app.tabBars.buttons["Payroll"])
         try require(app.staticTexts["business-synthetic-review"], visible: true)
         try tap(app.tabBars.buttons["More"])
         try require(app.staticTexts["business-synthetic-review"], visible: true)
-        try openPage(app, key: "space.route.dina")
-        try require(app.buttons["dina-review-history-row"].firstMatch, visible: true)
+        try verifyManagementDina(app)
         try openPage(app, key: "space.route.settings")
         try require(app.staticTexts["business-synthetic-review"], visible: true)
         try tap(app.buttons["business-open-billing"])
@@ -124,6 +89,11 @@ final class HRSpaceJourneyUITests: XCTestCase {
         try require(app.staticTexts["management-workspace-name"], visible: true)
         XCTAssertFalse(app.buttons["dina-review-history-row"].exists)
         XCTAssertFalse(app.buttons["hwt-open-record"].exists)
+        try tap(app.buttons["hr-space-account"])
+        try tap(app.buttons["hr-space-my-day"])
+        try require(app.buttons["hwt-open-record"].firstMatch, visible: true)
+        try tap(app.tabBars.buttons["Home"])
+        try require(app.staticTexts["management-workspace-name"], visible: true)
         app.terminate()
     }
 
@@ -177,8 +147,11 @@ final class HRSpaceJourneyUITests: XCTestCase {
     }
 
     @MainActor
-    private func signOut(_ app: XCUIApplication) throws {
+    private func signOut(_ app: XCUIApplication, myDayUnavailable: Bool = false) throws {
         try tap(app.buttons["hr-space-account"])
+        if myDayUnavailable {
+            XCTAssertFalse(app.buttons["hr-space-my-day"].exists)
+        }
         try tap(app.buttons["shell-sign-out"].firstMatch)
         try require(app.buttons["auth-sign-in"], visible: true)
         XCTAssertFalse(app.buttons["auth-sign-in"].isEnabled)
@@ -210,5 +183,184 @@ final class HRSpaceJourneyUITests: XCTestCase {
 
     private enum SpaceCheckpointError: Error {
         case notReady
+    }
+}
+
+private extension HRSpaceJourneyUITests {
+    @MainActor
+    func verifyLinkedManagementAndLeave(_ app: XCUIApplication) throws {
+        try require(app.staticTexts["management-workspace-name"], visible: true)
+        XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-01-linked-management")
+        try tap(app.tabBars.buttons["More"])
+        try openPage(app, key: "space.route.dina")
+        try require(app.buttons["dina-review-history-row"].firstMatch, visible: true)
+        try require(dinaSection(app, key: "chat", label: "Chats"), visible: true)
+        try require(dinaSection(app, key: "files", label: "Files"), visible: true)
+        XCTAssertFalse(dinaSection(app, key: "approvals", label: "Approvals").exists)
+        XCTAssertFalse(app.buttons["dina-review-section-approvals"].exists)
+        try tap(app.tabBars.buttons["Home"])
+        try require(app.staticTexts["management-workspace-name"], visible: true)
+        try switchSpace(app, identifier: "hr-space-employee")
+        try require(app.staticTexts["Sample linked employee"], visible: true)
+        try tap(app.tabBars.buttons["Leave"])
+        let row = app.buttons["employee-leave-row"].firstMatch
+        try require(row, visible: true)
+        XCTAssertTrue(row.label.contains("Sample linked leave"))
+        try tap(row)
+        try require(app.buttons["employee-leave-close"], visible: true)
+        try require(app.staticTexts["Workdays unavailable"])
+        XCTAssertFalse(app.buttons["Approve"].exists)
+        XCTAssertFalse(app.buttons["Reject"].exists)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-02-linked-leave-detail")
+        // Foreground admission discards the personal stack before fresh Management-first admission.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        try require(app.staticTexts["management-workspace-name"], visible: true)
+        XCTAssertFalse(app.buttons["employee-leave-close"].exists)
+        XCTAssertFalse(row.exists)
+        try switchSpace(app, identifier: "hr-space-employee")
+        try require(app.staticTexts["Sample linked employee"], visible: true)
+        XCTAssertFalse(row.exists)
+        try switchSpace(app, identifier: "hr-space-management")
+        try require(app.staticTexts["management-workspace-name"], visible: true)
+        XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
+    }
+
+    @MainActor
+    func verifyEmployeeOnly(_ app: XCUIApplication) throws {
+        try require(app.staticTexts["Sample employee only"], visible: true)
+        XCTAssertFalse(app.buttons["hr-space-switch"].exists)
+        XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
+        try tap(app.tabBars.buttons["Leave"])
+        let row = app.buttons["employee-leave-row"].firstMatch
+        try require(row, visible: true)
+        XCTAssertTrue(row.label.contains("Sample employee leave"))
+        try tap(app.tabBars.buttons["Attendance"])
+        try require(app.descendants(matching: .any)["employee-attendance-day-row"].firstMatch, visible: true)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-03-employee-attendance")
+        try tap(app.tabBars.buttons["Payslips"])
+        try require(app.descendants(matching: .any)["employee-payslip-row"].firstMatch, visible: true)
+        try tap(app.tabBars.buttons["Home"])
+        try openPage(app, key: "space.route.documents")
+        try require(app.staticTexts["Sample employment document"], visible: true)
+        try tap(app.tabBars.buttons["Me"])
+        try require(app.descendants(matching: .any)["employee-self-profile-identity"], visible: true)
+        try require(app.staticTexts["Sample specialist"])
+    }
+
+    @MainActor
+    func verifyRequestFilterAndDetail(_ app: XCUIApplication) throws {
+        try tap(app.buttons["management-open-requests"])
+        let row = app.buttons["management-request-row"].firstMatch
+        try require(row, visible: true)
+        try tap(app.descendants(matching: .any)["management-request-status"].firstMatch)
+        try tap(app.buttons["Approved"].firstMatch)
+        try require(row, visible: true)
+        XCTAssertTrue(row.label.contains("Sample medical leave B"))
+        try tap(row)
+        let close = app.buttons["management-detail-close"]
+        try require(close, visible: true)
+        try require(app.staticTexts["Read only"], visible: true)
+        XCTAssertFalse(app.buttons["Approve"].exists)
+        XCTAssertFalse(app.buttons["Reject"].exists)
+        let detailTitle = app.staticTexts["Sample medical leave B"].firstMatch
+        if !detailTitle.isHittable {
+            app.swipeUp()
+        }
+        try require(detailTitle, visible: true)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-04-management-request-detail")
+        try tap(close)
+        try require(row, visible: true)
+        XCTAssertTrue(row.label.contains("Sample medical leave B"))
+    }
+
+    @MainActor
+    func verifyPeopleSearch(_ app: XCUIApplication) throws {
+        try tap(app.tabBars.buttons["People"])
+        let allowed = app.buttons["management-person-row"].firstMatch
+        try require(allowed, visible: true)
+        let search = app.searchFields.firstMatch
+        if !search.exists || !search.isHittable {
+            app.swipeDown()
+        }
+        try require(search, visible: true)
+        search.tap()
+        search.typeText("Sample employee B")
+        let readOnly = app.descendants(matching: .any)["management-person-readonly-row"].firstMatch
+        try require(readOnly, visible: true)
+        XCTAssertTrue(readOnly.label.contains("Sample employee B"))
+        XCTAssertFalse(allowed.exists)
+        try tap(app.buttons["Cancel"].firstMatch)
+        try require(allowed, visible: true)
+    }
+
+    @MainActor
+    func verifyHiringDetail(_ app: XCUIApplication) throws {
+        try tap(app.tabBars.buttons["Hiring"])
+        let row = app.buttons["hwt-open-record"].firstMatch
+        try require(row, visible: true)
+        try tap(row)
+        try require(app.descendants(matching: .any)["hwt-record-detail"].firstMatch)
+        try require(app.navigationBars["Details"])
+        let done = app.buttons["Done"].firstMatch
+        try require(done, visible: true)
+        XCTAssertFalse(app.buttons["Edit"].exists)
+        XCTAssertFalse(app.buttons["Hire"].exists)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-05-management-hiring-detail")
+        try tap(done)
+        try require(row, visible: true)
+    }
+
+    @MainActor
+    func verifyManagementDina(_ app: XCUIApplication) throws {
+        try openPage(app, key: "space.route.dina")
+        let row = app.buttons["dina-review-history-row"].firstMatch
+        try require(row, visible: true)
+        let approvals = dinaSection(app, key: "approvals", label: "Approvals")
+        try require(approvals, visible: true)
+        try tap(row)
+        try require(app.staticTexts["dina-review-thread-title"], visible: true)
+        let send = app.buttons["Sending is unavailable"].firstMatch
+        try require(send, visible: true)
+        XCTAssertFalse(send.isEnabled)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-06-management-dina-thread")
+        try tap(app.buttons["dina-review-thread-back"])
+        try require(row, visible: true)
+        try tap(approvals)
+        try require(app.descendants(matching: .any)["dina-review-record-row"].firstMatch, visible: true)
+        XCTAssertFalse(app.buttons["Approve"].exists)
+        XCTAssertFalse(app.buttons["Reject"].exists)
+    }
+
+    @MainActor
+    func verifyArabicManagementPersonDetail(_ app: XCUIApplication) throws {
+        try require(app.staticTexts["management-workspace-name"], visible: true)
+        try tap(app.buttons["management-open-people"])
+        let row = app.buttons["management-person-row"].firstMatch
+        try require(row, visible: true)
+        try tap(row)
+        let close = app.buttons["management-detail-close"]
+        try require(close, visible: true)
+        try require(
+            app.staticTexts["\u{0644}\u{0644}\u{0642}\u{0631}\u{0627}\u{0621}\u{0629} \u{0641}\u{0642}\u{0637}"],
+            visible: true
+        )
+        XCTAssertFalse(app.buttons["\u{062a}\u{0639}\u{062f}\u{064a}\u{0644}"].exists)
+        try require(app.staticTexts["Sample employee A"].firstMatch, visible: true)
+        try NativeJourneyCapture.capture(self, app: app, name: "hr-space-ar-02-management-person-detail")
+        try tap(close)
+        try require(row, visible: true)
+    }
+
+    @MainActor
+    func dinaSection(_ app: XCUIApplication, key: String, label: String) -> XCUIElement {
+        let identified = app.buttons["dina-review-section-\(key)"].firstMatch
+        if identified.exists {
+            return identified
+        }
+        let picker = app.segmentedControls["dina-review-section"].firstMatch
+        return picker.exists ? picker.buttons[label].firstMatch : app.segmentedControls.firstMatch.buttons[label]
+            .firstMatch
     }
 }
