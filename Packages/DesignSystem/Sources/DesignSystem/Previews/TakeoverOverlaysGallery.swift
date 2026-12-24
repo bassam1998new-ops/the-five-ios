@@ -3,6 +3,12 @@ import SwiftUI
 
 /// Manual fixture controls let a simulator capture each result deterministically.
 public struct TakeoverOverlaysGallery: View {
+    public enum Scenario: String {
+        case ready
+        case sheet
+        case confirmation
+    }
+
     private enum RequestStage: Equatable {
         case ready
         case pending
@@ -12,12 +18,14 @@ public struct TakeoverOverlaysGallery: View {
 
     private let arabic: Bool
     @State private var stage: RequestStage = .ready
-    @State private var showsConfirmation = false
-    @State private var showsSheet = false
+    @State private var showsConfirmation: Bool
+    @State private var showsSheet: Bool
     @State private var didFailOnce = false
 
-    public init(arabic: Bool = false) {
+    public init(arabic: Bool = false, scenario: Scenario = .ready) {
         self.arabic = arabic
+        _showsConfirmation = State(initialValue: scenario == .confirmation)
+        _showsSheet = State(initialValue: scenario == .sheet)
     }
 
     public var body: some View {
@@ -76,6 +84,8 @@ public struct TakeoverOverlaysGallery: View {
                     }
                 }
             }
+            .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+            .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
         }
     }
 
