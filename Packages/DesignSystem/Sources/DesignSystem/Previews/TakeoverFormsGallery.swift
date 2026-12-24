@@ -1,17 +1,22 @@
 #if DEBUG
 import SwiftUI
 
-/// Interactive review-only leave form. All choices and dates are synthetic.
+/// Standalone component gallery retained for old preview entry points. No receipt is created here.
 public struct TakeoverFormsGallery: View {
-    @State private var leaveType: Set<String> = ["sample-annual"]
+    private enum Route: Hashable {
+        case request
+        case review
+        case filters
+    }
+
+    @State private var path: [Route] = [.request]
+    @State private var leaveType: String? = "sample-annual"
     @State private var range = FiveFormDateRange(
         start: Date(timeIntervalSince1970: 1_801_353_600),
         end: Date(timeIntervalSince1970: 1_801_526_400)
     )
     @State private var note = ""
     @State private var filters: Set<String> = ["sample-pending"]
-    @State private var attemptedReview = false
-    @State private var showsReview = false
     private let appearance: ColorScheme
     private let arabic: Bool
 
@@ -21,143 +26,100 @@ public struct TakeoverFormsGallery: View {
     }
 
     public var body: some View {
-        ScreenContainer {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CGFloat.five.space24) {
-                    heading
-                    requestFields
-                    reviewSection
-                    filterExample
+        NavigationStack(path: $path) {
+            overview
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .request:
+                        TakeoverLeaveRequestScreen(
+                            appearance: appearance,
+                            arabic: arabic,
+                            typeID: $leaveType,
+                            range: $range,
+                            note: $note,
+                            showsCancel: true,
+                            onReview: { path.append(.review) },
+                            onCancel: { path.removeAll() }
+                        )
+                    case .review:
+                        if let leaveType {
+                            TakeoverLeaveReviewScreen(
+                                appearance: appearance,
+                                arabic: arabic,
+                                typeID: leaveType,
+                                range: range,
+                                note: note,
+                                allowsSubmit: false,
+                                onSubmit: {},
+                                onEdit: { path.removeLast() }
+                            )
+                        }
+                    case .filters:
+                        filterExample
+                    }
                 }
-                .frame(maxWidth: CGFloat.five.iPadContentMaxWidth, alignment: .leading)
-                .padding(.horizontal, CGFloat.five.screenMargin)
-                .padding(.vertical, CGFloat.five.space24)
-                .frame(maxWidth: .infinity)
-            }
         }
-        .environment(\.locale, locale)
+        .environment(\.locale, copy.locale)
         .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
         .preferredColorScheme(appearance)
-        .onChange(of: leaveType) { _, _ in showsReview = false }
-        .onChange(of: range) { _, _ in showsReview = false }
-        .onChange(of: note) { _, _ in showsReview = false }
-    }
-
-    private var locale: Locale {
-        Locale(identifier: arabic ? "ar_EG" : "en_US")
+        .tint(Color.five.ink)
     }
 
     private var copy: TakeoverFormsCopy {
         TakeoverFormsCopy(arabic: arabic)
     }
 
-    private var selectedType: FiveFormOption? {
-        guard leaveType.count == 1 else { return nil }
-        return copy.leaveOptions.first { leaveType.contains($0.id) && $0.isEnabled }
-    }
-
-    private var heading: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-            Text(copy.title)
-                .font(Font.five.screenTitle)
-                .foregroundStyle(Color.five.ink)
-                .accessibilityAddTraits(.isHeader)
-            FiveFormFeedback(copy.previewNotice)
+    private var overview: some View {
+        List {
+            NavigationLink(copy.title, value: Route.request)
+            NavigationLink(copy.filterHeading, value: Route.filters)
         }
-    }
-
-    private var requestFields: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space20) {
-            FiveFormOptionsPicker(
-                title: copy.leaveType,
-                placeholder: copy.chooseType,
-                options: copy.leaveOptions,
-                selection: $leaveType,
-                error: attemptedReview && selectedType == nil ? copy.typeError : nil
-            )
-            .accessibilityIdentifier("takeover.forms.leave.type")
-            FiveFormDateRangeSelector(
-                range: $range,
-                startLabel: copy.start,
-                endLabel: copy.end,
-                error: !range.isChronological ? copy.dateError : nil
-            )
-            FiveFormNoteField(label: copy.note, text: $note, hint: copy.optionalHint)
-                .accessibilityIdentifier("takeover.forms.leave.note")
-            FiveButton(copy.review) {
-                attemptedReview = true
-                showsReview = selectedType != nil && range.isChronological
-            }
-            .accessibilityIdentifier("takeover.forms.leave.review")
-        }
-    }
-
-    @ViewBuilder
-    private var reviewSection: some View {
-        if showsReview, let selectedType, range.isChronological {
-            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
-                Text(copy.reviewHeading)
-                    .font(Font.five.sectionTitle)
-                    .accessibilityAddTraits(.isHeader)
-                reviewRow(copy.leaveType, value: selectedType.title)
-                reviewRow(copy.start, value: FiveFormDateRange.display(range.start, locale: locale))
-                reviewRow(copy.end, value: FiveFormDateRange.display(range.end, locale: locale))
-                reviewRow(copy.note, value: note.isEmpty ? copy.noNote : note)
-                FiveFormFeedback(copy.reviewNotice, kind: .review)
-            }
-            .padding(CGFloat.five.cardPadding)
-            .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.card))
-            .accessibilityIdentifier("takeover.forms.leave.review-summary")
-        } else if attemptedReview, selectedType == nil || !range.isChronological {
-            FiveFormFeedback(copy.reviewError, kind: .validation)
-        }
-    }
-
-    private func reviewRow(_ label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(label)
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-            Text(value)
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityElement(children: .combine)
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #else
+        .listStyle(.inset)
+        #endif
+        .scrollContentBackground(.hidden)
+        .background(Color.five.canvas)
+        .navigationTitle(Text(copy.galleryTitle))
     }
 
     private var filterExample: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space12) {
-            Text(copy.filterHeading)
-                .font(Font.five.sectionTitle)
-                .foregroundStyle(Color.five.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(copy.filterHint)
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-            FiveFormOptionsPicker(
-                title: copy.status,
-                placeholder: copy.allStatuses,
-                options: copy.filterOptions,
-                selection: $filters,
-                mode: .multiple
-            )
-            .accessibilityIdentifier("takeover.forms.filter")
+        ScreenContainer {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    Text(copy.filterHint)
+                        .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveFormOptionsPicker(
+                        title: copy.status,
+                        placeholder: copy.allStatuses,
+                        options: copy.filterOptions,
+                        selection: $filters,
+                        mode: .multiple
+                    )
+                    .accessibilityIdentifier("takeover.forms.filter")
+                }
+                .padding(CGFloat.five.screenMargin)
+            }
         }
-        .padding(CGFloat.five.cardPadding)
-        .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.card))
+        .navigationTitle(Text(copy.filterHeading))
     }
 }
 
-private struct TakeoverFormsCopy {
+struct TakeoverFormsCopy {
     let arabic: Bool
+
+    var locale: Locale {
+        Locale(identifier: arabic ? "ar_EG" : "en_US")
+    }
 
     var title: String {
         arabic ? "طلب إجازة" : "Request leave"
     }
 
     var previewNotice: String {
-        arabic ? "معاينة ببيانات تجريبية فقط. لن يُرسل أي طلب." : "Sample data only. No request will be sent."
+        arabic ? "معاينة فقط. لن يُرسل أي طلب." : "Preview only. No request will be sent."
     }
 
     var leaveType: String {
@@ -170,6 +132,10 @@ private struct TakeoverFormsCopy {
 
     var typeError: String {
         arabic ? "اختر نوع إجازة متاحًا." : "Choose an available leave type."
+    }
+
+    var dates: String {
+        arabic ? "التواريخ" : "Dates"
     }
 
     var start: String {
@@ -185,33 +151,59 @@ private struct TakeoverFormsCopy {
     }
 
     var note: String {
-        arabic ? "ملاحظات (اختياري)" : "Note (optional)"
+        arabic ? "ملاحظة (اختيارية)" : "Note (optional)"
     }
 
     var optionalHint: String {
-        arabic ? "أضف ملاحظة قصيرة عند الحاجة." : "Add a short note if needed."
+        arabic ? "أضف ملاحظة…" : "Add a note…"
     }
 
     var review: String {
         arabic ? "مراجعة الطلب" : "Review request"
     }
 
+    var reviewHint: String {
+        arabic ? "راجع التفاصيل قبل الحفظ التجريبي." : "Review the details before saving a sample."
+    }
+
     var reviewHeading: String {
-        arabic ? "تفاصيل الطلب التجريبي" : "Sample request details"
+        arabic ? "تفاصيل الطلب" : "Request details"
     }
 
     var noNote: String {
-        arabic ? "لا توجد ملاحظات" : "No note"
+        arabic ? "لا توجد ملاحظة" : "No note"
     }
 
     var reviewNotice: String {
         arabic
-            ? "هذه معاينة فقط. لم يُحتسب الرصيد أو أيام العمل ولم يُرسل أي طلب."
-            : "Preview only. No balance or workday calculation was made, and no request was sent."
+            ? "لن يُحتسب الرصيد أو أيام العمل في هذه المعاينة."
+            : "Balances and workdays are not calculated in this preview."
     }
 
     var reviewError: String {
-        arabic ? "تحقق من الحقول أعلاه قبل المراجعة." : "Check the fields above before reviewing."
+        arabic ? "عدّل الطلب قبل الحفظ." : "Edit the request before saving."
+    }
+
+    var saveSample: String {
+        arabic ? "حفظ الطلب التجريبي" : "Save sample"
+    }
+
+    var cancel: String {
+        arabic ? "إلغاء" : "Cancel"
+    }
+
+    var edit: String {
+        arabic ? "تعديل" : "Edit"
+    }
+
+    var standaloneNotice: String {
+        arabic
+            ? "الحفظ التجريبي متاح في المسار المتكامل فقط."
+            : "Sample saving is only available in the connected review flow."
+    }
+
+    var galleryTitle: String {
+        arabic ? "الحقول والاختيار" : "Forms and selection"
     }
 
     var filterHeading: String {
