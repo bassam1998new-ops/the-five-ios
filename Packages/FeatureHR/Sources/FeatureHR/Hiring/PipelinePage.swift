@@ -1,0 +1,126 @@
+import CoreNetwork
+import DesignSystem
+import SwiftUI
+
+/// The board on a phone: pick a stage, see who is in it.
+struct PipelinePage: View {
+    private let language: FiveAppLanguage
+    @State private var model: CandidatesModel
+    @State private var selected: UUID?
+    @State private var moving: StageMoveTarget?
+    @State private var showsInterviews = false
+
+    init(context: HRFeatureContext) {
+        language = context.language
+        _model = State(initialValue: CandidatesModel(context: context))
+    }
+
+    private var copy: HiringCopy {
+        HiringCopy(language: language)
+    }
+
+    var body: some View {
+        List {
+            StageMoveNotices(model: model, language: language)
+            if model.list.value == nil || model.list.problem != nil {
+                LiveStateView(model.list, language: language, retry: { await reload() }, content: { _ in
+                    EmptyView()
+                })
+            }
+            if model.list.value != nil {
+                controls
+                stageRows
+            }
+        }
+        .refreshable { await reload() }
+        .task {
+            // Coming back from a candidate does not read every stage again.
+            await model.reload()
+            if model.list.value != nil, !model.hasStages {
+                await model.loadStages()
+            }
+        }
+        .navigationDestination(item: $selected) { id in
+            CandidateDetailView(model: model, id: id, language: language)
+        }
+        .navigationDestination(isPresented: $showsInterviews) {
+            InterviewsView(model: model.interviews, language: language)
+        }
+        .sheet(item: $moving) { target in
+            StageMoveSheet(model: model, target: target, language: language)
+        }
+        .accessibilityIdentifier("hiring-pipeline")
+    }
+
+    private func reload() async {
+        await model.reload()
+        if model.list.value != nil {
+            await model.loadStages()
+        }
+    }
+
+    private var controls: some View {
+        Section {
+            InterviewsLink(model: model, copy: copy) { showsInterviews = true }
+            RoleFilterPicker(model: model, copy: copy)
+            Picker(copy("candidates.stage"), selection: $model.boardStage) {
+                ForEach(model.stages, id: \.self) { stage in
+                    Text(title(stage)).tag(stage)
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("pipeline-stage-picker")
+        }
+    }
+
+    private func title(_ stage: HiringStage) -> String {
+        guard model.hasStages else { return copy.stage(stage) }
+        return copy.format("pipeline.stageCount", copy.stage(stage), copy.number(model.entries(stage).count))
+    }
+
+    private var stageRows: some View {
+        Section {
+            if !model.hasStages {
+                StageLoading(model: model, language: language)
+            } else {
+                let entries = model.entries(model.boardStage)
+                if entries.isEmpty {
+                    HiringNote(copy("pipeline.empty"))
+                        .accessibilityIdentifier("pipeline-empty")
+                }
+                ForEach(entries) { entry in
+                    row(entry)
+                }
+                if model.stagesArePartial {
+                    HiringNote(copy("pipeline.partial"))
+                }
+            }
+        } header: {
+            Text(copy.stage(model.boardStage))
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ entry: CandidatesModel.Entry) -> some View {
+        Button {
+            selected = entry.candidate.id
+        } label: {
+            HiringRowText(title: entry.candidate.name, lines: [
+                model.roleTitle(entry.application.roleID),
+                copy.format("candidate.inStage", copy.date(entry.application.enteredStageAt)),
+            ])
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pipeline-row")
+        if model.isBusy(entry.id) {
+            HiringNote(copy("move.busy"))
+        } else {
+            Button(copy("move.title")) {
+                moving = StageMoveTarget(candidate: entry.candidate, application: entry.application)
+            }
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityLabel(copy.format("move.named", entry.candidate.name))
+            .accessibilityIdentifier("pipeline-move")
+        }
+    }
+}

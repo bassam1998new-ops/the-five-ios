@@ -33,6 +33,7 @@ public actor PreviewServer: ClientTransport {
         PreviewAccessRequests.handle,
         PreviewSearch.handle,
         PreviewOversight.handle,
+        PreviewHiring.handle,
         // Last, so a fuller people handler listed above it wins.
         PreviewDocuments.ownerNames,
     ]

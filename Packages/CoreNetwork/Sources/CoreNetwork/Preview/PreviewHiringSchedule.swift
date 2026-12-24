@@ -1,0 +1,73 @@
+#if DEBUG
+import Foundation
+
+/// Interviews and hiring links.
+enum PreviewHiringSchedule {
+    static func interviews(
+        _ call: PreviewRequest, _ rest: [String], _ state: inout PreviewState
+    ) -> PreviewReply? {
+        let rows = state.rows(PreviewHiring.interviewTable, seed: PreviewHiringSeed.interviews)
+        if rest.isEmpty {
+            switch call.method {
+            case "GET": return PreviewHiring.list("interviews", rows)
+            case "POST": return schedule(call.body, rows, &state)
+            default: return nil
+            }
+        }
+        guard call.method == "PATCH", rest.count == 1,
+              let index = rows.firstIndex(where: { $0["id"].text == rest[0] }),
+              case let .object(changes) = call.body
+        else { return PreviewHiring.notFound() }
+        var row = rows[index]
+        guard row["status"] == "proposed" || row["status"] == "scheduled" else {
+            return .refusal(409, "conflict", "This interview is already closed.")
+        }
+        for (key, value) in changes {
+            row[key] = value == "" ? .null : value
+        }
+        state.tables[PreviewHiring.interviewTable]?[index] = row
+        return .success(row)
+    }
+
+    private static func schedule(
+        _ body: PreviewJSON, _ rows: [PreviewJSON], _ state: inout PreviewState
+    ) -> PreviewReply {
+        guard case let .object(fields) = body else { return PreviewHiring.invalid() }
+        var row: PreviewJSON = [
+            "id": .string(PreviewClock.id(7350 + rows.count)), "applicationId": nil, "kind": "video",
+            "status": "scheduled", "title": nil, "roleTitle": nil, "candidateName": nil, "candidateEmail": nil,
+            "locationOrLink": nil, "startsAt": nil, "endsAt": nil, "bookedAt": nil, "bookedSlot": nil,
+            "archivedAt": nil, "createdAt": .string(PreviewClock.now), "updatedAt": .string(PreviewClock.now),
+        ]
+        for (key, value) in fields {
+            row[key] = value
+        }
+        state.tables[PreviewHiring.interviewTable] = rows + [row]
+        return .created(row)
+    }
+
+    static func links(_ call: PreviewRequest, _ rest: [String], _ state: inout PreviewState) -> PreviewReply? {
+        let rows = state.rows(PreviewHiring.linkTable, seed: PreviewHiringSeed.links)
+        guard rest.isEmpty else { return PreviewHiring.notFound() }
+        if call.method == "GET" {
+            return PreviewHiring.list("links", rows)
+        }
+        let body = call.body
+        guard call.method == "POST", let label = body["label"].text, (1 ... 160).contains(label.count) else {
+            return PreviewHiring.invalid()
+        }
+        let roles = state.rows(PreviewHiring.roleTable, seed: PreviewHiringSeed.roles)
+        guard roles.contains(where: { $0["id"] == body["roleId"] && $0["status"] != "archived" }) else {
+            return PreviewHiring.notFound()
+        }
+        let row: PreviewJSON = [
+            "id": .string(PreviewClock.id(7450 + rows.count)), "roleId": body["roleId"], "label": .string(label),
+            "labelAr": .string(body["labelAr"].text ?? ""), "channel": .string(body["channel"].text ?? "Other"),
+            "status": "active", "isDefault": .bool(body["isDefault"] == true), "archivedAt": nil,
+            "createdAt": .string(PreviewClock.now), "updatedAt": .string(PreviewClock.now),
+        ]
+        state.tables[PreviewHiring.linkTable] = [row] + rows
+        return .created(row)
+    }
+}
+#endif

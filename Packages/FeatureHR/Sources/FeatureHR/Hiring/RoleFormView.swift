@@ -1,0 +1,105 @@
+import CoreNetwork
+import DesignSystem
+import SwiftUI
+
+struct RoleFormView: View {
+    @Bindable var form: RoleFormModel
+    let language: FiveAppLanguage
+    let close: () -> Void
+
+    private var copy: HiringCopy {
+        HiringCopy(language: language)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                basics.disabled(form.isLocked)
+                terms.disabled(form.isLocked)
+                sendSection
+            }
+            .navigationTitle(copy(form.original == nil ? "roles.new" : "role.action.edit"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(copy("action.close"), action: close)
+                        .accessibilityIdentifier("role-form-close")
+                }
+            }
+        }
+        .environment(\.layoutDirection, language.layoutDirection)
+        .interactiveDismissDisabled(form.write.isSending)
+        .onChange(of: form.changes) { form.edited() }
+    }
+
+    private var basics: some View {
+        Section {
+            text("form.title", $form.title, .title, identifier: "role-title")
+            text("form.department", $form.department, .department, identifier: "role-department")
+            text("form.city", $form.city, .city, identifier: "role-city")
+            text("form.seniority", $form.seniority, .seniority, identifier: "role-seniority")
+            text("form.experience", $form.experience, .experience, identifier: "role-experience")
+            Picker(copy("form.priority"), selection: $form.priority) {
+                ForEach(HiringRole.Priority.allCases, id: \.self) { priority in
+                    Text(copy.priority(priority)).tag(priority)
+                }
+            }
+            text("form.vacancies", $form.vacancies, .vacancies, identifier: "role-vacancies")
+                .keyboardType(.numberPad)
+        }
+    }
+
+    private var terms: some View {
+        Section {
+            text("form.salaryMin", $form.salaryMin, .salaryMin, identifier: "role-salary-min")
+                .keyboardType(.decimalPad)
+            text("form.salaryMax", $form.salaryMax, .salaryMax, identifier: "role-salary-max")
+                .keyboardType(.decimalPad)
+            text("form.skills", $form.skills, .skills, identifier: "role-skills")
+            Toggle(copy("form.hasDeadline"), isOn: $form.hasDeadline)
+                .accessibilityIdentifier("role-has-deadline")
+            if form.hasDeadline {
+                DatePicker(copy("form.deadline"), selection: $form.deadline, displayedComponents: .date)
+                    .environment(\.calendar, WorkplaceTime.calendar)
+                    .environment(\.timeZone, WorkplaceTime.zone)
+                    .environment(\.locale, FiveLocale.westernDigits(for: language.locale))
+            }
+            HiringFieldError(text: form.error(.deadline).map { copy($0) })
+        } footer: {
+            Text(copy("form.skillsHint"))
+        }
+    }
+
+    private func text(
+        _ key: String, _ value: Binding<String>, _ field: RoleFormModel.Field, identifier: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy(key))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            TextField(copy(key), text: value, axis: .vertical)
+                .accessibilityLabel(copy(key))
+                .accessibilityIdentifier(identifier)
+            HiringFieldError(text: form.error(field).map { copy($0) })
+        }
+    }
+
+    private var sendSection: some View {
+        Section {
+            LiveWriteNotice(form.write, language: language) { _ in close() }
+            if form.write.isSending {
+                ProgressView(copy("action.saving"))
+                    .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
+            } else if form.write.unconfirmedDraft == nil {
+                FiveButton(copy("action.save"), isDisabled: !form.hasChanges) {
+                    Task {
+                        await form.save()
+                        if case .confirmed = form.write.phase {
+                            close()
+                        }
+                    }
+                }
+                .accessibilityIdentifier("role-save")
+            }
+        }
+    }
+}
