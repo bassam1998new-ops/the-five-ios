@@ -49,7 +49,7 @@ extension ApprovalItem {
     init(_ item: Components.Schemas.ApprovalsListResponse.dataPayload.itemsPayloadPayload) throws {
         switch item {
         case let .case1(value): self = try .leave(TeamLeaveRequest(value.request))
-        case let .case2(value): self = try .correction(CorrectionRequest(value.request))
+        case let .case2(value): self = try .correction(WaitingCorrection(value.request))
         }
     }
 }
@@ -98,7 +98,7 @@ extension TeamLeaveRequest {
     }
 }
 
-extension CorrectionRequest {
+extension WaitingCorrection {
     typealias InboxRow = Components.Schemas.ApprovalsListResponse.dataPayload.itemsPayloadPayload.Case2Payload
         .requestPayload
 

@@ -10,6 +10,7 @@ public enum HRFeaturePages {
         .management(.home), .management(.requests), .management(.leaves),
         .employee(.attendance), .employee(.documents), .management(.documents), .management(.attendance),
         .management(.workplaces),
+        .employee(.me), .management(.profile),
     ]
 
     @ViewBuilder
@@ -26,6 +27,7 @@ public enum HRFeaturePages {
         case .management(.documents): DocumentsPage(context: context, audience: .everyone)
         case .management(.attendance): TeamAttendancePage(context: context)
         case .management(.workplaces): PlacesPage(context: context)
+        case .employee(.me), .management(.profile): AccountPage(context: context)
         default:
             EmptyView()
         }

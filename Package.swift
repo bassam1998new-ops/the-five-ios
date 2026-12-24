@@ -192,7 +192,7 @@ let package = Package(
         ),
         .testTarget(
             name: "FeatureHRTests",
-            dependencies: ["FeatureHR", "CoreAuth", "CoreNetwork", "CoreContracts", "CoreEntitlements"],
+            dependencies: ["FeatureHR", "DesignSystem", "CoreAuth", "CoreNetwork", "CoreContracts", "CoreEntitlements"],
             path: "Packages/FeatureHR/Tests/FeatureHRTests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),

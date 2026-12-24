@@ -19,7 +19,10 @@ public actor PreviewServer: ClientTransport {
     static let handlers: [PreviewHandler] = [
         // Storage links carry no account token, so they answer before the account checks.
         PreviewDocuments.storage,
+        PreviewAccountArea.closedAccountGate,
         PreviewAccounts.handle,
+        PreviewAccountArea.handle,
+        PreviewNotifications.handle,
         // Before leave, which refuses the team list this one answers.
         PreviewApprovals.handle,
         PreviewLeave.handle,

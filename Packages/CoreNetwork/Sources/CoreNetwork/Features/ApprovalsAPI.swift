@@ -26,7 +26,7 @@ public struct TeamLeaveRequest: Equatable, Sendable, Identifiable {
 }
 
 /// A request to fix an attendance record that is waiting for HR.
-public struct CorrectionRequest: Equatable, Sendable, Identifiable {
+public struct WaitingCorrection: Equatable, Sendable, Identifiable {
     public enum Punch: String, Sendable {
         case checkIn = "in"
         case checkOut = "out"
@@ -48,7 +48,7 @@ public struct CorrectionRequest: Equatable, Sendable, Identifiable {
 
 public enum ApprovalItem: Equatable, Sendable, Identifiable {
     case leave(TeamLeaveRequest)
-    case correction(CorrectionRequest)
+    case correction(WaitingCorrection)
 
     public enum Kind: String, CaseIterable, Sendable {
         case leave

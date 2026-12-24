@@ -1,0 +1,199 @@
+import CoreAuth
+import Foundation
+
+public struct AccountProfile: Sendable, Equatable {
+    public struct EmergencyContact: Sendable, Equatable {
+        public let name: String?
+        public let phone: String?
+    }
+
+    public enum PaymentMethod: Sendable, Equatable {
+        case bank
+        case cash
+        case wallet
+        case card
+        case instapay
+        case other(String)
+
+        init(_ raw: String) {
+            self = switch raw.lowercased() {
+            case "bank", "bank_transfer": .bank
+            case "cash": .cash
+            case "wallet": .wallet
+            case "visa", "card": .card
+            case "instapay": .instapay
+            default: .other(raw)
+            }
+        }
+    }
+
+    public let name: String
+    public let email: String?
+    public let phone: String?
+    public let position: String?
+    public let department: String?
+    public let managerName: String?
+    /// A calendar day, `yyyy-MM-dd`.
+    public let startDate: String?
+    public let code: String?
+    public let emergencyContact: EmergencyContact?
+    public let paymentMethod: PaymentMethod?
+    /// Already masked by the server. The full number is never sent.
+    public let maskedAccount: String?
+
+    init(_ data: Components.Schemas.ProfileResponse.dataPayload) throws {
+        if let day = data.startDate.nonBlank, !ServerDate.isDay(day) {
+            throw APIProblem(.unreachable)
+        }
+        guard let name = Optional(data.name).nonBlank else { throw APIProblem(.unreachable) }
+        self.name = name
+        email = data.email.nonBlank
+        phone = data.phone.nonBlank
+        position = data.position.nonBlank
+        department = data.department.nonBlank
+        managerName = data.managerName.nonBlank
+        startDate = data.startDate.nonBlank
+        code = data.code.nonBlank
+        let contact = data.emergencyContact.map {
+            EmergencyContact(name: $0.name.nonBlank, phone: $0.phone.nonBlank)
+        }
+        emergencyContact = contact?.name == nil && contact?.phone == nil ? nil : contact
+        paymentMethod = data.paymentMethod.nonBlank.map(PaymentMethod.init)
+        maskedAccount = data.account.nonBlank
+    }
+}
+
+/// One change at a time: the phone, or the emergency contact as a pair.
+public enum ProfileChange: Sendable, Equatable {
+    case phone(String)
+    case emergencyContact(name: String, phone: String)
+}
+
+public struct ProfileReceipt: Sendable, Equatable {
+    public let changed: Bool
+}
+
+public struct AccountSession: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let isCurrent: Bool
+    public let signedInAt: Date?
+    public let lastActiveAt: Date?
+    public let userAgent: String?
+
+    init(_ item: Components.Schemas.AccountSessionsResponse.dataPayload.sessionsPayloadPayload) throws {
+        id = item.id
+        isCurrent = item.current
+        signedInAt = try ServerDate.optionalInstant(item.createdAt)
+        lastActiveAt = try ServerDate.optionalInstant(item.updatedAt)
+        userAgent = item.userAgent.nonBlank
+    }
+}
+
+public struct AccountDeletionState: Sendable, Equatable {
+    public enum Block: Sendable, Equatable {
+        case founder
+        case lastAdmin
+        case lastMember
+        /// The server says no without a reason this app knows.
+        case unspecified
+    }
+
+    public let workspace: String
+    public let block: Block?
+    /// Server keys such as `sign_in`; the screen has its own words for each.
+    public let removes: [String]
+    public let keeps: [String]
+
+    init(_ data: Components.Schemas.AccountDeletionStateResponse.dataPayload) {
+        workspace = data.workspace
+        removes = data.removes
+        keeps = data.keeps
+        block = switch data.blocked {
+        case .founder: .founder
+        case .last_admin: .lastAdmin
+        case .last_member: .lastMember
+        case nil: data.canDelete ? nil : .unspecified
+        }
+    }
+}
+
+public struct AccountDeletionReceipt: Sendable, Equatable {
+    public let removes: [String]
+    public let keeps: [String]
+}
+
+public extension LiveAPI {
+    /// `.notFound` means the signed-in account has no employee record.
+    func ownProfile(_ scope: SessionScope) async -> Result<AccountProfile, APIProblem> {
+        await read(scope) { client in try await AccountProfile(client.getOwnProfile().ok.body.json.data) }
+    }
+
+    func updateProfile(
+        _ scope: SessionScope, key: UUID, change: ProfileChange
+    ) async -> Result<ProfileReceipt, APIProblem> {
+        let body: Components.Schemas.ProfileUpdateRequest = switch change {
+        case let .phone(phone): .init(value1: .init(phone: phone))
+        case let .emergencyContact(name, phone):
+            .init(value2: .init(emergencyContact: .init(name: name, phone: phone)))
+        }
+        return await write(scope, key: key) { client, header in
+            let data = try await client.updateOwnProfile(
+                headers: .init(Idempotency_hyphen_Key: header), body: .json(body)
+            ).ok.body.json.data
+            return ProfileReceipt(changed: data.changed)
+        }
+    }
+
+    func accountSessions(_ scope: SessionScope) async -> Result<[AccountSession], APIProblem> {
+        await read(scope) { client in
+            try await client.listAccountSessions().ok.body.json.data.sessions.map(AccountSession.init)
+        }
+    }
+
+    /// This route takes no key. Sending it twice cannot do more than sending it once.
+    func signOutSession(_ scope: SessionScope, id: String) async -> Result<Bool, APIProblem> {
+        await write(scope, key: UUID()) { client, _ in
+            _ = try await client.revokeAccountSession(path: .init(id: id)).ok.body.json
+            return true
+        }
+    }
+
+    /// How many other devices were signed out. This one stays signed in.
+    func signOutOtherSessions(_ scope: SessionScope, key: UUID) async -> Result<Int, APIProblem> {
+        await write(scope, key: key) { client, header in
+            try await client.signOutAllOtherSessions(headers: .init(Idempotency_hyphen_Key: header))
+                .ok.body.json.data.signedOutCount
+        }
+    }
+
+    func accountDeletionState(_ scope: SessionScope) async -> Result<AccountDeletionState, APIProblem> {
+        await read(scope) { client in
+            try await AccountDeletionState(client.getAccountDeletionState().ok.body.json.data)
+        }
+    }
+
+    func deleteAccount(_ scope: SessionScope, key: UUID) async -> Result<AccountDeletionReceipt, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let data = try await client.deleteOwnAccount(
+                headers: .init(Idempotency_hyphen_Key: header), body: .json(.init(confirm: .DELETE))
+            ).ok.body.json.data
+            return AccountDeletionReceipt(removes: data.removes, keeps: data.keeps)
+        }
+    }
+}
+
+extension ServerDate {
+    /// Missing stays missing. A value that is present but unreadable fails the whole answer.
+    static func optionalInstant(_ value: String?) throws -> Date? {
+        guard let value else { return nil }
+        guard let date = instant(value) else { throw APIProblem(.unreachable) }
+        return date
+    }
+}
+
+extension String? {
+    var nonBlank: String? {
+        guard let text = self?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+}

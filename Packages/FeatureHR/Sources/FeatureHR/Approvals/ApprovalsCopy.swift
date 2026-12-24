@@ -78,7 +78,7 @@ struct ApprovalsCopy {
         }
     }
 
-    func punch(_ punch: CorrectionRequest.Punch) -> String {
+    func punch(_ punch: WaitingCorrection.Punch) -> String {
         callAsFunction("punch.\(punch.rawValue)")
     }
 

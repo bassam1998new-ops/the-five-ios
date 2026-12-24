@@ -114,6 +114,7 @@ struct SpaceView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { spaceMenu }
+        ToolbarItem(placement: .topBarTrailing) { HRNotificationsButton(context: context) }
         ToolbarItem(placement: .topBarTrailing) { accountMenu }
     }
 
