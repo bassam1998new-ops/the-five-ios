@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "TheFive",
+    defaultLocalization: "en",
     platforms: [
         .iOS(.v17),
         .macOS(.v14),
