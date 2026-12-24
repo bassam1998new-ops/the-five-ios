@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 struct RootView: View {
     @State private var model: AppShellModel?
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("employee-journey-language") private var savedLanguage = "en"
 
     init(model: AppShellModel? = nil) {
@@ -18,6 +19,12 @@ struct RootView: View {
         if let model {
             journey(model)
                 .task { await model.observeSession() }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .background {
+                        model.auth.clearSensitiveInput()
+                    }
+                    model.sceneChanged(active: phase == .active)
+                }
         } else {
             launchUnavailable
                 .task {
@@ -31,7 +38,16 @@ struct RootView: View {
 
     private func journey(_ model: AppShellModel) -> some View {
         Group {
-            if case .authorized = model.state {
+            if case .authorized = model.state, !model.admission.canAdmit {
+                VStack(spacing: CGFloat.five.space16) {
+                    FiveWebsiteWordmark(height: 25)
+                    if model.admission.active {
+                        ProgressView(FiveLocalization.text("auth.loading", language: model.language))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.five.canvas)
+            } else if case .authorized = model.state {
                 AuthenticatedShell(
                     router: Binding(get: { model.router }, set: { model.applyRouter($0) }),
                     language: model.language,

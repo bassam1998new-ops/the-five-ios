@@ -60,6 +60,10 @@ public actor AuthSession: SessionAuthorizationProviding {
         self.now = now
     }
 
+    public func requiresLocalCleanup() -> Bool {
+        restoreBlocked
+    }
+
     public func state() -> SessionState {
         currentState
     }
@@ -170,7 +174,7 @@ public actor AuthSession: SessionAuthorizationProviding {
 
     @discardableResult
     public func signOut() async -> SessionState {
-        let token = candidate?.tokens.accessToken
+        let token = access?.accessToken ?? challengeCredential()?.accessToken
         invalidate()
         try? clearStored()
         // Local data/access are already retired even if the service is offline.
@@ -203,6 +207,11 @@ public actor AuthSession: SessionAuthorizationProviding {
         do {
             guard let stored = try store.read(), !stored.isEmpty else {
                 currentState = .signedOut
+                return currentState
+            }
+            guard stored != LocalSessionRetirement.marker else {
+                restoreBlocked = true
+                currentState = .unavailable
                 return currentState
             }
             persistedRefresh = stored
@@ -254,6 +263,15 @@ extension AuthSession {
     public func isCurrent(_ scope: SessionScope) -> Bool {
         guard case let .authorized(currentScope) = currentState, let access else { return false }
         return currentScope == scope && access.scope == scope && freshAccess
+    }
+
+    public func prepareRead(for scope: SessionScope) async -> Bool {
+        do {
+            _ = try await authorizedCredential(for: scope)
+            return isCurrent(scope) && !Task.isCancelled
+        } catch {
+            return false
+        }
     }
 
     public func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
@@ -380,6 +398,12 @@ extension AuthSession {
             return try applyFailure(error, epoch: epoch, refreshing: false)
         }
         try requireGeneration(epoch)
+        guard candidate.expiresAt > now(), self.candidate?.revision == candidate.revision,
+              self.candidate?.rejected == false
+        else {
+            retireScope()
+            throw SessionError.unavailable
+        }
         guard context.hasIdentity else {
             retireScope()
             throw SessionError.invalidResponse
@@ -400,6 +424,10 @@ extension AuthSession {
         } catch {
             retireScope()
             throw SessionError.storageUnavailable
+        }
+        guard candidate.expiresAt > now() else {
+            retireScope()
+            throw SessionError.unavailable
         }
         expectedUserID = context.userID
         expectedContext = context
@@ -483,9 +511,12 @@ extension AuthSession {
     }
 
     private func clearStored() throws {
+        // Inhibit restoration durably before deletion where storage permits. Always try
+        // deletion even if the marker write failed; if both fail no durable promise is made.
+        try? store.write(LocalSessionRetirement.marker)
+        persistedRefresh = nil
         do {
             try store.clear()
-            persistedRefresh = nil
             restoreBlocked = false
         } catch {
             restoreBlocked = true

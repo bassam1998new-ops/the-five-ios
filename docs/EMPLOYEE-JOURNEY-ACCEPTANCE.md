@@ -112,8 +112,23 @@ the five existing shell/gallery regressions and the two EN/light and AR/dark
 employee journeys. The latter require real native sign-in, MFA, same-scope language
 change, limited read history, detail, sign-out, second-account isolation and the
 absence of mutation routes. Both compiled localization tables must exist inside
-the built application; runtime labels are checked as well. Test-only screenshots
-remain in the runner result bundle unless an explicitly bounded public-safe
-review artifact is enabled. Native compile/results and broader accessibility,
-keyboard/paste, physical-device and actual authorized-hosted evidence are still
-required. This is not a release or completion of #56.
+the built application; runtime labels are checked as well. The public-only review artifact contains at most twelve exact named synthetic
+native checkpoints, copied untouched from XCTest after a foreground/content check.
+The cap is 12 MiB and retention one day. Partial evidence is explicitly marked;
+it is not a passing test result. No general XCResult, hierarchy, or diagnostic
+bundle is uploaded. Both compiled catalog tables must also match the source key
+sets. A real foreground transition requires revalidation before any protected
+content can mount, and the pure admission epoch regression rejects queued old
+authorization.
+
+Native compile/results and broader accessibility, physical-device and actual
+authorized-hosted evidence are still required. The integrated test covers typed
+native MFA, not actual clipboard paste, native credential reveal/autofill/focus
+parity, reset delivery or real auth. This is not a release or completion of #56.
+
+Session cleanup writes a fixed non-credential Keychain marker before deletion
+and independently attempts deletion even if the marker write fails. A fresh
+actor never sends a recognized marker to the backend. If both writes fail,
+durable cleanup cannot be guaranteed; protected local access is blocked and the
+UI asks the person to retry sign-out before closing the app. No additional
+secret or persisted access token is introduced.

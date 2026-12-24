@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Exercises the real feature composition via disposable in-process transports.
@@ -25,7 +26,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         try require(app.staticTexts["employee-fixture-label"], visible: true)
         let signIn = app.buttons["auth-sign-in"]
         try require(signIn, visible: true)
-        capture(app, name: "employee-\(language)-01-signin")
+        try capture(app, name: "employee-\(language)-01-signin")
 
         try authenticate(app, employee: "a")
         try verifyMFA(app, language: language)
@@ -53,7 +54,9 @@ final class EmployeeJourneyUITests: XCTestCase {
         }
         let verify = app.buttons["auth-verify"]
         try requireEnabled(verify)
-        capture(app, name: "employee-\(language)-02-mfa")
+        if language == "en" {
+            try capture(app, name: "employee-en-02-mfa")
+        }
         if !verify.isHittable, app.scrollViews.firstMatch.exists {
             app.scrollViews.firstMatch.swipeUp()
         }
@@ -65,7 +68,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         try require(app.staticTexts["Sample employee A"], visible: true)
         try require(app.staticTexts[arabic ? "بيانات لوحة المعلومات غير متاحة." : "Dashboard figures are unavailable."])
         XCTAssertFalse(app.staticTexts["Sample employee B"].exists)
-        capture(app, name: "employee-\(language)-03-home")
+        try capture(app, name: "employee-\(language)-03-home")
 
         let leave = arabic ? "الإجازات" : "Leave"
         try tap(app.tabBars.buttons[leave])
@@ -74,15 +77,22 @@ final class EmployeeJourneyUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Sample annual leave A"))
         try require(app.staticTexts[arabic ? "رصيد الإجازات غير متاح" : "Leave balance unavailable"])
         try require(app.staticTexts["employee-leave-limited"])
-        capture(app, name: "employee-\(language)-04-leave")
+        try capture(app, name: "employee-\(language)-04-leave")
         try tap(row)
         try require(app.staticTexts["Sample note A"], visible: true)
         try require(app.staticTexts[arabic ? "أيام العمل غير متاحة" : "Workdays unavailable"])
         for title in arabic ? ["موافقة", "رفض", "طلب إجازة"] : ["Approve", "Reject", "Request leave"] {
             XCTAssertFalse(app.buttons[title].exists)
         }
-        capture(app, name: "employee-\(language)-05-detail")
+        try capture(app, name: "employee-\(language)-05-detail")
         try tap(app.buttons["employee-leave-close"])
+        try require(row, visible: true)
+        // A real scene transition must discard the protected route before foreground admission.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        try require(app.staticTexts["Sample employee A"], visible: true)
+        XCTAssertFalse(app.staticTexts["Sample note A"].exists)
+        try tap(app.tabBars.buttons[leave])
         try require(row, visible: true)
     }
 
@@ -98,6 +108,9 @@ final class EmployeeJourneyUITests: XCTestCase {
         let row = app.buttons["employee-leave-row"].firstMatch
         try require(row, visible: true)
         XCTAssertTrue(row.label.contains("Sample annual leave A"))
+        if !arabic {
+            try capture(app, name: "employee-en-to-ar-06-language-switch")
+        }
         try tap(app.tabBars.buttons[otherAccount])
         try tap(app.buttons["shell-language"])
         try tap(app.buttons[arabic ? "العربية" : "English"].firstMatch)
@@ -111,6 +124,9 @@ final class EmployeeJourneyUITests: XCTestCase {
         try require(app.buttons["auth-sign-in"], visible: true)
         XCTAssertFalse(app.staticTexts["Sample employee A"].exists)
         XCTAssertFalse(app.tabBars.buttons[leave].exists)
+        if arabic {
+            try capture(app, name: "employee-ar-06-post-signout")
+        }
 
         try authenticate(app, employee: "b")
         try require(app.staticTexts["Sample employee B"], visible: true)
@@ -119,7 +135,9 @@ final class EmployeeJourneyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["employee-leave-row"].exists)
         XCTAssertFalse(app.staticTexts["Sample note A"].exists)
         XCTAssertFalse(app.buttons["five-product-switcher"].exists && app.buttons["five-product-switcher"].isEnabled)
-        capture(app, name: "employee-\(language)-06-second-account")
+        if language == "ar" {
+            try capture(app, name: "employee-ar-07-second-account")
+        }
     }
 
     @MainActor
@@ -184,11 +202,49 @@ final class EmployeeJourneyUITests: XCTestCase {
     }
 
     @MainActor
-    private func capture(_ app: XCUIApplication, name: String) {
-        let attachment = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+    private func capture(_ app: XCUIApplication, name: String) throws {
+        guard app.state == .runningForeground else {
+            XCTFail("Screenshot app is not in the foreground: \(name)")
+            throw CheckpointError.notReady
+        }
+        let screenshot = app.screenshot()
+        guard hasContent(screenshot) else {
+            XCTFail("Blank or uniform native screenshot: \(name)")
+            throw CheckpointError.notReady
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Inspect a small central content sample without altering the actual native PNG.
+    @MainActor
+    private func hasContent(_ screenshot: XCUIScreenshot) -> Bool {
+        guard let source = screenshot.image.cgImage else { return false }
+        let width = 48
+        let height = 96
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drew = pixels.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(
+                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            return true
+        }
+        guard drew else { return false }
+        var bins = [Int](repeating: 0, count: 16)
+        for row in 13 ..< 85 {
+            for column in 3 ..< 45 {
+                let offset = (row * width + column) * 4
+                let shade = (Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])) / 3
+                bins[shade / 16] += 1
+            }
+        }
+        let count = bins.reduce(0, +)
+        return bins.filter { $0 > 0 }.count >= 3 && count - (bins.max() ?? count) >= 35
     }
 
     private enum CheckpointError: Error {

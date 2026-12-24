@@ -46,7 +46,7 @@ public struct EmployeeReadAPI: EmployeeReadAPIProviding {
     }
 
     public func ownHomeIdentity(scope: SessionScope) async -> EmployeeReadResult<OwnHomeIdentity> {
-        guard await authorization.isCurrent(scope) else { return .authenticationRequired }
+        guard await authorization.prepareRead(for: scope) else { return .authenticationRequired }
         do {
             let response = try await client(scope).getOwnProfile(.init())
             guard await authorization.isCurrent(scope) else { return .authenticationRequired }
@@ -84,7 +84,7 @@ public struct EmployeeReadAPI: EmployeeReadAPIProviding {
         status: OwnLeaveStatusFilter
     ) async -> EmployeeReadResult<OwnLeaveWindow> {
         guard UUID(uuidString: employeeID) != nil else { return .unavailable }
-        guard await authorization.isCurrent(scope) else { return .authenticationRequired }
+        guard await authorization.prepareRead(for: scope) else { return .authenticationRequired }
         do {
             let response = try await client(scope).listLeaveRequests(Self.leaveInput(status))
             guard await authorization.isCurrent(scope) else { return .authenticationRequired }

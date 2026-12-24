@@ -131,6 +131,9 @@ struct SessionOwnerTests {
         #expect(stored == "refresh-fixture-one")
         #expect(!valid)
         #expect(state == .unavailable)
+        _ = await session.signOut()
+        let remotelyRevoked = await service.signedOutTokens
+        #expect(remotelyRevoked.isEmpty)
     }
 
     @Test func staleSignInAttemptCannotResurrectAccountAfterSignOut() async throws {

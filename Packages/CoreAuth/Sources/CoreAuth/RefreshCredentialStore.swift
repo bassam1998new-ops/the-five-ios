@@ -10,6 +10,12 @@ public protocol RefreshCredentialStore: Sendable {
     func clear() throws
 }
 
+/// This exact in-store marker is not a credential (valid tokens cannot contain spaces).
+/// It survives a failed deletion without ever being used as an access/refresh token.
+enum LocalSessionRetirement {
+    static let marker = "Five session retired (not a credential)"
+}
+
 public enum RefreshCredentialStoreError: Error, Sendable, Equatable {
     case unavailable
     case invalidData

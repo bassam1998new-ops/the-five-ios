@@ -15,42 +15,6 @@ public enum AuthFeatureStep: Equatable, Sendable {
     case authorized
 }
 
-public enum AuthFieldIssue: String, Equatable, Sendable {
-    case emailInvalid = "auth.emailInvalid"
-    case passwordRequired = "auth.passwordRequired"
-    case passwordTooLong = "auth.passwordTooLong"
-}
-
-/// Validates input against the pinned mobile auth contract without imposing a sign-up password policy.
-public enum AuthInputValidation {
-    public static func email(_ input: String) -> String? {
-        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let localPart = #"^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]"#
-        let domain = #"@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$"#
-        let expression = localPart + domain
-        guard value.unicodeScalars.count <= 320,
-              value.range(of: expression, options: .regularExpression) == value.startIndex ..< value.endIndex
-        else {
-            return nil
-        }
-        return value
-    }
-
-    public static func passwordIssue(_ input: String) -> AuthFieldIssue? {
-        if input.isEmpty {
-            .passwordRequired
-        } else if input.unicodeScalars.count > 1024 {
-            .passwordTooLong
-        } else {
-            nil
-        }
-    }
-
-    public static func codeIsValid(_ code: String) -> Bool {
-        code.utf8.count == 6 && code.utf8.allSatisfy { (48 ... 57).contains($0) }
-    }
-}
-
 @MainActor
 @Observable
 public final class AuthFeatureModel {
@@ -65,10 +29,12 @@ public final class AuthFeatureModel {
     public private(set) var passwordIssue: AuthFieldIssue?
     public private(set) var failure: AuthWorkflowFailure?
     public private(set) var factors: [AuthMFAFactor] = []
+    public private(set) var localCleanupUnavailable = false
 
     @ObservationIgnored private let session: AuthSession
     @ObservationIgnored private let workflow: any AuthWorkflowServing
     @ObservationIgnored private var operation: UUID?
+    @ObservationIgnored private var pendingSessionSync = false
 
     public init(session: AuthSession, workflow: any AuthWorkflowServing) {
         self.session = session
@@ -156,8 +122,7 @@ public final class AuthFeatureModel {
             }
             password = ""
             failure = mapped(error)
-            step = .signIn
-            return await session.state()
+            return await display(session.state(), operation: current)
         }
     }
 
@@ -203,7 +168,10 @@ public final class AuthFeatureModel {
 
     public func synchronizeSession() async -> SessionState? {
         let state = await session.state()
-        guard !isBusy else { return nil }
+        guard !isBusy else {
+            pendingSessionSync = true
+            return nil
+        }
         // An app-level session observation must not clear a coherent form's error/reset draft.
         guard !represents(state) else { return state }
         guard let current = beginOperation() else { return nil }
@@ -284,9 +252,9 @@ public final class AuthFeatureModel {
         emailIssue = nil
         passwordIssue = nil
         step = .validating
-        await session.signOut()
+        let state = await session.signOut()
         if operation == current {
-            step = .signIn
+            _ = await display(state, operation: current)
         }
         finishOperation(current)
         return await session.state()
@@ -309,6 +277,9 @@ private extension AuthFeatureModel {
         guard isCurrent(current) else {
             return nil
         }
+        let cleanup = await session.requiresLocalCleanup()
+        guard isCurrent(current) else { return nil }
+        localCleanupUnavailable = cleanup
         switch state {
         case .signedOut:
             clearSensitiveInput()
@@ -387,6 +358,10 @@ private extension AuthFeatureModel {
         if operation == current {
             operation = nil
             isBusy = false
+            if pendingSessionSync {
+                pendingSessionSync = false
+                Task { _ = await synchronizeSession() }
+            }
         }
     }
 

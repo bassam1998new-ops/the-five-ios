@@ -234,7 +234,7 @@ jobs:
         run: ./scripts/test-packages.sh
 
       - name: Simulator evidence unit tests
-        run: python3 -m unittest scripts/test_simulator_evidence.py
+        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_employee_journey_evidence.py
 
   simulator_qa:
     name: Simulator launch and UI smoke
@@ -279,4 +279,15 @@ jobs:
       - name: Boot, install, launch, and run the AppShell UI test
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
         run: bash scripts/ci-simulator-qa.sh
+
+      - name: Deliver only bounded synthetic employee checkpoints
+        if: always() && !github.event.repository.private
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-employee-journey-previews
+          path: ${{ runner.temp }}/employee-journey-previews
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0

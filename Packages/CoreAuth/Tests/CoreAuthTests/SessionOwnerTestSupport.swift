@@ -36,6 +36,10 @@ final class TestRefreshStore: RefreshCredentialStore, @unchecked Sendable {
     func failClears() {
         lock.withLock { clearFails = true }
     }
+
+    func allowClears() {
+        lock.withLock { clearFails = false }
+    }
 }
 
 final class TestClock: @unchecked Sendable {
@@ -53,18 +57,22 @@ final class TestClock: @unchecked Sendable {
 
 actor TestSessionService: SessionTransport {
     private let gate: TestRefreshGate?
+    private let validationGate: TestRefreshGate?
     private var refreshResult: Result<SessionTokens, SessionTransportFailure>
     private let initialContext: Result<SessionContext, SessionTransportFailure>
     private let rotatedContext: Result<SessionContext, SessionTransportFailure>
     private(set) var refreshCalls = 0
+    private(set) var signedOutTokens: [String] = []
 
     init(
         gate: TestRefreshGate? = nil,
+        validationGate: TestRefreshGate? = nil,
         refreshResult: Result<SessionTokens, SessionTransportFailure> = .success(SessionOwnerTests.rotatedTokens),
         initialContext: Result<SessionContext, SessionTransportFailure> = .success(SessionOwnerTests.context),
         rotatedContext: Result<SessionContext, SessionTransportFailure> = .success(SessionOwnerTests.context)
     ) {
         self.gate = gate
+        self.validationGate = validationGate
         self.refreshResult = refreshResult
         self.initialContext = initialContext
         self.rotatedContext = rotatedContext
@@ -80,6 +88,9 @@ actor TestSessionService: SessionTransport {
 
     func session(accessToken: String) async throws -> SessionContext {
         if accessToken == SessionOwnerTests.firstTokens.accessToken {
+            if let validationGate {
+                await validationGate.wait()
+            }
             return try initialContext.get()
         }
         if accessToken == SessionOwnerTests.rotatedTokens.accessToken {
@@ -88,7 +99,9 @@ actor TestSessionService: SessionTransport {
         throw SessionTransportFailure.unauthenticated
     }
 
-    func signOut(accessToken: String) async throws {}
+    func signOut(accessToken: String) async throws {
+        signedOutTokens.append(accessToken)
+    }
 
     func setRefreshResult(_ result: Result<SessionTokens, SessionTransportFailure>) {
         refreshResult = result

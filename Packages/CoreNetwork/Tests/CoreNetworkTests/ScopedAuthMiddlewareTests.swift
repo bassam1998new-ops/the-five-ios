@@ -94,21 +94,23 @@ struct ScopedAuthMiddlewareTests {
         #expect(received.isEmpty)
     }
 
-    @Test func unverifiedPhysicalWorkplaceHeaderNeverReachesTransport() async throws {
+    @Test func unverifiedScopeAliasesNeverReachTransport() async throws {
         let auth = TestAuthorization()
         let middleware = ScopedAuthMiddleware(scope: TestAuthorization.scope, authorization: auth)
         let next = TestNext(statuses: [.ok])
-        var request = request(.get)
-        let field = try #require(HTTPField.Name("X-Workplace-Id"))
-        request.headerFields[field] = "fixture-unverified"
-        do {
-            _ = try await middleware.intercept(
-                request, body: nil, baseURL: fixtureURL(), operationID: "fixture",
-                next: { request, body, _ in await next.send(request, body: body) }
-            )
-            Issue.record("Unverified workplace should not be admitted")
-        } catch let failure as SessionError {
-            #expect(failure == .forbidden)
+        for alias in ["X-Workplace-Id", "X-Org-Id"] {
+            var request = request(.get)
+            let field = try #require(HTTPField.Name(alias))
+            request.headerFields[field] = "fixture-unverified"
+            do {
+                _ = try await middleware.intercept(
+                    request, body: nil, baseURL: fixtureURL(), operationID: "fixture",
+                    next: { request, body, _ in await next.send(request, body: body) }
+                )
+                Issue.record("Unverified scope header should not be admitted")
+            } catch let failure as SessionError {
+                #expect(failure == .forbidden)
+            }
         }
         let received = await next.requests
         #expect(received.isEmpty)

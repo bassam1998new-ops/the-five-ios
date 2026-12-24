@@ -23,6 +23,7 @@ final class AppShellModel {
     let isFixture: Bool
     private(set) var router: AppRouter
     private(set) var state: SessionState = .validating
+    private(set) var admission = ForegroundAdmission()
     var language: FiveAppLanguage
 
     @ObservationIgnored private let session: AuthSession
@@ -102,6 +103,10 @@ final class AppShellModel {
     }
 
     func applyRouter(_ next: AppRouter) {
+        guard admission.canAdmit else {
+            clearProtectedAccess()
+            return
+        }
         // Every mutation from the shell, including refresh/expiry/background, goes through this binding.
         if next.store.scope != router.store.scope || next.store.session() == nil {
             employee.setAccess(scope: nil)
@@ -109,8 +114,34 @@ final class AppShellModel {
         router = next
     }
 
+    func sceneChanged(active: Bool) {
+        guard admission.active != active else { return }
+        let ticket = admission.transition(active: active)
+        clearProtectedAccess()
+        guard let ticket else { return }
+        Task {
+            let state = await session.state()
+            guard admission.active, admission.epoch == ticket else { return }
+            if case .authorized = state {
+                await session.revalidate()
+            }
+            // Re-read only if a distinct event arrived; never admit a retired scene ticket.
+            while admission.active, admission.epoch == ticket {
+                let revision = observedRevision
+                let latest = await session.state()
+                guard admission.active, admission.epoch == ticket else { return }
+                if revision != observedRevision {
+                    continue
+                }
+                guard admission.finish(ticket) else { return }
+                await applySession(latest)
+                return
+            }
+        }
+    }
+
     func refresh(_ ticket: EntitlementRefresh) async {
-        guard !refreshing, !signingOut, case let .authorized(scope) = state,
+        guard admission.canAdmit, !refreshing, !signingOut, case let .authorized(scope) = state,
               ticket.scope == Self.entitlementScope(scope)
         else { return }
         refreshing = true
@@ -118,7 +149,7 @@ final class AppShellModel {
         // Authority remains hidden while revalidation creates a fresh session generation.
         await session.revalidate()
         let current = await session.state()
-        if current == .authorized(scope), await session.isCurrent(scope), !signingOut {
+        if current == .authorized(scope), await session.isCurrent(scope), admission.canAdmit, !signingOut {
             resolveAuthority(scope, ticket: ticket)
         }
     }
@@ -152,13 +183,28 @@ final class AppShellModel {
             return
         }
 
-        // Discard queued authorized snapshots if the actor already retired that generation.
-        guard !signingOut, await session.isCurrent(scope), !signingOut else {
+        guard admission.canAdmit, !signingOut else {
+            clearProtectedAccess()
+            state = next
+            return
+        }
+        let entitlementScope = Self.entitlementScope(scope)
+        let revision = observedRevision
+        let epoch = admission.epoch
+        if router.store.scope != entitlementScope {
+            clearProtectedAccess()
+        }
+        // Exact actor-owned scope, with renewal if needed. A queued retired generation
+        // cannot renew or reopen protected content.
+        let current = await session.prepareRead(for: scope)
+        guard revision == observedRevision, admission.canAdmit, admission.epoch == epoch, !signingOut else {
+            return
+        }
+        guard current else {
             clearProtectedAccess()
             state = .validating
             return
         }
-        let entitlementScope = Self.entitlementScope(scope)
         if state == next, router.store.scope == entitlementScope {
             return
         }
@@ -174,7 +220,7 @@ final class AppShellModel {
     }
 
     private func resolveAuthority(_ scope: SessionScope, ticket: EntitlementRefresh) {
-        guard !signingOut, state == .authorized(scope) else { return }
+        guard admission.canAdmit, !signingOut, state == .authorized(scope) else { return }
         var updated = router
         if let readAuthority = authority(scope), updated.accept(readAuthority.snapshot, for: ticket) {
             applyRouter(updated)

@@ -35,6 +35,23 @@
         }
       }
     },
+    "auth.cleanupUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not clear saved sign-in. Access is blocked now. Try signing out again before closing the app."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر حذف بيانات تسجيل الدخول المحفوظة. تم حجب الوصول الآن. حاول تسجيل الخروج مجددًا قبل إغلاق التطبيق."
+          }
+        }
+      }
+    },
     "auth.cancel": {
       "extractionState": "manual",
       "localizations": {

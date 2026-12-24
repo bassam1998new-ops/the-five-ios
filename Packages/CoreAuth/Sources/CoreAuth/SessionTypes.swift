@@ -121,10 +121,15 @@ public protocol SessionAuthorizationProviding: Sendable {
     func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential
     func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential
     func isCurrent(_ scope: SessionScope) async -> Bool
+    func prepareRead(for scope: SessionScope) async -> Bool
     func rejectCredential(_ rejected: SessionCredential) async
 }
 
 public extension SessionAuthorizationProviding {
+    func prepareRead(for scope: SessionScope) async -> Bool {
+        await isCurrent(scope)
+    }
+
     func rejectCredential(_ rejected: SessionCredential) async {}
 }
 

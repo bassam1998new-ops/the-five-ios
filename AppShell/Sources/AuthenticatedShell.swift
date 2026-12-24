@@ -12,7 +12,6 @@ struct AuthenticatedShell<Content: View>: View {
     let onSignOut: () -> Void
     let onLanguageChange: (FiveAppLanguage) -> Void
     @ViewBuilder let content: (AppRoute) -> Content
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -29,13 +28,6 @@ struct AuthenticatedShell<Content: View>: View {
         }
         .environment(\.locale, language.locale)
         .environment(\.layoutDirection, language.layoutDirection)
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                router.invalidate()
-            } else if phase == .active {
-                refresh()
-            }
-        }
         .task(id: router.refreshDeadline) {
             guard let deadline = router.refreshDeadline else {
                 return

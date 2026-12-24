@@ -107,8 +107,13 @@ public struct AuthFeatureView: View {
             heading("auth.title", subtitle: "auth.termsRequired")
             signOutButton
         case .sessionUnavailable:
-            heading("auth.title", subtitle: "auth.unavailable")
-            retryButton
+            heading(
+                "auth.title",
+                subtitle: model.localCleanupUnavailable ? "auth.cleanupUnavailable" : "auth.unavailable"
+            )
+            if !model.localCleanupUnavailable {
+                retryButton
+            }
             signOutButton
         case .validating, .authorized:
             ProgressView(tr("auth.loading"))

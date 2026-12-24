@@ -1,9 +1,44 @@
-import CoreNetwork
+import CoreAuth
+@testable import CoreNetwork
 import CoreObservability
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 
 struct RequestIdMiddlewareTests {
+    @Test func actualGeneratedAuthAndScopedReadWireFailuresUseOnlySafeMetadata() async throws {
+        let reporter = RecordingCrashReporter()
+        let network = NetworkClient(observability: Observability(
+            crashReporter: reporter, analyticsTracker: NoOpAnalyticsTracker()
+        ))
+        let url = try #require(URL(string: "https://example.invalid/synthetic-private-path"))
+        let transport = GeneratedOutcomeFixture()
+        let workflow = GeneratedAuthWorkflow(network: network, serverURL: url, transport: transport)
+        do {
+            _ = try await workflow.signIn(email: "fixture" + "@example.invalid", password: "synthetic-only")
+            Issue.record("Expected synthetic HTTP failure")
+        } catch {}
+        let scope = SessionScope(
+            userID: "fixture-user", sessionID: "fixture-session", organizationID: "fixture-org",
+            personID: "fixture-person", generation: UUID()
+        )
+        let client = network.generatedScopedClient(
+            serverURL: url, scope: scope, authorization: OutcomeFixtureAuthorization(scope: scope), transport: transport
+        )
+        _ = try? await client.getOwnProfile(.init())
+        let errors = reporter.errors
+        #expect(errors.count == 2)
+        #expect(Set(errors.compactMap { $0.metadata["method"] }) == ["GET", "POST"])
+        for error in errors {
+            #expect(error.requestId == "synthetic-response-id")
+            #expect(error.metadata == [
+                "requestId": "synthetic-response-id", "method": error.metadata["method"] ?? "", "statusCode": "503",
+            ])
+            #expect(!error.error.sanitizedDescription.contains("synthetic-private-path"))
+        }
+    }
+
     @Test func generatesUUIDWhenHeaderMissing() throws {
         let middleware = RequestIdMiddleware(observability: Observability())
         let url = try #require(URL(string: "https://example.invalid/resource"))
@@ -229,5 +264,37 @@ private final class RecordingCrashReporter: CrashReporter, @unchecked Sendable {
         lock.lock()
         storedErrors.append(CapturedError(error: error, requestId: requestId, metadata: metadata))
         lock.unlock()
+    }
+}
+
+private struct GeneratedOutcomeFixture: ClientTransport {
+    func send(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var fields = HTTPFields()
+        if let field = HTTPField.Name(RequestIdMiddleware.headerName) {
+            fields[field] = "synthetic-response-id"
+        }
+        return (HTTPResponse(status: .serviceUnavailable, headerFields: fields), nil)
+    }
+}
+
+private struct OutcomeFixtureAuthorization: SessionAuthorizationProviding {
+    let scope: SessionScope
+
+    func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
+        guard scope == self.scope else { throw SessionError.staleSession }
+        return SessionCredential(scope: scope, accessToken: "synthetic-only", revision: UUID())
+    }
+
+    func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
+        throw SessionError.unavailable
+    }
+
+    func isCurrent(_ scope: SessionScope) async -> Bool {
+        scope == self.scope
     }
 }

@@ -199,6 +199,37 @@ struct AuthFeatureModelTests {
         #expect(fixture.model.step == .signIn)
     }
 
+    @Test func failedLocalCleanupDoesNotPresentCompletedSignOut() async {
+        let fixture = Fixture()
+        fixture.fillSignIn()
+        _ = await fixture.model.signIn()
+        fixture.store.failClears(true)
+        let failed = await fixture.model.signOut()
+        #expect(failed == .unavailable)
+        #expect(fixture.model.step == .sessionUnavailable)
+        #expect(fixture.model.localCleanupUnavailable)
+        fixture.store.failClears(false)
+        let retried = await fixture.model.signOut()
+        #expect(retried == .signedOut)
+        #expect(fixture.model.step == .signIn)
+        #expect(!fixture.model.localCleanupUnavailable)
+    }
+
+    @Test func actorSignOutDuringFactorFetchReconcilesAfterBusySignal() async {
+        let fixture = Fixture(gate: .needsMFA)
+        await fixture.workflow.suspendFactors()
+        fixture.fillSignIn()
+        let operation = Task { await fixture.model.signIn() }
+        await fixture.workflow.waitForSuspendedFactors()
+        _ = await fixture.session.signOut()
+        _ = await fixture.model.synchronizeSession()
+        await fixture.workflow.completeSuspendedFactors()
+        _ = await operation.value
+        #expect(fixture.model.step == .signIn)
+        #expect(fixture.model.factors.isEmpty)
+        #expect(!fixture.model.isBusy)
+    }
+
     @Test func contractValidationPreservesExistingPasswordAndAsciiDigits() {
         let address = "employee+" + "tag@" + "example.invalid"
         #expect(AuthInputValidation.email(" " + address + " ") == address)
@@ -208,193 +239,5 @@ struct AuthFeatureModelTests {
         #expect(AuthInputValidation.codeIsValid("000001"))
         #expect(!AuthInputValidation.codeIsValid("١٢٣٤٥٦"))
         #expect(!AuthInputValidation.codeIsValid("12 345"))
-    }
-}
-
-private enum FixtureValues {
-    static let userID = "11111111-1111-4111-8111-111111111111"
-    static let organizationID = "22222222-2222-4222-8222-222222222222"
-    static let factorID = "verified-factor"
-    static let initialAccess = "unit-initial-access"
-    static let refresh = "unit-initial-refresh"
-    static let verifiedAccess = "unit-verified-access"
-    static let verifiedRefresh = "unit-verified-refresh"
-}
-
-@MainActor
-private struct Fixture {
-    let model: AuthFeatureModel
-    let store: TestRefreshStore
-    let workflow: FakeAuthWorkflow
-    let session: AuthSession
-
-    init(gate: SessionTransportFailure? = nil) {
-        store = TestRefreshStore()
-        workflow = FakeAuthWorkflow()
-        session = AuthSession(store: store, transport: FakeSessionTransport(gate: gate))
-        model = AuthFeatureModel(session: session, workflow: workflow)
-    }
-
-    func fillSignIn() {
-        model.email = "employee" + "@" + "example.invalid"
-        model.password = "x"
-    }
-}
-
-private final class TestRefreshStore: RefreshCredentialStore, @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: String?
-
-    func read() throws -> String? {
-        lock.withLock { value }
-    }
-
-    func write(_ refreshToken: String) throws {
-        lock.withLock { value = refreshToken }
-    }
-
-    func clear() throws {
-        lock.withLock { value = nil }
-    }
-}
-
-private struct FakeSessionTransport: SessionTransport {
-    let gate: SessionTransportFailure?
-
-    func refresh(refreshToken: String) async throws -> SessionTokens {
-        throw SessionTransportFailure.unavailable
-    }
-
-    func session(accessToken: String) async throws -> SessionContext {
-        if accessToken == FixtureValues.initialAccess, let gate {
-            throw gate
-        }
-        return SessionContext(
-            userID: FixtureValues.userID,
-            sessionID: "33333333-3333-4333-8333-333333333333",
-            organizationID: FixtureValues.organizationID,
-            personID: "44444444-4444-4444-8444-444444444444",
-            isActive: true
-        )
-    }
-
-    func signOut(accessToken: String) async throws {}
-}
-
-private actor FakeAuthWorkflow: AuthWorkflowServing {
-    private(set) var signInCount = 0
-    private(set) var factorCount = 0
-    private(set) var verifyCount = 0
-    private(set) var resetCount = 0
-    private var signInFailure: AuthWorkflowFailure?
-    private var verifyFailure: AuthWorkflowFailure?
-    private var availableFactors = [AuthMFAFactor(id: FixtureValues.factorID, friendlyName: nil)]
-    private var holdSignIn = false
-    private var holdVerify = false
-    private var signInContinuation: CheckedContinuation<AuthSignInReceipt, Never>?
-    private var verifyContinuation: CheckedContinuation<SessionTokens, Never>?
-    private var signInWaiter: CheckedContinuation<Void, Never>?
-    private var verifyWaiter: CheckedContinuation<Void, Never>?
-
-    func signIn(email: String, password: String) async throws -> AuthSignInReceipt {
-        signInCount += 1
-        if let signInFailure {
-            throw signInFailure
-        }
-        if holdSignIn {
-            return await withCheckedContinuation { continuation in
-                signInContinuation = continuation
-                signInWaiter?.resume()
-                signInWaiter = nil
-            }
-        }
-        return Self.receipt
-    }
-
-    func factors(challenge: SessionChallengeCredential) async throws -> [AuthMFAFactor] {
-        factorCount += 1
-        return availableFactors
-    }
-
-    func verify(challenge: SessionChallengeCredential, factorID: String, code: String) async throws -> SessionTokens {
-        verifyCount += 1
-        if let verifyFailure {
-            throw verifyFailure
-        }
-        if holdVerify {
-            return await withCheckedContinuation { continuation in
-                verifyContinuation = continuation
-                verifyWaiter?.resume()
-                verifyWaiter = nil
-            }
-        }
-        return Self.rotated
-    }
-
-    func requestPasswordReset(email: String) async throws {
-        resetCount += 1
-    }
-
-    func setSignInFailure(_ failure: AuthWorkflowFailure?) {
-        signInFailure = failure
-    }
-
-    func setVerifyFailure(_ failure: AuthWorkflowFailure?) {
-        verifyFailure = failure
-    }
-
-    func setFactors(_ factors: [AuthMFAFactor]) {
-        availableFactors = factors
-    }
-
-    func suspendSignIn() {
-        holdSignIn = true
-    }
-
-    func suspendVerify() {
-        holdVerify = true
-    }
-
-    func waitForSuspendedSignIn() async {
-        if signInContinuation == nil {
-            await withCheckedContinuation { signInWaiter = $0 }
-        }
-    }
-
-    func waitForSuspendedVerify() async {
-        if verifyContinuation == nil {
-            await withCheckedContinuation { verifyWaiter = $0 }
-        }
-    }
-
-    func completeSuspendedSignIn() {
-        signInContinuation?.resume(returning: Self.receipt)
-        signInContinuation = nil
-        holdSignIn = false
-    }
-
-    func completeSuspendedVerify() {
-        verifyContinuation?.resume(returning: Self.rotated)
-        verifyContinuation = nil
-        holdVerify = false
-    }
-
-    private static var receipt: AuthSignInReceipt {
-        AuthSignInReceipt(
-            tokens: SessionTokens(
-                accessToken: FixtureValues.initialAccess,
-                refreshToken: FixtureValues.refresh,
-                expiresIn: 3600
-            ),
-            userID: FixtureValues.userID
-        )
-    }
-
-    private static var rotated: SessionTokens {
-        SessionTokens(
-            accessToken: FixtureValues.verifiedAccess,
-            refreshToken: FixtureValues.verifiedRefresh,
-            expiresIn: 3600
-        )
     }
 }

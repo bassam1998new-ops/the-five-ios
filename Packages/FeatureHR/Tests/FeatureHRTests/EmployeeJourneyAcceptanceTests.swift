@@ -146,12 +146,34 @@ struct EmployeeJourneyAcceptanceTests {
         #expect(callsWithUnknownAccess == callsBeforeSignOut)
     }
 
+    @Test func expiredCredentialPreflightRecoversActualEmployeeHomeAndLeaveTogether() async throws {
+        let clock = AcceptanceClock()
+        let transport = AcceptanceSessionTransport()
+        let session = AuthSession(store: AcceptanceMemoryStore(), transport: transport, now: { clock.read() })
+        let api = AcceptanceReadService()
+        let model = EmployeeReadModel(api: api, authorization: session)
+        let scope = try await establish(session, account: "a")
+        model.setAccess(
+            scope: scope, grants: EmployeeReadGrants(home: .granted, leave: .granted(employeeID: firstEmployee))
+        )
+        clock.expire()
+        let home = Task { await model.loadHome() }
+        let leave = Task { await model.loadLeave() }
+        await home.value
+        await leave.value
+        let renewals = await transport.refreshCalls
+        #expect(renewals == 1)
+        #expect(model.home == .content(AcceptanceReadService.identity(scope)))
+        #expect(model.visibleLeaveRows.count == 1)
+    }
+
     private func establish(_ authorization: AuthSession, account: String) async throws -> SessionScope {
+        let attempt = try await authorization.beginAuthentication()
         let state = try await authorization.establish(
             SessionTokens(
                 accessToken: "sample-access-\(account)", refreshToken: "sample-refresh-\(account)", expiresIn: 600
             ),
-            expectedUserID: "sample-employee"
+            expectedUserID: "sample-employee", attempt: attempt
         )
         guard case let .authorized(scope) = state else {
             throw SessionError.invalidResponse
@@ -202,9 +224,12 @@ private final class AcceptanceMemoryStore: RefreshCredentialStore, @unchecked Se
     }
 }
 
-private struct AcceptanceSessionTransport: SessionTransport {
+private actor AcceptanceSessionTransport: SessionTransport {
+    private(set) var refreshCalls = 0
     func refresh(refreshToken: String) async throws -> SessionTokens {
-        throw SessionTransportFailure.unavailable
+        guard refreshToken == "sample-refresh-a" else { throw SessionTransportFailure.invalidRefresh }
+        refreshCalls += 1
+        return SessionTokens(accessToken: "sample-access-a", refreshToken: "sample-refresh-rotated-a", expiresIn: 600)
     }
 
     func session(accessToken: String) async throws -> SessionContext {
@@ -252,5 +277,18 @@ private actor AcceptanceReadService: EmployeeReadAPIProviding {
                 status: "approved", workdays: .verified(1), reason: nil, decisionNote: nil
             ),
         ], coverage: .complete))
+    }
+}
+
+private final class AcceptanceClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func read() -> Date {
+        lock.withLock { now }
+    }
+
+    func expire() {
+        lock.withLock { now = now.addingTimeInterval(601) }
     }
 }

@@ -89,10 +89,6 @@ public final class EmployeeReadModel {
             return
         }
         home = .loading
-        guard await authorization.isCurrent(scope), isHomeActive(scope, request) else {
-            discardHomeIfCurrent(request)
-            return
-        }
         switch grants.home {
         case .unknown:
             home = .unavailable
@@ -102,6 +98,10 @@ public final class EmployeeReadModel {
             return
         case .granted:
             break
+        }
+        guard await authorization.prepareRead(for: scope), isHomeActive(scope, request) else {
+            discardHomeIfCurrent(request)
+            return
         }
         let result = await api.ownHomeIdentity(scope: scope)
         guard await authorization.isCurrent(scope), isHomeActive(scope, request) else {
@@ -134,10 +134,6 @@ public final class EmployeeReadModel {
             return
         }
         leave = .loading
-        guard await authorization.isCurrent(scope), isLeaveActive(scope, request) else {
-            discardLeaveIfCurrent(request)
-            return
-        }
         let employeeID: String
         switch grants.leave {
         case .unknown:
@@ -152,6 +148,10 @@ public final class EmployeeReadModel {
                 return
             }
             employeeID = identity.uuidString.lowercased()
+        }
+        guard await authorization.prepareRead(for: scope), isLeaveActive(scope, request) else {
+            discardLeaveIfCurrent(request)
+            return
         }
         let status = leaveStatus
         let result = await api.ownLeave(scope: scope, employeeID: employeeID, status: status)
@@ -242,13 +242,13 @@ public final class EmployeeReadModel {
 
     private func discardHomeIfCurrent(_ request: UUID) {
         if homeRequest == request {
-            home = .idle
+            home = scope == nil ? .idle : .unavailable
         }
     }
 
     private func discardLeaveIfCurrent(_ request: UUID) {
         if leaveRequest == request {
-            leave = .idle
+            leave = scope == nil ? .idle : .unavailable
             revealed = 0
         }
     }
