@@ -1,9 +1,9 @@
 import Foundation
 
-extension FiveLocalization {
+public extension FiveLocalization {
     /// A server date is a calendar day, not an instant. Strictly reject malformed input and
     /// format it in the Gregorian calendar with a fixed GMT timezone to avoid a device-zone day shift.
-    public static func dateOnly(_ iso: String, language: FiveAppLanguage) -> String? {
+    static func dateOnly(_ iso: String, language: FiveAppLanguage) -> String? {
         let parts = iso.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0].utf8.count == 4, parts[1].utf8.count == 2, parts[2].utf8.count == 2,
               parts.allSatisfy({ $0.utf8.allSatisfy { (48 ... 57).contains($0) } }),
@@ -31,7 +31,7 @@ extension FiveLocalization {
 
     /// A nonnegative whole-day duration. Preserve signed or fractional *balances* separately;
     /// a malformed or unavailable value must never become a count of zero.
-    public static func dayCount(_ count: Int, language: FiveAppLanguage) -> String? {
+    static func dayCount(_ count: Int, language: FiveAppLanguage) -> String? {
         guard count >= 0 else {
             return nil
         }
@@ -41,7 +41,7 @@ extension FiveLocalization {
         return template.replacingOccurrences(of: "%@", with: number)
     }
 
-    static func pluralCategory(count: Int, language: FiveAppLanguage) -> String {
+    internal static func pluralCategory(count: Int, language: FiveAppLanguage) -> String {
         if language == .english {
             return count == 1 ? "one" : "other"
         }
@@ -63,7 +63,7 @@ extension FiveLocalization {
 
     /// Display-only isolation of a known LTR identifier in mixed-direction text.
     /// Never apply the formatting to stored data or requests.
-    public static func isolateLTR(_ value: String) -> String {
+    static func isolateLTR(_ value: String) -> String {
         "\u{2066}\(value)\u{2069}"
     }
 }

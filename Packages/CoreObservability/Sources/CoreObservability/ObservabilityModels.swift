@@ -58,8 +58,8 @@ public struct SanitizedError: Error, Sendable, Equatable, CustomStringConvertibl
         let safeDomain = Self.allowedDomain(domain)
         self.domain = safeDomain
         self.code = Self.allowedCode(code, domain: safeDomain)
-        self.typeName = ObservabilitySanitizer.redacted
-        self.sanitizedDescription = ObservabilitySanitizer.redacted
+        typeName = ObservabilitySanitizer.redacted
+        sanitizedDescription = ObservabilitySanitizer.redacted
     }
 
     public init(_ error: any Error) {

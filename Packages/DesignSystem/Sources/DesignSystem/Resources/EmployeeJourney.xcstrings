@@ -443,23 +443,6 @@
         }
       }
     },
-    "auth.signingIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Signing in…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ تسجيل الدخول…"
-          }
-        }
-      }
-    },
     "auth.signOut": {
       "extractionState": "manual",
       "localizations": {
@@ -473,6 +456,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "تسجيل الخروج"
+          }
+        }
+      }
+    },
+    "auth.signingIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تسجيل الدخول…"
           }
         }
       }
@@ -936,6 +936,23 @@
         }
       }
     },
+    "home.profileDetailsUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your profile details are unavailable."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفاصيل ملفك الشخصي غير متاحة."
+          }
+        }
+      }
+    },
     "home.title": {
       "extractionState": "manual",
       "localizations": {
@@ -1000,6 +1017,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "رصيد الإجازات غير متاح"
+          }
+        }
+      }
+    },
+    "leave.dateUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date unavailable"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التاريخ غير متاح"
           }
         }
       }
@@ -1306,6 +1340,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "تاريخ البدء"
+          }
+        }
+      }
+    },
+    "leave.status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحالة"
           }
         }
       }
