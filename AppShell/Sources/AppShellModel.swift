@@ -191,24 +191,20 @@ final class AppShellModel {
         let entitlementScope = Self.entitlementScope(scope)
         let revision = observedRevision
         let epoch = admission.epoch
-        if router.store.scope != entitlementScope {
-            clearProtectedAccess()
-        }
+        // Retain only an eligible destination identifier, never a protected row or view.
+        // Even a same-scope queued event can suspend for renewal. Hide and clear *before*
+        // the actor hop, so later retirement events cannot be held behind visible data.
+        let previousRoute = router.store.scope == entitlementScope ? router.visibleRoute() : nil
+        clearProtectedAccess()
+        state = .validating
+
         // Exact actor-owned scope, with renewal if needed. A queued retired generation
         // cannot renew or reopen protected content.
         let current = await session.prepareRead(for: scope)
         guard revision == observedRevision, admission.canAdmit, admission.epoch == epoch, !signingOut else {
             return
         }
-        guard current else {
-            clearProtectedAccess()
-            state = .validating
-            return
-        }
-        if state == next, router.store.scope == entitlementScope {
-            return
-        }
-        clearProtectedAccess()
+        guard current else { return }
         var updated = router
         updated.setScope(entitlementScope)
         let ticket = updated.beginRefresh()
@@ -216,6 +212,15 @@ final class AppShellModel {
         state = next
         if let ticket {
             resolveAuthority(scope, ticket: ticket)
+            // Reopen the old tab only after fresh authority expressly permits it under
+            // the identical scope. Its employee content still loads from scratch.
+            if let previousRoute, router.store.scope == entitlementScope,
+               router.availableRoutes().contains(previousRoute)
+            {
+                var restored = router
+                restored.open(previousRoute)
+                applyRouter(restored)
+            }
         }
     }
 
