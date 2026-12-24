@@ -30,7 +30,11 @@ public struct ManagementPeopleView: View {
             }
             Section { content }
         }
+        #if os(iOS)
         .listStyle(.insetGrouped)
+        #else
+        .listStyle(.inset)
+        #endif
         .searchable(
             text: Binding(get: { model.peopleSearch }, set: { model.setPeopleSearch($0) }),
             prompt: Text(copy.common("search"))

@@ -29,7 +29,11 @@ public struct ManagementRequestsView: View {
                 }
             }
         }
+        #if os(iOS)
         .listStyle(.insetGrouped)
+        #else
+        .listStyle(.inset)
+        #endif
         .searchable(
             text: Binding(get: { model.approvalSearch }, set: { model.setApprovalSearch($0) }),
             prompt: Text(copy.common("search"))

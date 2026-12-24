@@ -31,6 +31,38 @@ struct DinaWorkspaceModelTests {
         #expect(calls == 0)
     }
 
+    @Test func sectionAdmissionFiltersDeniedAndUnknownAndResetsAfterRevision() async {
+        let context = DinaTestContext()
+        let model = context.model()
+        #expect(model.admittedSections.isEmpty)
+        model.setAccess(context.admission(grants: DinaReadGrants(
+            history: .granted, artifacts: .granted, approvalRecords: .denied
+        )))
+        #expect(model.admittedSections == [.chat, .files])
+        await model.loadHistory()
+        await model.loadArtifacts()
+        await model.loadApprovalRecords()
+        #expect(model.approvals == .denied)
+        let calls = await context.source.count
+        #expect(calls == 2)
+        let revision = model.accessRevision
+        model.setAccess(context.admission(grants: DinaReadGrants(
+            history: .denied, artifacts: .unknown, approvalRecords: .granted
+        )))
+        #expect(model.accessRevision != revision)
+        #expect(model.admittedSections == [.approvals])
+        #expect(model.history == .idle)
+        #expect(model.artifacts == .idle)
+        model.setAccess(context.admission(grants: DinaReadGrants(
+            history: .denied, artifacts: .denied, approvalRecords: .denied
+        )))
+        #expect(model.admittedSections.isEmpty)
+        #expect(model.allSectionsDenied)
+        model.setAccess(nil)
+        #expect(model.admittedSections.isEmpty)
+        #expect(!model.allSectionsDenied)
+    }
+
     @Test func productionModelCannotReadWithAmbientGrant() async {
         let context = DinaTestContext()
         let model = DinaWorkspaceModel(authorization: context.authorization)

@@ -68,6 +68,28 @@ struct HRSpaceNavigationTests {
         #expect(navigation.ownEmployeeID(for: leave, in: store, at: fixtureNow) == nil)
     }
 
+    @Test func eachChangedDestinationRetiresOldLeaseEvenWhenReturningToSameRoute() throws {
+        let store = try makeStore(grants: [employee()])
+        var navigation = HRSpaceNavigation(policy: allRoutes())
+        let admitted = navigation.admit(from: store, at: fixtureNow)
+        #expect(admitted)
+        let firstHomeEpoch = navigation.navigationEpoch
+        let sameRoute = navigation.open(employeeHome, in: store, at: fixtureNow)
+        #expect(sameRoute)
+        #expect(navigation.navigationEpoch == firstHomeEpoch)
+        let deniedRoute = navigation.open(people, in: store, at: fixtureNow)
+        #expect(!deniedRoute)
+        #expect(navigation.navigationEpoch == firstHomeEpoch)
+        let openedLeave = navigation.open(leave, in: store, at: fixtureNow)
+        #expect(openedLeave)
+        let leaveEpoch = navigation.navigationEpoch
+        #expect(leaveEpoch != firstHomeEpoch)
+        let returnedHome = navigation.open(employeeHome, in: store, at: fixtureNow)
+        #expect(returnedHome)
+        #expect(navigation.navigationEpoch != firstHomeEpoch)
+        #expect(navigation.navigationEpoch != leaveEpoch)
+    }
+
     @Test func employeeOnlyAndManagementOnlyNeverExposeSwitchToDeniedSpace() throws {
         let employeeStore = try makeStore(grants: [
             employee(), HRSpaceGrant(space: .management, access: .denied),

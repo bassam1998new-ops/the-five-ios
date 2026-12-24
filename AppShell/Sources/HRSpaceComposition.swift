@@ -96,6 +96,9 @@ final class HRSpaceComposition {
         guard context(scope: scope, store: store) != nil else { return false }
         var updated = navigation
         let opened = updated.open(destination, in: store)
+        if opened, updated.navigationEpoch != navigation.navigationEpoch {
+            retireFeatureData()
+        }
         navigation = updated
         if opened {
             publish(scope: scope, store: store)
@@ -131,14 +134,20 @@ final class HRSpaceComposition {
            case let .linked(employeeID) = current.employeeIdentity,
            let readGrants
         {
-            let routes = navigation.availableDestinations(in: store, space: .employee)
-            employee.setAccess(
-                scope: scope,
-                grants: EmployeeReadGrants(
-                    home: routes.contains(.employee(.home)) ? readGrants.home : .denied,
-                    leave: verifiedLeave(readGrants.leave, employeeID: employeeID, routes: routes)
+            // The legacy read owner is admitted only for the selected own route.
+            switch current.destination {
+            case .employee(.home):
+                employee.setAccess(scope: scope, grants: EmployeeReadGrants(home: readGrants.home, leave: .denied))
+            case .employee(.leave):
+                employee.setAccess(
+                    scope: scope,
+                    grants: EmployeeReadGrants(
+                        home: .denied, leave: verifiedLeave(readGrants.leave, employeeID: employeeID)
+                    )
                 )
-            )
+            default:
+                employee.setAccess(scope: nil)
+            }
         } else {
             // Management and limited shared Work Space have no own employee model.
             employee.setAccess(scope: nil)
@@ -148,10 +157,8 @@ final class HRSpaceComposition {
 
     private func verifiedLeave(
         _ grant: OwnLeaveGrant,
-        employeeID: UUID,
-        routes: [HRSpaceDestination]
+        employeeID: UUID
     ) -> OwnLeaveGrant {
-        guard routes.contains(.employee(.leave)) else { return .denied }
         switch grant {
         case .unknown, .denied: return grant
         case let .granted(subject):

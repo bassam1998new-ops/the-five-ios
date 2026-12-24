@@ -61,6 +61,54 @@ struct HRSpaceReadRetirementTests {
         #expect(model.leaveRequest(id: retiredID) == nil)
     }
 
+    @Test func sameSessionRouteRoundTripCannotPublishRetiredLeaveAndDoesNotReadOtherRoute() async throws {
+        let (session, scope) = try await makeSession()
+        let api = AcceptanceReadService()
+        let model = EmployeeReadModel(api: api, authorization: session)
+        let employeeID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000001"))
+        let (store, admittedNavigation) = try makeHybridAuthority(scope, employeeID: employeeID)
+        var navigation = admittedNavigation
+        let ownID = try #require(enterOwnLeave(&navigation, store: store))
+        let leaveGrants = EmployeeReadGrants(home: .denied, leave: .granted(employeeID: ownID.uuidString))
+        model.setAccess(scope: scope, grants: leaveGrants)
+        await model.loadLeave()
+        let retiredID = try #require(model.visibleLeaveRows.first?.id)
+        let retiredEpoch = navigation.navigationEpoch
+        let retiredReadRevision = model.accessRevision
+        await api.deferNextLeave()
+        let oldRead = Task { await model.refreshLeave() }
+        await api.waitForDeferredLeave()
+
+        let openedHome = navigation.open(employeeHome, in: store, at: now)
+        #expect(openedHome)
+        // The shell retires the old model synchronously before admitting the selected route alone.
+        model.setAccess(scope: nil)
+        model.setAccess(scope: scope, grants: EmployeeReadGrants(home: .granted, leave: .denied))
+        #expect(model.accessRevision != retiredReadRevision)
+        #expect(navigation.navigationEpoch != retiredEpoch)
+        #expect(model.visibleLeaveRows.isEmpty)
+        let beforeDenied = await api.callCount()
+        await model.loadLeave()
+        let afterDenied = await api.callCount()
+        #expect(beforeDenied == afterDenied)
+        #expect(model.leave == .denied)
+        await model.loadHome()
+
+        let returnedLeave = navigation.open(employeeLeave, in: store, at: now)
+        #expect(returnedLeave)
+        #expect(navigation.navigationEpoch != retiredEpoch)
+        model.setAccess(scope: nil)
+        model.setAccess(scope: scope, grants: leaveGrants)
+        #expect(model.home == .idle)
+        await api.setLeaveRowID("sample-row-current")
+        await model.loadLeave()
+        await api.completeDeferredLeave()
+        await oldRead.value
+        #expect(model.visibleLeaveRows.map(\.id) == ["sample-row-current"])
+        #expect(model.leaveRequest(id: retiredID) == nil)
+        #expect(model.home == .idle)
+    }
+
     @Test func verifiedUnlinkedWorkSpaceNeverRestoresFormerPersonalReadsEvenWithPulseAccess() async throws {
         let (session, scope) = try await makeSession()
         let api = AcceptanceReadService()

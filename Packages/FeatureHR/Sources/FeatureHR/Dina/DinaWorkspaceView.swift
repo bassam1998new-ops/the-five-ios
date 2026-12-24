@@ -5,7 +5,7 @@ import SwiftUI
 public struct DinaWorkspaceView: View {
     private let model: DinaWorkspaceModel
     private let language: FiveAppLanguage
-    @State private var section: Section = .chat
+    @State private var selection: SectionSelection?
     @FocusState private var composerFocused: Bool
 
     public init(model: DinaWorkspaceModel, language: FiveAppLanguage) {
@@ -14,44 +14,80 @@ public struct DinaWorkspaceView: View {
     }
 
     public var body: some View {
-        ScreenContainer {
+        let current = SectionSelection(revision: model.accessRevision, section: activeSection)
+        return ScreenContainer {
             VStack(spacing: CGFloat.five.space12) {
                 header
-                Picker(text(.title), selection: $section) {
-                    Text(text(.chat)).tag(Section.chat)
-                    Text(text(.files)).tag(Section.files)
-                    Text(text(.approvals)).tag(Section.approvals)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, CGFloat.five.screenMargin)
-                .accessibilityIdentifier("dina-review-section")
-
-                switch section {
-                case .chat:
-                    chat
-                case .files:
-                    metadata
-                case .approvals:
-                    reviewRecords
+                if let active = current.section {
+                    if model.admittedSections.count > 1 {
+                        Picker(text(.title), selection: sectionBinding(fallback: active)) {
+                            ForEach(model.admittedSections, id: \.self) { item in
+                                Text(sectionTitle(item))
+                                    .tag(item)
+                                    .accessibilityIdentifier("dina-review-section-\(item.rawValue)")
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal, CGFloat.five.screenMargin)
+                        .accessibilityIdentifier("dina-review-section")
+                    }
+                    switch active {
+                    case .chat: chat
+                    case .files: metadata
+                    case .approvals: reviewRecords
+                    }
+                } else {
+                    FiveEmptyState(
+                        systemName: "lock",
+                        title: text(model.allSectionsDenied ? .denied : .unavailable),
+                        subtitle: ""
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
         .environment(\.locale, language.locale)
         .environment(\.layoutDirection, language.layoutDirection)
-        .task(id: model.accessRevision) {
+        .task(id: current) {
             composerFocused = false
-            await refresh()
-        }
-        .onChange(of: section) { _, _ in
-            composerFocused = false
-            Task { await refresh() }
+            guard !Task.isCancelled, current.revision == model.accessRevision,
+                  let section = current.section, section == activeSection
+            else { return }
+            await refresh(section)
         }
     }
 
-    private enum Section: Hashable {
-        case chat
-        case files
-        case approvals
+    private struct SectionSelection: Hashable, Sendable {
+        let revision: UUID
+        let section: DinaWorkspaceModel.ReadSection?
+    }
+
+    private var activeSection: DinaWorkspaceModel.ReadSection? {
+        let admitted = model.admittedSections
+        if let selection, selection.revision == model.accessRevision,
+           let section = selection.section, admitted.contains(section)
+        {
+            return section
+        }
+        return admitted.first
+    }
+
+    private func sectionBinding(fallback: DinaWorkspaceModel.ReadSection) -> Binding<DinaWorkspaceModel.ReadSection> {
+        Binding(
+            get: { activeSection ?? fallback },
+            set: { section in
+                guard model.admittedSections.contains(section) else { return }
+                selection = SectionSelection(revision: model.accessRevision, section: section)
+            }
+        )
+    }
+
+    private func sectionTitle(_ section: DinaWorkspaceModel.ReadSection) -> String {
+        switch section {
+        case .chat: text(.chat)
+        case .files: text(.files)
+        case .approvals: text(.approvals)
+        }
     }
 
     private var header: some View {
@@ -311,7 +347,7 @@ private extension DinaWorkspaceView {
         label.text(language)
     }
 
-    private func refresh() async {
+    private func refresh(_ section: DinaWorkspaceModel.ReadSection) async {
         switch section {
         case .chat:
             await model.loadHistory()

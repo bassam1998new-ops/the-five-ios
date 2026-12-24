@@ -54,7 +54,11 @@ public struct ManagementHomeView: View {
                 }
             }
         }
+        #if os(iOS)
         .listStyle(.insetGrouped)
+        #else
+        .listStyle(.inset)
+        #endif
         .accessibilityIdentifier("management-home")
         .task(id: model.accessRevision) { await model.loadHome() }
         .refreshable { await model.loadHome() }

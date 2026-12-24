@@ -33,6 +33,28 @@ public final class DinaWorkspaceModel {
     }
     #endif
 
+    enum ReadSection: String, CaseIterable, Hashable, Sendable {
+        case chat
+        case files
+        case approvals
+    }
+
+    var admittedSections: [ReadSection] {
+        guard let grants = admission?.grants else { return [] }
+        return ReadSection.allCases.filter { section in
+            switch section {
+            case .chat: grants.history == .granted
+            case .files: grants.artifacts == .granted
+            case .approvals: grants.approvalRecords == .granted
+            }
+        }
+    }
+
+    var allSectionsDenied: Bool {
+        guard let grants = admission?.grants else { return false }
+        return grants.history == .denied && grants.artifacts == .denied && grants.approvalRecords == .denied
+    }
+
     public var isFixture: Bool {
         source != nil
     }

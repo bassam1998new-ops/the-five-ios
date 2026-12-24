@@ -137,7 +137,7 @@ struct HRSpaceShell<Content: View>: View {
                     .tag(tab)
                 }
             }
-            .id(context.navigationEpoch)
+            .id(context.destination.space)
         }
     }
 
@@ -173,7 +173,7 @@ struct HRSpaceShell<Content: View>: View {
                     }
                 }
         }
-        .id(context.destination)
+        .id(context.navigationEpoch)
     }
 
     private var accessState: some View {

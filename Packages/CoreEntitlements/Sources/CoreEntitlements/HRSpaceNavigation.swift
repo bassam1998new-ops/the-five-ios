@@ -81,6 +81,7 @@ public struct HRSpaceNavigation: Equatable, Sendable {
     }
 
     /// A direct destination cannot silently switch spaces, even when both are eligible.
+    /// Each accepted changed destination receives a new lease, including A -> B -> A.
     @discardableResult
     public mutating func open(
         _ destination: HRSpaceDestination,
@@ -90,7 +91,10 @@ public struct HRSpaceNavigation: Equatable, Sendable {
         guard visibleSpace(in: store, at: now) == destination.space,
               availableDestinations(in: store, space: destination.space, at: now).contains(destination)
         else { return refuse() }
-        selection = destination
+        if selection != destination {
+            selection = destination
+            navigationEpoch = UUID()
+        }
         refusedDestination = false
         return true
     }

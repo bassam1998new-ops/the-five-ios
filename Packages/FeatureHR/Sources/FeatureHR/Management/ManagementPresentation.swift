@@ -130,7 +130,11 @@ struct ManagementPresentation<Content: View>: View {
             List {
                 content
             }
+            #if os(iOS)
             .listStyle(.insetGrouped)
+            #else
+            .listStyle(.inset)
+            #endif
             .navigationTitle(copy.text("detail"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
