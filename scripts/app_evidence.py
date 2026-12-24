@@ -17,8 +17,8 @@ else:
 
 CHECKPOINTS = Path(__file__).with_name("app_checkpoints.txt")
 EXPECTED = tuple(CHECKPOINTS.read_text(encoding="utf-8").split())
-MAX_IMAGES = 60
-MAX_BYTES = 40 * 1024 ** 2
+MAX_IMAGES = 120
+MAX_BYTES = 80 * 1024 ** 2
 
 
 def verify_catalog(source, compiled, language):
@@ -63,7 +63,7 @@ def png_dimensions(raw):
 
 def export(source, target, summary, sha, device, runtime, native_exit, minimum=1):
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-    pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. -]|$)")
+    pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. ]|$)")
     found, digests = {}, {}
     for test in manifest:
         for attachment in test["attachments"]:

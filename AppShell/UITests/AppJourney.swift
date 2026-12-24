@@ -54,6 +54,21 @@ struct AppJourney {
         target.tap()
     }
 
+    /// Taps a button in the dialog on top. It may share its name with the button that opened it.
+    func confirm(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        let dialogs = [app.sheets.firstMatch, app.popovers.firstMatch, app.alerts.firstMatch]
+        for dialog in dialogs where dialog.waitForExistence(timeout: 2) {
+            let choice = dialog.buttons[label].firstMatch
+            if choice.exists {
+                choice.tap()
+                return
+            }
+        }
+        expect(matches.firstMatch, label, file: file, line: line)
+        matches.element(boundBy: matches.count - 1).tap()
+    }
+
     func type(_ text: String, into id: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = element(id)
         expect(field, id, file: file, line: line)
