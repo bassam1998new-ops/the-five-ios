@@ -17,6 +17,7 @@ public struct ComponentsGallery: View {
     @State private var iconSelection = "calendar"
     @State private var swatchSelection = 0
     @State private var toastPresented = true
+    @State private var selectedProductID = "hr"
     @State private var composerText: String
     @FocusState private var composerFocused: Bool
     private let section: ComponentsGallerySection
@@ -42,6 +43,7 @@ public struct ComponentsGallery: View {
             ) {
                 if showsTopChrome {
                     topChrome
+                        .padding(.horizontal, section == .switcher ? 0 : -CGFloat.five.screenMargin)
                 }
                 content(locale: locale)
             }
@@ -90,11 +92,15 @@ public struct ComponentsGallery: View {
     @ViewBuilder
     private var topChrome: some View {
         if section == .switcher {
-            ProductSwitcher(
-                model: linkedSwitcher,
-                lockedHint: copy.lockedHint,
-                presentsSheetOnAppear: true
-            )
+            HStack {
+                ProductSwitcher(
+                    model: linkedSwitcher,
+                    switchTitle: copy.switchProduct,
+                    lockedHint: copy.lockedHint,
+                    onSelect: { selectedProductID = $0.id }
+                )
+                Spacer(minLength: 0)
+            }
         } else {
             FiveTopBar(
                 style: .root,
@@ -102,7 +108,9 @@ public struct ComponentsGallery: View {
                 switcher: linkedSwitcher,
                 notificationsLabel: copy.notifications,
                 settingsLabel: copy.settings,
-                lockedHint: copy.lockedHint
+                lockedHint: copy.lockedHint,
+                switchProductTitle: copy.switchProduct,
+                onSelectProduct: { selectedProductID = $0.id }
             )
         }
     }
@@ -160,7 +168,8 @@ public struct ComponentsGallery: View {
                     tint: Color.five.productTintHr,
                     isVisible: true,
                     isEnabled: true,
-                    isLocked: false
+                    isLocked: false,
+                    symbolName: "person.2.fill"
                 ),
                 FiveProductItem(
                     id: "workplace",
@@ -169,28 +178,11 @@ public struct ComponentsGallery: View {
                     tint: Color.five.productTintWorkplace,
                     isVisible: true,
                     isEnabled: true,
-                    isLocked: false
-                ),
-                FiveProductItem(
-                    id: "finance",
-                    name: copy.finance,
-                    shortDescription: copy.financeHint,
-                    tint: Color.five.productTintFinance,
-                    isVisible: true,
-                    isEnabled: false,
-                    isLocked: true
-                ),
-                FiveProductItem(
-                    id: "hidden",
-                    name: copy.hiddenProduct,
-                    shortDescription: copy.hiddenProduct,
-                    tint: Color.five.inkTertiary,
-                    isVisible: false,
-                    isEnabled: false,
-                    isLocked: false
+                    isLocked: false,
+                    symbolName: "building.2.fill"
                 ),
             ],
-            currentProductID: "hr"
+            currentProductID: selectedProductID
         )
     }
 }
@@ -390,20 +382,24 @@ extension ComponentsGallery {
     }
 
     private var switcherPreview: some View {
-        galleryBlock(copy.products) {
-            ForEach(linkedSwitcher.visibleProducts) { product in
-                HStack {
-                    Circle().fill(product.tint).frame(width: 10, height: 10)
-                    Text(product.name)
-                    Spacer()
-                    if product.showsLockIcon {
-                        Image(systemName: "lock.fill")
-                            .accessibilityHidden(true)
-                    }
+        VStack(alignment: .leading, spacing: CGFloat.five.space24) {
+            Divider()
+            if let current = linkedSwitcher.currentProduct {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    Text(copy.currentProduct)
+                        .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.inkSecondary)
+                    Text(current.name)
+                        .font(Font.five.largeTitle)
+                        .foregroundStyle(Color.five.ink)
+                    Text(current.shortDescription)
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.inkSecondary)
                 }
-                .frame(minHeight: 44)
+                .accessibilityElement(children: .contain)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 #endif

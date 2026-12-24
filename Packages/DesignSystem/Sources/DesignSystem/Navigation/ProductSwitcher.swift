@@ -8,6 +8,7 @@ public struct FiveProductItem: Identifiable, Equatable {
     public var isVisible: Bool
     public var isEnabled: Bool
     public var isLocked: Bool
+    public var symbolName: String?
 
     public init(
         id: String,
@@ -16,7 +17,8 @@ public struct FiveProductItem: Identifiable, Equatable {
         tint: Color,
         isVisible: Bool,
         isEnabled: Bool,
-        isLocked: Bool
+        isLocked: Bool,
+        symbolName: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -25,11 +27,16 @@ public struct FiveProductItem: Identifiable, Equatable {
         self.isVisible = isVisible
         self.isEnabled = isEnabled
         self.isLocked = isLocked
+        self.symbolName = symbolName
     }
 
     /// Unreleased or disabled products stay hidden. Locked products remain visible.
     public var isListed: Bool {
         isVisible && (isEnabled || isLocked)
+    }
+
+    public var isSelectable: Bool {
+        isVisible && isEnabled && !isLocked
     }
 
     public var showsLockIcon: Bool {
@@ -60,8 +67,12 @@ public struct FiveProductSwitcherModel: Equatable {
         products.filter(\.isListed)
     }
 
+    public var selectableProducts: [FiveProductItem] {
+        products.filter(\.isSelectable)
+    }
+
     public var showsSwitcher: Bool {
-        visibleProducts.count >= 2
+        currentProduct != nil && visibleProducts.count >= 2
     }
 
     public var headerMode: FiveProductHeaderMode {
@@ -69,7 +80,7 @@ public struct FiveProductSwitcherModel: Equatable {
     }
 
     public var currentProduct: FiveProductItem? {
-        visibleProducts.first { $0.id == currentProductID } ?? visibleProducts.first
+        selectableProducts.first { $0.id == currentProductID } ?? selectableProducts.first
     }
 }
 
@@ -77,151 +88,137 @@ public struct ProductSwitcher: View {
     private let model: FiveProductSwitcherModel
     private let brandTitle: String
     private let standaloneTitle: String
+    private let switchTitle: String
     private let lockedHint: String
-    private let onSelect: (FiveProductItem) -> Void
-    private let onLocked: (FiveProductItem) -> Void
-    private let presentsSheetOnAppear: Bool
-    @State private var isPresented = false
+    private let onSelect: ((FiveProductItem) -> Void)?
+    private let onLocked: ((FiveProductItem) -> Void)?
 
     public init(
         model: FiveProductSwitcherModel,
         brandTitle: String = "The Five",
         standaloneTitle: String = "The Five",
+        switchTitle: String = "Switch product",
         lockedHint: String = "Locked",
-        presentsSheetOnAppear: Bool = false,
-        onSelect: @escaping (FiveProductItem) -> Void = { _ in },
-        onLocked: @escaping (FiveProductItem) -> Void = { _ in }
+        onSelect: ((FiveProductItem) -> Void)? = nil,
+        onLocked: ((FiveProductItem) -> Void)? = nil
     ) {
         self.model = model
         self.brandTitle = brandTitle
         self.standaloneTitle = standaloneTitle
+        self.switchTitle = switchTitle
         self.lockedHint = lockedHint
-        self.presentsSheetOnAppear = presentsSheetOnAppear
         self.onSelect = onSelect
         self.onLocked = onLocked
     }
 
     public var body: some View {
-        Group {
-            if model.headerMode == .standalone {
-                standaloneHeader
+        if let current = model.currentProduct {
+            if model.showsSwitcher, let onSelect {
+                menu(current: current, onSelect: onSelect)
             } else {
-                switcherPill
+                productHeader(current, interactive: false)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(brandTitle), \(current.name)")
             }
-        }
-        .sheet(isPresented: $isPresented) {
-            switcherSheet
-        }
-        .onAppear {
-            if presentsSheetOnAppear, model.showsSwitcher {
-                isPresented = true
-            }
-        }
-    }
-
-    private var standaloneHeader: some View {
-        HStack(spacing: CGFloat.five.space8) {
-            Circle()
-                .fill(Color.five.brandMark)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            Text(standaloneTitle)
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-        }
-        .frame(minHeight: CGFloat.five.minTapTarget)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(standaloneTitle)
-    }
-
-    private var switcherPill: some View {
-        Button {
-            isPresented = true
-        } label: {
+        } else {
             HStack(spacing: CGFloat.five.space8) {
                 Circle()
                     .fill(Color.five.brandMark)
                     .frame(width: 8, height: 8)
                     .accessibilityHidden(true)
-                Text(pillTitle)
+                Text(standaloneTitle)
                     .font(Font.five.headline)
                     .foregroundStyle(Color.five.ink)
-                    .lineLimit(1)
+            }
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func menu(current: FiveProductItem, onSelect: @escaping (FiveProductItem) -> Void) -> some View {
+        Menu {
+            Picker(switchTitle, selection: Binding(
+                get: { current.id },
+                set: { nextID in
+                    guard nextID != current.id,
+                          let next = model.selectableProducts.first(where: { $0.id == nextID })
+                    else {
+                        return
+                    }
+                    onSelect(next)
+                }
+            )) {
+                ForEach(model.selectableProducts) { product in
+                    if let symbolName = product.symbolName {
+                        Label(product.name, systemImage: symbolName)
+                            .tag(product.id)
+                    } else {
+                        Text(product.name)
+                            .tag(product.id)
+                    }
+                }
+            }
+            .pickerStyle(.inline)
+
+            // Only genuinely listed, locked products can expose an explanation, never a route.
+            ForEach(model.visibleProducts.filter(\.showsLockIcon)) { product in
+                Button {
+                    onLocked?(product)
+                } label: {
+                    Label("\(product.name), \(lockedHint)", systemImage: "lock")
+                }
+                .disabled(onLocked == nil)
+                .accessibilityLabel("\(product.name), \(lockedHint)")
+                .accessibilityAddTraits(.isButton)
+            }
+        } label: {
+            productHeader(current, interactive: true)
+                .fiveGlass(in: FiveRadius.continuous(FiveRadius.menu), interactive: true)
+        }
+        .accessibilityLabel("\(brandTitle), \(current.name)")
+        .accessibilityIdentifier("five-product-switcher")
+    }
+
+    private func productHeader(_ product: FiveProductItem, interactive: Bool) -> some View {
+        HStack(spacing: CGFloat.five.space12) {
+            productIcon(product)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(brandTitle)
+                    .font(Font.five.caption)
+                    .foregroundStyle(Color.five.inkSecondary)
+                Text(product.name)
+                    .font(Font.five.rowTitle)
+                    .foregroundStyle(Color.five.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if interactive {
                 Image(systemName: "chevron.down")
                     .font(Font.five.caption.weight(.semibold))
                     .foregroundStyle(Color.five.inkSecondary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CGFloat.five.space12)
-            .frame(minHeight: CGFloat.five.minTapTarget)
-            .fiveGlass(in: Capsule(), interactive: true)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(pillTitle)
-        .accessibilityAddTraits(.isButton)
+        .padding(.horizontal, interactive ? CGFloat.five.space12 : 0)
+        .padding(.vertical, CGFloat.five.space8)
+        .frame(minHeight: CGFloat.five.minTapTarget)
+        .contentShape(Rectangle())
     }
 
-    private var pillTitle: String {
-        if let current = model.currentProduct {
-            return "\(brandTitle) · \(current.name)"
-        }
-        return brandTitle
-    }
-
-    private var switcherSheet: some View {
-        FiveSheet(isPresented: $isPresented, grabber: true) {
-            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                Text(brandTitle)
-                    .font(Font.five.sheetTitle)
-                    .foregroundStyle(Color.five.ink)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(model.visibleProducts) { product in
-                    productRow(product)
-                }
-            }
-            .padding(CGFloat.five.screenMargin)
-        }
-    }
-
-    private func productRow(_ product: FiveProductItem) -> some View {
-        Button {
-            if product.isLocked {
-                onLocked(product)
+    private func productIcon(_ product: FiveProductItem) -> some View {
+        Group {
+            if let symbolName = product.symbolName {
+                Image(systemName: symbolName)
+                    .font(Font.five.headline)
+                    .foregroundStyle(product.tint)
+                    .accessibilityHidden(true)
             } else {
-                onSelect(product)
-                isPresented = false
-            }
-        } label: {
-            HStack(spacing: CGFloat.five.space12) {
                 Circle()
                     .fill(product.tint)
                     .frame(width: 10, height: 10)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(product.name)
-                        .font(Font.five.rowTitle)
-                        .foregroundStyle(Color.five.ink)
-                    Text(product.shortDescription)
-                        .font(Font.five.secondary)
-                        .foregroundStyle(Color.five.inkSecondary)
-                }
-                Spacer(minLength: CGFloat.five.space8)
-                if product.showsLockIcon {
-                    Image(systemName: "lock.fill")
-                        .foregroundStyle(Color.five.inkSecondary)
-                        .accessibilityHidden(true)
-                } else if product.id == model.currentProductID {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.five.ink)
-                        .accessibilityHidden(true)
-                }
             }
-            .padding(.horizontal, CGFloat.five.space12)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.rowMinHeight, alignment: .leading)
-            .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(product.showsLockIcon ? "\(product.name), \(lockedHint)" : product.name)
-        .accessibilityAddTraits(.isButton)
+        .frame(width: 36, height: 36)
+        .background(product.tint.opacity(0.14), in: FiveRadius.continuous(36 * 0.28))
+        .accessibilityHidden(true)
     }
 }

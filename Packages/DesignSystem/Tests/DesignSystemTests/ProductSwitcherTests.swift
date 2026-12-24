@@ -90,6 +90,42 @@ struct ProductSwitcherTests {
         #expect(model.headerMode == .linked)
     }
 
+    @Test func lockedOrRevokedCurrentCannotBeSelected() {
+        let model = FiveProductSwitcherModel(
+            products: [
+                product("finance", visible: true, enabled: false, locked: true),
+                product("hidden", visible: false, enabled: true),
+                product("disabled", visible: true, enabled: false),
+                product("hr", visible: true, enabled: true),
+            ],
+            currentProductID: "finance"
+        )
+        #expect(model.visibleProducts.map(\.id) == ["finance", "hr"])
+        #expect(model.selectableProducts.map(\.id) == ["hr"])
+        #expect(model.currentProduct?.id == "hr")
+        #expect(model.showsSwitcher)
+
+        var revoked = model
+        revoked.currentProductID = "hidden"
+        #expect(revoked.currentProduct?.id == "hr")
+        revoked.currentProductID = "disabled"
+        #expect(revoked.currentProduct?.id == "hr")
+    }
+
+    @Test func onlyLockedProductsNeverBecomeActive() {
+        let model = FiveProductSwitcherModel(
+            products: [
+                product("finance", visible: true, enabled: false, locked: true),
+                product("workplace", visible: true, enabled: true, locked: true),
+            ],
+            currentProductID: "finance"
+        )
+        #expect(model.visibleProducts.count == 2)
+        #expect(model.selectableProducts.isEmpty)
+        #expect(model.currentProduct == nil)
+        #expect(model.headerMode == .standalone)
+    }
+
     @Test func switcherSourcesNeverContainSoonLabels() throws {
         let root = TokenFixture.designSystemRootURL.appendingPathComponent("Sources/DesignSystem")
         let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)

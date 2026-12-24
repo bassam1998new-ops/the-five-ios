@@ -17,6 +17,7 @@ public struct FiveTopBar: View {
     private let notificationsLabel: String
     private let settingsLabel: String
     private let lockedHint: String
+    private let switchProductTitle: String
     private let menuLabel: String
     private let waveformLabel: String
     private let backLabel: String
@@ -28,8 +29,8 @@ public struct FiveTopBar: View {
     private let onMenu: () -> Void
     private let onWaveform: () -> Void
     private let onTrailing: () -> Void
-    private let onSelectProduct: (FiveProductItem) -> Void
-    private let onLockedProduct: (FiveProductItem) -> Void
+    private let onSelectProduct: ((FiveProductItem) -> Void)?
+    private let onLockedProduct: ((FiveProductItem) -> Void)?
 
     public init(
         style: FiveTopBarStyle,
@@ -42,6 +43,7 @@ public struct FiveTopBar: View {
         settingsLabel: String = "Settings",
         menuLabel: String = "Menu",
         lockedHint: String = "Locked",
+        switchProductTitle: String = "Switch product",
         waveformLabel: String = "Voice",
         backLabel: String = "Back",
         onBack: @escaping () -> Void = {},
@@ -52,8 +54,8 @@ public struct FiveTopBar: View {
         onMenu: @escaping () -> Void = {},
         onWaveform: @escaping () -> Void = {},
         onTrailing: @escaping () -> Void = {},
-        onSelectProduct: @escaping (FiveProductItem) -> Void = { _ in },
-        onLockedProduct: @escaping (FiveProductItem) -> Void = { _ in }
+        onSelectProduct: ((FiveProductItem) -> Void)? = nil,
+        onLockedProduct: ((FiveProductItem) -> Void)? = nil
     ) {
         self.style = style
         self.title = title
@@ -65,6 +67,7 @@ public struct FiveTopBar: View {
         self.settingsLabel = settingsLabel
         self.menuLabel = menuLabel
         self.lockedHint = lockedHint
+        self.switchProductTitle = switchProductTitle
         self.waveformLabel = waveformLabel
         self.backLabel = backLabel
         self.onBack = onBack
@@ -101,6 +104,7 @@ public struct FiveTopBar: View {
             if let switcher {
                 ProductSwitcher(
                     model: switcher,
+                    switchTitle: switchProductTitle,
                     lockedHint: lockedHint,
                     onSelect: onSelectProduct,
                     onLocked: onLockedProduct

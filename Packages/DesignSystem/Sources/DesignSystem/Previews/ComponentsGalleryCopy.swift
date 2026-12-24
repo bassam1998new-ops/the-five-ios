@@ -16,7 +16,8 @@ struct GalleryCopy {
     var cards: String
     var dina: String
     var states: String
-    var products: String
+    var switchProduct: String
+    var currentProduct: String
     var approve: String
     var reject: String
     var secondary: String
@@ -81,9 +82,6 @@ struct GalleryCopy {
     var hrHint: String
     var workplace: String
     var workplaceHint: String
-    var finance: String
-    var financeHint: String
-    var hiddenProduct: String
 
     static let english = GalleryCopy(
         brand: "The Five",
@@ -93,7 +91,8 @@ struct GalleryCopy {
         cards: "Cards",
         dina: "Dina",
         states: "States",
-        products: "Products",
+        switchProduct: "Switch product",
+        currentProduct: "Current product",
         approve: "Approve",
         reject: "Reject",
         secondary: "Secondary",
@@ -157,10 +156,7 @@ struct GalleryCopy {
         hr: "HR",
         hrHint: "People and leave",
         workplace: "Workplace",
-        workplaceHint: "Attendance and sites",
-        finance: "Finance",
-        financeHint: "Payroll access needed",
-        hiddenProduct: "Hidden"
+        workplaceHint: "Attendance and sites"
     )
 
     static let arabic = GalleryCopy(
@@ -171,7 +167,8 @@ struct GalleryCopy {
         cards: "البطاقات",
         dina: "دينا",
         states: "الحالات",
-        products: "المنتجات",
+        switchProduct: "تبديل المنتج",
+        currentProduct: "المنتج الحالي",
         approve: "موافقة",
         reject: "رفض",
         secondary: "ثانوي",
@@ -235,10 +232,7 @@ struct GalleryCopy {
         hr: "الموارد البشرية",
         hrHint: "الأفراد والإجازات",
         workplace: "بيئة العمل",
-        workplaceHint: "الحضور والمواقع",
-        finance: "المالية",
-        financeHint: "يلزم إذن الرواتب",
-        hiddenProduct: "مخفي"
+        workplaceHint: "الحضور والمواقع"
     )
 }
 #endif

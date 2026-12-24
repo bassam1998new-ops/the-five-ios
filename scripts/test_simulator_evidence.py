@@ -45,6 +45,19 @@ class SimulatorEvidenceTests(unittest.TestCase):
     def test_one_passed_test(self):
         self.assertIn("1 executed, 1 passed", verify_summary(self.good_result))
 
+    def test_explicit_five_test_gate_rejects_partial_results(self):
+        complete = {**self.good_result, "totalTestCount": 5, "passedTests": 5}
+        self.assertIn("5 executed, 5 passed", verify_summary(complete, 5))
+        for bad in (
+            self.good_result,
+            {**complete, "passedTests": 4, "failedTests": 1},
+            {**complete, "totalTestCount": 6, "passedTests": 6},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                verify_summary(bad, 5)
+        with self.assertRaises(ValueError):
+            verify_summary(complete, 0)
+
     def test_rejects_zero_missing_skipped_failed_expected_or_extra_tests(self):
         for changes in (
             {"totalTestCount": 0, "passedTests": 0},
