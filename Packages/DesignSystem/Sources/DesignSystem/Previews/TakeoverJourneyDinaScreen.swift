@@ -27,6 +27,30 @@ public struct TakeoverJourneyDinaScreen: View {
     private typealias Destination = TakeoverJourneyDinaConversation.Destination
 
     public var body: some View {
+        // The editor owns a separate, nonshrinking lane. Only the message scroll
+        // region may yield height when the native keyboard changes the safe area.
+        VStack(spacing: 0) {
+            messageScroll
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            composer
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            Color.five.canvas.ignoresSafeArea()
+        }
+        .navigationTitle(Text(localized("Dina", "دينا")))
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+            .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
+            .preferredColorScheme(appearance)
+    }
+
+    private var messageScroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: CGFloat.five.space24) {
@@ -59,19 +83,6 @@ public struct TakeoverJourneyDinaScreen: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            composer
-        }
-        .background {
-            Color.five.canvas.ignoresSafeArea()
-        }
-        .navigationTitle(Text(localized("Dina", "دينا")))
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
-            .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-            .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
-            .preferredColorScheme(appearance)
     }
 
     private var intro: some View {
@@ -224,14 +235,7 @@ public struct TakeoverJourneyDinaScreen: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: CGFloat.five.space8) {
-            TextField(localized("Write a message…", "اكتب رسالة…"), text: $draft, axis: .vertical)
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.ink)
-                .lineLimit(1 ... 5)
-                .focused($editorFocused)
-                .frame(minHeight: CGFloat.five.minTapTarget)
-                .accessibilityLabel(localized("Message", "الرسالة"))
-                .accessibilityIdentifier("journey-dina-draft")
+            messageEditor
 
             Button {
                 sendDraft()
@@ -260,6 +264,44 @@ public struct TakeoverJourneyDinaScreen: View {
         .background(Color.five.canvas)
     }
 
+    private var messageEditor: some View {
+        // A collapsed, empty vertical TextField can report a 1pt native
+        // text area after send. Size the actual scrolling TextEditor with a
+        // non-rendered text mirror, not an outer frame around a zero-height field.
+        // Include a zero-width trailing character to measure a final blank line.
+        Text(draft.isEmpty ? " " : draft + "\u{200B}")
+            .font(Font.five.body)
+            .lineLimit(1 ... 5)
+            .padding(.horizontal, 5)
+            .padding(.vertical, CGFloat.five.space8)
+            .fixedSize(horizontal: false, vertical: true)
+            .opacity(0)
+            .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    TextEditor(text: $draft)
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.ink)
+                        .scrollContentBackground(.hidden)
+                        .scrollDismissesKeyboard(.never)
+                        .focused($editorFocused)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel(localized("Message", "الرسالة"))
+                        .accessibilityIdentifier("journey-dina-draft")
+                    if draft.isEmpty {
+                        Text(localized("Write a message.", "اكتب رسالة."))
+                            .font(Font.five.body)
+                            .foregroundStyle(Color.five.inkSecondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, CGFloat.five.space8)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+    }
+
     private var feedbackAnimation: Animation {
         .easeOut(duration: FiveMotion.streamDoneDuration)
     }
@@ -270,12 +312,14 @@ public struct TakeoverJourneyDinaScreen: View {
 
     private func sendDraft() {
         // A send acknowledges an actual local state change, never a fake AI completion.
+        let submitted = draft
         let accepted = withAnimation(feedbackAnimation) {
-            guard conversation.submit(draft) else { return false }
-            draft = ""
-            return true
+            conversation.submit(submitted)
         }
         if accepted {
+            // Clearing a focused editor must not animate its native text layout
+            // or dismiss the keyboard. Only the inserted conversation turn moves.
+            draft = ""
             FiveHaptic.glassPress.play()
         }
     }
