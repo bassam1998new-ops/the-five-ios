@@ -92,6 +92,7 @@ public struct ProductSwitcher: View {
     private let lockedHint: String
     private let onSelect: ((FiveProductItem) -> Void)?
     private let onLocked: ((FiveProductItem) -> Void)?
+    private let customHeader: ((FiveProductItem) -> AnyView)?
 
     public init(
         model: FiveProductSwitcherModel,
@@ -100,7 +101,8 @@ public struct ProductSwitcher: View {
         switchTitle: String = "Switch product",
         lockedHint: String = "Locked",
         onSelect: ((FiveProductItem) -> Void)? = nil,
-        onLocked: ((FiveProductItem) -> Void)? = nil
+        onLocked: ((FiveProductItem) -> Void)? = nil,
+        customHeader: ((FiveProductItem) -> AnyView)? = nil
     ) {
         self.model = model
         self.brandTitle = brandTitle
@@ -109,6 +111,7 @@ public struct ProductSwitcher: View {
         self.lockedHint = lockedHint
         self.onSelect = onSelect
         self.onLocked = onLocked
+        self.customHeader = customHeader
     }
 
     public var body: some View {
@@ -181,15 +184,20 @@ public struct ProductSwitcher: View {
 
     private func productHeader(_ product: FiveProductItem, interactive: Bool) -> some View {
         HStack(spacing: CGFloat.five.space12) {
-            productIcon(product)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(brandTitle)
-                    .font(Font.five.caption)
-                    .foregroundStyle(Color.five.inkSecondary)
-                Text(product.name)
-                    .font(Font.five.rowTitle)
-                    .foregroundStyle(Color.five.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let customHeader {
+                customHeader(product)
+                    .accessibilityHidden(true)
+            } else {
+                productIcon(product)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(brandTitle)
+                        .font(Font.five.caption)
+                        .foregroundStyle(Color.five.inkSecondary)
+                    Text(product.name)
+                        .font(Font.five.rowTitle)
+                        .foregroundStyle(Color.five.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if interactive {
                 Image(systemName: "chevron.down")
