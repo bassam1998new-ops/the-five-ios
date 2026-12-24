@@ -7,6 +7,12 @@ import OpenAPIRuntime
 /// The endpoint cannot address the intended service. No production activation path is present.
 /// Responses without employee echoes may be bound ONLY to this disposable synthetic subject.
 struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
+    struct Binding: Sendable {
+        let scope: SessionScope
+        let employeeID: UUID?
+    }
+
+    private let binding: Binding?
     private let network: NetworkClient
     private let authorization: any SessionAuthorizationProviding
     private let transport: any ClientTransport
@@ -14,15 +20,20 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
     init(
         network: NetworkClient,
         authorization: any SessionAuthorizationProviding,
-        transport: any ClientTransport
+        transport: any ClientTransport,
+        binding: Binding? = nil
     ) {
+        self.binding = binding
         self.network = network
         self.authorization = authorization
         self.transport = transport
     }
 
     func profile(scope: SessionScope, includeEmployeeDetails: Bool) async -> EmployeeReadResult<OwnSelfProfile> {
-        await read(scope) { client in
+        guard binding == nil || !includeEmployeeDetails || binding?.employeeID != nil else {
+            return .unavailable
+        }
+        return await read(scope) { client in
             switch try await client.getOwnProfile(.init()) {
             case let .ok(ok):
                 try EmployeeSelfServiceProjection.profile(
@@ -36,7 +47,7 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
     }
 
     func attendanceMonth(subject: OwnEmployeeSubject, month: String) async -> EmployeeReadResult<OwnAttendanceMonth> {
-        guard EmployeeDateKey.isMonth(month) else { return .unavailable }
+        guard admitsSubject(subject), EmployeeDateKey.isMonth(month) else { return .unavailable }
         return await read(subject.scope) { client in
             switch try await client.getAttendanceMe(.init(query: .init(month: month))) {
             case let .ok(ok):
@@ -49,7 +60,7 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
     }
 
     func attendanceDay(subject: OwnEmployeeSubject, date: String) async -> EmployeeReadResult<OwnAttendanceDayDetail> {
-        guard EmployeeDateKey.isDay(date) else { return .unavailable }
+        guard admitsSubject(subject), EmployeeDateKey.isDay(date) else { return .unavailable }
         return await read(subject.scope) { client in
             switch try await client.getAttendanceMeDay(.init(query: .init(date: date))) {
             case let .ok(ok):
@@ -62,7 +73,7 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
     }
 
     func payslips(subject: OwnEmployeeSubject, year: String) async -> EmployeeReadResult<OwnPayslipWindow> {
-        guard EmployeeDateKey.isYear(year) else { return .unavailable }
+        guard admitsSubject(subject), EmployeeDateKey.isYear(year) else { return .unavailable }
         return await read(subject.scope) { client in
             switch try await client.listMyPayslips(.init(query: .init(year: year))) {
             case let .ok(ok):
@@ -75,7 +86,8 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
     }
 
     func payslipDetail(subject: OwnEmployeeSubject, id: UUID) async -> EmployeeReadResult<OwnPayslipDetail> {
-        await read(subject.scope) { client in
+        guard admitsSubject(subject) else { return .unavailable }
+        return await read(subject.scope) { client in
             switch try await client.getMyPayslipDetail(.init(path: .init(id: id.uuidString.lowercased()))) {
             case let .ok(ok):
                 try EmployeeSelfServiceProjection.payslipDetail(ok.body.json, subject: subject, requestedID: id)
@@ -87,7 +99,8 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
     }
 
     func documents(subject: OwnEmployeeSubject) async -> EmployeeReadResult<OwnDocumentWindow> {
-        await read(subject.scope) { client in
+        guard admitsSubject(subject) else { return .unavailable }
+        return await read(subject.scope) { client in
             // Never use the generic documents list without an exact own employee ID.
             let query = Operations.listDocuments.Input.Query(employeeId: subject.employeeID.uuidString.lowercased())
             switch try await client.listDocuments(.init(query: query)) {
@@ -100,15 +113,21 @@ struct GeneratedEmployeeSelfServiceFixtureAPI: EmployeeSelfServiceAPIProviding {
         }
     }
 
+    private func admitsSubject(_ subject: OwnEmployeeSubject) -> Bool {
+        guard let binding else { return true }
+        return subject.scope == binding.scope && subject.employeeID == binding.employeeID
+    }
+
     private func read<Value: Equatable & Sendable>(
         _ scope: SessionScope,
         operation: (Client) async throws -> EmployeeReadResult<Value>
     ) async -> EmployeeReadResult<Value> {
-        guard [scope.userID, scope.sessionID, scope.organizationID, scope.personID].allSatisfy({
-            $0.hasPrefix("sample-")
-        }),
-            let serverURL = URL(string: "https://employee-self-service.example.invalid"),
-            await authorization.prepareRead(for: scope)
+        guard binding == nil || binding?.scope == scope,
+              [scope.userID, scope.sessionID, scope.organizationID, scope.personID].allSatisfy({
+                  $0.hasPrefix("sample-")
+              }),
+              let serverURL = URL(string: "https://employee-self-service.example.invalid"),
+              await authorization.prepareRead(for: scope)
         else { return .authenticationRequired }
         do {
             let client = network.generatedScopedClient(

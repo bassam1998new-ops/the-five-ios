@@ -162,6 +162,85 @@ struct EmployeeSelfServiceProjectionTests {
         #expect(await transport.requests().count == 6)
     }
 
+    @Test func reviewedFixtureBindsOnlyExactLinkedScopeAndOwnSubject() async throws {
+        let scope = reviewScope("employee")
+        let employeeID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000011"))
+        let auth = SelfServiceFixtureAuthorization(scope: scope)
+        let api = try #require(EmployeeSelfServiceReviewFixture.makeAPI(
+            scope: scope, ownEmployeeID: employeeID, authorization: auth
+        ))
+        #expect(EmployeeSelfServiceReviewFixture
+            .makeAPI(scope: scope, ownEmployeeID: UUID(), authorization: auth) == nil)
+        let month = reviewMonth()
+        let subject = OwnEmployeeSubject(scope: scope, employeeID: employeeID)
+        let foreign = OwnEmployeeSubject(scope: scope, employeeID: UUID())
+        #expect(await api.attendanceMonth(subject: foreign, month: month) == .unavailable)
+        guard case let .success(attendance) = await api.attendanceMonth(subject: subject, month: month),
+              let day = attendance.days.first
+        else {
+            Issue.record("Expected exact native review attendance")
+            return
+        }
+        #expect(attendance.subject == subject)
+        guard case .success = await api.attendanceDay(subject: subject, date: day.date),
+              case let .success(payslips) = await api.payslips(subject: subject, year: String(month.prefix(4))),
+              let selected = payslips.items.first,
+              case .success = await api.payslipDetail(subject: subject, id: selected.id),
+              case let .success(documents) = await api.documents(subject: subject),
+              case let .success(profile) = await api.profile(scope: scope, includeEmployeeDetails: true)
+        else {
+            Issue.record("Expected generated review fixture read journeys")
+            return
+        }
+        #expect(documents.items.first?.employeeID == employeeID)
+        #expect(profile.employmentDetails != nil)
+        let next = reviewScope("employee")
+        #expect(await api.profile(scope: next, includeEmployeeDetails: true) == .authenticationRequired)
+    }
+
+    @Test func reviewFixtureUnlinkedAccountNeverReturnsPersonalData() async throws {
+        for variant in ["limited", "work"] {
+            let scope = reviewScope(variant)
+            let auth = SelfServiceFixtureAuthorization(scope: scope)
+            let api = try #require(EmployeeSelfServiceReviewFixture.makeAPI(
+                scope: scope, ownEmployeeID: nil, authorization: auth
+            ))
+            let foreign = OwnEmployeeSubject(scope: scope, employeeID: UUID())
+            #expect(await api.attendanceMonth(subject: foreign, month: reviewMonth()) == .unavailable)
+            #expect(await api.payslips(subject: foreign, year: String(reviewMonth().prefix(4))) == .unavailable)
+            #expect(await api.documents(subject: foreign) == .unavailable)
+            #expect(await api.profile(scope: scope, includeEmployeeDetails: true) == .unavailable)
+            guard case let .success(account) = await api.profile(scope: scope, includeEmployeeDetails: false) else {
+                Issue.record("Expected exact account-only profile")
+                return
+            }
+            #expect(account.employmentDetails == nil)
+        }
+        for variant in ["management", "denied", "unrecognized"] {
+            let scope = reviewScope(variant)
+            let auth = SelfServiceFixtureAuthorization(scope: scope)
+            let denied = EmployeeSelfServiceReviewFixture.makeAPI(scope: scope, ownEmployeeID: nil, authorization: auth)
+            #expect(denied == nil)
+        }
+    }
+
+    private func reviewScope(_ variant: String) -> SessionScope {
+        SessionScope(
+            userID: "sample-space-user-" + variant, sessionID: "sample-space-session-" + variant,
+            organizationID: "sample-space-org-" + variant, personID: "sample-space-person-" + variant,
+            generation: UUID()
+        )
+    }
+
+    private func reviewMonth() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateFormat = "yyyy-MM"
+        return formatter.string(from: Date())
+    }
+
     private func decode<Value: Decodable>(_ type: Value.Type, _ value: String) throws -> Value {
         try JSONDecoder().decode(type, from: Data(value.utf8))
     }
