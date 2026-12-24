@@ -114,6 +114,14 @@ change, limited read history, detail, sign-out, second-account isolation and the
 absence of mutation routes. Both compiled localization tables must exist inside
 the built application; runtime labels are checked as well. The public-only review artifact contains at most twelve exact named synthetic
 native checkpoints, copied untouched from XCTest after a foreground/content check.
+All twelve source checkpoint names are required. The AR initial sign-in and
+AR post-signout checkpoint can intentionally render the identical empty sign-in
+screen. If their original PNG bytes match exactly, both are validated and the
+redundant post-signout file alone is omitted from the upload; the manifest records
+its name and digest, and the native sign-out behavior assertions remain required.
+Otherwise both are delivered. Any other duplicate name/digest or invalid native
+frame still fails the evidence gate. No synthesized screenshot is substituted.
+
 The cap is 12 MiB and retention one day. Partial evidence is explicitly marked;
 it is not a passing test result. No general XCResult, hierarchy, or diagnostic
 bundle is uploaded. Both compiled catalog tables must also match the source key

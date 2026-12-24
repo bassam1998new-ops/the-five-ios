@@ -23,6 +23,9 @@ EXPECTED = tuple(
     "employee-ar-06-post-signout", "employee-ar-07-second-account",
 )
 MAX_BYTES = 12 * 1024 ** 2
+AR_INITIAL_SIGNIN = "employee-ar-01-signin"
+AR_POST_SIGNOUT = "employee-ar-06-post-signout"
+EXPECTED_IDENTICAL_RETURN = frozenset((AR_INITIAL_SIGNIN, AR_POST_SIGNOUT))
 
 
 def verify_catalog(source, compiled, language):
@@ -68,7 +71,8 @@ def png_dimensions(raw):
 def export(source, target, summary, sha, device, runtime, native_exit):
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
     pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. -]|$)")
-    found, digests = {}, set()
+    found, digests = {}, {}
+    identical_return = False
     for test in manifest:
         for attachment in test["attachments"]:
             match = pattern.match(attachment.get("suggestedHumanReadableName", ""))
@@ -81,13 +85,31 @@ def export(source, target, summary, sha, device, runtime, native_exit):
             if width < 700 or height <= width:
                 raise ValueError(f"Unexpected portrait dimensions: {name}")
             digest = hashlib.sha256(raw).hexdigest()
-            if name in found or digest in digests:
-                raise ValueError(f"Duplicate native checkpoint: {name}")
-            digests.add(digest)
+            if name in found:
+                raise ValueError(f"Duplicate native checkpoint name: {name}")
+            prior = digests.get(digest)
+            if prior is not None:
+                # The tested sign-out deliberately returns to the empty initial sign-in UI.
+                # Only this exact pair may match, and only if both original PNG bytes agree.
+                if frozenset((prior, name)) != EXPECTED_IDENTICAL_RETURN or found[prior][0].read_bytes() != raw:
+                    raise ValueError(f"Unexpected identical native checkpoints: {prior} and {name}")
+                identical_return = True
+            else:
+                digests[digest] = name
             found[name] = (file, {
                 "file": name + ".png", "width": width, "height": height,
                 "bytes": len(raw), "sha256": digest,
             })
+
+    delivered = dict(found)
+    omitted_return = None
+    if identical_return:
+        _, return_info = delivered.pop(AR_POST_SIGNOUT)
+        omitted_return = {
+            "validated_checkpoint": return_info,
+            "identical_to": found[AR_INITIAL_SIGNIN][1]["file"],
+            "reason": "Actual post-signout screenshot exactly matches initial sign-in; redundant PNG omitted.",
+        }
 
     missing = sorted(set(EXPECTED) - found.keys())
     counts = json.loads(summary.read_text(encoding="utf-8"))
@@ -103,20 +125,27 @@ def export(source, target, summary, sha, device, runtime, native_exit):
             "totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures"
         )},
         "missing_checkpoints": missing,
-        "captures": [found[name][1] for name in EXPECTED if name in found],
+        "validated_checkpoint_count": len(found),
+        "identical_return_checkpoint": omitted_return,
+        "captures": [delivered[name][1] for name in EXPECTED if name in delivered],
         "scope": (
             "Debug synthetic employee A and B, in-process services only. No live authentication, "
             "paste, hosted data, real account, signing or device proof. Partial evidence is not a pass."
         ),
     }
     payload = (json.dumps(metadata, indent=2, ensure_ascii=False) + "\n").encode()
-    if len(found) > 12 or sum(info["bytes"] for _, info in found.values()) + len(payload) > MAX_BYTES:
+    if len(found) > 12 or sum(info["bytes"] for _, info in delivered.values()) + len(payload) > MAX_BYTES:
         raise ValueError("Synthetic evidence exceeds the approved 12-image / 12-MiB cap")
     target.mkdir(parents=True, exist_ok=False)
-    for file, info in found.values():
+    for file, info in delivered.values():
         shutil.copyfile(file, target / info["file"])
     (target / "manifest.json").write_bytes(payload)
-    print(f"{'COMPLETE' if metadata['complete'] else 'PARTIAL'}: {len(found)}/12 named native checkpoints")
+    print(
+        f"{'COMPLETE' if metadata['complete'] else 'PARTIAL'}: {len(found)}/12 named native checkpoints; "
+        f"{len(delivered)} original PNGs delivered"
+    )
+    if omitted_return:
+        print("Validated AR post-signout frame is byte-identical to initial AR sign-in; redundant PNG omitted.")
     return metadata["complete"]
 
 
