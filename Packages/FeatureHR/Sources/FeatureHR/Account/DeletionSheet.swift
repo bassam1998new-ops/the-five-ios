@@ -79,7 +79,7 @@ struct DeletionSheet: View {
         }
         Section {
             TextField(copy("delete.confirm.label"), text: $model.typed)
-                .accountCapitalsKeyboard()
+                .fieldKeyboard(.capitals)
                 .autocorrectionDisabled()
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityIdentifier("delete-confirm-field")

@@ -137,9 +137,7 @@ struct PayrollSettingsPage: View {
     private func hours(_ key: String, _ text: Binding<String>, identifier: String) -> some View {
         LabeledContent(copy(key)) {
             TextField(copy(key), text: text)
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
+                .fieldKeyboard(.amount)
                 .multilineTextAlignment(.trailing)
                 .accessibilityIdentifier(identifier)
         }

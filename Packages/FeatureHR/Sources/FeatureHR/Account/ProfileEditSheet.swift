@@ -73,7 +73,7 @@ struct ProfileEditSheet: View {
     @ViewBuilder
     private func phoneField(_ text: Binding<String>, id: String) -> some View {
         TextField(copy("contact.phone"), text: text)
-            .accountPhoneKeyboard()
+            .fieldKeyboard(.phone)
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityIdentifier(id)
         error(model.phoneError)

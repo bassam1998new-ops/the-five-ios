@@ -49,8 +49,7 @@ struct PersonEditSheet: View {
     private var fields: some View {
         Section {
             field(.phone, label: "person.phone", identifier: "person-field-phone")
-                .keyboardType(.phonePad)
-                .textContentType(.telephoneNumber)
+                .fieldKeyboard(.phone)
             field(.jobTitle, label: "person.jobTitle", identifier: "person-field-job")
             field(.department, label: "person.department", identifier: "person-field-department")
         } footer: {

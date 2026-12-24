@@ -44,16 +44,16 @@ struct RoleFormView: View {
                 }
             }
             text("form.vacancies", $form.vacancies, .vacancies, identifier: "role-vacancies")
-                .keyboardType(.numberPad)
+                .fieldKeyboard(.wholeNumber)
         }
     }
 
     private var terms: some View {
         Section {
             text("form.salaryMin", $form.salaryMin, .salaryMin, identifier: "role-salary-min")
-                .keyboardType(.decimalPad)
+                .fieldKeyboard(.amount)
             text("form.salaryMax", $form.salaryMax, .salaryMax, identifier: "role-salary-max")
-                .keyboardType(.decimalPad)
+                .fieldKeyboard(.amount)
             text("form.skills", $form.skills, .skills, identifier: "role-skills")
             Toggle(copy("form.hasDeadline"), isOn: $form.hasDeadline)
                 .accessibilityIdentifier("role-has-deadline")

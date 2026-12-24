@@ -38,8 +38,7 @@ struct InterviewFormView: View {
             field("interview.candidate", $form.candidateName, "interview-name")
             HiringFieldError(text: form.error("name").map { copy($0) })
             field("candidate.email", $form.candidateEmail, "interview-email")
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
+                .fieldKeyboard(.email)
             HiringFieldError(text: form.error("email").map { copy($0) })
             field("interview.role", $form.roleTitle, "interview-role")
             field("interview.titleField", $form.title, "interview-title")
@@ -71,7 +70,7 @@ struct InterviewFormView: View {
                 }
             }
             field("interview.place", $form.place, "interview-place")
-                .textInputAutocapitalization(.never)
+                .fieldKeyboard(.asTyped)
             HiringFieldError(text: form.error("place").map { copy($0) })
         }
     }
