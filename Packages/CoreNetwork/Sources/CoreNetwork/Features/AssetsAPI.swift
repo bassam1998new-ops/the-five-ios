@@ -1,0 +1,153 @@
+import CoreAuth
+import Foundation
+
+public enum AssetStatus: Sendable, Equatable, Hashable {
+    case inStock, assigned, maintenance, retired
+    case other(String)
+
+    public static let known: [AssetStatus] = [.inStock, .assigned, .maintenance, .retired]
+
+    init(_ text: String) {
+        self = Self.known.first { $0.wireValue == text } ?? .other(text)
+    }
+
+    public var wireValue: String {
+        switch self {
+        case .inStock: "in_stock"
+        case .assigned: "assigned"
+        case .maintenance: "maintenance"
+        case .retired: "retired"
+        case let .other(text): text
+        }
+    }
+}
+
+/// The changes of custody, and the states each may start from.
+public enum AssetMove: Sendable, Equatable {
+    case assign(to: UUID)
+    case giveBack
+    case retire
+    case unretire
+
+    public func isAllowed(from status: AssetStatus) -> Bool {
+        switch self {
+        case .assign: status == .inStock
+        case .giveBack: status == .assigned
+        case .retire: status != .retired
+        case .unretire: status == .retired
+        }
+    }
+}
+
+public struct Asset: Sendable, Equatable, Hashable, Identifiable {
+    public let id: UUID
+    public let name: String
+    public let code: String?
+    public let category: String?
+    public let location: String?
+    public let notes: String?
+    public let status: AssetStatus
+    public let holderID: UUID?
+    public let assignedDay: String?
+    public let returnedDay: String?
+    public let stamp: String
+
+    /// Equipment somebody still holds is never archived.
+    public var canArchive: Bool {
+        status != .assigned && holderID == nil
+    }
+}
+
+public struct AssetList: Sendable, Equatable {
+    public let assets: [Asset]
+    public let canManage: Bool
+    /// The server stops at a hundred assets and offers no next page.
+    public let isTruncated: Bool
+}
+
+public struct AssetFields: Sendable, Equatable {
+    public let name: String
+    public let code: String
+    public let category: String
+    public let location: String
+    public let notes: String
+
+    public init(name: String, code: String, category: String, location: String, notes: String) {
+        self.name = name
+        self.code = code
+        self.category = category
+        self.location = location
+        self.notes = notes
+    }
+}
+
+public extension LiveAPI {
+    func assets(_ scope: SessionScope, status: AssetStatus?) async -> Result<AssetList, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.listAssets(query: .init(status: status?.wireValue, limit: 100))
+                .ok.body.json.data
+            let assets = try data.assets.map { item in
+                try Asset(
+                    id: AttendanceWire.id(item.id), name: item.name, code: WorkToolsWire.text(item.code),
+                    category: WorkToolsWire.text(item.category), location: WorkToolsWire.text(item.location),
+                    notes: WorkToolsWire.text(item.notes), status: AssetStatus(item.status),
+                    holderID: item.assignedEmployeeId.map { try AttendanceWire.id($0) },
+                    assignedDay: DocumentsWire.day(item.assignedAt), returnedDay: DocumentsWire.day(item.returnedAt),
+                    stamp: item.updatedAt
+                )
+            }
+            return AssetList(assets: assets, canManage: data.canManage, isTruncated: assets.count >= 100)
+        }
+    }
+
+    /// A new asset starts in stock; handing it out is its own step.
+    func createAsset(_ scope: SessionScope, _ fields: AssetFields) async -> Result<UUID, APIProblem> {
+        await unkeyedWrite(scope) { client in
+            let data = try await client.createAsset(body: .json(.init(
+                name: fields.name, code: WorkToolsWire.text(fields.code),
+                category: WorkToolsWire.text(fields.category), location: WorkToolsWire.text(fields.location),
+                notes: WorkToolsWire.text(fields.notes), status: .in_stock
+            ))).created.body.json.data
+            return try AttendanceWire.id(data.id)
+        }
+    }
+
+    func updateAsset(
+        _ scope: SessionScope, id: UUID, stamp: String, _ fields: AssetFields
+    ) async -> Result<UUID, APIProblem> {
+        await changeAsset(scope, id, .init(
+            name: fields.name, code: fields.code, category: fields.category, location: fields.location,
+            notes: fields.notes, expectedUpdatedAt: stamp
+        ))
+    }
+
+    func moveAsset(
+        _ scope: SessionScope, id: UUID, stamp: String, _ move: AssetMove, now: Date = Date()
+    ) async -> Result<UUID, APIProblem> {
+        let body: Components.Schemas.UpdateAssetRequest = switch move {
+        case let .assign(holder):
+            .init(status: .assigned, assignedEmployeeId: holder.uuidString.lowercased(), expectedUpdatedAt: stamp)
+        case .giveBack: .init(status: .in_stock, returnedAt: now, expectedUpdatedAt: stamp)
+        case .retire: .init(status: .retired, expectedUpdatedAt: stamp)
+        case .unretire: .init(status: .in_stock, expectedUpdatedAt: stamp)
+        }
+        return await changeAsset(scope, id, body)
+    }
+
+    func archiveAsset(_ scope: SessionScope, id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
+        await changeAsset(scope, id, .init(archived: true, expectedUpdatedAt: stamp))
+    }
+}
+
+extension LiveAPI {
+    private func changeAsset(
+        _ scope: SessionScope, _ id: UUID, _ body: Components.Schemas.UpdateAssetRequest
+    ) async -> Result<UUID, APIProblem> {
+        await unkeyedWrite(scope) { client in
+            let data = try await client.updateAsset(
+                path: .init(id: id.uuidString.lowercased()), body: .json(body)
+            ).ok.body.json.data
+            return try AttendanceWire.id(data.id)
+        }
+    }
+}

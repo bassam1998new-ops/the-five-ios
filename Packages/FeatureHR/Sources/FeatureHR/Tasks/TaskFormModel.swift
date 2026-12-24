@@ -1,0 +1,84 @@
+import CoreNetwork
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class TaskFormModel: Identifiable {
+    let context: HRFeatureContext
+    /// Nil adds a new task.
+    let task: WorkTask?
+    let write = OnceWrite()
+    var title = ""
+    var notes = ""
+    var priority = TaskPriority.normal
+    var hasDue = false
+    var hasTime = false
+    var day = Date()
+    var time = Date()
+    private(set) var errorKey: String?
+    private let reload: @MainActor () async -> Void
+
+    init(context: HRFeatureContext, task: WorkTask?, reload: @escaping @MainActor () async -> Void) {
+        self.context = context
+        self.task = task
+        self.reload = reload
+        guard let task else { return }
+        title = task.title
+        notes = task.notes ?? ""
+        priority = task.priority
+        if let due = task.dueDay, let noon = WorkplaceTime.noon(of: due) {
+            hasDue = true
+            day = noon
+            if let clock = task.dueTime, let instant = WorkplaceTime.instant(day: due, clock: clock) {
+                hasTime = true
+                time = instant
+            }
+        }
+    }
+
+    /// The server cannot be told to remove a saved date or time.
+    var keepsDue: Bool {
+        task?.dueDay != nil
+    }
+
+    var keepsTime: Bool {
+        task?.dueTime != nil
+    }
+
+    var fields: TaskFields? {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1 ... 200).contains(title.utf16.count), notes.utf16.count <= 2000 else { return nil }
+        let due = hasDue ? WorkplaceTime.day(of: day) : nil
+        let clock = hasDue && hasTime ? WorkplaceTime.clock(of: time) : nil
+        if let due, let clock, WorkplaceTime.instant(day: due, clock: clock) == nil {
+            return nil
+        }
+        return TaskFields(title: title, notes: notes, priority: priority, dueDay: due, dueTime: clock)
+    }
+
+    private var invalidKey: String {
+        let count = title.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+        if !(1 ... 200).contains(count) {
+            return "error.title"
+        }
+        return notes.utf16.count > 2000 ? "error.notes" : "error.time"
+    }
+
+    func save() async -> Bool {
+        guard let fields else {
+            errorKey = invalidKey
+            return false
+        }
+        errorKey = nil
+        let saved: UUID? = await write.run(context, reload: reload) { [context, task] in
+            if let task {
+                await context.api.updateTask(context.scope, id: task.id, version: task.version, fields)
+            } else {
+                await context.api.createTask(context.scope, fields)
+            }
+        }
+        return saved != nil
+    }
+}

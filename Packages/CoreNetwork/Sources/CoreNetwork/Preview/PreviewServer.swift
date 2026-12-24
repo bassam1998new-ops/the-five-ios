@@ -34,6 +34,12 @@ public actor PreviewServer: ClientTransport {
         PreviewSearch.handle,
         PreviewOversight.handle,
         PreviewHiring.handle,
+        PreviewTasks.handle,
+        PreviewProjects.handle,
+        PreviewCalendar.handle,
+        PreviewAssets.handle,
+        PreviewCompany.handle,
+        PreviewHelp.handle,
     ]
 
     private var state = PreviewState()

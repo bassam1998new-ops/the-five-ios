@@ -22,6 +22,10 @@ struct AccountPage: View {
     var body: some View {
         List {
             ProfileSections(model: account, context: context)
+            if context.space == .employee {
+                // The management space has its own pages for these.
+                HRHelpSections(context: context)
+            }
             AccountSettingsSections(
                 context: context,
                 openSessions: { showsSessions = true },

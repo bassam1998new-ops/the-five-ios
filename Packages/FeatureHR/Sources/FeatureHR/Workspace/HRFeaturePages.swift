@@ -14,6 +14,8 @@ public enum HRFeaturePages {
         .employee(.me), .management(.profile),
         .management(.people),
         .management(.hiringPipeline), .management(.candidates), .management(.roles), .management(.hiringLinks),
+        .management(.tasks), .management(.projects), .management(.calendar), .management(.assets),
+        .management(.settings), .management(.support), .management(.updates),
     ]
 
     @ViewBuilder
@@ -39,6 +41,13 @@ public enum HRFeaturePages {
         case .management(.candidates): CandidatesPage(context: context)
         case .management(.roles): RolesPage(context: context)
         case .management(.hiringLinks): HiringLinksPage(context: context)
+        case .management(.tasks): TasksPage(context: context)
+        case .management(.projects): ProjectsPage(context: context)
+        case .management(.calendar): CalendarPage(context: context)
+        case .management(.assets): AssetsPage(context: context)
+        case .management(.settings): CompanyPage(context: context)
+        case .management(.support): SupportPage(context: context)
+        case .management(.updates): ReleaseNotesPage(context: context)
         default:
             EmptyView()
         }

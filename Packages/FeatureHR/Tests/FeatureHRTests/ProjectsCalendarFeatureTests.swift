@@ -1,0 +1,103 @@
+import CoreNetwork
+@testable import FeatureHR
+import Foundation
+import Testing
+
+@MainActor
+@Suite("Projects and calendar")
+struct ProjectsCalendarFeatureTests {
+    private let features: Set<String> = ["projects", "calendar", "people"]
+
+    private func owner() async throws -> (SignedIn, HRFeatureContext) {
+        let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: features))
+        let context = try await signedIn.context(features: features, destinations: [.management(.people)])
+        return (signedIn, context)
+    }
+
+    @Test func projectsFilterByStatusAndShowNamedMembers() async throws {
+        let (_, context) = try await owner()
+        let model = ProjectsModel(context: context)
+        await model.load()
+        #expect(model.rows.count == 3 && model.list.value?.canManage == true)
+        model.filter = .onHold
+        await model.load()
+        #expect(model.rows.map(\.name) == ["Sample hiring drive"])
+
+        model.filter = nil
+        await model.load()
+        let first = try #require(model.rows.first)
+        let detail = ProjectDetailModel(context: context, id: first.id, listChanged: model.load)
+        await detail.load()
+        let member = try #require(detail.detail.value?.members.first)
+        #expect(detail.names[member.employeeID] == "Mona Sample")
+    }
+
+    @Test func aProjectIsAddedCheckedAndArchivedAgainstItsVersion() async throws {
+        let (signedIn, context) = try await owner()
+        let model = ProjectsModel(context: context)
+        await model.load()
+        let form = ProjectFormModel(context: context, project: nil, reload: model.load)
+        form.name = "Sample audit"
+        form.hasStart = true
+        form.hasDue = true
+        form.due = form.start.addingTimeInterval(-3 * 86400)
+        #expect(await !form.save())
+        #expect(form.errorKey == "error.dates")
+        form.hasDue = false
+        #expect(await form.save())
+        let added = try #require(model.rows.first { $0.name == "Sample audit" })
+        #expect(added.startDay != nil && added.dueDay == nil)
+
+        let detail = ProjectDetailModel(context: context, id: added.id, listChanged: model.load)
+        await detail.load()
+        let changed = ProjectFields(name: "Renamed", status: .active, startDay: nil, dueDay: nil)
+        _ = try await signedIn.api.updateProject(signedIn.scope, id: added.id, stamp: added.stamp, changed).get()
+        await detail.archive()
+        #expect(!detail.isArchived && detail.write.problem?.kind == .conflict)
+        #expect(detail.detail.value?.project.name == "Renamed")
+        await detail.setStatus(.done)
+        #expect(detail.detail.value?.project.status == .done)
+        await detail.archive()
+        #expect(detail.isArchived)
+        #expect(!model.rows.contains { $0.id == added.id })
+    }
+
+    @Test func theCalendarGroupsByDayAndMovesByWeekAndMonth() async throws {
+        let (_, context) = try await owner()
+        let model = CalendarModel(context: context)
+        await model.load()
+        #expect(model.days.map(\.day) == [WorkplaceTime.day(of: Date())])
+        let interview = try #require(model.range.value?.events.first { $0.applicationID != nil })
+        let meeting = try #require(model.range.value?.events.first { $0.applicationID == nil })
+        #expect(!model.canChange(interview) && model.canChange(meeting))
+
+        model.period.span = .month
+        model.period = model.period.moved(by: 2)
+        await model.load()
+        #expect(model.event(meeting.id) == nil)
+        model.showToday()
+        await model.load()
+        #expect(model.event(meeting.id) != nil)
+    }
+
+    @Test func anEventIsSavedOnceAndDeleted() async throws {
+        let (signedIn, context) = try await owner()
+        let model = CalendarModel(context: context)
+        await model.load()
+        let form = model.form(nil)
+        #expect(WorkplaceTime.clock(of: form.start) == "10:00")
+        form.title = "Sample review"
+        form.end = form.start
+        #expect(await !form.save())
+        #expect(form.errorKey == "error.end")
+        form.end = form.start.addingTimeInterval(1800)
+        await signedIn.server.failNext("/v1/calendar/events", .answerLost)
+        #expect(await !form.save())
+        #expect(form.write.phase == .unconfirmed)
+        #expect(await signedIn.server.requests.count { $0 == "POST /v1/calendar/events" } == 1)
+        let saved = try #require(model.range.value?.events.first { $0.title == "Sample review" })
+        #expect(saved.start == form.start)
+        #expect(await model.delete(saved))
+        #expect(model.event(saved.id) == nil)
+    }
+}
