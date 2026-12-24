@@ -1,0 +1,65 @@
+name: Native combined component review
+on:
+  push:
+    branches: [aurora/review-combined-gallery]
+    paths: ['.github/workflows/qa-combined-gallery.yml', 'qa-combined/**']
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.event.repository.private == false && github.repository == 'bassam1998new-ops/the-five-ios'
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Select Xcode with Swift 6.2 or newer
+        run: |
+          set -euo pipefail
+          selected=""
+          best_version="0"
+          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
+            [ -d "$app" ] || continue
+            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
+            [ -n "$version" ] || continue
+            major="${version%%.*}"
+            if [ "$major" -ge 26 ]; then
+              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+                best_version="$version"
+                selected="$app"
+              fi
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
+            for app in /Applications/Xcode*.app; do
+              [ -e "$app" ] && echo "$app"
+            done
+            exit 1
+          fi
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcodebuild -version
+          swift --version
+
+      - name: Verify architecture boundaries
+        run: |
+          python3 -m unittest scripts/test_check_module_boundaries.py
+          ./scripts/check-module-boundaries.sh
+      - name: SwiftLint review evidence
+        continue-on-error: true
+        run: swiftlint lint --strict --config .swiftlint.yml
+      - name: SwiftFormat review evidence
+        continue-on-error: true
+        run: swiftformat --lint --config .swiftformat Package.swift AppShell Packages
+      - name: Single native build and bounded synthetic EN/AR capture matrix
+        run: bash qa-combined/run.sh
+      - name: Deliver only validated synthetic PNGs and manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: combined-native-component-previews
+          path: ${{ runner.temp }}/combined-native-review/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

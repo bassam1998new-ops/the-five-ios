@@ -15,7 +15,9 @@ struct AppShellApp: App {
     @ViewBuilder
     private var rootContent: some View {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--components-gallery") {
+        if let group = argumentValue("--component-group") {
+            takeoverGallery(group: group)
+        } else if ProcessInfo.processInfo.arguments.contains("--components-gallery") {
             ComponentsGallery(
                 appearance: galleryAppearance,
                 arabic: galleryArabic,
@@ -51,6 +53,56 @@ struct AppShellApp: App {
 
     private var gallerySection: ComponentsGallerySection {
         argumentValue("--gallery-section").flatMap(ComponentsGallerySection.init(rawValue:)) ?? .overview
+    }
+
+    @ViewBuilder
+    private func takeoverGallery(group: String) -> some View {
+        let scenario = argumentValue("--component-scenario") ?? ""
+        switch group {
+        case "auth":
+            TakeoverAuthGallery(
+                appearance: galleryAppearance,
+                arabic: galleryArabic,
+                scenario: TakeoverAuthGallery.Scenario(rawValue: scenario) ?? .signIn
+            )
+        case "lists":
+            TakeoverListsGallery(
+                appearance: galleryAppearance,
+                arabic: galleryArabic,
+                screen: TakeoverListsScreen(rawValue: scenario) ?? .leave
+            )
+        case "forms":
+            TakeoverFormsGallery(appearance: galleryAppearance, arabic: galleryArabic)
+        case "states":
+            takeoverScroll {
+                TakeoverStatesGallery(
+                    arabic: galleryArabic,
+                    scenario: TakeoverStatesGallery.Scenario(rawValue: scenario) ?? .truthfulTotals
+                )
+            }
+        case "overlays":
+            takeoverScroll {
+                TakeoverOverlaysGallery(
+                    arabic: galleryArabic,
+                    scenario: TakeoverOverlaysGallery.Scenario(rawValue: scenario) ?? .ready
+                )
+            }
+        default:
+            Text("Unknown synthetic component group")
+        }
+    }
+
+    private func takeoverScroll(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView {
+            content()
+                .padding(.horizontal, CGFloat.five.screenMargin)
+                .padding(.vertical, CGFloat.five.space24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Color.five.canvas.ignoresSafeArea())
+        .environment(\.layoutDirection, galleryArabic ? .rightToLeft : .leftToRight)
+        .environment(\.locale, Locale(identifier: galleryArabic ? "ar_SA" : "en_US"))
+        .preferredColorScheme(galleryAppearance)
     }
 
     private func argumentValue(_ flag: String) -> String? {
