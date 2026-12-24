@@ -1,0 +1,191 @@
+import CoreNetwork
+import Foundation
+import Observation
+
+/// The draft of one leave request. It lives as long as its page, so closing the sheet keeps it.
+@MainActor
+@Observable
+public final class LeaveFormModel {
+    public enum Quote: Equatable, Sendable {
+        case counting
+        case ready(LeaveWorkdays)
+        case failed(APIProblem)
+    }
+
+    public enum DateProblem: Equatable, Sendable {
+        case endBeforeStart
+        case tooLong
+        case outsideWindow
+    }
+
+    public static let reasonLimit = 1000
+
+    private struct Counted {
+        let start: LeaveDay
+        let end: LeaveDay
+        var quote: Quote
+    }
+
+    public let context: HRFeatureContext
+    public let today: LeaveDay
+    public var typeID: UUID?
+    public var start: LeaveDay {
+        didSet {
+            if end < start {
+                end = start
+            }
+        }
+    }
+
+    public var end: LeaveDay
+    public var reason = ""
+    /// The server refused because the schedule changed; the new count must be confirmed again.
+    public private(set) var scheduleChanged = false
+    public let balances = LiveLoad<LeaveBalances>()
+    public let write: SafeWrite<LeaveSubmission, LeaveReceipt>
+    private var quoted: Counted?
+    @ObservationIgnored private var ticket = UUID()
+
+    public init(context: HRFeatureContext, today: LeaveDay) {
+        self.context = context
+        self.today = today
+        start = today.adding(days: 1)
+        end = today.adding(days: 1)
+        write = SafeWrite { submission, key in
+            await context.api.createLeaveRequest(context.scope, key: key, submission)
+        }
+    }
+
+    public var receipt: LeaveReceipt? {
+        if case let .confirmed(receipt) = write.phase {
+            return receipt
+        }
+        return nil
+    }
+
+    /// Nothing may be edited while a send is running or its fate is unknown.
+    public var isLocked: Bool {
+        write.isSending || write.unconfirmedDraft != nil
+    }
+
+    public var startRange: ClosedRange<Date> {
+        today.adding(days: -30).date ... today.adding(months: 12).date
+    }
+
+    public var dateProblem: DateProblem? {
+        if end < start {
+            return .endBeforeStart
+        }
+        if start < today.adding(days: -30) || start > today.adding(months: 12) {
+            return .outsideWindow
+        }
+        return start.span(to: end) > 90 ? .tooLong : nil
+    }
+
+    /// Only the count for the dates on screen. An answer for earlier dates is never used.
+    public var quote: Quote {
+        guard let quoted, quoted.start == start, quoted.end == end else { return .counting }
+        return quoted.quote
+    }
+
+    public var workdays: LeaveWorkdays? {
+        if case let .ready(value) = quote {
+            return value
+        }
+        return nil
+    }
+
+    /// The balance of the chosen paid type, in the year the leave starts.
+    public var balance: LeaveBalance? {
+        guard let value = balances.value, value.year == start.year else { return nil }
+        return value.items.first { $0.typeID == typeID }
+    }
+
+    public var isOverBalance: Bool {
+        guard let balance, let workdays else { return false }
+        return Decimal(workdays.workdays) > balance.remaining
+    }
+
+    public var submission: LeaveSubmission? {
+        guard let typeID, dateProblem == nil, let workdays, workdays.workdays > 0, !isOverBalance,
+              reason.count <= Self.reasonLimit
+        else { return nil }
+        let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return LeaveSubmission(
+            typeID: typeID, startDate: start.key, endDate: end.key, reason: note.isEmpty ? nil : note,
+            workdays: workdays.workdays, revision: workdays.revision
+        )
+    }
+
+    public func chooseDefaultType(_ types: [LeaveType]) {
+        if !types.contains(where: { $0.id == typeID }) {
+            typeID = types.first?.id
+        }
+    }
+
+    public func loadBalances() async {
+        let year = start.year
+        let stale = balances.value.map { $0.year != year } ?? false
+        await context.noteEmployeeProblem(
+            balances.load(fresh: stale) { await context.api.leaveBalances(context.scope, year: year) }
+        )
+    }
+
+    /// Waits for the person to stop changing dates, then asks. A newer question wins.
+    public func loadQuote(debounce: Duration = .milliseconds(350)) async {
+        let current = UUID()
+        ticket = current
+        let range = (start: start, end: end)
+        guard dateProblem == nil else { return }
+        quoted = Counted(start: range.start, end: range.end, quote: .counting)
+        if debounce > .zero {
+            try? await Task.sleep(for: debounce)
+        }
+        guard !Task.isCancelled, ticket == current else { return }
+        let result = await context.api.leaveWorkdays(context.scope, start: range.start.key, end: range.end.key)
+        guard !Task.isCancelled, ticket == current else { return }
+        switch result {
+        case let .success(value):
+            quoted?.quote = .ready(value)
+        case let .failure(problem):
+            context.noteEmployeeProblem(problem)
+            quoted?.quote = .failed(problem)
+        }
+    }
+
+    public func send() async {
+        guard let submission = write.unconfirmedDraft ?? submission else { return }
+        scheduleChanged = false
+        if await write.send(submission) == nil {
+            await handleRefusal(of: submission)
+        }
+    }
+
+    /// A conflict may mean the count is old. Ask again and say so when it moved.
+    public func handleRefusal(of submission: LeaveSubmission) async {
+        guard case let .refused(problem) = write.phase else { return }
+        context.noteEmployeeProblem(problem)
+        guard problem.kind == .conflict else { return }
+        quoted = nil
+        await loadQuote(debounce: .zero)
+        await loadBalances()
+        if let workdays, workdays.revision != submission.revision || workdays.workdays != submission.workdays {
+            scheduleChanged = true
+        }
+    }
+
+    public func clearRefusal() {
+        write.clear()
+        scheduleChanged = false
+    }
+
+    /// The request was sent and its receipt has been seen.
+    public func reset() {
+        guard receipt != nil else { return }
+        write.clear()
+        reason = ""
+        start = today.adding(days: 1)
+        end = start
+        quoted = nil
+    }
+}

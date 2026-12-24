@@ -6,11 +6,15 @@ import SwiftUI
 @MainActor
 public enum HRFeaturePages {
     public static let implemented: Set<HRSpaceDestination> = [
+        .employee(.home), .employee(.leave), .employee(.payslips),
     ]
 
     @ViewBuilder
     public static func page(_ destination: HRSpaceDestination, context: HRFeatureContext) -> some View {
         switch destination {
+        case .employee(.home): EmployeeHomeView(context: context)
+        case .employee(.leave): LeaveView(context: context)
+        case .employee(.payslips): PayslipsView(context: context)
         default:
             EmptyView()
         }

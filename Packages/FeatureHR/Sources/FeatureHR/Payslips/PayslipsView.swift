@@ -1,0 +1,53 @@
+import CoreNetwork
+import DesignSystem
+import SwiftUI
+
+public struct PayslipsView: View {
+    @State private var model: PayslipsModel
+    @State private var opened: UUID?
+
+    public init(context: HRFeatureContext) {
+        _model = State(initialValue: PayslipsModel(context: context))
+    }
+
+    private var copy: PayslipsCopy {
+        PayslipsCopy(language: model.context.language)
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: CGFloat.five.space16) {
+                LiveStateView(
+                    model.payslips, language: model.context.language, retry: { await model.load() },
+                    content: { list($0) }
+                )
+            }
+            .padding(CGFloat.five.screenMargin)
+        }
+        .background(Color.five.canvas)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
+        }
+        .task { await model.load() }
+        .refreshable { await model.load() }
+        .navigationDestination(item: $opened) { id in
+            PayslipDetailView(model: model, id: id)
+        }
+    }
+
+    @ViewBuilder
+    private func list(_ payslips: [PayslipSummary]) -> some View {
+        if payslips.isEmpty {
+            EmployeeCard(title: nil) {
+                EmployeeNote(text: copy.text("list.empty"))
+                    .accessibilityIdentifier("payslips-empty")
+            }
+        } else {
+            ForEach(payslips) { payslip in
+                EmployeeCard(title: nil) {
+                    PayslipRow(payslip: payslip, copy: copy) { opened = payslip.id }
+                }
+            }
+        }
+    }
+}

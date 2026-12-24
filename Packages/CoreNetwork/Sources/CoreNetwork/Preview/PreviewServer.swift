@@ -18,6 +18,8 @@ public actor PreviewServer: ClientTransport {
 
     static let handlers: [PreviewHandler] = [
         PreviewAccounts.handle,
+        PreviewLeave.handle,
+        PreviewPayslips.handle,
     ]
 
     private var state = PreviewState()
@@ -37,6 +39,11 @@ public actor PreviewServer: ClientTransport {
     /// Fails the next request whose path contains `path`.
     public func failNext(_ path: String, _ fault: Fault) {
         faults.append((path, fault))
+    }
+
+    /// Changes the sample work schedule, so an earlier workday count is out of date.
+    public func changeWorkSchedule() {
+        state.tables["leaveSchedule", default: []].append(.null)
     }
 
     /// Changes what the signed-in person may open, as an administrator would.

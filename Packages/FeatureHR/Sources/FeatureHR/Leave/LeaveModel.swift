@@ -1,0 +1,134 @@
+import CoreNetwork
+import Foundation
+import Observation
+
+/// The person's own leave: balances for one year, their requests, and withdrawing an open one.
+@MainActor
+@Observable
+public final class LeaveModel {
+    public let context: HRFeatureContext
+    public let balances = LiveLoad<LeaveBalances>()
+    public let types = LiveLoad<[LeaveType]>()
+    public let requests = LiveLoad<[LeaveRequest]>()
+    public let form: LeaveFormModel
+    public let thisYear: Int
+    public private(set) var year: Int
+    /// Nil shows every request.
+    public var filter: LeaveStatus?
+    /// A withdrawal the server refused because the request had already changed.
+    public private(set) var changedElsewhere: UUID?
+    @ObservationIgnored private var cancels: [UUID: SafeWrite<UUID, UUID>] = [:]
+    /// Confirmed withdrawals, so the page stays right when the next read fails.
+    private var withdrawn: Set<UUID> = []
+
+    public init(context: HRFeatureContext, today: LeaveDay = .today()) {
+        self.context = context
+        thisYear = today.year
+        year = today.year
+        form = LeaveFormModel(context: context, today: today)
+    }
+
+    public var yearChoices: [Int] {
+        [thisYear - 1, thisYear, thisYear + 1]
+    }
+
+    public var allRequests: [LeaveRequest] {
+        (requests.value ?? []).map { request in
+            guard withdrawn.contains(request.id) else { return request }
+            var copy = request
+            copy.status = .cancelled
+            return copy
+        }
+    }
+
+    public var shownRequests: [LeaveRequest] {
+        allRequests.filter { filter == nil || $0.status == filter }
+    }
+
+    public func request(_ id: UUID) -> LeaveRequest? {
+        allRequests.first { $0.id == id }
+    }
+
+    public func load() async {
+        async let types: Void = loadTypes()
+        async let balances: Void = loadBalances()
+        async let requests: Void = loadRequests()
+        _ = await (types, balances, requests)
+    }
+
+    public func loadTypes() async {
+        await context.noteEmployeeProblem(types.load { await context.api.leaveTypes(context.scope) })
+    }
+
+    public func loadBalances(fresh: Bool = false) async {
+        let year = year
+        await context.noteEmployeeProblem(
+            balances.load(fresh: fresh) { await context.api.leaveBalances(context.scope, year: year) }
+        )
+    }
+
+    public func loadRequests() async {
+        await context.noteEmployeeProblem(
+            requests.load { await context.api.leaveRequests(context.scope, of: .me) }
+        )
+    }
+
+    public func selectYear(_ next: Int) async {
+        guard next != year, yearChoices.contains(next) else { return }
+        year = next
+        await loadBalances(fresh: true)
+    }
+
+    // MARK: Withdraw
+
+    public func cancelWrite(for id: UUID) -> SafeWrite<UUID, UUID> {
+        if let write = cancels[id] {
+            return write
+        }
+        let context = context
+        let write = SafeWrite<UUID, UUID> { id, key in
+            await context.api.cancelLeaveRequest(context.scope, key: key, id: id)
+        }
+        cancels[id] = write
+        return write
+    }
+
+    public func withdraw(_ id: UUID) async {
+        changedElsewhere = nil
+        let write = cancelWrite(for: id)
+        if await write.send(id) != nil {
+            await withdrawConfirmed(id)
+        } else {
+            await withdrawRefused(id)
+        }
+    }
+
+    public func withdrawConfirmed(_ id: UUID) async {
+        withdrawn.insert(id)
+        await refresh()
+    }
+
+    public func withdrawRefused(_ id: UUID) async {
+        guard case let .refused(problem) = cancelWrite(for: id).phase else { return }
+        context.noteEmployeeProblem(problem)
+        if [.conflict, .notFound].contains(problem.kind) {
+            changedElsewhere = id
+            await refresh()
+        }
+    }
+
+    /// After anything was saved.
+    public func refresh() async {
+        async let balances: Void = loadBalances()
+        async let requests: Void = loadRequests()
+        _ = await (balances, requests)
+    }
+}
+
+extension HRFeatureContext {
+    /// The answers that change what the whole app may show.
+    func noteEmployeeProblem(_ problem: APIProblem?) {
+        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        report(problem)
+    }
+}
