@@ -43,5 +43,5 @@ done < "$temp/plan.tsv"
 python3 qa-combined/captures.py verify "$out" "$sha" "$name" "$runtime"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     printf '%s\n' "Native synthetic gallery: $sha | $name | $runtime" \
-        "14 PNGs validated. Review-only, not a signed build or visual approval." >> "$GITHUB_STEP_SUMMARY"
+        "6 corrected PNGs validated. Review-only, not a signed build or visual approval." >> "$GITHUB_STEP_SUMMARY"
 fi

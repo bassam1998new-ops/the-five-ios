@@ -56,8 +56,16 @@ jobs:
       - name: Deliver only validated synthetic PNGs and manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: combined-native-component-previews
+          name: corrected-list-and-sheet-native-previews
           path: ${{ runner.temp }}/combined-native-review/
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
+      - name: Native SwiftUI row-layout regression (three focused cases)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/row-layout-regression.log"
+          swift test --package-path Packages/DesignSystem --filter TakeoverRichRowLayoutTests 2>&1 | tee "$log"
+          grep -E 'compactLeaveRowsKeepValuesAndStatusesTogether.*passed' "$log"
+          grep -E 'detailDatesDoNotInflateNativeRows.*passed' "$log"
+          grep -E 'narrowAndAccessibilityWidthsStackWholeGroups.*passed' "$log"

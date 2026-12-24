@@ -6,12 +6,8 @@ import sys
 from pathlib import Path
 
 SCENES = (
-    ("auth", "signIn", "light"),
-    ("auth", "verification", "dark"),
     ("lists", "leave", "light"),
     ("lists", "detail", "light"),
-    ("forms", "request", "light"),
-    ("states", "truthfulTotals", "light"),
     ("overlays", "sheet", "dark"),
 )
 PLAN = [(group, scenario, lang, theme) for group, scenario, theme in SCENES for lang in ("en", "ar")]
