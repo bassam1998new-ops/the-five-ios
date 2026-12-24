@@ -11,6 +11,7 @@ public struct AuthFeatureView: View {
     private let onLanguageChange: (Bool) -> Void
     private let onSessionChanged: (SessionState) -> Void
     private let sessionSignal: SessionState?
+    private let onDeleteAccount: (@MainActor () -> Void)?
 
     @FocusState private var focusedField: FiveAuthFocus?
     @AccessibilityFocusState private var errorFocused: Bool
@@ -22,13 +23,15 @@ public struct AuthFeatureView: View {
         arabic: Bool,
         onLanguageChange: @escaping (Bool) -> Void,
         onSessionChanged: @escaping (SessionState) -> Void,
-        sessionSignal: SessionState? = nil
+        sessionSignal: SessionState? = nil,
+        onDeleteAccount: (@MainActor () -> Void)? = nil
     ) {
         self.model = model
         self.arabic = arabic
         self.onLanguageChange = onLanguageChange
         self.onSessionChanged = onSessionChanged
         self.sessionSignal = sessionSignal
+        self.onDeleteAccount = onDeleteAccount
     }
 
     public var body: some View {
@@ -110,6 +113,7 @@ public struct AuthFeatureView: View {
             heading(reason.titleKey, subtitle: reason.detailKey)
             retryButton
             signOutButton
+            AuthDeleteAccountButton(reason: reason, arabic: arabic, isBusy: model.isBusy, action: onDeleteAccount)
         case .sessionUnavailable:
             heading(
                 "auth.title",

@@ -117,6 +117,10 @@ enum PreviewAccounts {
         case "/v1/session": return session(person, call, state)
         default: break
         }
+        // Like the real server, a paused company still lets a person delete their own account.
+        if person == .suspended, call.path == "/v1/account/deletion" {
+            return nil
+        }
         if case let .failure(status, code, message) = session(person, call, state) {
             return .failure(status, code, message)
         }

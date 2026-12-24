@@ -4,14 +4,11 @@ import SwiftUI
 
 struct DeletionSheet: View {
     @Bindable var model: DeletionModel
-    let context: HRFeatureContext
+    let language: FiveAppLanguage
+    let signOut: @MainActor () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirms = false
-
-    private var language: FiveAppLanguage {
-        context.language
-    }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +33,7 @@ struct DeletionSheet: View {
             .accountInlineTitle()
             .toolbar { toolbar }
         }
-        .task(id: context.language) { await model.load() }
+        .task(id: language) { await model.load() }
         .interactiveDismissDisabled(model.isLocked)
     }
 
@@ -162,7 +159,7 @@ struct DeletionSheet: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(id)
             Text(copy(body))
-            Button(copy("delete.done.action")) { context.account.signOut() }
+            Button(copy("delete.done.action")) { signOut() }
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("delete-sign-out")
         }

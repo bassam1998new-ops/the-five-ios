@@ -126,6 +126,36 @@ public struct SessionChallengeCredential: Sendable, CustomStringConvertible, Cus
     }
 }
 
+/// Names one signed-in account whose workspace is suspended. Only the session owner can make one, and
+/// it stops working on sign-out, another account or a later successful sign-in.
+public struct SuspendedAccountLease: Sendable, Equatable {
+    let id: UUID
+}
+
+/// The access token of a suspended account, for deleting that account and nothing else. It carries
+/// no scope, so no other request can be made with it.
+public struct SuspendedDeletionCredential: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let lease: SuspendedAccountLease
+    public let accessToken: String
+    let revision: UUID
+
+    public var description: String {
+        "SuspendedDeletionCredential(redacted)"
+    }
+
+    public var debugDescription: String {
+        description
+    }
+}
+
+public protocol SuspendedAccountAuthorizing: Sendable {
+    func deletionCredential(for lease: SuspendedAccountLease) async throws -> SuspendedDeletionCredential
+    func refreshDeletionCredential(
+        after rejected: SuspendedDeletionCredential
+    ) async throws -> SuspendedDeletionCredential
+    func holds(_ lease: SuspendedAccountLease) async -> Bool
+}
+
 /// CoreNetwork consumes this narrow seam, with no dependency cycle.
 public protocol SessionAuthorizationProviding: Sendable {
     func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential

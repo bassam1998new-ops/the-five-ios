@@ -22,15 +22,17 @@ final class DeletionModel {
 
     private(set) var isChecking = false
 
-    @ObservationIgnored private let api: LiveAPI
-    @ObservationIgnored private let scope: SessionScope
+    @ObservationIgnored private let access: AccountDeletionAccess
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
-    init(api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void) {
-        self.api = api
-        self.scope = scope
+    init(access: AccountDeletionAccess, report: @escaping @MainActor (APIProblem) -> Void) {
+        self.access = access
         self.report = report
-        write = SafeWrite { _, key in await api.deleteAccount(scope, key: key) }
+        write = SafeWrite { _, key in await access.delete(key) }
+    }
+
+    convenience init(api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void) {
+        self.init(access: api.accountDeletion(scope), report: report)
     }
 
     var receipt: AccountDeletionReceipt? {
@@ -52,7 +54,7 @@ final class DeletionModel {
     func load() async {
         // The account may be gone already. Asking about it again would only end the session.
         guard !isLocked else { return }
-        let problem = await state.load { await api.accountDeletionState(scope) }
+        let problem = await state.load { await access.state() }
         if let problem, problem.affectsAccount {
             report(problem)
         }
@@ -69,7 +71,7 @@ final class DeletionModel {
         guard isUnconfirmed, !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
-        let problem = await state.load { await api.accountDeletionState(scope) }
+        let problem = await state.load { await access.state() }
         if let problem {
             if problem.kind == .signedOut {
                 isUnconfirmed = false

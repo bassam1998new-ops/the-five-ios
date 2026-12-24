@@ -47,6 +47,9 @@ final class AppModel {
     private(set) var isChecking = false
     /// A newer version exists and the person has not dismissed the notice.
     private(set) var recommendedUpdate: URL?
+    /// Set while the account is refused for a suspended workspace, and until its outcome is seen.
+    private(set) var accountDeletion: AccountDeletionFlow?
+    var showsAccountDeletion = false
     var language: FiveAppLanguage {
         didSet { preferences.language = language }
     }
@@ -58,6 +61,7 @@ final class AppModel {
     @ObservationIgnored private var features: Set<String> = []
     @ObservationIgnored private var dismissedUpdate = false
     @ObservationIgnored private var observation: Task<Void, Never>?
+    @ObservationIgnored private var deletionLease: SuspendedAccountLease?
     @ObservationIgnored private var arrival: HRSpaceDestination?
     @ObservationIgnored private var chosenSpace: (account: String, space: HRSpace)?
 
@@ -170,6 +174,43 @@ final class AppModel {
             accessUnverified = false
             session = next
         }
+        await followSuspension(next)
+    }
+
+    // MARK: Suspended account
+
+    private func followSuspension(_ next: SessionState) async {
+        switch next {
+        case .refused(.workspaceSuspended):
+            guard let lease = await owner.suspendedAccount(), lease != deletionLease else { return }
+            dropAccountDeletion()
+            deletionLease = lease
+            accountDeletion = AccountDeletionFlow(
+                access: api.suspendedAccountDeletion(lease, authorization: owner),
+                report: { [weak self] in self?.report($0) }
+            )
+        case .validating, .unavailable:
+            break
+        case .signedOut:
+            // A deleted account ends its own session. The open sheet still has to say what happened.
+            if !showsAccountDeletion || accountDeletion?.holdsOutcome != true {
+                dropAccountDeletion()
+            }
+        case .authorized, .needsMFA, .needsTerms, .refused:
+            dropAccountDeletion()
+        }
+    }
+
+    func accountDeletionClosed() {
+        if session == .signedOut {
+            dropAccountDeletion()
+        }
+    }
+
+    private func dropAccountDeletion() {
+        showsAccountDeletion = false
+        accountDeletion = nil
+        deletionLease = nil
     }
 
     private func rebuild() async {
@@ -208,6 +249,7 @@ final class AppModel {
         workspace = nil
         accessUnverified = false
         chosenSpace = nil
+        dropAccountDeletion()
         Task { _ = await auth.signOut() }
     }
 

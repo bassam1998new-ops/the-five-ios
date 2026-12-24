@@ -9,12 +9,13 @@ extension NetworkClient {
     func generatedClient(
         serverURL: URL,
         accessToken: String? = nil,
-        transport: any ClientTransport = LiveTransport.shared
+        transport: any ClientTransport = LiveTransport.shared,
+        middlewares: [any ClientMiddleware] = []
     ) -> Client {
         Client(
             serverURL: serverURL,
             transport: transport,
-            middlewares: [
+            middlewares: middlewares + [
                 AppIdentityMiddleware(identity: identity),
                 GeneratedBearerMiddleware(accessToken: accessToken),
                 GeneratedTransportOutcomes(observability: observability),

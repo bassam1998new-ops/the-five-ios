@@ -2,6 +2,7 @@ import CoreAuth
 import CoreNetwork
 import DesignSystem
 import FeatureAuth
+import FeatureHR
 import SwiftUI
 
 /// Chooses the one screen a person is on: launch check, sign-in, or their workspace.
@@ -17,6 +18,14 @@ struct RootView: View {
     var body: some View {
         if let model {
             screen(model)
+                // Here, not on the sign-in screen, so the outcome stays up when the session ends.
+                .sheet(
+                    isPresented: Binding(
+                        get: { model.showsAccountDeletion }, set: { model.showsAccountDeletion = $0 }
+                    ),
+                    onDismiss: { model.accountDeletionClosed() },
+                    content: { accountDeletion(model) }
+                )
                 .safeAreaInset(edge: .top, spacing: 0) { previewLabel(model.language) }
                 .environment(\.locale, model.language.locale)
                 .environment(\.layoutDirection, model.language.layoutDirection)
@@ -69,8 +78,23 @@ struct RootView: View {
                 arabic: model.language == .arabic,
                 onLanguageChange: { model.language = $0 ? .arabic : .english },
                 onSessionChanged: { _ in },
-                sessionSignal: model.session
+                sessionSignal: model.session,
+                onDeleteAccount: deleteAccountEntry(model)
             )
+        }
+    }
+
+    private func deleteAccountEntry(_ model: AppModel) -> (@MainActor () -> Void)? {
+        guard model.accountDeletion != nil else { return nil }
+        return { model.showsAccountDeletion = true }
+    }
+
+    @ViewBuilder
+    private func accountDeletion(_ model: AppModel) -> some View {
+        if let flow = model.accountDeletion {
+            AccountDeletionView(flow: flow, language: model.language, signOut: { model.signOut() })
+                .environment(\.locale, model.language.locale)
+                .environment(\.layoutDirection, model.language.layoutDirection)
         }
     }
 

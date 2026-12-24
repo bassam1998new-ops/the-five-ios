@@ -43,6 +43,8 @@ public actor AuthSession: SessionAuthorizationProviding {
     private var renewal: RenewalFlight?
     private var validationEpoch: UUID?
     private var transitionAttempt: AuthAttempt?
+    /// Kept while the same account is refused for a suspended workspace.
+    private var suspendedLease: SuspendedAccountLease?
 
     /// Compatibility scaffold. It is explicitly unconfigured and cannot authenticate.
     public init() {
@@ -391,24 +393,100 @@ public extension AuthSession {
     }
 }
 
+extension AuthSession: SuspendedAccountAuthorizing {
+    /// Nil unless the server just refused this account for a suspended workspace.
+    public func suspendedAccount() -> SuspendedAccountLease? {
+        currentState == .refused(.workspaceSuspended) ? suspendedLease : nil
+    }
+
+    public func holds(_ lease: SuspendedAccountLease) -> Bool {
+        suspendedLease == lease
+    }
+
+    /// Renewing here never asks for the session and never publishes a workspace.
+    public func deletionCredential(for lease: SuspendedAccountLease) async throws -> SuspendedDeletionCredential {
+        try requireSuspended(lease)
+        if let flight = renewal, flight.epoch == generation {
+            _ = try await flight.task.value
+        } else if !usableCandidate {
+            try await renewSuspended()
+        }
+        return try checkedDeletionCredential(lease)
+    }
+
+    public func refreshDeletionCredential(
+        after rejected: SuspendedDeletionCredential
+    ) async throws -> SuspendedDeletionCredential {
+        try requireSuspended(rejected.lease)
+        if let flight = renewal, flight.epoch == generation {
+            _ = try await flight.task.value
+        } else if candidate?.revision == rejected.revision || !usableCandidate {
+            if candidate?.revision == rejected.revision {
+                candidate?.rejected = true
+            }
+            try await renewSuspended()
+        }
+        return try checkedDeletionCredential(rejected.lease)
+    }
+
+    private var usableCandidate: Bool {
+        candidate.map { $0.expiresAt > now() && !$0.rejected } ?? false
+    }
+
+    private func requireSuspended(_ lease: SuspendedAccountLease) throws {
+        guard suspendedLease == lease else { throw SessionError.staleSession }
+        guard currentState == .refused(.workspaceSuspended) else { throw SessionError.unavailable }
+    }
+
+    private func renewSuspended() async throws {
+        guard let refreshToken = candidate?.tokens.refreshToken ?? persistedRefresh else {
+            throw SessionError.signedOut
+        }
+        _ = try await renew(refreshToken: refreshToken, validating: false)
+    }
+
+    private func checkedDeletionCredential(
+        _ lease: SuspendedAccountLease
+    ) throws -> SuspendedDeletionCredential {
+        try requireSuspended(lease)
+        guard let candidate, usableCandidate else { throw SessionError.unavailable }
+        return SuspendedDeletionCredential(
+            lease: lease, accessToken: candidate.tokens.accessToken, revision: candidate.revision
+        )
+    }
+
+    private func refuse(_ reason: SessionRefusal) {
+        retireScope()
+        currentState = .refused(reason)
+        suspendedLease = reason == .workspaceSuspended
+            ? suspendedLease ?? SuspendedAccountLease(id: UUID()) : nil
+    }
+}
+
 extension AuthSession {
     private var mayRetry: Bool {
         retryAfter.map { now() >= $0 } ?? true
     }
 
-    private func renew(refreshToken: String) async throws -> SessionState {
+    private func renew(refreshToken: String, validating: Bool = true) async throws -> SessionState {
         if let flight = renewal, flight.epoch == generation {
             return try await flight.task.value
         }
         guard mayRetry else { throw retryError }
         let epoch = generation
         let id = UUID()
-        let task = Task { try await self.performRenewal(refreshToken: refreshToken, epoch: epoch, id: id) }
+        let task = Task {
+            try await self.performRenewal(
+                refreshToken: refreshToken, epoch: epoch, id: id, validating: validating
+            )
+        }
         renewal = RenewalFlight(epoch: epoch, id: id, task: task)
         return try await task.value
     }
 
-    private func performRenewal(refreshToken: String, epoch: UUID, id: UUID) async throws -> SessionState {
+    private func performRenewal(
+        refreshToken: String, epoch: UUID, id: UUID, validating: Bool
+    ) async throws -> SessionState {
         defer {
             if renewal?.id == id {
                 renewal = nil
@@ -440,6 +518,7 @@ extension AuthSession {
             throw SessionError.storageUnavailable
         }
         setCandidate(tokens)
+        guard validating else { return currentState }
         return try await validateCandidate(epoch: epoch)
     }
 
@@ -473,8 +552,7 @@ extension AuthSession {
             throw SessionError.invalidResponse
         }
         guard context.isActive else {
-            retireScope()
-            currentState = .refused(.workspaceSuspended)
+            refuse(.workspaceSuspended)
             throw SessionError.forbidden
         }
         guard expectedUserID.map({ $0 == context.userID }) ?? true,
@@ -504,6 +582,7 @@ extension AuthSession {
             retireScope()
             throw SessionError.unavailable
         }
+        suspendedLease = nil
         expectedUserID = context.userID
         expectedContext = context
         let scope = context.scope(generation: epoch)
@@ -520,7 +599,7 @@ extension AuthSession {
     private func applyFailure(_ error: any Error, epoch: UUID, refreshing: Bool) throws -> SessionState {
         try requireGeneration(epoch)
         let failure = error as? SessionTransportFailure ?? .unavailable
-        if case .authorized = currentState, failure == .unavailable || failure == .rateLimited {
+        if keepsState(after: failure, refreshing: refreshing) {
             // No answer changes nothing. Only this request fails; the pages, their drafts and their
             // unfinished writes stay, and the shell limits how long unconfirmed access lasts.
             retryError = failure == .rateLimited ? .rateLimited : .unavailable
@@ -547,8 +626,7 @@ extension AuthSession {
             retryAfter = now().addingTimeInterval(30)
             throw SessionError.rateLimited
         case let .refused(reason):
-            retireScope()
-            currentState = .refused(reason)
+            refuse(reason)
             throw SessionError.forbidden
         case .forbidden:
             retireScope()
@@ -565,6 +643,15 @@ extension AuthSession {
             retireScope()
             retryAfter = now().addingTimeInterval(5)
             throw SessionError.unavailable
+        }
+    }
+
+    /// Signed in, no answer changes nothing. Suspended, nothing but a dead refresh token does.
+    private func keepsState(after failure: SessionTransportFailure, refreshing: Bool) -> Bool {
+        switch currentState {
+        case .authorized: failure == .unavailable || failure == .rateLimited
+        case .refused(.workspaceSuspended): refreshing && failure != .invalidRefresh
+        default: false
         }
     }
 
@@ -589,6 +676,7 @@ extension AuthSession {
         renewal = nil
         validationEpoch = nil
         transitionAttempt = nil
+        suspendedLease = nil
         candidate = nil
         access = nil
         expectedUserID = nil

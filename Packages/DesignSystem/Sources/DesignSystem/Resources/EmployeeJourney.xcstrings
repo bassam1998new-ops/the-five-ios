@@ -3945,6 +3945,23 @@
         }
       }
     },
+    "auth.deleteAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete my account"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف حسابي"
+          }
+        }
+      }
+    },
     "auth.refused.denied.title": {
       "extractionState": "manual",
       "localizations": {

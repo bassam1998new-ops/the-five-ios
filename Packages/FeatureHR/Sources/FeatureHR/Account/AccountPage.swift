@@ -38,7 +38,7 @@ struct AccountPage: View {
             ProfileEditSheet(editor: editor, model: account, language: context.language)
         }
         .sheet(isPresented: $showsDeletion) {
-            DeletionSheet(model: deletion, context: context)
+            DeletionSheet(model: deletion, language: context.language, signOut: context.account.signOut)
         }
         .navigationDestination(isPresented: $showsSessions) {
             SessionsPage(model: sessions, context: context)

@@ -26,7 +26,7 @@ enum PreviewAccountArea {
         switch (call.method, call.path) {
         case ("GET", "/v1/profile"): return profile(person, &state)
         case ("PATCH", "/v1/profile"): return update(call, person, &state)
-        case ("GET", "/v1/account/deletion"): return .success(deletionState(person))
+        case ("GET", "/v1/account/deletion"): return .success(deletionState(person, state))
         case ("POST", "/v1/account/deletion"): return delete(call, person, &state)
         case ("GET", "/v1/account/sessions"):
             return .success(["sessions": .array(sessions(person, &state))])
@@ -135,8 +135,11 @@ enum PreviewAccountArea {
 
     // MARK: Deletion
 
-    private static func block(_ person: PreviewPerson) -> String? {
-        switch person {
+    private static func block(_ person: PreviewPerson, _ state: PreviewState) -> String? {
+        if let forced = state.deletionBlocks[person] {
+            return forced
+        }
+        return switch person {
         case .owner: "founder"
         case .office: "last_admin"
         default: nil
@@ -146,10 +149,12 @@ enum PreviewAccountArea {
     private static let removes: PreviewJSON = ["sign_in", "profile", "personal_details", "dina"]
     private static let keeps: PreviewJSON = ["payroll", "payslips", "attendance", "leave", "documents", "audit"]
 
-    private static func deletionState(_ person: PreviewPerson) -> PreviewJSON {
+    private static func deletionState(_ person: PreviewPerson, _ state: PreviewState) -> PreviewJSON {
         [
-            "orgId": .string(PreviewAccounts.organizationID), "workspace": "Sample Company", "lifecycle": "active",
-            "canDelete": .bool(block(person) == nil), "blocked": block(person).map(PreviewJSON.string) ?? nil,
+            "orgId": .string(PreviewAccounts.organizationID), "workspace": "Sample Company",
+            "lifecycle": .string(person == .suspended ? "suspended" : "active"),
+            "canDelete": .bool(block(person, state) == nil),
+            "blocked": block(person, state).map(PreviewJSON.string) ?? nil,
             "confirmation": "DELETE", "removes": removes, "keeps": keeps,
         ]
     }
@@ -160,7 +165,7 @@ enum PreviewAccountArea {
         guard call.body["confirm"].text == "DELETE" else {
             return .refusal(400, "validation_error", "Type DELETE to confirm account deletion.")
         }
-        guard block(person) == nil else {
+        guard block(person, state) == nil else {
             return .refusal(409, "conflict", "This account cannot be deleted yet.")
         }
         state.tables["deleted-accounts", default: []].append(.string(person.rawValue))

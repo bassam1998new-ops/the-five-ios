@@ -99,3 +99,26 @@ struct AuthTermsLinks: View {
         }
     }
 }
+
+/// The server still lets a person in a suspended workspace delete their own account. No other
+/// refusal does, so nothing is drawn for them.
+struct AuthDeleteAccountButton: View {
+    let reason: SessionRefusal
+    let arabic: Bool
+    let isBusy: Bool
+    let action: (@MainActor () -> Void)?
+
+    var body: some View {
+        if reason == .workspaceSuspended, let action {
+            Button(role: .destructive, action: action) {
+                Text(FiveLocalization.text("auth.deleteAccount", language: arabic ? .arabic : .english))
+                    .font(Font.five.secondary.weight(.semibold))
+                    .foregroundStyle(Color.five.destructive)
+                    .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
+            }
+            .buttonStyle(.plain)
+            .disabled(isBusy)
+            .accessibilityIdentifier("auth-delete-account")
+        }
+    }
+}

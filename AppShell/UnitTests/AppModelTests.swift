@@ -4,6 +4,7 @@ import CoreContracts
 import CoreEntitlements
 import CoreNetwork
 import DesignSystem
+@testable import FeatureHR
 import Foundation
 import Testing
 
@@ -189,5 +190,41 @@ struct AppModelTests {
         #expect(AppPreferences(defaults: defaults).language == .arabic)
         #expect(AppLanguageHeader.current.get() == "ar")
         preferences.language = .english
+    }
+
+    @Test func onlyASuspendedAccountIsOfferedDeletionAndSigningOutDropsIt() async throws {
+        let model = try app(person: .suspended)
+        await model.activate()
+        #expect(await wait { model.accountDeletion != nil })
+        #expect(model.session == .refused(.workspaceSuspended) && model.workspace == nil)
+        model.signOut()
+        #expect(model.accountDeletion == nil)
+
+        let server = PreviewServer()
+        await server.failNext("/v1/session", .refused(status: 403, code: "workspace_denied"))
+        let denied = try app(server, person: .employee)
+        await denied.activate()
+        #expect(await wait { denied.session == .refused(.workspaceDenied) })
+        #expect(denied.accountDeletion == nil)
+    }
+
+    @Test func theOutcomeStaysUpWhenTheDeletedAccountEndsItsSession() async throws {
+        let server = PreviewServer()
+        let model = try app(server, person: .suspended)
+        await model.activate()
+        #expect(await wait { model.accountDeletion != nil })
+        let flow = try #require(model.accountDeletion)
+        model.showsAccountDeletion = true
+        await flow.model.load()
+        flow.model.typed = "DELETE"
+        await server.failNext("/v1/account/deletion", .answerLost)
+        await flow.model.submit()
+        await flow.model.check()
+        #expect(await wait { model.session == .signedOut })
+        #expect(flow.model.isProbablyDeleted)
+        #expect(model.accountDeletion === flow && model.showsAccountDeletion)
+        model.showsAccountDeletion = false
+        model.accountDeletionClosed()
+        #expect(model.accountDeletion == nil)
     }
 }

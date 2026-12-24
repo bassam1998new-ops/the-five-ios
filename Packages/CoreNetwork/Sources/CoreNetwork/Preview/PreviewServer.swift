@@ -63,6 +63,11 @@ public actor PreviewServer: ClientTransport {
         faults.append((path, fault))
     }
 
+    /// Makes the server refuse to delete this person's account for the given reason.
+    public func blockDeletion(_ reason: String, for person: PreviewPerson) {
+        state.deletionBlocks[person] = reason
+    }
+
     /// Changes the sample work schedule, so an earlier workday count is out of date.
     public func changeWorkSchedule() {
         state.tables["leaveSchedule", default: []].append(.null)
@@ -205,6 +210,7 @@ struct PreviewState: Sendable {
     var features: Set<String> = ["leave", "payslips"]
     var maintenance = false
     var reachChanges: [PreviewPerson: [String: String]] = [:]
+    var deletionBlocks: [PreviewPerson: String] = [:]
     var acceptedTerms: Set<PreviewPerson> = []
     var signIns = 0
     var tables: [String: [PreviewJSON]] = [:]
