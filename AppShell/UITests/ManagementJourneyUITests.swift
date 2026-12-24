@@ -1,0 +1,55 @@
+import XCTest
+
+/// The main management jobs behind server features: approve pay, add a task, ask Dina.
+final class ManagementJourneyUITests: XCTestCase {
+    private static let payrollTab = 3
+    private static let moreTab = 4
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor func testApprovePayrollShowsTheFiguresFirst() {
+        let journey = open("en", tab: Self.payrollTab, page: "payrollRuns")
+        let waiting = journey.app.buttons.matching(identifier: "payroll-run-row").element(boundBy: 1)
+        journey.expect(waiting)
+        waiting.tap()
+        journey.settle("payroll run")
+        journey.capture("payroll-run")
+        journey.tap("payroll-action-approve")
+        journey.expect(journey.button("payroll-confirm"))
+        journey.capture("payroll-confirm")
+        journey.tap("payroll-confirm")
+        journey.expect(journey.element("payroll-step-done"))
+    }
+
+    @MainActor func testAddTask() {
+        let journey = open("en", tab: Self.moreTab, page: "tasks")
+        journey.tap("tasks-add")
+        journey.type("Call the insurance office", into: "task-form-title")
+        journey.capture("task-form")
+        journey.tap("task-form-save")
+        journey.expect(journey.element("tasks-row"))
+        XCTAssertFalse(journey.element("task-form-title").exists, "The form closes once the task is saved")
+    }
+
+    @MainActor func testAskDinaAR() {
+        let journey = open("ar", tab: Self.moreTab, page: "dina")
+        journey.tap("dina-new-chat")
+        journey.type("How many people are on leave today?", into: "dina-input")
+        journey.tap("dina-send")
+        journey.expect(journey.element("dina-message-answer"))
+        journey.capture("dina-answer")
+    }
+
+    @MainActor
+    private func open(_ language: String, tab: Int, page: String) -> AppJourney {
+        let journey = AppJourney(self, language, person: "owner", features: AppJourney.everyFeature)
+        let bar = journey.app.tabBars.firstMatch
+        journey.expect(bar)
+        bar.buttons.element(boundBy: tab).tap()
+        journey.tap("hr-space-page-space.route.\(page)")
+        journey.settle(page)
+        return journey
+    }
+}

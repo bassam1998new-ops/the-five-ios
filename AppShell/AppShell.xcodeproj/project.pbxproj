@@ -17,6 +17,7 @@
 		521A2FC69BC25FF04606BF79 /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3E5F13859ECD7CB3CE22E1 /* WorkspaceView.swift */; };
 		54BD613D0C01DA2E2A2E88C4 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF28DC1AA43562BEAB08716 /* AppModelTests.swift */; };
 		68AE9757CB0E6023CBD16A60 /* PageTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E5A4EE4342F32E29F8B091 /* PageTourUITests.swift */; };
+		6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */; };
 		6D24D03789531D67D9D09BEA /* AppShellSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */; };
 		701D822071DAAADA3495FD88 /* FeatureHR in Frameworks */ = {isa = PBXBuildFile; productRef = 62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */; };
 		720359AA888D4EF1C108A7F1 /* FeatureFinance in Frameworks */ = {isa = PBXBuildFile; productRef = 705508457E20C7D39FFA47CC /* FeatureFinance */; };
@@ -58,6 +59,7 @@
 /* Begin PBXFileReference section */
 		08B31E67537C81F7F02A3CCF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1183722228FC5C4FF94E6F8A /* AppJourney.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppJourney.swift; sourceTree = "<group>"; };
+		1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementJourneyUITests.swift; sourceTree = "<group>"; };
 		1F55AF91B6BF028FB2DC0AB2 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellApp.swift; sourceTree = "<group>"; };
 		25F5D423A9744F884BC96129 /* FeatureWorkplace */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureWorkplace; path = ../Packages/FeatureWorkplace; sourceTree = SOURCE_ROOT; };
@@ -184,6 +186,7 @@
 				DB1EF4C55AF6DA3F15D244DA /* AccessJourneyUITests.swift */,
 				1183722228FC5C4FF94E6F8A /* AppJourney.swift */,
 				6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */,
+				1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */,
 				F1E5A4EE4342F32E29F8B091 /* PageTourUITests.swift */,
 				A85C8A4C1E05C06BE26311F3 /* WorkJourneyUITests.swift */,
 			);
@@ -355,6 +358,7 @@
 				39C06481376C3F0993C17D3F /* AccessJourneyUITests.swift in Sources */,
 				94ACD5DECFACE8EB4C9744FE /* AppJourney.swift in Sources */,
 				6D24D03789531D67D9D09BEA /* AppShellSmokeTests.swift in Sources */,
+				6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */,
 				68AE9757CB0E6023CBD16A60 /* PageTourUITests.swift in Sources */,
 				F4DCE91F00C7FA66C4DD0FAD /* WorkJourneyUITests.swift in Sources */,
 			);

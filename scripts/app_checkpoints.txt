@@ -36,3 +36,7 @@ app-en-largest-attendance
 app-en-largest-payslips
 app-en-largest-leave
 app-en-largest-me
+app-en-payroll-run
+app-en-payroll-confirm
+app-en-task-form
+app-ar-dina-answer
