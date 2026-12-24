@@ -53,3 +53,24 @@ enum AppShellJourneyEvidence {
         return bins.filter { $0 > 0 }.count >= 3 && count - (bins.max() ?? count) >= 35
     }
 }
+
+extension AppShellJourneyTests {
+    @MainActor
+    func keyboardClear(_ item: XCUIElement, in app: XCUIApplication, minimumHeight: CGFloat) throws {
+        try visible(item, in: app)
+        let keyboard = app.keyboards.firstMatch
+        try require(keyboard.waitForExistence(timeout: 12), "Expected real focused keyboard for \(item.identifier)")
+        let field = item.frame
+        let viewport = app.frame
+        let done = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Done", "تم")).firstMatch
+        let keyboardTop = done.exists && done.frame.minY > viewport.midY
+            ? min(keyboard.frame.minY, done.frame.minY)
+            : keyboard.frame.minY
+        let visibleFrame = field.intersection(viewport)
+        try require(
+            field.height >= minimumHeight && visibleFrame.height >= field.height - 1 &&
+                visibleFrame.width >= field.width - 1 && field.maxY <= keyboardTop + 1,
+            "Keyboard overlap or collapsed editor: \(item.identifier), frame \(field), keyboard top \(keyboardTop)"
+        )
+    }
+}

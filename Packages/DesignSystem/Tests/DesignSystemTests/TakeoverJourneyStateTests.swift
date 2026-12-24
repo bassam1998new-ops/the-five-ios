@@ -95,11 +95,11 @@ struct TakeoverJourneyStateTests {
             let surface = try #require(FiveColorCatalog.rgba(named: "surface", dark: dark))
             let brand = try #require(FiveColorCatalog.rgba(named: "brandMark", dark: dark))
             let ink = try #require(FiveColorCatalog.rgba(named: "ink", dark: dark))
-            let a = TakeoverJourneyBalanceHero.brandTintOpacity
+            let opacity = TakeoverJourneyBalanceHero.brandTintOpacity
             let tinted = FiveSRGB(
-                red: surface.red * (1 - a) + brand.red * a,
-                green: surface.green * (1 - a) + brand.green * a,
-                blue: surface.blue * (1 - a) + brand.blue * a
+                red: surface.red * (1 - opacity) + brand.red * opacity,
+                green: surface.green * (1 - opacity) + brand.green * opacity,
+                blue: surface.blue * (1 - opacity) + brand.blue * opacity
             )
             #expect(FiveContrast.ratio(foreground: ink, background: tinted) >= 4.5)
             #expect(FiveContrast.ratio(foreground: brand, background: tinted) >= 3.0)

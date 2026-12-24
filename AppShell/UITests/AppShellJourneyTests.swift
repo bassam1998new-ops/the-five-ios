@@ -155,11 +155,32 @@ private extension AppShellJourneyTests {
         try tap(cancelDate, in: app)
         try waitForValue(start, value: startValue)
 
+        try enterDraftNote(app, arabic: arabic)
+    }
+
+    @MainActor
+    func enterDraftNote(_ app: XCUIApplication, arabic: Bool) throws {
+        let request = element("journey-request", in: app)
         let note = element("journey-request-note", in: app)
+        let parts = journeyNoteParts(arabic: arabic)
         try tap(note, in: app)
-        note.typeText("Sample journey note")
-        try waitForValue(note, value: "Sample journey note")
+        try require(app.keyboards.firstMatch.waitForExistence(timeout: 15), "Note keyboard did not appear")
+        try require(note.label == (arabic ? "ملاحظة (اختيارية)" : "Note (optional)"), "Note label unavailable")
+        note.typeText(parts[0])
+        try waitForValue(note, value: parts[0])
+        try keyboardClear(note, in: app, minimumHeight: 2)
+        // Preserve multiline content in the real editor and expose its focused frame before review.
+        note.typeText("\n" + parts[1])
+        try waitForValue(note, value: parts.joined(separator: "\n"))
+        try keyboardClear(note, in: app, minimumHeight: 2)
+        let review = app.buttons.matching(identifier: "journey-request-review")
+        try require(review.count == 1, "Expected one accessible Review action while editing")
+        try waitEnabled(review.firstMatch)
         try checkpoint("07-request-draft", in: app, marker: request, control: note, arabic: arabic)
+    }
+
+    func journeyNoteParts(arabic: Bool) -> [String] {
+        arabic ? ["ملاحظة تجريبية", "السطر الثاني"] : ["Sample journey note", "Second line"]
     }
 
     @MainActor
@@ -168,20 +189,21 @@ private extension AppShellJourneyTests {
         let note = element("journey-request-note", in: app)
         let reviewAction = element("journey-request-review", in: app)
         try tap(reviewAction, in: app)
+        try wait(app.keyboards.firstMatch, predicate: NSPredicate(format: "exists == false"))
         let review = element("journey-review", in: app)
         let edit = element("journey-review-edit", in: app)
         let submit = element("journey-review-submit", in: app)
         try checkpoint("08-review", in: app, marker: review, control: submit, arabic: arabic)
         try tap(edit, in: app)
         try visible(request, in: app)
-        try waitForValue(note, value: "Sample journey note")
+        try waitForValue(note, value: journeyNoteParts(arabic: arabic).joined(separator: "\n"))
         try tap(element("journey-request-cancel", in: app), in: app)
         try visible(element("journey-leave", in: app), in: app)
         try waitForLabel(element("journey-leave-count", in: app), containing: arabic ? "3 من 6" : "3 of 6")
 
         try tap(element("journey-leave-request", in: app), in: app)
         try visible(request, in: app)
-        try waitForValue(note, value: "Sample journey note")
+        try waitForValue(note, value: journeyNoteParts(arabic: arabic).joined(separator: "\n"))
         try waitForValue(
             element("journey-request-type", in: app),
             value: arabic ? "إجازة سنوية" : "Annual leave"
@@ -234,7 +256,17 @@ private extension AppShellJourneyTests {
         try require(!link.exists, "A local route appeared before an explicit send")
         try tap(prompt, in: app)
         try waitForValue(draft, value: arabic ? "عرض إجازاتي" : "View my leave")
-        try tap(element("journey-dina-send", in: app), in: app)
+        let send = element("journey-dina-send", in: app)
+        try keyboardClear(draft, in: app, minimumHeight: 44)
+        try keyboardClear(send, in: app, minimumHeight: 44)
+        try tap(send, in: app)
+        // The actual TextEditor must remain usable when the focused draft clears.
+        // A 1pt native input or a screenshot with the composer under the keyboard is a failure.
+        try visible(link, in: app)
+        try keyboardClear(draft, in: app, minimumHeight: 44)
+        try keyboardClear(send, in: app, minimumHeight: 44)
+        try keyboardClear(link, in: app, minimumHeight: 44)
+        try require(!send.isEnabled, "Empty focused composer still enables another send")
         try checkpoint("11-dina-local-reply", in: app, marker: link, control: draft, arabic: arabic)
         try tap(link, in: app)
         try visible(element("journey-leave", in: app), in: app)

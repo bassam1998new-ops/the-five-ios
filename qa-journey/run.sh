@@ -48,11 +48,27 @@ else
     echo "System clipboard fixture round-trip failed; strict native auth evidence will remain incomplete."
 fi
 
+# Typed auth and connected flow always run. Native paste requires a positively
+# verified simulator clipboard. Absence is a blocking proof gap, not a pass.
+tests=(
+    -only-testing:AppShellUITests/AppShellJourneyTests/testEnglishAuthControls
+    -only-testing:AppShellUITests/AppShellJourneyTests/testArabicAuthControls
+    -only-testing:AppShellUITests/AppShellJourneyTests/testEnglishJourney
+    -only-testing:AppShellUITests/AppShellJourneyTests/testArabicJourney
+)
+if [[ "$clipboard_ready" == true ]]; then
+    tests+=(
+        -only-testing:AppShellUITests/AppShellJourneyTests/testEnglishPasteControls
+        -only-testing:AppShellUITests/AppShellJourneyTests/testArabicPasteControls
+    )
+else
+    echo "BLOCKED: both native PasteButton tests unselected; system clipboard did not round-trip."
+fi
 result="$temp/Journey.xcresult"
 native_exit=0
 xcodebuild -quiet "${common[@]}" \
     -parallel-testing-enabled NO \
-    -only-testing:AppShellUITests/AppShellJourneyTests \
+    "${tests[@]}" \
     -resultBundlePath "$result" \
     test-without-building || native_exit=$?
 
@@ -70,9 +86,12 @@ python3 qa-journey/export.py "$temp/export" "$out" "$temp/summary.json" "$temp/t
 if [[ "$export_exit" -eq 0 || "$export_exit" -eq 2 ]]; then
     echo "export_ready=true" >> "$GITHUB_OUTPUT"
     if [[ "$export_exit" -eq 0 ]]; then
-        echo "All four native tests (typed/paste auth and connected demo journey in EN/AR), readiness/blank guards and 22 named checkpoints passed." >> "$GITHUB_STEP_SUMMARY"
+        echo "All six native tests (typed OTP, native PasteButton, connected demo journey in EN/AR), readiness/blank guards and 22 named checkpoints passed." >> "$GITHUB_STEP_SUMMARY"
     else
         echo "PARTIAL review evidence only. Native test or exact checkpoint validation failed." >> "$GITHUB_STEP_SUMMARY"
+        if [[ "$clipboard_ready" != true ]]; then
+            echo "BLOCKED (not passed): EN/AR native PasteButton; simulator clipboard round-trip unverified." >> "$GITHUB_STEP_SUMMARY"
+        fi
     fi
 fi
 if [[ "$native_exit" -ne 0 ]]; then

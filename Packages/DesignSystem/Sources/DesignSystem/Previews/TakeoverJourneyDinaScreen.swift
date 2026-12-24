@@ -232,8 +232,10 @@ public struct TakeoverJourneyDinaScreen: View {
     private var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+}
 
-    private var composer: some View {
+private extension TakeoverJourneyDinaScreen {
+    var composer: some View {
         HStack(alignment: .bottom, spacing: CGFloat.five.space8) {
             messageEditor
 
@@ -264,7 +266,7 @@ public struct TakeoverJourneyDinaScreen: View {
         .background(Color.five.canvas)
     }
 
-    private var messageEditor: some View {
+    var messageEditor: some View {
         // A collapsed, empty vertical TextField can report a 1pt native
         // text area after send. Size the actual scrolling TextEditor with a
         // non-rendered text mirror, not an outer frame around a zero-height field.
@@ -302,15 +304,15 @@ public struct TakeoverJourneyDinaScreen: View {
             }
     }
 
-    private var feedbackAnimation: Animation {
+    var feedbackAnimation: Animation {
         .easeOut(duration: FiveMotion.streamDoneDuration)
     }
 
-    private var messageTransition: AnyTransition {
+    var messageTransition: AnyTransition {
         reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8))
     }
 
-    private func sendDraft() {
+    func sendDraft() {
         // A send acknowledges an actual local state change, never a fake AI completion.
         let submitted = draft
         let accepted = withAnimation(feedbackAnimation) {
@@ -324,7 +326,7 @@ public struct TakeoverJourneyDinaScreen: View {
         }
     }
 
-    private func localized(_ en: String, _ ar: String) -> String {
+    func localized(_ en: String, _ ar: String) -> String {
         arabic ? ar : en
     }
 }

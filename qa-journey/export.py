@@ -8,19 +8,32 @@ import sys
 from pathlib import Path
 
 STEPS = (
-    "01-sign-in", "02-otp-pasted", "03-home", "04-leave-list",
+    "01-sign-in", "02-otp-typed", "03-home", "04-leave-list",
     "05-existing-detail", "06-date-editor", "07-request-draft",
     "08-review", "09-local-receipt", "10-return-list", "11-dina-local-reply",
 )
 EXPECTED = [f"journey-{lang}-light-{step}" for lang in ("en", "ar") for step in STEPS]
+REQUIRED_TESTS = {
+    f"test{lang}{kind}()" for lang in ("English", "Arabic")
+    for kind in ("AuthControls", "PasteControls", "Journey")
+}
+PASTE_TESTS = sorted(t for t in REQUIRED_TESTS if "PasteControls" in t)
 
 
 def checked_counts(summary):
     expected = {
-        "totalTestCount": 4, "passedTests": 4, "failedTests": 0,
+        "totalTestCount": 6, "passedTests": 6, "failedTests": 0,
         "skippedTests": 0, "expectedFailures": 0,
     }
     return all(type(summary.get(key)) is int and summary[key] == value for key, value in expected.items())
+
+
+def checked_outcomes(outcomes):
+    return (
+        len(outcomes) == len(REQUIRED_TESTS) and
+        {item["name"] for item in outcomes} == REQUIRED_TESTS and
+        all(item["result"] == "Passed" for item in outcomes)
+    )
 
 
 def test_diagnostics(summary, tests):
@@ -61,7 +74,7 @@ def export(source, out, result, tests, sha, model, runtime, native_exit, clipboa
     hashes = set()
     attachment_manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
     pattern = re.compile(r"(" + "|".join(re.escape(name) for name in EXPECTED) + r")(?=[_. -]|$)")
-    diagnostic_pattern = re.compile(r"(journey-diagnostic-(?:en|ar)-(?:auth|flow)-(?:screen|hierarchy))(?=[_. -]|$)")
+    diagnostic_pattern = re.compile(r"(journey-diagnostic-(?:en|ar)-(?:auth|paste|flow)-(?:screen|hierarchy))(?=[_. -]|$)")
     for test in attachment_manifest:
         for attachment in test["attachments"]:
             label = attachment.get("suggestedHumanReadableName", "")
@@ -108,17 +121,20 @@ def export(source, out, result, tests, sha, model, runtime, native_exit, clipboa
     missing = sorted(expected - found.keys())
     summary = json.loads(result.read_text(encoding="utf-8"))
     details = test_diagnostics(summary, json.loads(tests.read_text(encoding="utf-8")))
-    complete = clipboard_ready and native_exit == 0 and not missing and not diagnostics and checked_counts(summary)
+    complete = (clipboard_ready and native_exit == 0 and not missing and not diagnostics
+                and checked_counts(summary) and checked_outcomes(details["test_outcomes"]))
     meta = {
         "commit": sha, "device": model, "runtime": runtime, "complete": complete,
         "native_test_exit": native_exit, "system_clipboard_round_trip": clipboard_ready,
+        "blocked_native_tests": [] if clipboard_ready else PASTE_TESTS,
+        "blocked_native_reason": None if clipboard_ready else "System simulator clipboard did not round-trip; native PasteButton controls untested. Typed OTP does not substitute.",
         "test_result_counts": {
             key: summary.get(key) for key in (
                 "totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures"
             )
         },
         "tests": details,
-        "scope": "Two strict native typed/password/paste auth tests and two independent connected journey tests that use visible local demo details. All four must pass. Named visual checkpoints pass foreground, accessibility and content-area guards; failure diagnostics are not validated checkpoints. No live auth, AI or HR submission.",
+        "scope": "Two strict native typed email/password/OTP tests, two independent native PasteButton tests selected only after verified clipboard transport, and two connected journey tests that use visible local demo details. Complete requires all six passing. Typed OTP frames do not prove paste. Named visual checkpoints pass foreground, accessibility and content-area guards; failure diagnostics are not validated checkpoints. No live auth, AI or HR submission.",
         "missing_checkpoints": missing,
         "captures": [found[name][1] for name in EXPECTED if name in found],
         "failure_diagnostics": [],
@@ -149,6 +165,8 @@ def export(source, out, result, tests, sha, model, runtime, native_exit, clipboa
     (out / "manifest.json").write_bytes(manifest)
     print(f"{'COMPLETE' if complete else 'PARTIAL'}: {len(found)}/{len(EXPECTED)} validated native PNGs, {size} total bytes")
     print("Native test diagnostics: " + json.dumps(details, ensure_ascii=False))
+    if not clipboard_ready:
+        print("BLOCKED (not passed): " + ", ".join(PASTE_TESTS))
     if missing:
         print("Missing checkpoints: " + ", ".join(missing))
     return 0 if complete else 2

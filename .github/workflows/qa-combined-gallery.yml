@@ -51,7 +51,7 @@ jobs:
         run: swiftlint lint --strict --config .swiftlint.yml
       - name: SwiftFormat review evidence
         run: swiftformat --lint --config .swiftformat Package.swift AppShell Packages
-      - name: One unsigned build and four native auth and connected journey tests
+      - name: One unsigned build with typed auth, clipboard-gated paste and connected journeys
         id: journey
         run: bash qa-journey/run.sh
       - name: Deliver validated synthetic checkpoints and separate bounded failure diagnostics
@@ -68,8 +68,8 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/journey-regressions.log"
-          suites='AuthCodeInputTests|FiveFormDateRangeTests|TakeoverDraftPreviewTests|TakeoverJourneyStateTests|TakeoverRichRowLayoutTests|TakeoverJourneyDinaConversationTests'
+          suites='AuthCodeInputTests|FiveFormDateRangeTests|TakeoverDraftPreviewTests|TakeoverJourneyStateTests|TakeoverRichRowLayoutTests|TakeoverJourneyDinaConversationTests|FiveActionFeedbackTests'
           swift test --package-path Packages/DesignSystem --filter "$suites" 2>&1 | tee "$log"
-          for suite in AuthCodeInputTests FiveFormDateRangeTests TakeoverDraftPreviewTests TakeoverJourneyStateTests TakeoverRichRowLayoutTests TakeoverJourneyDinaConversationTests; do
+          for suite in AuthCodeInputTests FiveFormDateRangeTests TakeoverDraftPreviewTests TakeoverJourneyStateTests TakeoverRichRowLayoutTests TakeoverJourneyDinaConversationTests FiveActionFeedbackTests; do
             grep -E "Suite $suite passed" "$log"
           done
