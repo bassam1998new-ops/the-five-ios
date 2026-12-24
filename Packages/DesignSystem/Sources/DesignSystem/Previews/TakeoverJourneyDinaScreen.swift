@@ -1,0 +1,257 @@
+#if DEBUG
+import SwiftUI
+
+/// Review-only Dina tab; the journey coordinator owns the real synthetic leave routes.
+public struct TakeoverJourneyDinaScreen: View {
+    @State private var conversation = TakeoverJourneyDinaConversation()
+    @State private var draft = ""
+    @FocusState private var editorFocused: Bool
+    private let appearance: ColorScheme
+    private let arabic: Bool
+    private let onViewLeave: () -> Void
+    private let onRequestLeave: () -> Void
+
+    public init(
+        appearance: ColorScheme = .light,
+        arabic: Bool = false,
+        onViewLeave: @escaping () -> Void,
+        onRequestLeave: @escaping () -> Void
+    ) {
+        self.appearance = appearance
+        self.arabic = arabic
+        self.onViewLeave = onViewLeave
+        self.onRequestLeave = onRequestLeave
+    }
+
+    private typealias Destination = TakeoverJourneyDinaConversation.Destination
+
+    public var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: CGFloat.five.space24) {
+                    intro
+                    if conversation.turns.isEmpty, !canSend {
+                        quickPrompts
+                    }
+                    ForEach(conversation.turns) { turn in
+                        conversationTurn(turn)
+                    }
+                    Color.clear
+                        .frame(height: 1)
+                        .id("dina-conversation-bottom")
+                        .accessibilityHidden(true)
+                }
+                .padding(CGFloat.five.screenMargin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .clipped()
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: conversation.turns.count) { _, _ in
+                // Only explicit local sends move the view to the new message.
+                proxy.scrollTo("dina-conversation-bottom", anchor: .bottom)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            composer
+        }
+        .background {
+            Color.five.canvas.ignoresSafeArea()
+        }
+        .navigationTitle(Text(localized("Dina", "دينا")))
+        .navigationBarTitleDisplayMode(.inline)
+        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+        .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
+        .preferredColorScheme(appearance)
+    }
+
+    private var intro: some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+            HStack(alignment: .center, spacing: CGFloat.five.space8) {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(Color.five.inkSecondary)
+                    .accessibilityHidden(true)
+                Text(localized("Local preview · no AI connected", "معاينة محلية · لا يوجد اتصال بالذكاء الاصطناعي"))
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(alignment: .top, spacing: CGFloat.five.space12) {
+                DinaOrb(size: .inline)
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                    Text(localized("How can I help?", "كيف أساعدك؟"))
+                        .font(Font.five.title3)
+                        .foregroundStyle(Color.five.ink)
+                    Text(localized(
+                        "Choose a shortcut to open your sample leave pages. Nothing is sent to a service.",
+                        "اختر اختصاراً لفتح صفحات الإجازات التجريبية. لن يتم إرسال أي شيء إلى خدمة خارجية."
+                    ))
+                    .font(Font.five.body)
+                    .foregroundStyle(Color.five.ink)
+                }
+            }
+        }
+    }
+
+    private var quickPrompts: some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+            Text(localized("Try a message", "جرّب رسالة"))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CGFloat.five.space8) {
+                    quickPrompt(.leave)
+                    quickPrompt(.request)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                    quickPrompt(.leave)
+                    quickPrompt(.request)
+                }
+            }
+        }
+    }
+
+    private func quickPrompt(_ destination: Destination) -> some View {
+        Button {
+            // Selecting a suggestion only fills the draft; the user must send it explicitly.
+            draft = TakeoverJourneyDinaConversation.prompt(destination, arabic: arabic)
+            editorFocused = true
+        } label: {
+            Text(TakeoverJourneyDinaConversation.prompt(destination, arabic: arabic))
+                .font(Font.five.body)
+                .foregroundStyle(Color.five.ink)
+                .padding(.horizontal, CGFloat.five.space12)
+                .padding(.vertical, CGFloat.five.space8)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .background(Color.five.surface, in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.five.hairline, lineWidth: 1) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(destination == .leave ? "journey-dina-prompt-leave" : "journey-dina-prompt-request")
+    }
+
+    private func conversationTurn(_ turn: TakeoverJourneyDinaConversation.Turn) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+            DinaMessage(role: .user, text: turn.text)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text("\(localized("You", "أنت")): \(turn.text)"))
+
+            HStack(alignment: .top, spacing: CGFloat.five.space12) {
+                DinaOrb(size: .inline)
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    Text(localized("Local preview", "معاينة محلية"))
+                        .font(Font.five.caption)
+                        .foregroundStyle(Color.five.inkSecondary)
+                    Text(reply(for: turn.destination))
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.ink)
+                    if let destination = turn.destination {
+                        routeLink(destination)
+                    } else {
+                        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                            routeLink(.leave)
+                            routeLink(.request)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func reply(for destination: Destination?) -> String {
+        switch destination {
+        case .leave:
+            localized(
+                "Your local leave list is ready to open. It contains only sample records.",
+                "قائمة إجازاتك التجريبية جاهزة للفتح. تحتوي على سجلات معاينة فقط."
+            )
+        case .request:
+            localized(
+                "Open the same local leave form to prepare a draft. No request has been submitted.",
+                "افتح نموذج الإجازة التجريبي لإعداد مسودة. لم يتم إرسال أي طلب."
+            )
+        case nil:
+            localized(
+                "This preview has no AI service. I can only link to the two sample leave pages below.",
+                "لا يوجد اتصال بخدمة ذكاء اصطناعي في هذه المعاينة. يمكن فتح صفحتَي الإجازات أدناه فقط."
+            )
+        }
+    }
+
+    private func routeLink(_ destination: Destination) -> some View {
+        Button {
+            editorFocused = false
+            switch destination {
+            case .leave: onViewLeave()
+            case .request: onRequestLeave()
+            }
+        } label: {
+            HStack(spacing: CGFloat.five.space8) {
+                Text(destination == .leave
+                    ? localized("Open my leave", "افتح إجازاتي")
+                    : localized("Open request form", "افتح نموذج الطلب"))
+                    .font(Font.five.rowTitle)
+                Image(systemName: "chevron.forward")
+                    .font(Font.five.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CGFloat.five.minTapTarget)
+        }
+        .buttonStyle(.bordered)
+        .tint(Color.five.ink)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(destination == .leave ? "journey-dina-leave" : "journey-dina-request")
+    }
+
+    private var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: CGFloat.five.space8) {
+            TextField(localized("Write a message…", "اكتب رسالة…"), text: $draft, axis: .vertical)
+                .font(Font.five.body)
+                .foregroundStyle(Color.five.ink)
+                .lineLimit(1 ... 5)
+                .focused($editorFocused)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityLabel(localized("Message", "الرسالة"))
+                .accessibilityIdentifier("journey-dina-draft")
+
+            Button {
+                if conversation.submit(draft) {
+                    draft = ""
+                }
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(Font.five.headline)
+                    .foregroundStyle(canSend ? Color.five.onPrimaryAction : Color.five.inkTertiary)
+                    .frame(width: CGFloat.five.minTapTarget, height: CGFloat.five.minTapTarget)
+                    .background(canSend ? Color.five.primaryAction : Color.five.controlFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(FivePressStyle())
+            .disabled(!canSend)
+            .accessibilityLabel(localized("Send", "إرسال"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("journey-dina-send")
+        }
+        .padding(.horizontal, CGFloat.five.space12)
+        .padding(.vertical, CGFloat.five.space8)
+        .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.card))
+        .overlay {
+            FiveRadius.continuous(FiveRadius.card).strokeBorder(Color.five.hairline, lineWidth: 1)
+        }
+        .padding(.horizontal, CGFloat.five.screenMargin)
+        .padding(.vertical, CGFloat.five.space8)
+        .background(Color.five.canvas)
+    }
+
+    private func localized(_ en: String, _ ar: String) -> String {
+        arabic ? ar : en
+    }
+}
+#endif
