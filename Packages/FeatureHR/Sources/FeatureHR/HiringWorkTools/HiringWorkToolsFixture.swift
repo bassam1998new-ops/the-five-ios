@@ -130,12 +130,10 @@ private struct FixtureRows {
 
     var snapshots: [HiringWorkToolsRecord] {
         guard !surface.hasSeparateDetail else { return [] }
+        let note = text("Review the sample checklist before the due date.", "راجع القائمة التجريبية قبل الموعد.")
         return records.map { record in
             let extra: [HiringWorkToolsFact] = switch surface {
-            case .tasks: [.init(
-                    .notes,
-                    text("Review the sample checklist before the due date.", "راجع القائمة التجريبية قبل الموعد.")
-                )]
+            case .tasks: [.init(.notes, note)]
             case .calendar: [.init(.location, text("Sample meeting room", "غرفة اجتماعات تجريبية"))]
             case .assets: [.init(.location, text("Sample equipment room", "غرفة معدات تجريبية"))]
             default: []

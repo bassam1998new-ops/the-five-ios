@@ -26,9 +26,9 @@ public struct HiringWorkToolsReadScreen: View {
             .refreshable { await model.load() }
             .task(id: model.accessRevision) { await model.load() }
             .onChange(of: model.accessRevision) { _, _ in selection = nil }
-            .sheet(item: $selection, onDismiss: { model.closeDetail() }) { selected in
+            .sheet(item: $selection, onDismiss: { model.closeDetail() }, content: { selected in
                 detailSheet(selected)
-            }
+            })
             .environment(\.locale, language.locale)
             .environment(\.layoutDirection, language.layoutDirection)
             .accessibilityIdentifier("hwt-list-\(model.access?.surface.rawValue ?? "unavailable")")
@@ -111,17 +111,7 @@ private extension HiringWorkToolsReadScreen {
 
     @ViewBuilder
     func records(_ window: HiringWorkToolsWindow) -> some View {
-        Section {
-            Picker(text("Status", "الحالة"), selection: Binding(
-                get: { model.filter }, set: { model.selectFilter($0) }
-            )) {
-                ForEach(model.filters, id: \.self) { filter in
-                    Text(status(filter)).tag(filter)
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("hwt-status-filter")
-        }
+        statusFilter
         Section {
             if model.visibleRows.isEmpty {
                 stateRow("magnifyingglass", text("No matching loaded records", "لا توجد سجلات محمّلة مطابقة"), text(
@@ -162,6 +152,20 @@ private extension HiringWorkToolsReadScreen {
                 ))
                 .accessibilityIdentifier("hwt-partial")
             }
+        }
+    }
+
+    var statusFilter: some View {
+        Section {
+            Picker(text("Status", "الحالة"), selection: Binding(
+                get: { model.filter }, set: { model.selectFilter($0) }
+            )) {
+                ForEach(model.filters, id: \.self) { filter in
+                    Text(status(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("hwt-status-filter")
         }
     }
 

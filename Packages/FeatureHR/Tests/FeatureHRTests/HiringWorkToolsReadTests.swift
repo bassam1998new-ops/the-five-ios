@@ -190,9 +190,10 @@ struct HiringWorkToolsReadTests {
         await model.load()
         await model.openDetail(role.id)
         #expect(model.detailState == .content(HiringWorkToolsDetail(record: roleDetail)))
-        await api.replace(HiringWorkToolsWindow(records: [HiringWorkToolsRecord(
+        let invalidRole = HiringWorkToolsRecord(
             id: role.id, surface: .roles, title: role.title, status: .open, facts: [.init(.vacancies, "-1")]
-        )], coverage: .complete))
+        )
+        await api.replace(HiringWorkToolsWindow(records: [invalidRole], coverage: .complete))
         await model.load()
         #expect(model.state == .unavailable)
     }
