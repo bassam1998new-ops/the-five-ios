@@ -64,12 +64,9 @@ public struct DinaWorkspaceView: View {
 
     private var activeSection: DinaWorkspaceModel.ReadSection? {
         let admitted = model.admittedSections
-        if let selection, selection.revision == model.accessRevision,
-           let section = selection.section, admitted.contains(section)
-        {
-            return section
-        }
-        return admitted.first
+        guard let selection, selection.revision == model.accessRevision else { return admitted.first }
+        guard let section = selection.section, admitted.contains(section) else { return admitted.first }
+        return section
     }
 
     private func sectionBinding(fallback: DinaWorkspaceModel.ReadSection) -> Binding<DinaWorkspaceModel.ReadSection> {
