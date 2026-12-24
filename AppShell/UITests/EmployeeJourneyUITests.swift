@@ -26,6 +26,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         try require(app.staticTexts["employee-fixture-label"], visible: true)
         let signIn = app.buttons["auth-sign-in"]
         try require(signIn, visible: true)
+        XCTAssertFalse(signIn.isEnabled, "Empty sign-in must remain disabled")
         try capture(app, name: "employee-\(language)-01-signin")
 
         try authenticate(app, employee: "a")
@@ -125,6 +126,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         let leave = arabic ? "الإجازات" : "Leave"
         try tap(app.buttons["shell-sign-out"])
         try require(app.buttons["auth-sign-in"], visible: true)
+        XCTAssertFalse(app.buttons["auth-sign-in"].isEnabled, "Sign-out must return to an empty sign-in form")
         XCTAssertFalse(app.staticTexts["Sample employee A"].exists)
         XCTAssertFalse(app.tabBars.buttons[leave].exists)
         if arabic {
