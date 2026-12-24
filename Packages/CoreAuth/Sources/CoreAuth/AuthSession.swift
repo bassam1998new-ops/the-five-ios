@@ -1,7 +1,472 @@
-public actor AuthSession {
-    public init() {}
+import Foundation
+
+// Keep credential/generation mutation private to one source file.
+// swiftlint:disable file_length
+
+/// The single owner of identity, access credentials, refresh rotation and session generations.
+public actor AuthSession: SessionAuthorizationProviding {
+    private struct Candidate {
+        let tokens: SessionTokens
+        let expiresAt: Date
+        let revision = UUID()
+        var rejected = false
+    }
+
+    private struct RenewalFlight {
+        let epoch: UUID
+        let id: UUID
+        let task: Task<SessionState, any Error>
+    }
+
+    private let store: any RefreshCredentialStore
+    private let transport: any SessionTransport
+    private let now: @Sendable () -> Date
+    private var currentState = SessionState.signedOut
+    private var generation = UUID()
+    private var candidate: Candidate?
+    private var access: SessionCredential?
+    private var expectedUserID: String?
+    private var expectedContext: SessionContext?
+    private var persistedRefresh: String?
+    private var restoreBlocked = false
+    private var retryAfter: Date?
+    private var renewal: RenewalFlight?
+    private var validationEpoch: UUID?
+    private var transitionAttempt: AuthAttempt?
+
+    /// Compatibility scaffold. It is explicitly unconfigured and cannot authenticate.
+    public init() {
+        store = DisabledRefreshCredentialStore()
+        transport = UnavailableSessionTransport()
+        now = { Date() }
+    }
+
+    public init(
+        store: any RefreshCredentialStore,
+        transport: any SessionTransport,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.store = store
+        self.transport = transport
+        self.now = now
+    }
+
+    public func state() -> SessionState {
+        currentState
+    }
 
     public func isSignedIn() -> Bool {
-        false
+        if case .authorized = currentState {
+            return true
+        }
+        return false
+    }
+
+    /// Explicitly starting a different authentication attempt retires the old account first.
+    public func beginAuthentication() throws -> AuthAttempt {
+        invalidate()
+        try clearStored()
+        currentState = .validating
+        let attempt = AuthAttempt(generation: generation)
+        transitionAttempt = attempt
+        return attempt
+    }
+
+    public func isCurrent(_ attempt: AuthAttempt) -> Bool {
+        guard attempt.generation == generation else { return false }
+        return switch currentState {
+        case .validating, .needsMFA, .needsTerms, .unavailable: true
+        case .signedOut, .authorized: false
+        }
+    }
+
+    public func cancelAuthentication(_ attempt: AuthAttempt) {
+        guard isCurrent(attempt) || transitionAttempt == attempt else { return }
+        invalidate()
+        try? clearStored()
+    }
+
+    /// Present an attempt after every awaited sign-in/MFA operation to prevent resurrection.
+    @discardableResult
+    public func establish(
+        _ tokens: SessionTokens,
+        expectedUserID: String? = nil,
+        attempt: AuthAttempt? = nil
+    ) async throws -> SessionState {
+        guard let acceptedAttempt = attempt, isCurrent(acceptedAttempt) else {
+            throw SessionError.staleSession
+        }
+        if let expectedUserID, let existing = self.expectedUserID, expectedUserID != existing {
+            retireScope()
+            throw SessionError.forbidden
+        }
+        transitionAttempt = acceptedAttempt
+        defer {
+            if transitionAttempt == acceptedAttempt {
+                transitionAttempt = nil
+            }
+        }
+        guard tokens.isValid else {
+            retireScope()
+            throw SessionError.invalidResponse
+        }
+        let expected = expectedUserID ?? self.expectedUserID
+        // Consume the attempt before suspension, including challenge token replacement.
+        generation = UUID()
+        access = nil
+        self.expectedUserID = expected
+        currentState = .validating
+        retryAfter = nil
+        setCandidate(tokens)
+        let epoch = generation
+        defer {
+            if Task.isCancelled, generation == epoch {
+                retireScope()
+            }
+        }
+        return try await validateCandidate(epoch: epoch)
+    }
+
+    public func challengeCredential() -> SessionChallengeCredential? {
+        guard currentState == .needsMFA || currentState == .needsTerms,
+              let candidate, candidate.expiresAt > now(), !candidate.rejected
+        else { return nil }
+        return SessionChallengeCredential(
+            accessToken: candidate.tokens.accessToken,
+            attempt: AuthAttempt(generation: generation),
+            expectedUserID: expectedUserID
+        )
+    }
+
+    public func challengeAccessToken() -> String? {
+        challengeCredential()?.accessToken
+    }
+
+    @discardableResult
+    public func signOut() async -> SessionState {
+        let token = candidate?.tokens.accessToken
+        invalidate()
+        try? clearStored()
+        // Local data/access are already retired even if the service is offline.
+        if let token {
+            try? await transport.signOut(accessToken: token)
+        }
+        return currentState
+    }
+
+    @discardableResult
+    public func restore() async -> SessionState {
+        if isSignedIn() || challengeCredential() != nil {
+            return currentState
+        }
+        if let flight = renewal, flight.epoch == generation {
+            _ = try? await flight.task.value
+            return currentState
+        }
+        if validationEpoch == generation || transitionAttempt != nil {
+            return currentState
+        }
+        guard !restoreBlocked, mayRetry else { return currentState }
+        if candidate != nil {
+            return await revalidate()
+        }
+
+        let epoch = UUID()
+        generation = epoch
+        currentState = .validating
+        do {
+            guard let stored = try store.read(), !stored.isEmpty else {
+                currentState = .signedOut
+                return currentState
+            }
+            persistedRefresh = stored
+            _ = try await renew(refreshToken: stored)
+        } catch {
+            if generation == epoch, currentState == .validating {
+                retireScope()
+            }
+        }
+        return currentState
+    }
+
+    /// Foreground/permission revalidation cannot grant a different locally selected organization.
+    @discardableResult
+    public func revalidate(attempt: AuthAttempt? = nil) async -> SessionState {
+        if let attempt, !isCurrent(attempt) {
+            return currentState
+        }
+        if let flight = renewal, flight.epoch == generation {
+            _ = try? await flight.task.value
+            return currentState
+        }
+        if validationEpoch == generation || transitionAttempt != nil {
+            return currentState
+        }
+        guard mayRetry, !restoreBlocked else { return currentState }
+        guard let candidate else { return await restore() }
+
+        let epoch = UUID()
+        generation = epoch
+        access = nil
+        currentState = .validating
+        do {
+            if candidate.expiresAt <= now() || candidate.rejected {
+                _ = try await renew(refreshToken: candidate.tokens.refreshToken)
+            } else {
+                _ = try await validateCandidate(epoch: epoch)
+            }
+        } catch {
+            if generation == epoch, currentState == .validating {
+                retireScope()
+            }
+        }
+        return currentState
     }
 }
+
+extension AuthSession {
+    public func isCurrent(_ scope: SessionScope) -> Bool {
+        guard case let .authorized(currentScope) = currentState, let access else { return false }
+        return currentScope == scope && access.scope == scope && freshAccess
+    }
+
+    public func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
+        try requireScope(scope)
+        if let flight = renewal, flight.epoch == generation {
+            _ = try await flight.task.value
+        } else if !freshAccess {
+            try await renewForCurrentScope()
+        }
+        return try checkedCredential(scope)
+    }
+
+    public func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
+        try requireScope(rejected.scope)
+        if let flight = renewal, flight.epoch == generation {
+            _ = try await flight.task.value
+        } else if access?.revision == rejected.revision || !freshAccess {
+            if access?.revision == rejected.revision {
+                candidate?.rejected = true
+            }
+            try await renewForCurrentScope()
+        }
+        // A late 401 from the preceding token uses the already rotated credential.
+        return try checkedCredential(rejected.scope)
+    }
+
+    public func rejectCredential(_ rejected: SessionCredential) {
+        guard let access, access.scope == rejected.scope, access.revision == rejected.revision else { return }
+        candidate?.rejected = true
+        retireScope()
+        retryAfter = now().addingTimeInterval(5)
+    }
+
+    private func renewForCurrentScope() async throws {
+        guard let refreshToken = candidate?.tokens.refreshToken ?? persistedRefresh else {
+            throw SessionError.signedOut
+        }
+        _ = try await renew(refreshToken: refreshToken)
+    }
+
+    private func requireScope(_ scope: SessionScope) throws {
+        guard case let .authorized(current) = currentState else { throw stateError }
+        guard current == scope else { throw SessionError.staleSession }
+    }
+
+    private func checkedCredential(_ scope: SessionScope) throws -> SessionCredential {
+        try requireScope(scope)
+        guard let access, access.scope == scope, freshAccess else { throw SessionError.staleSession }
+        return access
+    }
+
+    private var freshAccess: Bool {
+        guard let candidate, let access else { return false }
+        return candidate.revision == access.revision && candidate.expiresAt > now() && !candidate.rejected
+    }
+
+    private var stateError: SessionError {
+        switch currentState {
+        case .signedOut: .signedOut
+        case .needsMFA: .needsMFA
+        case .needsTerms: .needsTerms
+        case .unavailable: .unavailable
+        case .validating, .authorized: .staleSession
+        }
+    }
+}
+
+extension AuthSession {
+    private var mayRetry: Bool {
+        retryAfter.map { now() >= $0 } ?? true
+    }
+
+    private func renew(refreshToken: String) async throws -> SessionState {
+        if let flight = renewal, flight.epoch == generation {
+            return try await flight.task.value
+        }
+        guard mayRetry else { throw SessionError.rateLimited }
+        let epoch = generation
+        let id = UUID()
+        let task = Task { try await self.performRenewal(refreshToken: refreshToken, epoch: epoch, id: id) }
+        renewal = RenewalFlight(epoch: epoch, id: id, task: task)
+        return try await task.value
+    }
+
+    private func performRenewal(refreshToken: String, epoch: UUID, id: UUID) async throws -> SessionState {
+        defer {
+            if renewal?.id == id {
+                renewal = nil
+            }
+        }
+        let tokens: SessionTokens
+        do {
+            tokens = try await transport.refresh(refreshToken: refreshToken)
+        } catch {
+            return try applyFailure(error, epoch: epoch, refreshing: true)
+        }
+        try requireGeneration(epoch)
+        guard tokens.isValid else {
+            retireScope()
+            throw SessionError.invalidResponse
+        }
+        // A rotated credential isn't persisted until its authoritative context is validated.
+        // If that read is temporarily unavailable, retain the existing stored credential and candidate in memory.
+        setCandidate(tokens)
+        return try await validateCandidate(epoch: epoch)
+    }
+
+    private func validateCandidate(epoch: UUID) async throws -> SessionState {
+        try requireGeneration(epoch)
+        guard let candidate, candidate.expiresAt > now(), !candidate.rejected else {
+            retireScope()
+            throw SessionError.unavailable
+        }
+        validationEpoch = epoch
+        defer {
+            if validationEpoch == epoch {
+                validationEpoch = nil
+            }
+        }
+        let context: SessionContext
+        do {
+            context = try await transport.session(accessToken: candidate.tokens.accessToken)
+        } catch {
+            return try applyFailure(error, epoch: epoch, refreshing: false)
+        }
+        try requireGeneration(epoch)
+        guard context.hasIdentity else {
+            retireScope()
+            throw SessionError.invalidResponse
+        }
+        guard context.isActive,
+              expectedUserID.map({ $0 == context.userID }) ?? true,
+              expectedContext.map({ $0.sameIdentity(as: context) }) ?? true
+        else {
+            retireScope()
+            retryAfter = now().addingTimeInterval(5)
+            throw SessionError.forbidden
+        }
+        do {
+            if persistedRefresh != candidate.tokens.refreshToken {
+                try store.write(candidate.tokens.refreshToken)
+                persistedRefresh = candidate.tokens.refreshToken
+            }
+        } catch {
+            retireScope()
+            throw SessionError.storageUnavailable
+        }
+        expectedUserID = context.userID
+        expectedContext = context
+        let scope = context.scope(generation: epoch)
+        access = SessionCredential(
+            scope: scope,
+            accessToken: candidate.tokens.accessToken,
+            revision: candidate.revision
+        )
+        retryAfter = nil
+        currentState = .authorized(scope)
+        return currentState
+    }
+
+    private func applyFailure(_ error: any Error, epoch: UUID, refreshing: Bool) throws -> SessionState {
+        try requireGeneration(epoch)
+        let failure = error as? SessionTransportFailure ?? .unavailable
+        switch failure {
+        case .invalidRefresh where refreshing:
+            invalidate()
+            try clearStored()
+            throw SessionError.signedOut
+        case .needsMFA, .needsTerms:
+            guard !refreshing else {
+                retireScope()
+                throw SessionError.invalidResponse
+            }
+            generation = UUID()
+            access = nil
+            currentState = failure == .needsMFA ? .needsMFA : .needsTerms
+            return currentState
+        case .rateLimited:
+            retireScope()
+            retryAfter = now().addingTimeInterval(30)
+            throw SessionError.rateLimited
+        case .forbidden:
+            retireScope()
+            retryAfter = now().addingTimeInterval(5)
+            throw SessionError.forbidden
+        case .invalidResponse:
+            retireScope()
+            retryAfter = now().addingTimeInterval(5)
+            throw SessionError.invalidResponse
+        default:
+            if failure == .unauthenticated {
+                candidate?.rejected = true
+            }
+            retireScope()
+            retryAfter = now().addingTimeInterval(5)
+            throw SessionError.unavailable
+        }
+    }
+
+    private func requireGeneration(_ epoch: UUID) throws {
+        guard generation == epoch, !Task.isCancelled else { throw SessionError.staleSession }
+    }
+
+    private func setCandidate(_ tokens: SessionTokens) {
+        candidate = Candidate(tokens: tokens, expiresAt: now().addingTimeInterval(TimeInterval(tokens.expiresIn)))
+    }
+
+    /// Retire published authority without silently deleting a credential on a transient failure.
+    private func retireScope() {
+        generation = UUID()
+        access = nil
+        currentState = .unavailable
+    }
+
+    private func invalidate() {
+        generation = UUID()
+        renewal?.task.cancel()
+        renewal = nil
+        validationEpoch = nil
+        transitionAttempt = nil
+        candidate = nil
+        access = nil
+        expectedUserID = nil
+        expectedContext = nil
+        retryAfter = nil
+        currentState = .signedOut
+    }
+
+    private func clearStored() throws {
+        do {
+            try store.clear()
+            persistedRefresh = nil
+            restoreBlocked = false
+        } catch {
+            restoreBlocked = true
+            currentState = .unavailable
+            throw SessionError.storageUnavailable
+        }
+    }
+}
+
+// swiftlint:enable file_length
