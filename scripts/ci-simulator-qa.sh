@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+qa_root="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/five-ios-qa.XXXXXX")"
+sha="$(git rev-parse HEAD)"
+if [[ -n "${GITHUB_SHA:-}" && "$sha" != "$GITHUB_SHA" ]]; then
+    echo "Checked-out commit does not match the CI event SHA." >&2
+    exit 1
+fi
+
+summary() {
+    printf '%s\n' "$1"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+    fi
+}
+stage="select simulator"
+trap 'status=$?; if [[ "$status" -ne 0 ]]; then summary "Simulator QA failed at: $stage (exit $status)."; fi' EXIT
+summary "### Unsigned, synthetic AppShell simulator QA"
+summary "Checkout SHA: $sha"
+summary "PR head SHA: ${PR_HEAD_SHA:-$sha}"
+summary "$(xcodebuild -version | paste -sd ' ' -)"
+
+xcrun simctl list devices available -j > "$qa_root/devices.json"
+selection="$(python3 scripts/simulator_evidence.py select "$qa_root/devices.json")"
+IFS=$'\t' read -r runtime name udid state <<< "$selection"
+summary "Destination: $name | $runtime | $udid"
+
+stage="boot simulator"
+if [[ "$state" == "Shutdown" ]]; then
+    xcrun simctl boot "$udid"
+fi
+xcrun simctl bootstatus "$udid" -b
+
+stage="build for testing"
+common=(
+    -project AppShell/AppShell.xcodeproj
+    -scheme AppShell
+    -configuration Debug
+    -destination "platform=iOS Simulator,id=$udid"
+    -derivedDataPath "$qa_root/DerivedData"
+    CODE_SIGNING_ALLOWED=NO
+    SENTRY_DSN=
+    POSTHOG_PROJECT_KEY=
+    POSTHOG_HOST=
+)
+# Retain staging's existing noninteractive build flag for the pinned
+# OpenAPI generator plugin; the plugin still runs and must compile successfully.
+xcodebuild "${common[@]}" -skipPackagePluginValidation build-for-testing
+
+stage="install and launch app"
+app="$qa_root/DerivedData/Build/Products/Debug-iphonesimulator/AppShell.app"
+test -d "$app"
+xcrun simctl install "$udid" "$app"
+xcrun simctl launch "$udid" space.thefive.app
+xcrun simctl terminate "$udid" space.thefive.app
+summary "Simulator boot, app installation and process launch passed."
+
+stage="run XCTest shell smoke"
+result="$qa_root/Smoke.xcresult"
+xcodebuild "${common[@]}" \
+    -parallel-testing-enabled NO \
+    -only-testing:AppShellUITests/AppShellSmokeTests/testLaunchShowsShellHeader \
+    -resultBundlePath "$result" \
+    test-without-building
+
+stage="verify XCTest result bundle"
+xcrun xcresulttool get test-results summary --path "$result" > "$qa_root/result.json"
+result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json")"
+summary "$result_summary"
+summary "Scope: one foreground shell test; visual parity, other iOS versions, physical devices, and signing remain unverified."
+# No artifacts: the result bundle stays on this temporary runner.
