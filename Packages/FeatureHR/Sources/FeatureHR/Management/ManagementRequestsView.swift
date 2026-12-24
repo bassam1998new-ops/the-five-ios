@@ -87,7 +87,9 @@ public struct ManagementRequestsView: View {
             selection: Binding(get: { model.approvalStatus }, set: { model.setApprovalStatus($0) })
         ) {
             ForEach(ManagementApprovalStatus.allCases, id: \.self) { status in
-                Text(copy.text("status.\(status.rawValue)")).tag(status)
+                Text(copy.text("status.\(status.rawValue)"))
+                    .tag(status)
+                    .accessibilityIdentifier("management-request-status-\(status.rawValue)")
             }
         }
         .pickerStyle(.menu)

@@ -237,7 +237,7 @@ public extension ManagementReadModel {
         guard case let .content(window)? = approvals[kind] else { return [] }
         let query = approvalSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         return window.rows.filter { row in
-            (approvalStatus == .all || row.isPending)
+            approvalStatus.matches(row)
                 && (query.isEmpty || [row.title, row.subtitle].contains { $0.localizedStandardContains(query) })
         }
         .sorted { lhs, rhs in

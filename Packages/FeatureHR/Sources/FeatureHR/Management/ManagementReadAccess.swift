@@ -66,7 +66,16 @@ public enum ManagementReadState<Value: Equatable & Sendable>: Equatable, Sendabl
 
 public enum ManagementApprovalStatus: String, CaseIterable, Hashable, Sendable {
     case pending
+    case approved
     case all
+
+    func matches(_ row: ManagementApproval) -> Bool {
+        switch self {
+        case .pending: row.isPending
+        case .approved: row.status == "approved"
+        case .all: true
+        }
+    }
 }
 
 public enum ManagementPeopleStatus: String, CaseIterable, Hashable, Sendable {
