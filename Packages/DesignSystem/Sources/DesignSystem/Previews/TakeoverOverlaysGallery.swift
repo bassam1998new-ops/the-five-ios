@@ -73,7 +73,8 @@ public struct TakeoverOverlaysGallery: View {
                         .font(Font.five.headline)
                     ForEach(1 ... 8, id: \.self) { index in
                         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                            Text("\(local("Example item", "عنصر تجريبي")) \(index)")
+                            let number = FiveLocale.formatInteger(index, locale: galleryLocale)
+                            Text(verbatim: "\(local("Example item", "عنصر تجريبي")) \(number)")
                                 .font(Font.five.headline)
                             Text(local(
                                 "A longer description demonstrates wrapping with larger accessibility text.",
@@ -87,7 +88,7 @@ public struct TakeoverOverlaysGallery: View {
                 }
             }
             .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-            .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
+            .environment(\.locale, galleryLocale)
         }
     }
 
@@ -144,6 +145,10 @@ public struct TakeoverOverlaysGallery: View {
                 stage = .ready
             }
         }
+    }
+
+    private var galleryLocale: Locale {
+        Locale(identifier: arabic ? "ar_SA" : "en_US")
     }
 
     private func local(_ english: String, _ arabicText: String) -> String {
