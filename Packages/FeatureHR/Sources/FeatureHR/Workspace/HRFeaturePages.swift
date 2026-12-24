@@ -8,6 +8,8 @@ public enum HRFeaturePages {
     public static let implemented: Set<HRSpaceDestination> = [
         .employee(.home), .employee(.leave), .employee(.payslips),
         .management(.home), .management(.requests), .management(.leaves),
+        .employee(.attendance), .employee(.documents), .management(.documents), .management(.attendance),
+        .management(.workplaces),
     ]
 
     @ViewBuilder
@@ -19,6 +21,11 @@ public enum HRFeaturePages {
         case .management(.home): ManagementHomePage(context: context)
         case .management(.requests): ApprovalsPage(source: .inbox, context: context)
         case .management(.leaves): ApprovalsPage(source: .teamLeave, context: context)
+        case .employee(.attendance): MyAttendancePage(context: context)
+        case .employee(.documents): DocumentsPage(context: context, audience: .mine)
+        case .management(.documents): DocumentsPage(context: context, audience: .everyone)
+        case .management(.attendance): TeamAttendancePage(context: context)
+        case .management(.workplaces): PlacesPage(context: context)
         default:
             EmptyView()
         }

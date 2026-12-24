@@ -17,10 +17,17 @@ public actor PreviewServer: ClientTransport {
     }
 
     static let handlers: [PreviewHandler] = [
+        // Storage links carry no account token, so they answer before the account checks.
+        PreviewDocuments.storage,
         PreviewAccounts.handle,
+        // Before leave, which refuses the team list this one answers.
+        PreviewApprovals.handle,
         PreviewLeave.handle,
         PreviewPayslips.handle,
-        PreviewApprovals.handle,
+        PreviewAttendance.handle,
+        PreviewDocuments.handle,
+        // Last, so a fuller people handler listed above it wins.
+        PreviewDocuments.ownerNames,
     ]
 
     private var state = PreviewState()
@@ -56,7 +63,7 @@ public actor PreviewServer: ClientTransport {
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let content = if let body {
-            try await Data(collecting: body, upTo: 1024 * 1024)
+            try await Data(collecting: body, upTo: 11 * 1024 * 1024)
         } else {
             Data()
         }
@@ -83,8 +90,9 @@ public actor PreviewServer: ClientTransport {
             return saved
         }
         let result = answer(call)
-        if case .success = result {
-            replays[identity] = result
+        switch result {
+        case .success, .created: replays[identity] = result
+        case .file, .failure: break
         }
         return result
     }
@@ -102,8 +110,17 @@ public actor PreviewServer: ClientTransport {
         let status: Int
         let payload: PreviewJSON
         switch reply {
-        case let .success(data):
-            status = 200
+        case let .file(bytes, type):
+            return (
+                HTTPResponse(status: .ok, headerFields: [.contentType: type]),
+                HTTPBody(bytes)
+            )
+        case let .success(data), let .created(data):
+            status = if case .created = reply {
+                201
+            } else {
+                200
+            }
             payload = [
                 "ok": true, "data": data, "meta": ["requestId": "preview", "serverTime": .string(PreviewClock.now)],
             ]
@@ -126,6 +143,9 @@ typealias PreviewHandler = @Sendable (PreviewRequest, inout PreviewState) -> Pre
 
 enum PreviewReply: Sendable {
     case success(PreviewJSON)
+    case created(PreviewJSON)
+    /// Raw bytes, as a storage host answers.
+    case file(Data, String)
     case failure(Int, String, String)
 
     static func refusal(_ status: Int, _ code: String, _ message: String = "The sample server refused this.") -> Self {

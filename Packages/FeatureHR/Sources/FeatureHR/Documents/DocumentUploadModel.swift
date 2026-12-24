@@ -1,0 +1,128 @@
+import CoreNetwork
+import Foundation
+import Observation
+
+/// Uploads a file for the signed-in employee: the bytes go to storage, then the record is registered.
+@MainActor
+@Observable
+final class DocumentUploadModel {
+    static let limit = 10 * 1024 * 1024
+    static let kinds: [DocumentKind] = [.nationalID, .passport, .visa, .certificate, .other]
+
+    let context: HRFeatureContext
+    let write: SafeWrite<DocumentRegistration, UUID>
+    var title = ""
+    var kind = DocumentKind.nationalID
+    private(set) var file: DocumentFile?
+    /// A copy key for a file or name the app will not send.
+    private(set) var rejection: String?
+    private(set) var isUploading = false
+    private(set) var uploadProblem: APIProblem?
+    /// Where the chosen file already is, so trying again does not send it twice.
+    private var storedPath: String?
+
+    init(context: HRFeatureContext) {
+        self.context = context
+        write = SafeWrite { [context] document, key in
+            await context.api.registerDocument(context.scope, key: key, document)
+        }
+    }
+
+    var isBusy: Bool {
+        isUploading || write.isSending
+    }
+
+    static func contentType(forName name: String) -> String? {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "pdf": "application/pdf"
+        case "jpg", "jpeg": "image/jpeg"
+        case "png": "image/png"
+        case "webp": "image/webp"
+        default: nil
+        }
+    }
+
+    func choose(_ url: URL) {
+        #if canImport(Darwin)
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        #endif
+        file = nil
+        storedPath = nil
+        uploadProblem = nil
+        write.clear()
+        let name = url.lastPathComponent
+        guard let type = Self.contentType(forName: name) else {
+            rejection = "upload.invalidType"
+            return
+        }
+        // The size is checked before the bytes are read into memory.
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
+            rejection = "upload.unreadable"
+            return
+        }
+        guard size <= Self.limit else {
+            rejection = "upload.tooLarge"
+            return
+        }
+        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= Self.limit else {
+            rejection = "upload.unreadable"
+            return
+        }
+        rejection = nil
+        file = DocumentFile(name: String(name.suffix(200)), contentType: type, data: data)
+        if title.isEmpty {
+            title = String((name as NSString).deletingPathExtension.prefix(200))
+        }
+    }
+
+    /// True once the server has confirmed the record.
+    func submit() async -> Bool {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let file, let employeeID = context.employeeID, !isBusy, write.unconfirmedDraft == nil else {
+            return false
+        }
+        guard (1 ... 200).contains(name.count) else {
+            rejection = "upload.invalidName"
+            return false
+        }
+        rejection = nil
+        uploadProblem = nil
+        guard let path = await stored(file) else { return false }
+        let document = DocumentRegistration(
+            employeeID: employeeID, title: name, kind: kind, storagePath: path,
+            contentType: file.contentType, byteSize: file.data.count
+        )
+        if await write.send(document) != nil {
+            return true
+        }
+        note(write.problem)
+        return false
+    }
+
+    private func stored(_ file: DocumentFile) async -> String? {
+        if let storedPath {
+            return storedPath
+        }
+        isUploading = true
+        defer { isUploading = false }
+        switch await context.api.uploadDocumentFile(context.scope, file) {
+        case let .success(path):
+            storedPath = path
+            return path
+        case let .failure(problem):
+            uploadProblem = problem
+            note(problem)
+            return nil
+        }
+    }
+
+    private func note(_ problem: APIProblem?) {
+        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        context.report(problem)
+    }
+}
