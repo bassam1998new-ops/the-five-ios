@@ -58,10 +58,12 @@ public struct TakeoverJourneyDinaScreen: View {
             Color.five.canvas.ignoresSafeArea()
         }
         .navigationTitle(Text(localized("Dina", "دينا")))
-        .navigationBarTitleDisplayMode(.inline)
-        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-        .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
-        .preferredColorScheme(appearance)
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+            .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
+            .preferredColorScheme(appearance)
     }
 
     private var intro: some View {
