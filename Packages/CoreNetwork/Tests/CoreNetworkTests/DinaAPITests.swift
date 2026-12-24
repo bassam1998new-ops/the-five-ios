@@ -1,0 +1,155 @@
+import CoreAuth
+@testable import CoreNetwork
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import Testing
+
+/// Delivers the answer in tiny pieces, or swaps in frames written by the test.
+private struct PiecedAnswers: ClientTransport {
+    let server: PreviewServer
+    let size: Int
+    var frames: String?
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, content) = try await server.send(
+            request, body: body, baseURL: baseURL, operationID: operationID
+        )
+        guard operationID == "streamDina", response.status == .ok, let content else { return (response, content) }
+        var bytes = try await [UInt8](Data(collecting: content, upTo: 1 << 20))
+        if let frames {
+            bytes = [UInt8](frames.utf8)
+        }
+        let pieces = stride(from: 0, to: bytes.count, by: size).map {
+            bytes[$0 ..< min($0 + size, bytes.count)]
+        }
+        let stream = AsyncStream<ArraySlice<UInt8>> { continuation in
+            pieces.forEach { continuation.yield($0) }
+            continuation.finish()
+        }
+        return (response, HTTPBody(stream, length: .unknown, iterationBehavior: .single))
+    }
+}
+
+@Suite("Dina adapter")
+struct DinaAPITests {
+    private func signedIn(_ person: PreviewPerson = .owner) async throws -> SignedIn {
+        try await SignedIn(person, server: PreviewServer(enabling: ["dina"]))
+    }
+
+    private func events(
+        _ setup: SignedIn, prompt: String = "Hello", arabic: Bool = false, size: Int = 1, frames: String? = nil
+    ) async throws -> [DinaStreamEvent] {
+        let connection = try #require(ServerConnection.preview(setup.server))
+        let api = LiveAPI(
+            serverURL: connection.serverURL, network: connection.network, authorization: setup.session,
+            transport: PiecedAnswers(server: setup.server, size: size, frames: frames)
+        )
+        var result: [DinaStreamEvent] = []
+        for await event in api.dinaAnswer(setup.scope, .init(prompt: prompt, conversationID: nil, isArabic: arabic)) {
+            result.append(event)
+        }
+        return result
+    }
+
+    private func text(_ events: [DinaStreamEvent]) -> String {
+        events.compactMap {
+            if case let .text(value) = $0 {
+                return value
+            }
+            return nil
+        }.joined()
+    }
+
+    @Test(arguments: [1, 3, 7, 4096])
+    func anArabicAnswerSplitAnywhereArrivesWhole(size: Int) async throws {
+        let setup = try await signedIn()
+        let found = try await events(setup, arabic: true, size: size)
+        #expect(text(found) == "هذه **إجابة تجريبية**. لا يتغير أي شيء بدون تأكيدك.")
+        #expect(found.last == .ended(.complete))
+        #expect(found.count == 4)
+    }
+
+    @Test func unknownFramesAreSkippedAndAStreamWithoutAnEndIsCutOff() async throws {
+        let setup = try await signedIn()
+        let found = try await events(setup, frames: """
+        : keep-alive\n\nevent: proposal\ndata: {"anything":1}\n\nevent: delta\r\ndata: {"text":"Half"}\r\n\r\n\
+        event: delta\ndata: {"text":" lost
+        """)
+        #expect(found == [.text("Half"), .ended(.cutOff)])
+    }
+
+    @Test(arguments: [
+        (#"event: done\ndata: {"finishReason":"stop"}"#, DinaEnding.complete),
+        (#"event: done\ndata: {"finishReason":"cancelled"}"#, .stopped),
+        (#"event: done\ndata: {"finishReason":"length"}"#, .cutOff),
+        (#"event: done\ndata: {"finishReason":"content_filter"}"#, .refused(nil)),
+        (#"event: done\ndata: nonsense"#, .cutOff),
+        (#"event: error\ndata: {"code":"service_unavailable","message":"x"}"#, .cutOff),
+        (#"event: error\ndata: {"code":"quota_exceeded"}"#, .overLimit(nil)),
+    ])
+    func eachEndingIsTold(frame: String, ending: DinaEnding) async throws {
+        let setup = try await signedIn()
+        let frames = frame.replacingOccurrences(of: #"\n"#, with: "\n") + "\n\n"
+        #expect(try await events(setup, size: 5, frames: frames) == [.ended(ending)])
+    }
+
+    @Test func refusalsBeforeTheAnswerKeepTheirReason() async throws {
+        let setup = try await signedIn()
+        await setup.server.failNext("/v1/dina/stream", .refused(status: 429, code: "rate_limited"))
+        #expect(try await events(setup) == [.ended(.overLimit("The sample server refused this."))])
+        await setup.server.failNext("/v1/dina/stream", .refused(status: 400, code: "validation_error"))
+        #expect(try await events(setup) == [.ended(.refused("The sample server refused this."))])
+
+        let employee = try await signedIn(.employee)
+        guard case let .ended(.failed(problem)) = try await events(employee).first else {
+            Issue.record("expected a refusal")
+            return
+        }
+        #expect(problem.kind == .denied)
+    }
+
+    @Test func aBrokenOffRunCanBeCancelledWithTheRequiredKey() async throws {
+        let setup = try await signedIn()
+        let found = try await events(setup, prompt: "[cut]")
+        guard case let .started(run, _) = found.first else {
+            Issue.record("no run")
+            return
+        }
+        #expect(found.last == .ended(.cutOff))
+        #expect(await setup.api.cancelDinaRun(setup.scope, key: UUID(), runID: run) == .success(true))
+        let again = await setup.api.cancelDinaRun(setup.scope, key: UUID(), runID: run)
+        #expect(again.problemKind == .notFound)
+    }
+
+    @Test func aLostAnswerAddsOneMemoryForOneKey() async throws {
+        let setup = try await signedIn()
+        let key = UUID()
+        await setup.server.failNext("/v1/dina/memories", .answerLost)
+        let lost = await setup.api.addDinaMemory(setup.scope, key: key, text: "Likes tables")
+        #expect(lost.problemKind == .unreachable)
+        let checked = await setup.api.addDinaMemory(setup.scope, key: key, text: "Likes tables")
+        #expect(checked.problemKind == nil)
+        let rows = try await setup.api.dinaMemories(setup.scope).get()
+        #expect(rows.filter { $0.text == "Likes tables" }.count == 1)
+    }
+
+    @Test func onlyACheckedFileIsReadyAndItsBytesArrive() async throws {
+        let setup = try await signedIn()
+        let files = try await setup.api.dinaFiles(setup.scope).get()
+        #expect(files.map(\.isReady) == [true, false])
+        let link = try await setup.api.dinaFileLink(setup.scope, id: files[0].id).get()
+        #expect(try await setup.api.documentData(setup.scope, link).get().starts(with: Data("%PDF".utf8)))
+    }
+}
+
+private extension Result where Failure == APIProblem {
+    var problemKind: APIProblem.Kind? {
+        if case let .failure(problem) = self {
+            return problem.kind
+        }
+        return nil
+    }
+}
