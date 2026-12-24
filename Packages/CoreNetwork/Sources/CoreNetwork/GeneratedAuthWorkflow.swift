@@ -72,7 +72,13 @@ public struct GeneratedAuthWorkflow: AuthWorkflowServing {
                     userID: data.userId
                 )
             case .badRequest: throw AuthWorkflowFailure.validation
-            case .unauthorized: throw AuthWorkflowFailure.invalidCredentials
+            case let .unauthorized(response):
+                let code = try response.body.json.error.code
+                if code == .mfa_required || code == .terms_required {
+                    // A gate without an issued token is not a usable challenge.
+                    throw AuthWorkflowFailure.accessDenied
+                }
+                throw AuthWorkflowFailure.invalidCredentials
             case .forbidden: throw AuthWorkflowFailure.accessDenied
             case .tooManyRequests: throw AuthWorkflowFailure.rateLimited
             default: throw AuthWorkflowFailure.unavailable

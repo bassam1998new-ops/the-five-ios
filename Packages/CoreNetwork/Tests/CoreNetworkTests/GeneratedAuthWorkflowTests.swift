@@ -43,6 +43,22 @@ struct GeneratedAuthWorkflowTests {
         }
     }
 
+    @Test func challengeErrorWithoutTokensDoesNotPretendPasswordWasWrong() async throws {
+        for code in ["mfa_required", "terms_required"] {
+            let body = """
+            {"ok":false,"error":{"code":"\(code)","message":"Synthetic challenge without tokens","requestId":"fixture"}}
+            """
+            let transport = RecordingAuthTransport(responses: [.init(status: 401, body: body)])
+            let service = try makeService(transport)
+            do {
+                _ = try await service.signIn(email: "employee" + "@" + "example.invalid", password: "unit-input")
+                Issue.record("An error without tokens must never become a receipt.")
+            } catch let failure as AuthWorkflowFailure {
+                #expect(failure == .accessDenied)
+            }
+        }
+    }
+
     @Test func mfaUsesOnlyChallengeCredentialAndVerifiedTotpFactor() async throws {
         let transport = RecordingAuthTransport(responses: [
             .init(status: 200, body: AuthResponses.factors),

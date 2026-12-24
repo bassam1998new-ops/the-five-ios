@@ -169,7 +169,8 @@ public final class AuthFeatureModel {
         defer {
             finishOperation(current)
         }
-        guard let challenge = await session.challengeCredential(),
+        guard await session.state() == .needsMFA,
+              let challenge = await session.challengeCredential(),
               await session.isCurrent(challenge.attempt), isCurrent(current)
         else {
             return await display(session.state(), operation: current)
@@ -334,7 +335,8 @@ private extension AuthFeatureModel {
         code = ""
         factors = []
         selectedFactorID = nil
-        guard let challenge = await session.challengeCredential(),
+        guard await session.state() == .needsMFA,
+              let challenge = await session.challengeCredential(),
               await session.isCurrent(challenge.attempt), isCurrent(current)
         else {
             return
