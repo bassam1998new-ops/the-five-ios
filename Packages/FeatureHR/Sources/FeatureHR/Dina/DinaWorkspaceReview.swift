@@ -26,7 +26,12 @@ public struct DinaWorkspaceReview: View {
             generation: UUID()
         )
         let authorization = DinaReviewAuthorization(scope)
-        let fixture = DinaWorkspaceFixture(language: language, scenario: scenario)
+        let fixture = DinaWorkspaceFixture(
+            language: language,
+            scenario: scenario,
+            expectedScope: scope,
+            titleSuffix: nil
+        )
         let model = DinaWorkspaceModel(authorization: authorization, fixture: fixture)
         let grant: DinaReadGrant = switch scenario {
         case .denied: .denied
@@ -77,22 +82,27 @@ private actor DinaReviewAuthorization: SessionAuthorizationProviding {
 private struct DinaWorkspaceFixture: DinaFixtureReading {
     let language: FiveAppLanguage
     let scenario: DinaWorkspaceReviewScenario
+    let expectedScope: SessionScope
+    let titleSuffix: String?
     let conversationID = UUID()
     let messageID = UUID()
     let artifactID = UUID()
     let approvalID = UUID()
 
     private var conversation: DinaThreadSummary {
-        DinaThreadSummary(id: conversationID, title: localized("Sample chat", "محادثة تجريبية"))
+        let title = localized("Sample chat", "محادثة تجريبية")
+        return DinaThreadSummary(
+            id: conversationID, title: titleSuffix.map { title + " / " + $0 } ?? title
+        )
     }
 
     func history(_ admission: DinaReadAdmission) async throws -> DinaFixtureReceipt<[DinaThreadSummary]> {
-        try requireAvailable()
+        try requireAvailable(admission, grant: admission.grants.history)
         return DinaFixtureReceipt(admission: admission, value: scenario == .emptyWindow ? [] : [conversation])
     }
 
     func thread(id: UUID, _ admission: DinaReadAdmission) async throws -> DinaFixtureReceipt<DinaThreadSnapshot> {
-        try requireAvailable()
+        try requireAvailable(admission, grant: admission.grants.history)
         guard id == conversationID, scenario != .emptyWindow else { throw DinaFixtureError.mismatchedThread }
         // A user-authored fixture marker only. No fabricated assistant response or execution receipt.
         let marker = DinaTranscriptMessage(
@@ -109,7 +119,7 @@ private struct DinaWorkspaceFixture: DinaFixtureReading {
     }
 
     func artifacts(_ admission: DinaReadAdmission) async throws -> DinaFixtureReceipt<[DinaArtifactMetadata]> {
-        try requireAvailable()
+        try requireAvailable(admission, grant: admission.grants.artifacts)
         let entry = DinaArtifactMetadata(
             id: artifactID, name: localized("Sample leave file", "ملف إجازة تجريبي"),
             mediaKind: "file", reportedState: nil
@@ -118,7 +128,7 @@ private struct DinaWorkspaceFixture: DinaFixtureReading {
     }
 
     func approvalRecords(_ admission: DinaReadAdmission) async throws -> DinaFixtureReceipt<[DinaApprovalRecord]> {
-        try requireAvailable()
+        try requireAvailable(admission, grant: admission.grants.approvalRecords)
         let entry = DinaApprovalRecord(
             id: approvalID,
             title: localized("Sample review record", "سجل مراجعة تجريبي"),
@@ -127,12 +137,42 @@ private struct DinaWorkspaceFixture: DinaFixtureReading {
         return DinaFixtureReceipt(admission: admission, value: scenario == .emptyWindow ? [] : [entry])
     }
 
-    private func requireAvailable() throws {
-        guard scenario == .received || scenario == .emptyWindow else { throw DinaFixtureError.unavailable }
+    private func requireAvailable(_ admission: DinaReadAdmission, grant: DinaReadGrant) throws {
+        guard admission.scope == expectedScope, grant == .granted,
+              scenario == .received || scenario == .emptyWindow
+        else { throw DinaFixtureError.unavailable }
     }
 
     private func localized(_ english: String, _ arabic: String) -> String {
         language == .arabic ? arabic : english
+    }
+}
+
+/// Creates a review-only model for the exact synthetic management space identity.
+/// The caller still has to provide the independently admitted scope, grants and route epoch.
+public extension DinaWorkspaceModel {
+    static func reviewFixture(
+        authorization: any SessionAuthorizationProviding,
+        scope: SessionScope,
+        language: FiveAppLanguage,
+        scenario: DinaWorkspaceReviewScenario = .received
+    ) -> DinaWorkspaceModel? {
+        guard let variant = ["management", "linked", "limited"].first(where: { variant in
+            scope.userID == "sample-space-user-\(variant)"
+                && scope.sessionID == "sample-space-session-\(variant)"
+                && scope.organizationID == "sample-space-org-\(variant)"
+                && scope.personID == "sample-space-person-\(variant)"
+        }) else { return nil }
+        let suffix = switch variant {
+        case "management": ("Management", "الإدارة")
+        case "linked": ("Linked", "مرتبط")
+        default: ("Management and limited workspace", "الإدارة ومساحة عمل محدودة")
+        }
+        let fixture = DinaWorkspaceFixture(
+            language: language, scenario: scenario, expectedScope: scope,
+            titleSuffix: language == .arabic ? suffix.1 : suffix.0
+        )
+        return DinaWorkspaceModel(authorization: authorization, fixture: fixture)
     }
 }
 #endif

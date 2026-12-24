@@ -241,7 +241,7 @@ private struct DinaTestContext {
     }
 }
 
-private actor DinaTestAuthorization: SessionAuthorizationProviding {
+actor DinaTestAuthorization: SessionAuthorizationProviding {
     var scope: SessionScope?
 
     init(_ scope: SessionScope) {
