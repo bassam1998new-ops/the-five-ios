@@ -1,0 +1,27 @@
+name: Native gallery review
+on:
+  push:
+    branches: ['qa/ios-design-evidence-20261224']
+    paths: ['.github/workflows/qa-gallery-evidence.yml','qa-gallery/**']
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.event.repository.private == false && github.repository == 'bassam1998new-ops/the-five-ios'
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Capture pinned offline debug galleries on iPhone Simulator
+        run: bash qa-gallery/run.sh
+      - name: Deliver only named native fixture PNGs for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-native-gallery
+          path: ${{ runner.temp }}/native-review/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
