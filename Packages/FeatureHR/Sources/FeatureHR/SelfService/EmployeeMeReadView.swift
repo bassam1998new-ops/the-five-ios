@@ -27,6 +27,7 @@ public struct EmployeeMeReadView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("employee-self-profile-identity")
                     if let role = profile.roleLabel {
                         EmployeeReadField(label: copy.text("employee.profile.role"), value: role)
                     }

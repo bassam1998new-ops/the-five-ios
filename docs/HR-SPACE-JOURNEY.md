@@ -45,26 +45,40 @@ continues to exercise its own sign-in and MFA path.
 
 ## Feature binding contract
 
-The explicit DEBUG fixture passes only implemented management Home and employee Home, Leave,
-Me routes. Management currently renders a **route-admission-only** synthetic screen; its
-workforce and requests/people feature views are separate work. Linked employee Home/Leave reuse
-the existing real scoped synthetic read models; shared Home/Me show only the honest unlinked
-state/account controls. No fake business metrics, read data or mutation actions appear.
+The combined fixture now binds actual read-only feature views, not route-proof placeholders:
+Management Dashboard/My Day, Requests and People; Projects, Tasks, Calendar, Assets, Roles and
+Candidates; Payroll overview, employees, runs, history and settings, Finance, Reports, Audit, Company
+Settings; Dina read history/thread/artifact metadata/approval records; linked own Employee Home, Leave,
+Attendance, issued Payslips, document metadata and Me. Billing is an independently granted read-only
+feature-local link under Company Settings for one explicit synthetic account, not a top-level route.
+Its own model is admitted only after the current Settings lease is rechecked and retires on Back,
+scope or authority change. Limited Work Space Home shows the honest unlinked state and Me uses
+explicit account-only profile access; no employee records are loaded. Hiring Pipeline, management
+modules without implemented sources, personal Check-In actions, automation execution, mutation,
+checkout/payment and live AI remain held. These are review fixtures, not complete live feature parity.
 
-For each completed feature, attach a positive synthetic route grant and implemented destination
-only when its actual scoped view is bound. The AppShellModel initializer accepts
-`spacePolicy`, and `spaceAccessChanged: @MainActor (HRSpaceFeatureContext?) -> Void`.
-In the composition factory, instantiate the feature model with the same AuthSession's narrow
-authorization protocol. On a nil callback (or another space) clear the model; on a current
-context, install only separately verified read/action grants for its exact scope and subject.
-RootView's optional `spaceFeature` builder receives HRSpaceFeatureContext and AppShellModel;
-return the actual feature view for the selected leaf. Feature callbacks invoke
-`openSpaceDestination` and must not create access. Expand the fixture policy only with bound
-views, and preserve its localized page labels. Do not ship a review fallback as a live module.
+A retained HRSpaceJourneyRuntime owns the exact shell and feature composition for the same
+in-process AuthSession. Explicit fixture read plans produce separate typed grants and route visibility:
+Management membership alone does not authorize all features; the limited management account only
+gets its authorized Home/My Day. Linked and management-only fixtures receive separately specified
+work tools, payroll and Dina reads, with different aggregate amount and approval visibility.
+The employee account's profile grant and own employment identity are independent of the space label.
+An implemented leaf is visible only when the exact fixture plan admits it. Feature entry chooses the
+actual read-only view and refuses a mismatched or retired context.
 
-Two separate native XCTest definitions exercise Management-first, explicit switching, scene
-retirement, linked vs employee-only data isolation, management-only, unlinked hybrid, limited
-only and no-space refusal in English/Arabic. They have not yet run on macOS; the existing
-employee proof's checks remain unchanged. A combined focused native run and current-source
-visual review are required, plus the separately versioned, reviewed canonical server authority
-contract before any live access is enabled.
+The AppShellModel initializer accepts spacePolicy and
+spaceAccessChanged: @MainActor (HRSpaceFeatureContext?) -> Void. Each new admitted lease
+synchronously retires all previous lane models before configuring the selected model with its
+independent read grants and exact scope. The existing EmployeeReadModel also retires when leaving
+Employee Space. Feature callbacks invoke openSpaceDestination and must not create access. Current
+locale is passed to each native feature; localized synthetic data sources are re-admitted on language
+change without a live request. The shared route builder is retained with the same shell so SwiftUI
+body updates cannot attach the models of a second synthetic session.
+
+Three separate native XCTest definitions exercise actual Management-first Dashboard/Requests/People,
+grouped Hiring, Payroll, Business, Billing return and Dina routes; explicit switching, scene retirement,
+linked vs employee-only records and actual own Attendance/Payslips/Documents/Me; management-only,
+unlinked hybrid, limited only and no-space refusal in English/Arabic. They have not yet run on macOS;
+the existing employee proof's checks remain unchanged. A combined focused native run and
+current-source visual review are required, plus the separately versioned, reviewed canonical server
+authority contract before any live access is enabled.

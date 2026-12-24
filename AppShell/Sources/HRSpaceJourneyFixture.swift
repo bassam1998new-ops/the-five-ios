@@ -6,6 +6,7 @@ import CoreNetwork
 import DesignSystem
 import FeatureHR
 import Foundation
+import SwiftUI
 
 /// Explicit synthetic accounts only. No role-name calculation and no real service or Keychain.
 enum HRSpaceReviewAccount: String, CaseIterable, Sendable {
@@ -48,28 +49,6 @@ enum HRSpaceReviewAccount: String, CaseIterable, Sendable {
     func matches(_ scope: SessionScope) -> Bool {
         scope.userID == context.userID && scope.sessionID == context.sessionID
             && scope.organizationID == context.organizationID && scope.personID == context.personID
-    }
-
-    var grants: [HRSpaceGrant] {
-        var grants: [HRSpaceGrant] = []
-        switch self {
-        case .managementOnly, .linked, .limited:
-            grants.append(HRSpaceGrant(space: .management, access: .granted, destinations: [.management(.home)]))
-        case .employeeOnly, .limitedOnly, .noSpaces: break
-        }
-        if let employeeID {
-            grants.append(HRSpaceGrant(
-                space: .employee, access: .granted,
-                destinations: [.employee(.home), .employee(.leave), .employee(.me)],
-                employeeIdentity: .linked(employeeID: employeeID)
-            ))
-        } else if self == .limited || self == .limitedOnly {
-            grants.append(HRSpaceGrant(
-                space: .employee, access: .granted, destinations: [.employee(.home), .employee(.me)],
-                employeeIdentity: .unlinked, organizationPulseAccess: .denied
-            ))
-        }
-        return grants
     }
 
     var employeeReadGrants: EmployeeReadGrants {
@@ -151,37 +130,57 @@ private struct HRSpaceFixtureEmployeeReads: EmployeeReadAPIProviding {
     }
 }
 
-extension AppShellModel {
-    static func hrSpaceJourneyFixture(
-        language: FiveAppLanguage,
-        spaceAccessChanged: @escaping @MainActor (HRSpaceFeatureContext?) -> Void = { _ in }
-    ) -> AppShellModel {
+@MainActor
+final class HRSpaceJourneyRuntime {
+    let model: AppShellModel
+    let features: HRSpaceReviewFeatures
+
+    init(language: FiveAppLanguage) {
         let service = HRSpaceFixtureSession()
-        return AppShellModel(
-            session: AuthSession(store: FixtureCredentialStore(), transport: service),
+        let session = AuthSession(store: FixtureCredentialStore(), transport: service)
+        let features = HRSpaceReviewFeatures(authorization: session, language: language)
+        self.features = features
+        let model = AppShellModel(
+            session: session,
             workflow: service,
             employeeAPI: HRSpaceFixtureEmployeeReads(),
             language: language,
             isFixture: true,
-            spacePolicy: HRSpaceRoutingPolicy(implementedRoutes: [
-                .management(.home), .employee(.home), .employee(.leave), .employee(.me),
-            ]),
-            spaceAccessChanged: spaceAccessChanged,
+            spacePolicy: HRSpaceRoutingPolicy(implementedRoutes: HRSpaceReviewPlan.implementedRoutes),
+            spaceAccessChanged: { features.accessChanged($0) },
+            spaceLanguageChanged: { features.changeLanguage($0) },
             authority: { scope in
-                guard let account = HRSpaceReviewAccount.allCases.first(where: { $0.matches(scope) })
-                else { return nil }
-                return ReadAuthority(
+                guard let plan = features.plan(for: scope) else { return nil }
+                return AppShellModel.ReadAuthority(
                     snapshot: EntitlementSession(
-                        scope: entitlementScope(scope),
+                        scope: AppShellModel.entitlementScope(scope),
                         validUntil: Date().addingTimeInterval(600),
                         products: [.init(product: .hr, visibility: .enabled)],
                         capabilities: [],
-                        hrSpaceGrants: account.grants
+                        hrSpaceGrants: plan.spaceGrants
                     ),
-                    grants: account.employeeReadGrants
+                    grants: plan.account.employeeReadGrants
                 )
             }
         )
+        self.model = model
+        features.onAuthorityConflict = { [weak model] in model?.retireSpaceAuthorityForConflict() }
+    }
+}
+
+/// Retains the exact same shell, actor, and feature composer across SwiftUI body updates.
+@MainActor
+struct HRSpaceJourneyRoot: View {
+    @State private var runtime: HRSpaceJourneyRuntime
+
+    init(language: FiveAppLanguage) {
+        _runtime = State(initialValue: HRSpaceJourneyRuntime(language: language))
+    }
+
+    var body: some View {
+        RootView(model: runtime.model, spaceFeature: { context, shell in
+            runtime.features.view(for: context, shell: shell)
+        })
     }
 }
 #endif

@@ -160,6 +160,7 @@ struct HRSpaceShell<Content: View>: View {
                                             Text(copy(route.shellTitleKey))
                                         }
                                     }
+                                    .accessibilityIdentifier("hr-space-page-\(route.shellTitleKey)")
                                 }
                             } label: {
                                 Image(systemName: "ellipsis.circle")
@@ -216,8 +217,8 @@ struct HRSpaceShell<Content: View>: View {
     }
 }
 
-/// Default synthetic route content only. The route builder can replace these screens with
-/// independently scoped feature views when their implementations and grants are integrated.
+/// Native shared Home and the existing linked own Home/Leave views are platform-owned.
+/// Every other admitted route is bound by the separate scoped feature composition.
 @MainActor
 struct HRSpaceReviewContent: View {
     let model: AppShellModel
@@ -225,68 +226,37 @@ struct HRSpaceReviewContent: View {
 
     var body: some View {
         switch context.destination {
-        case .management(.home):
-            reviewState(
-                "space.management", detail: "space.managementReview",
-                symbol: "person.2", identifier: "hr-space-management-home"
-            )
         case .employee(.home):
             if case .linked = context.employeeIdentity {
                 EmployeeHomeReadView(model: model.employee, arabic: model.language == .arabic)
+            } else if context.employeeIdentity == .unlinked {
+                sharedHome
             } else {
-                reviewState(
-                    "space.sharedHome", detail: "space.unlinkedNotice",
-                    symbol: "person.crop.circle", identifier: "hr-space-limited-home"
-                )
+                HRSpaceFeatureUnavailableView(language: model.language)
             }
         case .employee(.leave):
             if context.ownEmployeeID != nil {
                 OwnLeaveReadView(model: model.employee, arabic: model.language == .arabic)
+            } else {
+                HRSpaceFeatureUnavailableView(language: model.language)
             }
-        case .employee(.me):
-            account
         default:
-            reviewState(
-                "shell.accessUnavailable", detail: "space.routeUnavailable",
-                symbol: "lock", identifier: "hr-space-feature-unavailable"
-            )
+            HRSpaceFeatureUnavailableView(language: model.language)
         }
     }
 
-    private var account: some View {
-        List {
-            Section {
-                Text(copy(context.employeeIdentity == .unlinked ? "space.unlinkedNotice" : "space.accountReview"))
-                    .foregroundStyle(Color.five.inkSecondary)
-                    .accessibilityIdentifier("hr-space-me-state")
-            }
-            Section {
-                Picker(copy("shell.language"), selection: Binding(
-                    get: { model.language },
-                    set: { model.changeLanguage($0) }
-                )) {
-                    Text(copy("shell.languageEnglish")).tag(FiveAppLanguage.english)
-                    Text(copy("shell.languageArabic")).tag(FiveAppLanguage.arabic)
-                }
-                Button(copy("shell.signOut"), role: .destructive) { model.signOut() }
-                    .accessibilityIdentifier("shell-sign-out")
-            }
-        }
-        .accessibilityIdentifier("hr-space-me")
-    }
-
-    private func reviewState(_ title: String, detail: String, symbol: String, identifier: String) -> some View {
+    private var sharedHome: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CGFloat.five.space16) {
-                Image(systemName: symbol)
+                Image(systemName: "person.crop.circle")
                     .font(.largeTitle)
                     .foregroundStyle(Color.five.inkSecondary)
                     .accessibilityHidden(true)
-                Text(copy(title))
+                Text(copy("space.sharedHome"))
                     .font(Font.five.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier(identifier)
-                Text(copy(detail))
+                    .accessibilityIdentifier("hr-space-limited-home")
+                Text(copy("space.unlinkedNotice"))
                     .font(Font.five.secondary)
                     .foregroundStyle(Color.five.inkSecondary)
             }
@@ -298,5 +268,29 @@ struct HRSpaceReviewContent: View {
 
     private func copy(_ key: String) -> String {
         FiveLocalization.text(key, language: model.language)
+    }
+}
+
+/// An inconsistent or retired feature binding never falls back to another account or route.
+struct HRSpaceFeatureUnavailableView: View {
+    let language: FiveAppLanguage
+
+    var body: some View {
+        VStack(spacing: CGFloat.five.space16) {
+            Image(systemName: "lock")
+                .font(.largeTitle)
+                .foregroundStyle(Color.five.inkSecondary)
+                .accessibilityHidden(true)
+            Text(FiveLocalization.text("shell.accessUnavailable", language: language))
+                .font(Font.five.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("hr-space-feature-unavailable")
+            Text(FiveLocalization.text("space.routeUnavailable", language: language))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+        }
+        .padding(CGFloat.five.screenMargin)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.five.canvas)
     }
 }

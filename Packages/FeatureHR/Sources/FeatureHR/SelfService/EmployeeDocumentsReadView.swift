@@ -48,6 +48,7 @@ public struct EmployeeDocumentsReadView: View {
                             }
                             .frame(minHeight: 44, alignment: .leading)
                         }
+                        .accessibilityIdentifier("employee-document-row")
                     }
                     if rows.isEmpty {
                         Label(copy.text("employee.documents.noMatches"), systemImage: "magnifyingglass")

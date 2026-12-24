@@ -40,6 +40,7 @@ public struct EmployeeAttendanceReadView: View {
                             }
                             .frame(minHeight: 44, alignment: .leading)
                         }
+                        .accessibilityIdentifier("employee-attendance-day-row")
                     }
                     EmployeeReadCoverageRow(coverage: window.coverage, copy: copy)
                 }

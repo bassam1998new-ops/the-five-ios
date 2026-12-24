@@ -57,7 +57,7 @@ struct RootView: View {
                     if let feature = spaceFeature?(context, model) {
                         feature
                     } else {
-                        HRSpaceReviewContent(model: model, context: context)
+                        HRSpaceFeatureUnavailableView(language: model.language)
                     }
                 }
             } else if case .authorized = model.state {

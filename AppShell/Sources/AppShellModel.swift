@@ -30,6 +30,7 @@ final class AppShellModel {
     @ObservationIgnored private let authority: @MainActor (SessionScope) -> ReadAuthority?
     /// Nil outside the separately selected DEBUG synthetic space fixture.
     @ObservationIgnored private let spaceComposition: HRSpaceComposition?
+    @ObservationIgnored private let spaceLanguageChanged: @MainActor (FiveAppLanguage) -> Void
     @ObservationIgnored private var didRestore = false
     @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var refreshing = false
@@ -44,12 +45,14 @@ final class AppShellModel {
         isFixture: Bool = false,
         spacePolicy: HRSpaceRoutingPolicy? = nil,
         spaceAccessChanged: @escaping @MainActor (HRSpaceFeatureContext?) -> Void = { _ in },
+        spaceLanguageChanged: @escaping @MainActor (FiveAppLanguage) -> Void = { _ in },
         authority: @escaping @MainActor (SessionScope) -> ReadAuthority? = { _ in nil }
     ) {
         self.session = session
         self.language = language
         self.isFixture = isFixture
         self.authority = authority
+        self.spaceLanguageChanged = spaceLanguageChanged
         auth = AuthFeatureModel(session: session, workflow: workflow)
         let employeeModel = EmployeeReadModel(api: employeeAPI, authorization: session)
         employee = employeeModel
@@ -113,6 +116,9 @@ final class AppShellModel {
 
     func changeLanguage(_ next: FiveAppLanguage) {
         language = next
+        if spaceComposition != nil {
+            spaceLanguageChanged(next)
+        }
         if !isFixture {
             UserDefaults.standard.set(next.rawValue, forKey: "employee-journey-language")
         }
@@ -351,6 +357,14 @@ extension AppShellModel {
             applyRouter(updated)
             Task { await refresh(ticket) }
         }
+    }
+
+    /// A verified feature-source conflict must clear access before the user retries.
+    func retireSpaceAuthorityForConflict() {
+        guard usesSpaceNavigation else { return }
+        var updated = router
+        updated.invalidate()
+        applyRouter(updated)
     }
 
     func expireSpaceAuthority() {

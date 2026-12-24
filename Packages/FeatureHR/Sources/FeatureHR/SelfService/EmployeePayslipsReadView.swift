@@ -37,6 +37,7 @@ public struct EmployeePayslipsReadView: View {
                             }
                             .frame(minHeight: 44, alignment: .leading)
                         }
+                        .accessibilityIdentifier("employee-payslip-row")
                     }
                     EmployeeReadCoverageRow(coverage: window.coverage, copy: copy)
                 }

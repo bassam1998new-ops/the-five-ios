@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F6020000000000000000000C /* HRSpaceReviewFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6020000000000000000000B /* HRSpaceReviewFeatures.swift */; };
+		F6020000000000000000000E /* HRSpaceReviewPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6020000000000000000000D /* HRSpaceReviewPlan.swift */; };
 		F6020000000000000000000A /* HRSpaceRouteLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000009 /* HRSpaceRouteLabels.swift */; };
 		F60200000000000000000002 /* HRSpaceComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000001 /* HRSpaceComposition.swift */; };
 		F60200000000000000000004 /* HRSpaceJourneyFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000003 /* HRSpaceJourneyFixture.swift */; };
@@ -44,6 +46,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F6020000000000000000000B /* HRSpaceReviewFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceReviewFeatures.swift; sourceTree = "<group>"; };
+		F6020000000000000000000D /* HRSpaceReviewPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceReviewPlan.swift; sourceTree = "<group>"; };
 		F60200000000000000000009 /* HRSpaceRouteLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceRouteLabels.swift; sourceTree = "<group>"; };
 		F60200000000000000000001 /* HRSpaceComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceComposition.swift; sourceTree = "<group>"; };
 		F60200000000000000000003 /* HRSpaceJourneyFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceJourneyFixture.swift; sourceTree = "<group>"; };
@@ -147,6 +151,8 @@
 				F60200000000000000000003 /* HRSpaceJourneyFixture.swift */,
 				F60200000000000000000005 /* HRSpaceShell.swift */,
 				F60200000000000000000009 /* HRSpaceRouteLabels.swift */,
+				F6020000000000000000000B /* HRSpaceReviewFeatures.swift */,
+				F6020000000000000000000D /* HRSpaceReviewPlan.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -297,6 +303,8 @@
 				F60200000000000000000004 /* HRSpaceJourneyFixture.swift in Sources */,
 				F60200000000000000000006 /* HRSpaceShell.swift in Sources */,
 				F6020000000000000000000A /* HRSpaceRouteLabels.swift in Sources */,
+				F6020000000000000000000C /* HRSpaceReviewFeatures.swift in Sources */,
+				F6020000000000000000000E /* HRSpaceReviewPlan.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
