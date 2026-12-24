@@ -77,6 +77,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Sample annual leave A"))
         try require(app.staticTexts[arabic ? "رصيد الإجازات غير متاح" : "Leave balance unavailable"])
         try require(app.staticTexts["employee-leave-limited"])
+        try verifySearchPrompt(app, arabic: arabic)
         try capture(app, name: "employee-\(language)-04-leave")
         try tap(row)
         try require(app.staticTexts["Sample note A"], visible: true)
@@ -84,6 +85,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         for title in arabic ? ["موافقة", "رفض", "طلب إجازة"] : ["Approve", "Reject", "Request leave"] {
             XCTAssertFalse(app.buttons[title].exists)
         }
+        try verifyCompactDetail(app, arabic: arabic)
         try capture(app, name: "employee-\(language)-05-detail")
         try tap(app.buttons["employee-leave-close"])
         try require(row, visible: true)
@@ -108,6 +110,7 @@ final class EmployeeJourneyUITests: XCTestCase {
         let row = app.buttons["employee-leave-row"].firstMatch
         try require(row, visible: true)
         XCTAssertTrue(row.label.contains("Sample annual leave A"))
+        try verifySearchPrompt(app, arabic: !arabic)
         if !arabic {
             try capture(app, name: "employee-en-to-ar-06-language-switch")
         }
@@ -249,5 +252,40 @@ final class EmployeeJourneyUITests: XCTestCase {
 
     private enum CheckpointError: Error {
         case notReady
+    }
+}
+
+private extension EmployeeJourneyUITests {
+    @MainActor
+    func verifySearchPrompt(_ app: XCUIApplication, arabic: Bool) throws {
+        let field = app.textFields["employee-leave-search"]
+        try require(field, visible: true)
+        XCTAssertEqual(field.label, arabic ? "بحث" : "Search")
+        // Native screenshot evidence checks the actual prompt's contrast and physical alignment.
+    }
+
+    @MainActor
+    func verifyCompactDetail(_ app: XCUIApplication, arabic: Bool) throws {
+        let close = app.buttons["employee-leave-close"]
+        try require(close, visible: true)
+        // The content is measured after the native sheet first appears; allow the detent to settle.
+        let deadline = Date().addingTimeInterval(8)
+        while app.frame.maxY - close.frame.maxY > 100, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertLessThanOrEqual(
+            app.frame.maxY - close.frame.maxY,
+            100,
+            "Short sample detail should fit rather than leave an empty half-sheet"
+        )
+
+        // Use short localized labels rather than the English sample data to measure the leading edge.
+        for title in arabic ? ["أيام العمل", "ملاحظة"] : ["Workdays", "Note"] {
+            let label = app.staticTexts[title]
+            try require(label, visible: true)
+            let leadingDistance = arabic
+                ? label.frame.midX - close.frame.midX : close.frame.midX - label.frame.midX
+            XCTAssertGreaterThan(leadingDistance, 20, "Detail content must follow the selected language direction")
+        }
     }
 }

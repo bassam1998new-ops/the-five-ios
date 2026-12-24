@@ -109,17 +109,22 @@ public struct OwnLeaveReadView: View {
         .task(id: model.accessRevision) { await model.loadLeave() }
         .onChange(of: model.accessRevision) { _, _ in selection = nil }
         .sheet(item: $selection) { selected in
-            if let row = model.leaveRequest(id: selected.id) {
-                detail(row)
-            } else {
-                FiveEmptyState(
-                    systemName: "exclamationmark.circle",
-                    title: text("leave.historyUnavailable"),
-                    subtitle: "",
-                    actionTitle: text("common.close"),
-                    action: { selection = nil }
-                )
+            Group {
+                if let row = model.leaveRequest(id: selected.id) {
+                    detail(row)
+                } else {
+                    FiveEmptyState(
+                        systemName: "exclamationmark.circle",
+                        title: text("leave.historyUnavailable"),
+                        subtitle: "",
+                        actionTitle: text("common.close"),
+                        action: { selection = nil }
+                    )
+                }
             }
+            // The presentation host does not reliably inherit the in-app language direction.
+            .environment(\.locale, language.locale)
+            .environment(\.layoutDirection, language.layoutDirection)
         }
     }
 
@@ -139,9 +144,15 @@ public struct OwnLeaveReadView: View {
             .pickerStyle(.menu)
             TextField(
                 text("common.search"),
-                text: Binding(get: { model.searchText }, set: { model.setSearch($0) })
+                text: Binding(get: { model.searchText }, set: { model.setSearch($0) }),
+                prompt: Text(text("common.search")).foregroundStyle(Color.five.inkSecondary)
             )
             .textFieldStyle(.roundedBorder)
+            // As in the verified auth fields, explicitly align the native editor's hint.
+            .environment(\.layoutDirection, .leftToRight)
+            .multilineTextAlignment(arabic ? .trailing : .leading)
+            .accessibilityLabel(text("common.search"))
+            .accessibilityIdentifier("employee-leave-search")
         }
     }
 
@@ -211,40 +222,35 @@ public struct OwnLeaveReadView: View {
     }
 
     private func detail(_ row: OwnLeaveRequest) -> some View {
-        ScreenContainer {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CGFloat.five.space16) {
-                    Text(row.leaveTypeName ?? text("leave.typeUnavailable"))
-                        .font(Font.five.sectionTitle)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(dateRange(row))
+        LeaveDetailPresentation {
+            VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+                Text(row.leaveTypeName ?? text("leave.typeUnavailable"))
+                    .font(Font.five.sectionTitle)
+                    .accessibilityAddTraits(.isHeader)
+                Text(dateRange(row))
+                    .font(Font.five.body)
+                statusLabel(row.status)
+                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                    Text(text("leave.workdays"))
+                        .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.inkSecondary)
+                    Text(workdays(row.workdays))
                         .font(Font.five.body)
-                    statusLabel(row.status)
-                    VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                        Text(text("leave.workdays"))
-                            .font(Font.five.secondary)
-                            .foregroundStyle(Color.five.inkSecondary)
-                        Text(workdays(row.workdays))
-                            .font(Font.five.body)
-                    }
-                    if let reason = row.reason, !reason.isEmpty {
-                        Text(text("leave.note")).font(Font.five.secondary)
-                        Text(reason).font(Font.five.body)
-                    }
-                    if let note = row.decisionNote, !note.isEmpty {
-                        Text(text("leave.decisionNote")).font(Font.five.secondary)
-                        Text(note).font(Font.five.body)
-                    }
-                    FiveButton(text("common.close"), role: .secondary) {
-                        selection = nil
-                    }
-                    .accessibilityIdentifier("employee-leave-close")
                 }
-                .padding(CGFloat.five.screenMargin)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if let reason = row.reason, !reason.isEmpty {
+                    Text(text("leave.note")).font(Font.five.secondary)
+                    Text(reason).font(Font.five.body)
+                }
+                if let note = row.decisionNote, !note.isEmpty {
+                    Text(text("leave.decisionNote")).font(Font.five.secondary)
+                    Text(note).font(Font.five.body)
+                }
+                FiveButton(text("common.close"), role: .secondary) {
+                    selection = nil
+                }
+                .accessibilityIdentifier("employee-leave-close")
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     @ViewBuilder
@@ -288,7 +294,59 @@ public struct OwnLeaveReadView: View {
         return "\(formatted) \(text("leave.daysUnit"))"
     }
 
+    private var language: FiveAppLanguage {
+        arabic ? .arabic : .english
+    }
+
     private func text(_ key: String) -> String {
-        FiveLocalization.text(key, language: arabic ? .arabic : .english)
+        FiveLocalization.text(key, language: language)
+    }
+}
+
+/// Keep the short detail sheet content-sized; longer notes and larger text can use native detents and scroll.
+private struct LeaveDetailPresentation<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var compactDetent: PresentationDetent = .medium
+    @State private var selectedDetent: PresentationDetent = .medium
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScreenContainer {
+            ScrollView {
+                content
+                    .padding(CGFloat.five.screenMargin)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { height in
+                        fit(to: height)
+                    }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .presentationDetents([compactDetent, .large], selection: $selectedDetent)
+        .presentationDragIndicator(.visible)
+    }
+
+    private func fit(to height: CGFloat) {
+        guard height.isFinite, height > 0 else {
+            return
+        }
+        // Only compact short content. For a long note or accessibility text size, keep native scroll/large.
+        let next: PresentationDetent = !dynamicTypeSize.isAccessibilitySize && height <= 420
+            ? .height(height.rounded(.up)) : .medium
+        if compactDetent != next {
+            compactDetent = next
+            if selectedDetent != .large {
+                selectedDetent = next
+            }
+        }
+        if dynamicTypeSize.isAccessibilitySize {
+            selectedDetent = .large
+        }
     }
 }
