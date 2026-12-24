@@ -15,6 +15,7 @@ struct HRSpaceReadRetirementTests {
     private let managementHome = HRSpaceDestination.management(.home)
     private let employeeHome = HRSpaceDestination.employee(.home)
     private let employeeLeave = HRSpaceDestination.employee(.leave)
+    private let employeeMe = HRSpaceDestination.employee(.me)
 
     @Test func sameSessionSpaceSwitchRetiresOwnLeaveAndRejectsLateRows() async throws {
         let (session, scope) = try await makeSession()
@@ -41,7 +42,7 @@ struct HRSpaceReadRetirementTests {
         let oldRead = Task { await model.refreshLeave() }
         await api.waitForDeferredLeave()
         retire(&navigation, store: store, model: model, retiredID: retiredID)
-        await verifyNoLeaveRead(model, api: api)
+        await verifyNoEmployeeRead(model, api: api)
 
         // Same session and generation; only the presentation/read epoch changed.
         let reopenedSubject = enterOwnLeave(&navigation, store: store)
@@ -58,6 +59,86 @@ struct HRSpaceReadRetirementTests {
         #expect(navigation.visibleDestination(in: store, at: now) == employeeLeave)
         #expect(model.visibleLeaveRows.map(\.id) == ["sample-row-current"])
         #expect(model.leaveRequest(id: retiredID) == nil)
+    }
+
+    @Test func verifiedUnlinkedWorkSpaceNeverRestoresFormerPersonalReadsEvenWithPulseAccess() async throws {
+        let (session, scope) = try await makeSession()
+        let api = AcceptanceReadService()
+        let model = EmployeeReadModel(api: api, authorization: session)
+        let employeeID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000001"))
+        let (admittedStore, admittedNavigation) = try makeHybridAuthority(scope, employeeID: employeeID)
+        var store = admittedStore
+        var navigation = admittedNavigation
+        let subject = enterOwnLeave(&navigation, store: store)
+        let ownID = try #require(subject)
+        model.setAccess(
+            scope: scope,
+            grants: EmployeeReadGrants(home: .granted, leave: .granted(employeeID: ownID.uuidString))
+        )
+        await model.loadHome()
+        await model.loadLeave()
+        let retiredID = try #require(model.visibleLeaveRows.first?.id)
+
+        await api.deferNextLeave()
+        let oldRead = Task { await model.refreshLeave() }
+        await api.waitForDeferredLeave()
+        admitLimitedWorkSpace(&navigation, store: &store, model: model)
+        let stillCurrent = await session.isCurrent(scope)
+        #expect(stillCurrent)
+        await verifyNoEmployeeRead(model, api: api)
+
+        await api.completeDeferredLeave()
+        await oldRead.value
+        #expect(navigation.visibleDestination(in: store, at: now) == employeeHome)
+        #expect(model.home == .idle)
+        #expect(model.leave == .idle)
+        #expect(model.visibleLeaveRows.isEmpty)
+        #expect(model.leaveRequest(id: retiredID) == nil)
+    }
+
+    private func admitLimitedWorkSpace(
+        _ navigation: inout HRSpaceNavigation, store: inout EntitlementStore, model: EmployeeReadModel
+    ) {
+        let pending = store.beginRefresh()
+        // Link removal can arrive on the same session. Clear personal data before
+        // applying the new authority; only account Home/Me may be admitted.
+        model.setAccess(scope: nil)
+        #expect(navigation.visibleDestination(in: store, at: now) == nil)
+        guard let scope = store.scope, let ticket = pending else {
+            Issue.record("Expected a fresh authority ticket")
+            return
+        }
+        let accepted = store.accept(
+            EntitlementSession(
+                scope: scope, validUntil: now.addingTimeInterval(300),
+                products: [EntitlementProductGrant(product: .hr, visibility: .enabled)],
+                capabilities: [],
+                hrSpaceGrants: [
+                    HRSpaceGrant(space: .management, access: .granted, destinations: [managementHome]),
+                    HRSpaceGrant(
+                        space: .employee, access: .granted,
+                        destinations: [employeeHome, employeeMe, employeeLeave],
+                        employeeIdentity: .unlinked, organizationPulseAccess: .verifiedOrganization
+                    ),
+                ]
+            ),
+            for: ticket,
+            at: now
+        )
+        #expect(accepted)
+        let landed = navigation.admit(from: store, at: now)
+        #expect(landed)
+        #expect(navigation.visibleDestination(in: store, at: now) == managementHome)
+        #expect(!navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: now))
+        let selected = navigation.select(space: .employee, in: store, at: now)
+        #expect(selected)
+        #expect(navigation.availableDestinations(in: store, space: .employee, at: now) == [employeeHome, employeeMe])
+        #expect(navigation.hasVerifiedEmployeeOrganizationPulse(in: store, at: now))
+        let openedLeave = navigation.open(employeeLeave, in: store, at: now)
+        #expect(!openedLeave)
+        #expect(navigation.ownEmployeeID(for: employeeLeave, in: store, at: now) == nil)
+        #expect(model.home == .idle)
+        #expect(model.leave == .idle)
     }
 
     private func enterOwnLeave(_ navigation: inout HRSpaceNavigation, store: EntitlementStore) -> UUID? {
@@ -91,8 +172,9 @@ struct HRSpaceReadRetirementTests {
         #expect(model.leaveRequest(id: retiredID) == nil)
     }
 
-    private func verifyNoLeaveRead(_ model: EmployeeReadModel, api: AcceptanceReadService) async {
+    private func verifyNoEmployeeRead(_ model: EmployeeReadModel, api: AcceptanceReadService) async {
         let callsBefore = await api.callCount()
+        await model.loadHome()
         await model.loadLeave()
         let callsAfter = await api.callCount()
         #expect(callsAfter == callsBefore)
@@ -128,7 +210,7 @@ struct HRSpaceReadRetirementTests {
         )
         #expect(admitted)
         var navigation = HRSpaceNavigation(policy: HRSpaceRoutingPolicy(
-            implementedRoutes: [managementHome, employeeHome, employeeLeave]
+            implementedRoutes: [managementHome, employeeHome, employeeLeave, employeeMe]
         ))
         let landed = navigation.admit(from: store, at: now)
         #expect(landed)
