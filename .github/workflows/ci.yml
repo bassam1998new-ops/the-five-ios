@@ -218,12 +218,14 @@ jobs:
       - name: Install SwiftFormat
         run: |
           set -euo pipefail
-          # macos-26 preinstalls SwiftFormat. Homebrew bottles ship only the
-          # current formula; versioned swiftformat formulae are not available.
-          if ! command -v swiftformat >/dev/null 2>&1; then
-            brew install swiftformat
-          fi
-          swiftformat --version
+          # One version everywhere: each release adds rules that would fail untouched files.
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/swiftformat.zip" \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.8/swiftformat.zip
+          echo "0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b  $RUNNER_TEMP/swiftformat.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/tools"
+          unzip -qo "$RUNNER_TEMP/swiftformat.zip" -d "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/swiftformat" --version
 
       - name: SwiftFormat
         run: |

@@ -110,7 +110,6 @@ private enum PlaceKeyboard {
 }
 
 private extension View {
-    @ViewBuilder
     func placeKeyboard(_ kind: PlaceKeyboard) -> some View {
         #if os(iOS)
         keyboardType(kind == .text ? .default : kind == .signed ? .numbersAndPunctuation : .decimalPad)
