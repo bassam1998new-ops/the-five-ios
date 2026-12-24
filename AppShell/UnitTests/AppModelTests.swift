@@ -1,0 +1,194 @@
+@testable import AppShell
+import CoreAuth
+import CoreContracts
+import CoreEntitlements
+import CoreNetwork
+import DesignSystem
+import FeatureAuth
+import Foundation
+import Testing
+
+/// The whole app model with its real session, network and permission code, against the preview server.
+@MainActor
+@Suite("App from launch to workspace")
+struct AppModelTests {
+    final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = Date()
+
+        func now() -> Date {
+            lock.withLock { value }
+        }
+
+        func advance(_ seconds: TimeInterval) {
+            lock.withLock { value += seconds }
+        }
+    }
+
+    private func app(
+        _ server: PreviewServer = PreviewServer(), person: PreviewPerson? = nil,
+        store: PreviewCredentialStore? = nil, clock: Clock = Clock()
+    ) throws -> AppModel {
+        let defaults = try #require(UserDefaults(suiteName: "app-model-tests-\(UUID().uuidString)"))
+        return try AppModel(
+            connection: #require(ServerConnection.preview(server)),
+            store: store ?? PreviewCredentialStore(person?.refreshCredential),
+            preferences: AppPreferences(defaults: defaults), now: { clock.now() }
+        )
+    }
+
+    /// The session tells the model about a change through a stream, so give it a moment.
+    private func wait(_ reached: @MainActor () -> Bool) async -> Bool {
+        for _ in 0 ..< 400 {
+            if reached() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
+    }
+
+    @Test func aPersonWhoRunsWorkLandsOnManagementAndCanSwitch() async throws {
+        let model = try app(person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let workspace = try #require(model.workspace)
+        #expect(workspace.organizationName == "Sample Company")
+        #expect(workspace.employeeID != nil)
+        let granted = workspace.entitlements.hrSpaceGrant(for: .management)
+        #expect(granted?.destinations.contains(.management(.requests)) == true)
+        #expect(granted?.destinations.contains(.management(.finance)) == false, "finance is off on this server")
+    }
+
+    @Test func anEmployeeHasOnlyTheirOwnSpace() async throws {
+        let model = try app(person: .employee)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let workspace = try #require(model.workspace)
+        #expect(workspace.entitlements.hrSpaceGrant(for: .management) == nil)
+        #expect(workspace.entitlements.hrSpaceGrant(for: .employee)?.destinations.contains(.employee(.leave)) == true)
+    }
+
+    @Test func someoneWithoutAnEmployeeRecordGetsNoPersonalPages() async throws {
+        let model = try app(person: .unlinked)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let grant = model.workspace?.entitlements.hrSpaceGrant(for: .employee)
+        #expect(grant?.destinations == [.employee(.home), .employee(.me)])
+        #expect(grant?.employeeIdentity == .unlinked)
+    }
+
+    @Test func maintenanceClosesTheAppWithTheServersOwnWords() async throws {
+        let model = try app(PreviewServer(maintenance: true), person: .owner)
+        await model.activate()
+        guard case let .blocked(.maintenance(title, _)) = model.phase else {
+            Issue.record("expected maintenance, got \(model.phase)")
+            return
+        }
+        #expect(title.arabic == "سنعود قريبًا")
+        #expect(model.workspace == nil)
+    }
+
+    @Test func aFailedLaunchCheckCanBeTriedAgain() async throws {
+        let server = PreviewServer()
+        await server.failNext("/v1/config", .offline)
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(model.phase == .blocked(.unavailable))
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+    }
+
+    @Test func aShortNetworkDropKeepsTheWorkspaceUntilItsAccessRunsOut() async throws {
+        let server = PreviewServer()
+        let clock = Clock()
+        let model = try app(server, person: .lead, clock: clock)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let before = model.workspace?.id
+        await server.failNext("/v1/config", .offline)
+        await server.failNext("/v1/session", .offline)
+        await model.activate()
+        #expect(model.workspace?.id == before)
+
+        clock.advance(AppModel.accessLifetime + 1)
+        await server.failNext("/v1/session", .offline)
+        await model.confirmAccess()
+        #expect(model.workspace == nil)
+        #expect(model.accessUnverified)
+    }
+
+    @Test func lostPermissionsReplaceTheWorkspace() async throws {
+        let server = PreviewServer()
+        let model = try app(server, person: .lead)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let before = model.workspace?.id
+        for section in ["people", "leaves", "fingerprint"] {
+            await server.setReach(section, "none", for: .lead)
+        }
+        await model.confirmAccess()
+        #expect(await wait { model.workspace != nil && model.workspace?.id != before })
+        #expect(model.workspace?.entitlements.hrSpaceGrant(for: .management) == nil)
+    }
+
+    @Test func signingOutClearsTheWorkspaceAndTheSavedCredential() async throws {
+        let store = PreviewCredentialStore(PreviewPerson.owner.refreshCredential)
+        let model = try app(store: store)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        model.signOut()
+        #expect(model.workspace == nil)
+        #expect(await wait { model.session == .signedOut })
+        #expect(try store.read() == nil)
+    }
+
+    @Test func signingInByHandAcceptingTermsOpensTheWorkspace() async throws {
+        let model = try app()
+        await model.activate()
+        #expect(await wait { model.session == .signedOut })
+        _ = await model.auth.synchronizeSession()
+        model.auth.email = PreviewPerson.terms.email
+        model.auth.password = PreviewPerson.password
+        #expect(await model.auth.signIn() == .needsTerms)
+        #expect(model.auth.step == .termsRequired)
+        guard case .authorized = await model.auth.acceptTerms() else {
+            Issue.record("terms were not accepted: \(model.auth.step)")
+            return
+        }
+        #expect(await wait { model.workspace != nil })
+    }
+
+    @Test func theSecondSignInStepIsRequiredWhenTheAccountHasOne() async throws {
+        let model = try app()
+        await model.activate()
+        #expect(await wait { model.session == .signedOut })
+        _ = await model.auth.synchronizeSession()
+        model.auth.email = PreviewPerson.mfa.email
+        model.auth.password = PreviewPerson.password
+        #expect(await model.auth.signIn() == .needsMFA)
+        #expect(model.workspace == nil)
+        model.auth.code = "000000"
+        #expect(await model.auth.verify() == .needsMFA)
+        #expect(model.auth.failure == .invalidCode)
+        model.auth.code = PreviewPerson.code
+        _ = await model.auth.verify()
+        #expect(await wait { model.workspace != nil })
+    }
+
+    @Test func aPausedCompanyIsNamedAsSuch() async throws {
+        let model = try app(person: .suspended)
+        await model.activate()
+        #expect(await wait { model.session == .refused(.workspaceSuspended) })
+        #expect(model.workspace == nil)
+    }
+
+    @Test func theDeviceLanguageIsUsedUntilAPersonChooses() throws {
+        let defaults = try #require(UserDefaults(suiteName: "app-model-tests-\(UUID().uuidString)"))
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.language = .arabic
+        #expect(AppPreferences(defaults: defaults).language == .arabic)
+        #expect(AppLanguageHeader.current.get() == "ar")
+        preferences.language = .english
+    }
+}

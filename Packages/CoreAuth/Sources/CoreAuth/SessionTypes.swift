@@ -30,7 +30,17 @@ public enum SessionState: Sendable, Equatable {
     case authorized(SessionScope)
     case needsMFA
     case needsTerms
+    /// The server answered and refused this account. Trying again changes nothing by itself.
+    case refused(SessionRefusal)
     case unavailable
+}
+
+/// Why the server does not open a workspace for a signed-in account.
+public enum SessionRefusal: Sendable, Equatable {
+    case workspaceSuspended
+    case workspaceDenied
+    case signupIncomplete
+    case updateRequired
 }
 
 public enum SessionError: Error, Sendable, Equatable {
@@ -121,11 +131,18 @@ public protocol SessionAuthorizationProviding: Sendable {
     func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential
     func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential
     func isCurrent(_ scope: SessionScope) async -> Bool
+    /// The same account and generation still own the session, even if the access token just expired.
+    /// An answer that already arrived belongs to this scope; a new request needs `authorizedCredential`.
+    func owns(_ scope: SessionScope) async -> Bool
     func prepareRead(for scope: SessionScope) async -> Bool
     func rejectCredential(_ rejected: SessionCredential) async
 }
 
 public extension SessionAuthorizationProviding {
+    func owns(_ scope: SessionScope) async -> Bool {
+        await isCurrent(scope)
+    }
+
     func prepareRead(for scope: SessionScope) async -> Bool {
         await isCurrent(scope)
     }
@@ -138,13 +155,19 @@ public struct SessionContext: Sendable, Equatable, CustomStringConvertible, Cust
     public let organizationID: String
     public let personID: String
     public let isActive: Bool
+    /// Nil when the server's permission record could not be read. That grants nothing.
+    public let authority: SessionAuthority?
 
-    public init(userID: String, sessionID: String, organizationID: String, personID: String, isActive: Bool) {
+    public init(
+        userID: String, sessionID: String, organizationID: String, personID: String, isActive: Bool,
+        authority: SessionAuthority? = nil
+    ) {
         self.userID = userID
         self.sessionID = sessionID
         self.organizationID = organizationID
         self.personID = personID
         self.isActive = isActive
+        self.authority = authority
     }
 
     public var description: String {
@@ -181,6 +204,7 @@ public enum SessionTransportFailure: Error, Sendable, Equatable {
     case needsMFA
     case needsTerms
     case forbidden
+    case refused(SessionRefusal)
     case rateLimited
     case unavailable
     case invalidResponse

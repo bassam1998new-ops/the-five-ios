@@ -1,5 +1,5 @@
 import CoreAuth
-import CoreNetwork
+@testable import CoreNetwork
 import CoreObservability
 import Foundation
 import HTTPTypes
@@ -27,7 +27,7 @@ struct GeneratedAuthWorkflowTests {
     @Test func credentialFailuresDoNotExposeServerMessages() async throws {
         let cases: [(Int, AuthWorkflowFailure)] = [
             (401, .invalidCredentials),
-            (403, .accessDenied),
+            (426, .updateRequired),
             (429, .rateLimited),
             (503, .unavailable),
         ]

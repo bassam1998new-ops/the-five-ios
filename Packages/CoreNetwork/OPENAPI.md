@@ -34,6 +34,19 @@ import those types.
 ./scripts/sync-openapi.sh --source /path/to/approved-openapi.json
 ```
 
+## Where the contract comes from
+
+The server has two exports: the **live** one, which describes what it answers today, and the
+**draft** one, which also types the modules it still answers with `501 not_available`.
+`scripts/compose-openapi.py` joins them: live operations win, and every operation carries
+`x-live: true` or `false`. A screen for an operation that is not live must stay behind its
+`/v1/config` feature flag.
+
+```bash
+python3 scripts/compose-openapi.py --live live.json --draft draft.json --out composed.json
+./scripts/sync-openapi.sh --source composed.json
+```
+
 Public CI does not fetch private sources. Its snapshot check alone cannot
 detect a newer upstream export or prove that a server is deployed. Run the
 source comparison in a trusted workspace at handoff and whenever the source

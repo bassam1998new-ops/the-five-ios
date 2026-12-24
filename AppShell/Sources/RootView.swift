@@ -1,147 +1,103 @@
-import CoreContracts
+import CoreAuth
 import CoreNetwork
 import DesignSystem
 import FeatureAuth
-import FeatureHR
 import SwiftUI
 
+/// Chooses the one screen a person is on: launch check, sign-in, or their workspace.
 @MainActor
 struct RootView: View {
-    @State private var model: AppShellModel?
-    @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("employee-journey-language") private var savedLanguage = "en"
-    private let spaceFeature: (@MainActor (HRSpaceFeatureContext, AppShellModel) -> AnyView?)?
+    /// Nil when this build carries no usable server address.
+    let model: AppModel?
+    var isPreview = false
 
-    init(
-        model: AppShellModel? = nil,
-        spaceFeature: (@MainActor (HRSpaceFeatureContext, AppShellModel) -> AnyView?)? = nil
-    ) {
-        _model = State(initialValue: model)
-        self.spaceFeature = spaceFeature
-    }
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var cover = PrivacyCover()
 
     var body: some View {
         if let model {
-            journey(model)
-                .task { await model.observeSession() }
+            screen(model)
+                .safeAreaInset(edge: .top, spacing: 0) { previewLabel(model.language) }
+                .environment(\.locale, model.language.locale)
+                .environment(\.layoutDirection, model.language.layoutDirection)
                 .onChange(of: scenePhase, initial: true) { _, phase in
+                    // The cover keeps salaries out of the app switcher. Pages keep their place.
+                    cover.isVisible = phase != .active && !isPreview
                     if phase == .background {
                         model.auth.clearSensitiveInput()
                     }
-                    model.sceneChanged(active: phase == .active)
+                }
+                .task(id: scenePhase == .active) {
+                    guard scenePhase == .active else { return }
+                    await model.activate()
+                    await model.keepAccessFresh()
                 }
         } else {
-            launchUnavailable
-                .task {
-                    model = AppShellModel.configured(
-                        gate: MobileLaunchGate.currentContract, serverURL: nil,
-                        language: FiveAppLanguage(rawValue: savedLanguage) ?? .english
-                    )
-                }
+            let language = AppPreferences().language
+            GateView(gate: .unavailable, language: language)
+                .environment(\.locale, language.locale)
+                .environment(\.layoutDirection, language.layoutDirection)
         }
-    }
-
-    private func journey(_ model: AppShellModel) -> some View {
-        Group {
-            if case .authorized = model.state, !model.admission.canAdmit {
-                VStack(spacing: CGFloat.five.space16) {
-                    FiveWebsiteWordmark(height: 25)
-                    if model.admission.active {
-                        ProgressView(FiveLocalization.text("auth.loading", language: model.language))
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.five.canvas)
-            } else if case .authorized = model.state, model.usesSpaceNavigation {
-                HRSpaceShell(model: model) { context in
-                    if let feature = spaceFeature?(context, model) {
-                        feature
-                    } else {
-                        HRSpaceFeatureUnavailableView(language: model.language)
-                    }
-                }
-            } else if case .authorized = model.state {
-                AuthenticatedShell(
-                    router: Binding(get: { model.router }, set: { model.applyRouter($0) }),
-                    language: model.language,
-                    onRefresh: { ticket in Task { await model.refresh(ticket) } },
-                    onSignOut: { model.signOut() },
-                    onLanguageChange: { model.changeLanguage($0) },
-                    content: { route in
-                        feature(route, model: model)
-                    }
-                )
-            } else {
-                AuthFeatureView(
-                    model: model.auth,
-                    arabic: model.language == .arabic,
-                    onLanguageChange: { model.changeLanguage($0 ? .arabic : .english) },
-                    onSessionChanged: { _ in Task { await model.authChanged() } },
-                    sessionSignal: model.state
-                )
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) { fixtureLabel(model) }
-        .environment(\.locale, model.language.locale)
-        .environment(\.layoutDirection, model.language.layoutDirection)
     }
 
     @ViewBuilder
-    private func fixtureLabel(_ model: AppShellModel) -> some View {
-        if model.isFixture {
-            Text(FiveLocalization.text("fixture.previewOnly", language: model.language))
+    private func screen(_ model: AppModel) -> some View {
+        switch model.phase {
+        case .starting:
+            StartingView(language: model.language)
+        case let .blocked(gate):
+            GateView(gate: gate, language: model.language, isChecking: model.isChecking) {
+                Task { await model.activate() }
+            }
+        case .running:
+            running(model)
+        }
+    }
+
+    @ViewBuilder
+    private func running(_ model: AppModel) -> some View {
+        if let workspace = model.workspace {
+            WorkspaceView(model: model, workspace: workspace)
+                .id(workspace.id)
+        } else if model.accessUnverified {
+            AccessUnverifiedView(model: model)
+        } else if case .authorized = model.session {
+            StartingView(language: model.language)
+        } else {
+            AuthFeatureView(
+                model: model.auth,
+                arabic: model.language == .arabic,
+                onLanguageChange: { model.language = $0 ? .arabic : .english },
+                onSessionChanged: { _ in },
+                sessionSignal: model.session
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func previewLabel(_ language: FiveAppLanguage) -> some View {
+        if isPreview {
+            Text(FiveLocalization.text("fixture.previewOnly", language: language))
                 .font(Font.five.hint)
                 .foregroundStyle(Color.five.inkSecondary)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, CGFloat.five.space8)
+                .padding(.vertical, CGFloat.five.space4)
                 .background(Color.five.canvas)
-                .accessibilityIdentifier("employee-fixture-label")
+                .accessibilityIdentifier("preview-label")
         }
     }
+}
 
-    @ViewBuilder
-    private func feature(_ route: AppRoute, model: AppShellModel) -> some View {
-        switch route {
-        case .destination(.hr, .home):
-            EmployeeHomeReadView(model: model.employee, arabic: model.language == .arabic)
-                .navigationTitle(FiveLocalization.text("shell.home", language: model.language))
-        case .destination(.hr, .ownLeave):
-            OwnLeaveReadView(model: model.employee, arabic: model.language == .arabic)
-                .navigationTitle(FiveLocalization.text("shell.leave", language: model.language))
-        default:
-            EmptyView()
-        }
-    }
+struct StartingView: View {
+    let language: FiveAppLanguage
 
-    private var launchUnavailable: some View {
-        let language = FiveAppLanguage(rawValue: savedLanguage) ?? .english
-        return VStack(spacing: CGFloat.five.space16) {
-            HStack {
-                FiveWebsiteWordmark(height: 25)
-                Spacer()
-                Button(language == .arabic ? "English" : "العربية") {
-                    savedLanguage = language == .arabic ? FiveAppLanguage.english.rawValue : FiveAppLanguage.arabic
-                        .rawValue
-                }
-                .frame(minHeight: CGFloat.five.minTapTarget)
-                .accessibilityIdentifier("app-language")
-            }
-            Spacer()
-            Image(systemName: "exclamationmark.circle")
-                .font(.largeTitle)
-                .foregroundStyle(Color.five.inkSecondary)
-                .accessibilityHidden(true)
-            Text(FiveLocalization.text("config.unavailable", language: language))
-                .font(Font.five.headline)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("app-availability-title")
-            Spacer()
+    var body: some View {
+        VStack(spacing: CGFloat.five.space16) {
+            FiveWebsiteWordmark(height: 25)
+            ProgressView(FiveLocalization.text("auth.loading", language: language))
+                .accessibilityIdentifier("app-starting")
         }
-        .padding(CGFloat.five.screenMargin)
-        .foregroundStyle(Color.five.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.five.canvas.ignoresSafeArea())
-        .environment(\.locale, language.locale)
-        .environment(\.layoutDirection, language.layoutDirection)
     }
 }

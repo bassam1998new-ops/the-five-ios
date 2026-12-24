@@ -1,0 +1,70 @@
+import CoreAuth
+import CoreContracts
+import CoreNetwork
+import DesignSystem
+import Foundation
+
+/// Everything a feature page may use. It lives exactly as long as one signed-in scope with one set
+/// of permissions: when either changes, the shell drops every page and builds new ones.
+@MainActor
+public struct HRFeatureContext {
+    public let scope: SessionScope
+    public let api: LiveAPI
+    public let space: HRSpace
+    public let organizationName: String
+    /// The verified employee record of the signed-in person. Nil means no personal records.
+    public let employeeID: UUID?
+    /// Pages of the current space this person may open.
+    public let destinations: Set<HRSpaceDestination>
+    /// Server features that are on, by their name in `/v1/config`.
+    public let features: Set<String>
+    public let language: FiveAppLanguage
+    /// Opens a page in the current space. Does nothing for a page the person may not open.
+    public let open: @MainActor (HRSpaceDestination) -> Void
+    /// Tell the shell when an answer means the account, its access or the app version changed.
+    public let report: @MainActor (APIProblem) -> Void
+    public let account: HRAccountActions
+
+    public init(
+        scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
+        destinations: Set<HRSpaceDestination>, features: Set<String>, language: FiveAppLanguage,
+        open: @escaping @MainActor (HRSpaceDestination) -> Void,
+        report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions
+    ) {
+        self.scope = scope
+        self.api = api
+        self.space = space
+        self.organizationName = organizationName
+        self.employeeID = employeeID
+        self.destinations = destinations
+        self.features = features
+        self.language = language
+        self.open = open
+        self.report = report
+        self.account = account
+    }
+
+    public var isArabic: Bool {
+        language == .arabic
+    }
+
+    public func can(_ destination: HRSpaceDestination) -> Bool {
+        destinations.contains(destination)
+    }
+}
+
+/// What the account page may ask of the app itself.
+@MainActor
+public struct HRAccountActions {
+    public let setLanguage: @MainActor (FiveAppLanguage) -> Void
+    /// Clears this device first, so it also works after the account was deleted.
+    public let signOut: @MainActor () -> Void
+
+    public init(
+        setLanguage: @escaping @MainActor (FiveAppLanguage) -> Void,
+        signOut: @escaping @MainActor () -> Void
+    ) {
+        self.setLanguage = setLanguage
+        self.signOut = signOut
+    }
+}

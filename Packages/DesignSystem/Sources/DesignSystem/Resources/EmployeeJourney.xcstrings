@@ -528,23 +528,6 @@
         }
       }
     },
-    "auth.termsRequired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New terms need your review. Sign out and continue on the official website."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تحتاج الشروط الجديدة إلى مراجعتك. سجّل الخروج وتابع على الموقع الرسمي."
-          }
-        }
-      }
-    },
     "auth.title": {
       "extractionState": "manual",
       "localizations": {
@@ -2750,7 +2733,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0645\u0648\u0638\u0641"
+            "value": "مساحة الموظف"
           }
         }
       }
@@ -2767,7 +2750,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0648\u0638\u0641"
+            "value": "الموظف"
           }
         }
       }
@@ -2784,7 +2767,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0644\u0648\u062d\u0629 \u0627\u0644\u0625\u062f\u0627\u0631\u0629"
+            "value": "لوحة الإدارة"
           }
         }
       }
@@ -2801,7 +2784,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0625\u062f\u0627\u0631\u0629"
+            "value": "الإدارة"
           }
         }
       }
@@ -2818,7 +2801,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0623\u0646\u0627"
+            "value": "أنا"
           }
         }
       }
@@ -2835,7 +2818,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u063a\u064a\u0631 \u0645\u062a\u0635\u0644\u0629 \u0641\u064a \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629."
+            "value": "هذه الصفحة غير متصلة في المراجعة."
           }
         }
       }
@@ -2852,7 +2835,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644 \u0627\u0644\u0645\u0634\u062a\u0631\u0643\u0629"
+            "value": "مساحة العمل المشتركة"
           }
         }
       }
@@ -2869,7 +2852,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u062a\u0628\u062f\u064a\u0644 \u0627\u0644\u0645\u0633\u0627\u062d\u0629"
+            "value": "تبديل المساحة"
           }
         }
       }
@@ -2886,7 +2869,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0633\u062c\u0644 \u0639\u0645\u0644\u0643 \u0627\u0644\u0634\u062e\u0635\u064a \u063a\u064a\u0631 \u0645\u0631\u062a\u0628\u0637. \u0627\u0644\u062d\u0636\u0648\u0631 \u0648\u0627\u0644\u0631\u0648\u0627\u062a\u0628 \u0648\u0627\u0644\u0625\u062c\u0627\u0632\u0627\u062a \u0648\u0627\u0644\u0645\u0633\u062a\u0646\u062f\u0627\u062a \u0627\u0644\u0634\u062e\u0635\u064a\u0629 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d\u0629."
+            "value": "سجل عملك الشخصي غير مرتبط. الحضور والرواتب والإجازات والمستندات الشخصية غير متاحة."
           }
         }
       }
@@ -2903,7 +2886,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644"
+            "value": "مساحة العمل"
           }
         }
       }
@@ -2920,7 +2903,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0635\u0641\u062d\u0629"
+            "value": "اختيار الصفحة"
           }
         }
       }
@@ -2937,7 +2920,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u064a\u0648\u0645\u064a"
+            "value": "يومي"
           }
         }
       }
@@ -2954,7 +2937,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0623\u0631\u0634\u064a\u0641"
+            "value": "الأرشيف"
           }
         }
       }
@@ -2971,7 +2954,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0623\u0635\u0648\u0644"
+            "value": "الأصول"
           }
         }
       }
@@ -2988,7 +2971,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u062d\u0636\u0648\u0631"
+            "value": "الحضور"
           }
         }
       }
@@ -3005,7 +2988,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0633\u062c\u0644 \u0627\u0644\u062a\u062f\u0642\u064a\u0642"
+            "value": "سجل التدقيق"
           }
         }
       }
@@ -3022,7 +3005,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0623\u062a\u0645\u062a\u0629"
+            "value": "الأتمتة"
           }
         }
       }
@@ -3039,7 +3022,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0641\u0648\u062a\u0631\u0629"
+            "value": "الفوترة"
           }
         }
       }
@@ -3056,7 +3039,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u062a\u0642\u0648\u064a\u0645"
+            "value": "التقويم"
           }
         }
       }
@@ -3073,7 +3056,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0631\u0634\u062d\u0648\u0646"
+            "value": "المرشحون"
           }
         }
       }
@@ -3090,7 +3073,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062d\u0636\u0648\u0631"
+            "value": "تسجيل الحضور"
           }
         }
       }
@@ -3107,7 +3090,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0637\u0648\u0631"
+            "value": "المطور"
           }
         }
       }
@@ -3124,7 +3107,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u062f\u064a\u0646\u0627"
+            "value": "دينا"
           }
         }
       }
@@ -3141,7 +3124,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0633\u062a\u0646\u062f\u0627\u062a"
+            "value": "المستندات"
           }
         }
       }
@@ -3158,7 +3141,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0627\u0644\u064a\u0629"
+            "value": "المالية"
           }
         }
       }
@@ -3175,7 +3158,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u062a\u0648\u0638\u064a\u0641"
+            "value": "التوظيف"
           }
         }
       }
@@ -3192,7 +3175,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0631\u0648\u0627\u0628\u0637 \u0627\u0644\u062a\u0648\u0638\u064a\u0641"
+            "value": "روابط التوظيف"
           }
         }
       }
@@ -3209,7 +3192,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0627\u0633\u062a\u064a\u0631\u0627\u062f"
+            "value": "الاستيراد"
           }
         }
       }
@@ -3226,7 +3209,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0632\u064a\u062f"
+            "value": "المزيد"
           }
         }
       }
@@ -3243,7 +3226,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0646\u0638\u0631\u0629 \u0639\u0627\u0645\u0629"
+            "value": "نظرة عامة"
           }
         }
       }
@@ -3260,7 +3243,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0631\u0648\u0627\u062a\u0628"
+            "value": "الرواتب"
           }
         }
       }
@@ -3277,7 +3260,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0645\u0648\u0638\u0641\u0648 \u0627\u0644\u0631\u0648\u0627\u062a\u0628"
+            "value": "موظفو الرواتب"
           }
         }
       }
@@ -3294,7 +3277,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0633\u062c\u0644 \u0627\u0644\u0631\u0648\u0627\u062a\u0628"
+            "value": "سجل الرواتب"
           }
         }
       }
@@ -3311,7 +3294,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u062f\u0648\u0631\u0627\u062a \u0627\u0644\u0631\u0648\u0627\u062a\u0628"
+            "value": "دورات الرواتب"
           }
         }
       }
@@ -3328,7 +3311,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0631\u0648\u0627\u062a\u0628"
+            "value": "إعدادات الرواتب"
           }
         }
       }
@@ -3345,7 +3328,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0642\u0633\u0627\u0626\u0645 \u0627\u0644\u0631\u0648\u0627\u062a\u0628"
+            "value": "قسائم الرواتب"
           }
         }
       }
@@ -3362,7 +3345,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0623\u0634\u062e\u0627\u0635"
+            "value": "الأشخاص"
           }
         }
       }
@@ -3379,7 +3362,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0645\u0631\u0627\u062d\u0644 \u0627\u0644\u062a\u0648\u0638\u064a\u0641"
+            "value": "مراحل التوظيف"
           }
         }
       }
@@ -3396,7 +3379,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0634\u062e\u0635\u064a"
+            "value": "الملف الشخصي"
           }
         }
       }
@@ -3413,7 +3396,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639"
+            "value": "المشاريع"
           }
         }
       }
@@ -3430,7 +3413,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631"
+            "value": "التقارير"
           }
         }
       }
@@ -3447,7 +3430,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0637\u0644\u0628\u0627\u062a"
+            "value": "الطلبات"
           }
         }
       }
@@ -3464,7 +3447,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0648\u0638\u0627\u0626\u0641"
+            "value": "الوظائف"
           }
         }
       }
@@ -3481,7 +3464,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a"
+            "value": "الإعدادات"
           }
         }
       }
@@ -3498,7 +3481,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u062f\u0639\u0645"
+            "value": "الدعم"
           }
         }
       }
@@ -3515,7 +3498,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u0645\u0647\u0627\u0645"
+            "value": "المهام"
           }
         }
       }
@@ -3532,7 +3515,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0627\u0644\u062a\u062d\u062f\u064a\u062b\u0627\u062a"
+            "value": "التحديثات"
           }
         }
       }
@@ -3549,7 +3532,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "\u0645\u0648\u0627\u0642\u0639 \u0627\u0644\u0639\u0645\u0644"
+            "value": "مواقع العمل"
           }
         }
       }
@@ -3822,6 +3805,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "0"
+          }
+        }
+      }
+    },
+    "auth.terms.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review the terms"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راجع الشروط"
+          }
+        }
+      }
+    },
+    "auth.terms.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our terms have changed. Read them, then accept to continue."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّرت شروطنا. اقرأها ثم وافق عليها للمتابعة."
+          }
+        }
+      }
+    },
+    "auth.terms.read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Service"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شروط الخدمة"
+          }
+        }
+      }
+    },
+    "auth.terms.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سياسة الخصوصية"
+          }
+        }
+      }
+    },
+    "auth.terms.accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept and continue"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أوافق وأتابع"
+          }
+        }
+      }
+    },
+    "auth.updateRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the app to continue."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدّث التطبيق للمتابعة."
+          }
+        }
+      }
+    },
+    "auth.refused.suspended.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your company account is paused"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حساب شركتك موقوف مؤقتًا"
+          }
+        }
+      }
+    },
+    "auth.refused.suspended.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask your company administrator, then try again."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تواصل مع مسؤول الشركة ثم أعد المحاولة."
+          }
+        }
+      }
+    },
+    "auth.refused.denied.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No company access"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد وصول إلى شركة"
+          }
+        }
+      }
+    },
+    "auth.refused.denied.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account is not active in a company. Ask your administrator."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الحساب غير مفعّل في أي شركة. تواصل مع المسؤول."
+          }
+        }
+      }
+    },
+    "auth.refused.signup.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish signing up"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكمل التسجيل"
+          }
+        }
+      }
+    },
+    "auth.refused.signup.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish your registration on the website, then try again."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكمل تسجيلك على الموقع ثم أعد المحاولة."
           }
         }
       }

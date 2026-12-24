@@ -1,0 +1,278 @@
+import CoreAuth
+import CoreContracts
+import CoreEntitlements
+import CoreNetwork
+import DesignSystem
+import FeatureAuth
+import FeatureHR
+import Foundation
+import Observation
+
+/// What one signed-in account may see now. A new account or new permissions make a new workspace, and
+/// the shell throws away every page of the old one.
+struct Workspace: Identifiable, Equatable {
+    let scope: SessionScope
+    let organizationName: String
+    let employeeID: UUID?
+    let features: Set<String>
+    let entitlements: EntitlementSession
+
+    var id: UUID {
+        scope.generation
+    }
+}
+
+/// Starts the app, follows the session, and decides which screen a person is on.
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase: Equatable {
+        case starting
+        /// The server closed this build, is under maintenance, or did not answer.
+        case blocked(MobileLaunchGate)
+        case running
+    }
+
+    /// How long permissions stay on screen without the server confirming them again.
+    static let accessLifetime: TimeInterval = 15 * 60
+    static let reconfirmEvery: TimeInterval = 5 * 60
+
+    let auth: AuthFeatureModel
+    let api: LiveAPI
+    private(set) var phase: Phase = .starting
+    private(set) var session: SessionState = .validating
+    private(set) var workspace: Workspace?
+    /// Signed in, but the permission record is missing or could not be confirmed for too long.
+    private(set) var accessUnverified = false
+    private(set) var isChecking = false
+    /// A newer version exists and the person has not dismissed the notice.
+    private(set) var recommendedUpdate: URL?
+    var language: FiveAppLanguage {
+        didSet { preferences.language = language }
+    }
+
+    @ObservationIgnored private let owner: AuthSession
+    @ObservationIgnored private let configuration: any LaunchConfigurationProviding
+    @ObservationIgnored private let preferences: AppPreferences
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private var features: Set<String> = []
+    @ObservationIgnored private var dismissedUpdate = false
+    @ObservationIgnored private var observation: Task<Void, Never>?
+    @ObservationIgnored private var chosenSpace: (account: String, space: HRSpace)?
+
+    init(
+        connection: ServerConnection, store: any RefreshCredentialStore, preferences: AppPreferences,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        owner = AuthSession(store: store, transport: connection.sessionTransport, now: now)
+        auth = AuthFeatureModel(session: owner, workflow: connection.authWorkflow)
+        api = connection.api(authorization: owner)
+        configuration = connection.launchConfiguration
+        self.preferences = preferences
+        self.now = now
+        language = preferences.language
+    }
+
+    // MARK: Launch and foreground
+
+    /// Called when the app opens and every time it comes back.
+    func activate() async {
+        guard !isChecking else { return }
+        isChecking = true
+        defer { isChecking = false }
+        let answer = await configuration.load()
+        if answer.gate == .unavailable, phase == .running {
+            // One lost answer does not close an app that was already allowed. The server refuses an
+            // old build or a closed service on every other request too.
+            await confirmAccess()
+            return
+        }
+        guard answer.gate.admits else {
+            phase = .blocked(answer.gate)
+            workspace = nil
+            return
+        }
+        if case let .updateRecommended(url, _) = answer.gate, !dismissedUpdate {
+            recommendedUpdate = url
+        } else {
+            recommendedUpdate = nil
+        }
+        let changed = features != answer.enabledFeatures
+        features = answer.enabledFeatures
+        let first = phase != .running
+        phase = .running
+        observe()
+        if first, workspace == nil {
+            await owner.restore()
+        } else {
+            await confirmAccess()
+        }
+        if first || changed {
+            await rebuild()
+        }
+    }
+
+    func dismissUpdate() {
+        dismissedUpdate = true
+        recommendedUpdate = nil
+    }
+
+    /// Asks the server again whether this person still has the same access.
+    func confirmAccess() async {
+        switch await owner.state() {
+        case .authorized: break
+        case .unavailable:
+            await owner.revalidate()
+            return
+        default: return
+        }
+        if await owner.reconfirm() {
+            await rebuild()
+        } else {
+            expireIfNeeded()
+        }
+    }
+
+    /// Keeps permissions fresh while the app is open.
+    func keepAccessFresh() async {
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(Self.reconfirmEvery))
+            } catch {
+                return
+            }
+            await confirmAccess()
+        }
+    }
+
+    // MARK: Session
+
+    private func observe() {
+        guard observation == nil else { return }
+        observation = Task { [weak self, owner] in
+            for await next in await owner.stateChanges() {
+                guard let self, !Task.isCancelled else { return }
+                await apply(next)
+            }
+        }
+    }
+
+    private func apply(_ next: SessionState) async {
+        if case let .authorized(scope) = next {
+            if workspace?.scope != scope {
+                workspace = nil
+            }
+            session = next
+            await rebuild()
+        } else {
+            workspace = nil
+            accessUnverified = false
+            session = next
+        }
+    }
+
+    private func rebuild() async {
+        guard case let .authorized(scope) = session else { return }
+        let record = await owner.authority(for: scope)
+        guard session == .authorized(scope) else { return }
+        guard let record else {
+            workspace = nil
+            accessUnverified = true
+            return
+        }
+        accessUnverified = false
+        workspace = Workspace(
+            scope: scope, organizationName: record.organizationName, employeeID: record.employeeID,
+            features: features,
+            entitlements: EntitlementSession(
+                scope: EntitlementScope(
+                    userID: scope.userID, sessionID: scope.sessionID, organizationID: scope.organizationID,
+                    personID: scope.personID, generation: scope.generation
+                ),
+                validUntil: now().addingTimeInterval(Self.accessLifetime),
+                products: [EntitlementProductGrant(product: .hr, visibility: .enabled)],
+                capabilities: [],
+                hrSpaceGrants: HRWorkspaceAccess.grants(authority: record, enabledFeatures: features)
+            )
+        )
+    }
+
+    private func expireIfNeeded() {
+        guard let workspace, !workspace.entitlements.isValid(at: now()) else { return }
+        self.workspace = nil
+        accessUnverified = true
+    }
+
+    func signOut() {
+        workspace = nil
+        accessUnverified = false
+        chosenSpace = nil
+        Task { _ = await auth.signOut() }
+    }
+
+    /// The server just told a page something about the account itself.
+    func report(_ problem: APIProblem) {
+        switch problem.kind {
+        case .signedOut, .denied: Task { await confirmAccess() }
+        case .updateRequired: Task { await activate() }
+        default: break
+        }
+    }
+
+    // MARK: Spaces
+
+    private var policy: HRSpaceRoutingPolicy {
+        HRSpaceRoutingPolicy(implementedRoutes: HRFeaturePages.implemented)
+    }
+
+    /// Management first: someone who runs work lands on it, and can switch to their own space.
+    func spaces(in workspace: Workspace) -> [HRSpace] {
+        policy.permittedSpaces(in: workspace.entitlements, at: now())
+    }
+
+    func destinations(in workspace: Workspace, space: HRSpace) -> [HRSpaceDestination] {
+        policy.permittedRoutes(for: space, in: workspace.entitlements, at: now())
+    }
+
+    func space(in workspace: Workspace) -> HRSpace? {
+        let available = spaces(in: workspace)
+        if let chosenSpace, chosenSpace.account == account(workspace), available.contains(chosenSpace.space) {
+            return chosenSpace.space
+        }
+        return available.first
+    }
+
+    func choose(_ space: HRSpace, in workspace: Workspace) {
+        guard spaces(in: workspace).contains(space) else { return }
+        chosenSpace = (account(workspace), space)
+        self.workspace = workspace
+    }
+
+    private func account(_ workspace: Workspace) -> String {
+        workspace.scope.userID + "/" + workspace.scope.organizationID
+    }
+}
+
+/// Small choices that are not personal data.
+@MainActor
+struct AppPreferences {
+    private static let languageKey = "app-language"
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    var language: FiveAppLanguage {
+        get {
+            if let saved = defaults.string(forKey: Self.languageKey).flatMap(FiveAppLanguage.init(rawValue:)) {
+                return saved
+            }
+            return Locale.preferredLanguages.first?.hasPrefix("ar") == true ? .arabic : .english
+        }
+        nonmutating set {
+            defaults.set(newValue.rawValue, forKey: Self.languageKey)
+            AppLanguageHeader.current.set(newValue.rawValue)
+        }
+    }
+}

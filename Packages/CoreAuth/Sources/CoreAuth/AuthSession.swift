@@ -105,7 +105,7 @@ public actor AuthSession: SessionAuthorizationProviding {
     public func isCurrent(_ attempt: AuthAttempt) -> Bool {
         guard attempt.generation == generation else { return false }
         return switch currentState {
-        case .validating, .needsMFA, .needsTerms, .unavailable: true
+        case .validating, .needsMFA, .needsTerms, .refused, .unavailable: true
         case .signedOut, .authorized: false
         }
     }
@@ -174,12 +174,18 @@ public actor AuthSession: SessionAuthorizationProviding {
 
     @discardableResult
     public func signOut() async -> SessionState {
-        let token = access?.accessToken ?? challengeCredential()?.accessToken
+        let retired = candidate
+        // A rotation already in flight ends its own server session when it finds itself retired.
+        let refreshToken = renewal == nil ? retired?.tokens.refreshToken ?? persistedRefresh : nil
+        let usable = retired.map { $0.expiresAt > now() && !$0.rejected } ?? false
         invalidate()
         try? clearStored()
         // Local data/access are already retired even if the service is offline.
-        if let token {
-            try? await transport.signOut(accessToken: token)
+        if usable, let retired {
+            try? await transport.signOut(accessToken: retired.tokens.accessToken)
+        } else if let refreshToken, let renewed = try? await transport.refresh(refreshToken: refreshToken) {
+            // The server only ends a session for a live access token.
+            try? await transport.signOut(accessToken: renewed.accessToken)
         }
         return currentState
     }
@@ -259,13 +265,56 @@ public actor AuthSession: SessionAuthorizationProviding {
     }
 }
 
-extension AuthSession {
-    public func isCurrent(_ scope: SessionScope) -> Bool {
+public extension AuthSession {
+    func owns(_ scope: SessionScope) async -> Bool {
+        holds(scope)
+    }
+
+    private func holds(_ scope: SessionScope) -> Bool {
+        currentState == .authorized(scope)
+    }
+
+    /// The permission record that came with the published scope, never one for another scope.
+    func authority(for scope: SessionScope) -> SessionAuthority? {
+        holds(scope) ? expectedContext?.authority : nil
+    }
+
+    /// Asks the server again without taking the screen away. True only when the same account came
+    /// back with the same permissions. Any other answer retires the scope. No answer changes
+    /// nothing and returns false: the caller keeps its own limit on how long that is acceptable.
+    @discardableResult
+    func reconfirm() async -> Bool {
+        guard case let .authorized(scope) = currentState, let known = expectedContext else {
+            await revalidate()
+            return isSignedIn()
+        }
+        let failure: any Error
+        do {
+            let credential = try await authorizedCredential(for: scope)
+            let context = try await transport.session(accessToken: credential.accessToken)
+            guard holds(scope), !Task.isCancelled else { return false }
+            if context == known {
+                return true
+            }
+            failure = SessionError.staleSession
+        } catch {
+            guard holds(scope), !Task.isCancelled else { return false }
+            failure = error
+        }
+        switch failure as? SessionTransportFailure {
+        case .unavailable, .rateLimited: return false
+        default:
+            await revalidate()
+            return false
+        }
+    }
+
+    func isCurrent(_ scope: SessionScope) -> Bool {
         guard case let .authorized(currentScope) = currentState, let access else { return false }
         return currentScope == scope && access.scope == scope && freshAccess
     }
 
-    public func prepareRead(for scope: SessionScope) async -> Bool {
+    func prepareRead(for scope: SessionScope) async -> Bool {
         do {
             _ = try await authorizedCredential(for: scope)
             return isCurrent(scope) && !Task.isCancelled
@@ -274,7 +323,7 @@ extension AuthSession {
         }
     }
 
-    public func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
+    func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
         try requireScope(scope)
         if let flight = renewal, flight.epoch == generation {
             _ = try await flight.task.value
@@ -284,7 +333,7 @@ extension AuthSession {
         return try checkedCredential(scope)
     }
 
-    public func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
+    func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
         try requireScope(rejected.scope)
         if let flight = renewal, flight.epoch == generation {
             _ = try await flight.task.value
@@ -298,7 +347,7 @@ extension AuthSession {
         return try checkedCredential(rejected.scope)
     }
 
-    public func rejectCredential(_ rejected: SessionCredential) async {
+    func rejectCredential(_ rejected: SessionCredential) async {
         guard let access, access.scope == rejected.scope, access.revision == rejected.revision else { return }
         candidate?.rejected = true
         retireScope()
@@ -333,6 +382,7 @@ extension AuthSession {
         case .signedOut: .signedOut
         case .needsMFA: .needsMFA
         case .needsTerms: .needsTerms
+        case .refused: .forbidden
         case .unavailable: .unavailable
         case .validating, .authorized: .staleSession
         }
@@ -368,13 +418,25 @@ extension AuthSession {
         } catch {
             return try applyFailure(error, epoch: epoch, refreshing: true)
         }
+        guard generation == epoch else {
+            // The person signed out while this was on its way. Do not leave the new session open.
+            try? await transport.signOut(accessToken: tokens.accessToken)
+            throw SessionError.staleSession
+        }
         try requireGeneration(epoch)
         guard tokens.isValid else {
             retireScope()
             throw SessionError.invalidResponse
         }
-        // A rotated credential isn't persisted until its authoritative context is validated.
-        // If that read is temporarily unavailable, retain the existing stored credential and candidate in memory.
+        // The old refresh token is spent now, so the new one is saved before anything can fail.
+        // It belongs to the same session. Access is still published only after /session answers.
+        do {
+            try store.write(tokens.refreshToken)
+            persistedRefresh = tokens.refreshToken
+        } catch {
+            retireScope()
+            throw SessionError.storageUnavailable
+        }
         setCandidate(tokens)
         return try await validateCandidate(epoch: epoch)
     }
@@ -408,12 +470,17 @@ extension AuthSession {
             retireScope()
             throw SessionError.invalidResponse
         }
-        guard context.isActive,
-              expectedUserID.map({ $0 == context.userID }) ?? true,
+        guard context.isActive else {
+            retireScope()
+            currentState = .refused(.workspaceSuspended)
+            throw SessionError.forbidden
+        }
+        guard expectedUserID.map({ $0 == context.userID }) ?? true,
               expectedContext.map({ $0.sameIdentity(as: context) }) ?? true
         else {
-            retireScope()
-            retryAfter = now().addingTimeInterval(5)
+            // A different account answered. Neither saved credential may open it later.
+            invalidate()
+            try clearStored()
             throw SessionError.forbidden
         }
         return try publishValidatedCandidate(candidate, context: context, epoch: epoch)
@@ -469,6 +536,10 @@ extension AuthSession {
             retireScope()
             retryAfter = now().addingTimeInterval(30)
             throw SessionError.rateLimited
+        case let .refused(reason):
+            retireScope()
+            currentState = .refused(reason)
+            throw SessionError.forbidden
         case .forbidden:
             retireScope()
             retryAfter = now().addingTimeInterval(5)

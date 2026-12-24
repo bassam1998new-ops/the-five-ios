@@ -105,7 +105,10 @@ public struct AuthFeatureView: View {
         case .mfaUnavailable:
             challengeUnavailable
         case .termsRequired:
-            heading("auth.title", subtitle: "auth.termsRequired")
+            terms
+        case let .refused(reason):
+            heading(reason.titleKey, subtitle: reason.detailKey)
+            retryButton
             signOutButton
         case .sessionUnavailable:
             heading(
@@ -178,7 +181,7 @@ private extension AuthFeatureView {
                         set: { model.selectedFactorID = $0; model.code = ""; model.codeEdited() }
                     )) {
                         ForEach(Array(model.factors.enumerated()), id: \.element.id) { index, factor in
-                            Text(factorLabel(factor, index: index))
+                            Text(factor.label(index: index, fallback: tr("auth.supportedAuthenticator")))
                                 .tag(Optional(factor.id))
                         }
                     }
@@ -251,6 +254,17 @@ private extension AuthFeatureView {
         }
     }
 
+    @ViewBuilder
+    var terms: some View {
+        heading("auth.terms.title", subtitle: "auth.terms.detail")
+        AuthTermsLinks(arabic: arabic)
+        failureMessage
+        primary("auth.terms.accept", loading: "auth.loading", id: "auth-accept-terms", enabled: !model.isBusy) {
+            Task { await informShell(model.acceptTerms()) }
+        }
+        signOutButton
+    }
+
     var signOutButton: some View {
         secondary("auth.signOut", id: "auth-sign-out", allowWhileBusy: true) {
             focusedField = nil
@@ -275,17 +289,7 @@ private extension AuthFeatureView {
     }
 
     func heading(_ title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-            Text(tr(title))
-                .font(Font.five.screenTitle)
-                .foregroundStyle(Color.five.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(tr(subtitle))
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        AuthHeading(title: tr(title), subtitle: tr(subtitle))
     }
 
     @ViewBuilder
@@ -383,13 +387,6 @@ private extension AuthFeatureView {
         if let state {
             onSessionChanged(state)
         }
-    }
-
-    func factorLabel(_ factor: AuthMFAFactor, index: Int) -> String {
-        if let name = factor.friendlyName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return String(name.prefix(160))
-        }
-        return "\(tr("auth.supportedAuthenticator")) \(index + 1)"
     }
 
     func tr(_ key: String) -> String {

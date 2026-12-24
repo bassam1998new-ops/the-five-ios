@@ -25,6 +25,9 @@ trailing_comma:
   mandatory_comma: true
   severity: error
 
+cyclomatic_complexity:
+  ignores_case_statements: true
+
 identifier_name:
   min_length: 2
   excluded:
@@ -52,6 +55,8 @@ custom_rules:
     regex: '["'']/v1/'
     message: "Do not hardcode /v1/ API paths. Generate the client from the OpenAPI spec."
     severity: error
+    # The preview server answers these routes; tests name them to inject faults.
+    excluded: ".*/(Preview|[A-Za-z]*Tests)/.*"
   no_hardcoded_role_check:
     name: "No hardcoded role checks"
     regex: '(role|userRole|accountRole|memberRole)\s*(==|!=)\s*"(owner|hr|admin|manager)"|"(owner|admin|manager)"\s*(==|!=)\s*(role|userRole|accountRole|memberRole)|roles?\.contains\(\s*"(owner|hr|admin|manager)"'

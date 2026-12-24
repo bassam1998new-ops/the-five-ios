@@ -123,3 +123,45 @@ extension HRSpaceDestination {
         }
     }
 }
+
+extension HRSpaceDestination {
+    /// The icon beside this page's name in a list of pages.
+    var symbol: String {
+        guard case let .management(destination) = self else { return shellTab.symbol }
+        return switch destination {
+        case .home: "house"
+        case .people: "person.2"
+        case .documents: "folder"
+        case .assets: "laptopcomputer"
+        case .leaves, .calendar: "calendar"
+        case .projects: "square.stack.3d.up"
+        case .checkIn: "location"
+        case .workplaces: "building.2"
+        case .attendance: "clock"
+        case .requests: "tray"
+        case .hiringPipeline: "rectangle.split.3x1"
+        case .candidates: "person.crop.rectangle.stack"
+        case .roles: "briefcase"
+        case .hiringLinks: "link"
+        case .imports: "square.and.arrow.down"
+        case .archive: "archivebox"
+        case .payrollOverview: "creditcard"
+        case .payrollEmployees: "person.text.rectangle"
+        case .payrollRuns: "play.rectangle"
+        case .payrollHistory: "clock.arrow.circlepath"
+        case .payrollSettings: "slider.horizontal.3"
+        case .finance: "banknote"
+        case .reports: "chart.bar"
+        case .organizationOverview: "rectangle.3.group"
+        case .audit: "list.bullet.rectangle"
+        case .developer: "chevron.left.forwardslash.chevron.right"
+        case .dina: "sparkles"
+        case .automations: "bolt"
+        case .tasks: "checklist"
+        case .settings: "gearshape"
+        case .profile: "person.crop.circle"
+        case .updates: "megaphone"
+        case .support: "questionmark.circle"
+        }
+    }
+}

@@ -1,10 +1,24 @@
 import DesignSystem
 import Foundation
 import SwiftUI
+import UIKit
 
 @main
 struct AppShellApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    @State private var model: AppModel?
+
+    init() {
+        #if DEBUG
+        if PreviewLaunch.isRequested {
+            let arabic = Self.argumentValue("--locale")?.lowercased().hasPrefix("ar") == true
+            _model = State(initialValue: PreviewLaunch.model(language: arabic ? .arabic : .english))
+            return
+        }
+        #endif
+        _model = State(initialValue: AppEnvironment.live())
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -20,47 +34,44 @@ struct AppShellApp: App {
                 appearance: galleryAppearance,
                 arabic: galleryArabic,
                 section: gallerySection,
-                initialComposerDraft: argumentValue("--gallery-draft") ?? ""
+                initialComposerDraft: Self.argumentValue("--gallery-draft") ?? ""
             )
         } else if ProcessInfo.processInfo.arguments.contains("--foundations-gallery") {
             FoundationsGallery(
                 appearance: galleryAppearance,
                 arabic: galleryArabic
             )
-        } else if ProcessInfo.processInfo.arguments.contains("--hr-space-journey-fixture") {
-            HRSpaceJourneyRoot(language: galleryArabic ? .arabic : .english)
-                .preferredColorScheme(galleryAppearance)
-        } else if ProcessInfo.processInfo.arguments.contains("--employee-journey-fixture") {
-            RootView(model: .employeeJourneyFixture(language: galleryArabic ? .arabic : .english))
+        } else if PreviewLaunch.isRequested {
+            RootView(model: model, isPreview: true)
                 .preferredColorScheme(galleryAppearance)
         } else {
-            RootView()
+            RootView(model: model)
         }
         #else
-        RootView()
+        RootView(model: model)
         #endif
     }
 
     #if DEBUG
     private var galleryAppearance: ColorScheme {
-        if let value = argumentValue("--appearance") {
+        if let value = Self.argumentValue("--appearance") {
             return value == "dark" ? .dark : .light
         }
         return ProcessInfo.processInfo.arguments.contains("--gallery-dark") ? .dark : .light
     }
 
     private var galleryArabic: Bool {
-        if let value = argumentValue("--locale") {
+        if let value = Self.argumentValue("--locale") {
             return value.lowercased().hasPrefix("ar")
         }
         return ProcessInfo.processInfo.arguments.contains("--gallery-ar")
     }
 
     private var gallerySection: ComponentsGallerySection {
-        argumentValue("--gallery-section").flatMap(ComponentsGallerySection.init(rawValue:)) ?? .overview
+        Self.argumentValue("--gallery-section").flatMap(ComponentsGallerySection.init(rawValue:)) ?? .overview
     }
 
-    private func argumentValue(_ flag: String) -> String? {
+    private static func argumentValue(_ flag: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: flag) else {
             return nil

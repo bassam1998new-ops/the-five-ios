@@ -1,0 +1,95 @@
+import CoreAuth
+import Foundation
+import OpenAPIRuntime
+
+/// One closed set of reasons a request did not succeed. Branch on `kind`; show `message`.
+public struct APIProblem: Error, Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        /// The session ended or belongs to another account now.
+        case signedOut
+        case denied
+        case notFound
+        case invalid
+        case conflict
+        /// The same key was already used for different content.
+        case keyReused
+        case tooMany
+        case updateRequired
+        /// The server does not offer this yet.
+        case notAvailable
+        /// An earlier send of this same request is still running.
+        case inProgress
+        /// The server cannot say whether the change was saved.
+        case outcomeUnknown
+        /// No answer, or an answer that could not be read.
+        case unreachable
+    }
+
+    public let kind: Kind
+    /// The server's own sentence, already in the requested language. Nil when there was no answer.
+    public let message: String?
+    /// Request field name to sentence, for showing the problem next to its field.
+    public let fields: [String: String]
+
+    public init(_ kind: Kind, message: String? = nil, fields: [String: String] = [:]) {
+        self.kind = kind
+        self.message = message
+        self.fields = fields
+    }
+
+    /// True when a write may have been saved. The same request must be checked before a new one.
+    public var leavesWriteUnconfirmed: Bool {
+        switch kind {
+        case .inProgress, .outcomeUnknown, .unreachable: true
+        default: false
+        }
+    }
+}
+
+extension APIProblem {
+    /// Never forwards an unknown error's text: it can hold request content or credentials.
+    init(_ error: any Error) {
+        if let problem = error as? APIProblem {
+            self = problem
+            return
+        }
+        if let client = error as? ClientError {
+            self.init(client.underlyingError)
+            return
+        }
+        switch error as? SessionError {
+        case .signedOut, .staleSession, .needsMFA, .needsTerms: self.init(.signedOut)
+        case .forbidden: self.init(.denied)
+        case .rateLimited: self.init(.tooMany)
+        default: self.init(.unreachable)
+        }
+    }
+
+    init(status: Int, envelope: Components.Schemas.ErrorEnvelope?) {
+        let code = envelope?.error.code
+        let kind: Kind = switch (status, code) {
+        case (_, "outcome_unknown"): .outcomeUnknown
+        case (_, "request_in_progress"): .inProgress
+        case (_, "idempotency_conflict"): .keyReused
+        case (_, "not_available"), (501, _): .notAvailable
+        case (401, _): .signedOut
+        case (403, _): .denied
+        case (404, _): .notFound
+        case (400, _), (422, _): .invalid
+        case (409, _): .conflict
+        case (426, _): .updateRequired
+        case (429, _): .tooMany
+        default: .unreachable
+        }
+        self.init(
+            kind,
+            message: envelope.flatMap { Self.safe($0.error.message) },
+            fields: (envelope?.error.fieldErrors?.additionalProperties ?? [:]).compactMapValues(Self.safe)
+        )
+    }
+
+    private static func safe(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.count > 600 ? nil : trimmed
+    }
+}

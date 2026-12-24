@@ -115,7 +115,7 @@ struct SessionOwnerTests {
         #expect(after == .signedOut)
     }
 
-    @Test func foreignOrganizationDuringRotationNeverReplacesStoredCredential() async throws {
+    @Test func foreignOrganizationDuringRotationRemovesBothCredentials() async throws {
         let service = TestSessionService(rotatedContext: .success(SessionContext(
             userID: "fixture-user", sessionID: "fixture-session", organizationID: "foreign-org",
             personID: "fixture-person", isActive: true
@@ -128,9 +128,9 @@ struct SessionOwnerTests {
         let stored = try store.read()
         let valid = await session.isCurrent(scope)
         let state = await session.state()
-        #expect(stored == "refresh-fixture-one")
+        #expect(stored == nil)
         #expect(!valid)
-        #expect(state == .unavailable)
+        #expect(state == .signedOut)
         _ = await session.signOut()
         let remotelyRevoked = await service.signedOutTokens
         #expect(remotelyRevoked.isEmpty)
@@ -156,7 +156,7 @@ struct SessionOwnerTests {
 }
 
 extension SessionOwnerTests {
-    @Test func restoreResolvesIdentityBeforePersistingRotation() async throws {
+    @Test func restoreResolvesIdentityAndPersistsRotation() async throws {
         let store = TestRefreshStore(initial: "refresh-fixture-one")
         let service = TestSessionService()
         let session = AuthSession(store: store, transport: service)
