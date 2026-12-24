@@ -1,0 +1,54 @@
+# Five HR in the iOS app
+
+How the HR part of the app works, what it can do, and what still depends on the server.
+
+## Two spaces
+
+- **Management** opens first for anyone the server gives the management dashboard. **Employee** is the person's own space.
+- A person with both can switch. A person who only has their own employment lands in Employee. A staff account with no
+  employee record keeps only Home and Me.
+- The app never reads a role name to decide this. The session answer lists what each section may reach, and the server
+  checks every request again. A refusal takes the page away at once.
+
+## How a page is built
+
+1. `CoreNetwork/Features/<Area>API.swift` calls the generated client and turns the answer into checked values. A malformed
+   answer is a failure, never a zero or an empty list.
+2. `FeatureHR/<Area>/` holds the model and the views. Reads use `LiveLoad`; every change uses `SafeWrite`.
+3. `HRFeaturePages` lists the pages that exist. A page appears only when it is built, the server's feature list has it, and
+   the person may open it.
+4. `CoreNetwork/Preview/` is an in-process server with invented data, compiled only into Debug builds. Tests and simulator
+   journeys run the real pages, client and session against it.
+
+## Changes are safe to repeat
+
+- One key per action, kept across retries. A new edit gets a new key.
+- Success is shown only from the server's answer. If the answer is lost, the page offers one thing: check the request,
+  with the same key.
+- Nothing personal is written to disk. Temporary files are removed when the page closes, and everything is cleared on
+  sign-out or when access is lost.
+
+## Where the contract comes from
+
+`scripts/compose-openapi.py` joins two exports: the live one, which wins for every operation the server really answers, and
+the typed draft for operations that still answer `501 not_available`. Each operation carries `x-live`. The app asks the server
+which features are on, so a page behind a 501 stays hidden in a real build.
+
+## What each area needs
+
+| Area | Server today | In the app |
+|---|---|---|
+| Sign-in, second factor, terms, devices, deletion | Live | Built |
+| Leave: balances, quote, request, withdraw, history | Live | Built |
+| Payslips | Live, no PDF file yet | Built, no PDF button |
+| Approvals: leave and attendance corrections | Live | Built |
+| Profile, notifications | Live | Built, push not connected |
+| Attendance history, documents, places | Answers 501 | Built, hidden until switched on |
+| People, access requests, search | Answers 501 | Built, hidden until switched on |
+| Hiring | Answers 501 | Built, hidden until switched on |
+| Finance summary, reports, audit | Answers 501 | Built, hidden until switched on |
+| Check-in with location, code or face | No consent or face-check route | Not built |
+
+## Not proved by the tests
+
+A real account, a real server, push delivery, camera, location, a physical iPhone, signing and TestFlight.
