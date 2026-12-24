@@ -48,7 +48,7 @@ private enum FixtureEmployee: String, CaseIterable, Sendable {
     }
 }
 
-private final class FixtureCredentialStore: RefreshCredentialStore, @unchecked Sendable {
+final class FixtureCredentialStore: RefreshCredentialStore, @unchecked Sendable {
     private let lock = NSLock()
     private var value: String?
 

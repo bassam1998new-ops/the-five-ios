@@ -28,6 +28,8 @@ final class AppShellModel {
 
     @ObservationIgnored private let session: AuthSession
     @ObservationIgnored private let authority: @MainActor (SessionScope) -> ReadAuthority?
+    /// Nil outside the separately selected DEBUG synthetic space fixture.
+    @ObservationIgnored private let spaceComposition: HRSpaceComposition?
     @ObservationIgnored private var didRestore = false
     @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var refreshing = false
@@ -40,6 +42,8 @@ final class AppShellModel {
         language: FiveAppLanguage,
         policy: AppRoutingPolicy = .unverified,
         isFixture: Bool = false,
+        spacePolicy: HRSpaceRoutingPolicy? = nil,
+        spaceAccessChanged: @escaping @MainActor (HRSpaceFeatureContext?) -> Void = { _ in },
         authority: @escaping @MainActor (SessionScope) -> ReadAuthority? = { _ in nil }
     ) {
         self.session = session
@@ -47,8 +51,20 @@ final class AppShellModel {
         self.isFixture = isFixture
         self.authority = authority
         auth = AuthFeatureModel(session: session, workflow: workflow)
-        employee = EmployeeReadModel(api: employeeAPI, authorization: session)
+        let employeeModel = EmployeeReadModel(api: employeeAPI, authorization: session)
+        employee = employeeModel
         router = AppRouter(policy: policy)
+        #if DEBUG
+        if isFixture, let spacePolicy {
+            spaceComposition = HRSpaceComposition(
+                policy: spacePolicy, employee: employeeModel, accessChanged: spaceAccessChanged
+            )
+        } else {
+            spaceComposition = nil
+        }
+        #else
+        spaceComposition = nil
+        #endif
     }
 
     /// A typed iOS launch gate and reviewed server address are required before creating any live transport.
@@ -110,6 +126,13 @@ final class AppShellModel {
         // Every mutation from the shell, including refresh/expiry/background, goes through this binding.
         if next.store.scope != router.store.scope || next.store.session() == nil {
             employee.setAccess(scope: nil)
+        }
+        if let spaceComposition,
+           next.store.scope != router.store.scope
+           || next.store.authorityRevision != router.store.authorityRevision
+           || next.store.session() == nil
+        {
+            spaceComposition.clearAuthority()
         }
         router = next
     }
@@ -232,7 +255,11 @@ final class AppShellModel {
         var updated = router
         if let readAuthority = authority(scope), updated.accept(readAuthority.snapshot, for: ticket) {
             applyRouter(updated)
-            employee.setAccess(scope: scope, grants: readAuthority.grants)
+            if let spaceComposition {
+                spaceComposition.admit(scope: scope, store: router.store, grants: readAuthority.grants)
+            } else {
+                employee.setAccess(scope: scope, grants: readAuthority.grants)
+            }
         } else {
             updated.fail(for: ticket)
             applyRouter(updated)
@@ -241,6 +268,7 @@ final class AppShellModel {
 
     private func clearProtectedAccess() {
         employee.setAccess(scope: nil)
+        spaceComposition?.clearAuthority()
         var updated = router
         updated.setScope(nil)
         router = updated
@@ -251,5 +279,93 @@ final class AppShellModel {
             userID: scope.userID, sessionID: scope.sessionID, organizationID: scope.organizationID,
             personID: scope.personID, generation: scope.generation
         )
+    }
+}
+
+extension AppShellModel {
+    var usesSpaceNavigation: Bool {
+        spaceComposition != nil
+    }
+
+    var spaceShellState: AuthenticatedShellState {
+        guard spaceComposition != nil, admission.canAdmit, !signingOut else { return .unavailable }
+        switch router.store.state {
+        case .signedOut: return .signedOut
+        case .loading: return .loading
+        case .unavailable: return .unavailable
+        case .ready:
+            guard router.store.session() != nil else { return .unavailable }
+            return spaceFeatureContext() == nil ? .noProduct : .ready
+        }
+    }
+
+    var availableHRSpaces: [HRSpace] {
+        guard spaceFeatureContext() != nil, let spaceComposition else { return [] }
+        return spaceComposition.navigation.availableSpaces(in: router.store)
+    }
+
+    var availableSpaceDestinations: [HRSpaceDestination] {
+        guard let current = spaceFeatureContext(), let spaceComposition else { return [] }
+        return spaceComposition.navigation.availableDestinations(in: router.store, space: current.destination.space)
+    }
+
+    var employeeSpaceIdentity: HREmployeeIdentity {
+        guard availableHRSpaces.contains(.employee) else { return .unknown }
+        return router.store.session()?.hrSpaceGrant(for: .employee)?.employeeIdentity ?? .unknown
+    }
+
+    var refusedSpaceDestination: Bool {
+        spaceComposition?.navigation.refusedDestination == true
+    }
+
+    func spaceFeatureContext(for destination: HRSpaceDestination? = nil) -> HRSpaceFeatureContext? {
+        guard admission.canAdmit, !signingOut, case let .authorized(scope) = state else { return nil }
+        return spaceComposition?.context(scope: scope, store: router.store, destination: destination)
+    }
+
+    /// Feature consumers can recheck both the actor and the current space lease after an await.
+    func isCurrentSpaceContext(_ context: HRSpaceFeatureContext) async -> Bool {
+        guard spaceFeatureContext(for: context.destination) == context else { return false }
+        let current = await session.isCurrent(context.scope)
+        return current && !Task.isCancelled && spaceFeatureContext(for: context.destination) == context
+    }
+
+    @discardableResult
+    func selectHRSpace(_ space: HRSpace) -> Bool {
+        guard let current = spaceFeatureContext(), let spaceComposition else { return false }
+        return spaceComposition.select(space: space, scope: current.scope, store: router.store)
+    }
+
+    @discardableResult
+    func openSpaceDestination(_ destination: HRSpaceDestination) -> Bool {
+        guard let current = spaceFeatureContext(), let spaceComposition else { return false }
+        return spaceComposition.open(destination, scope: current.scope, store: router.store)
+    }
+
+    func refreshSpaceAuthority() {
+        guard usesSpaceNavigation, admission.canAdmit, !refreshing, !signingOut,
+              case let .authorized(scope) = state, router.store.scope == Self.entitlementScope(scope)
+        else { return }
+        var updated = router
+        if let ticket = updated.beginRefresh() {
+            applyRouter(updated)
+            Task { await refresh(ticket) }
+        }
+    }
+
+    func expireSpaceAuthority() {
+        guard usesSpaceNavigation else { return }
+        var updated = router
+        if updated.expire() {
+            applyRouter(updated)
+        }
+    }
+
+    func refuseUnverifiedSpaceLink() {
+        spaceComposition?.refuseUnverifiedLink()
+    }
+
+    func dismissSpaceRefusal() {
+        spaceComposition?.dismissRefusal()
     }
 }

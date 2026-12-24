@@ -132,6 +132,10 @@ public struct HRSpaceNavigation: Equatable, Sendable {
         navigationEpoch = UUID()
     }
 
+    public mutating func refuseUnverifiedLink() {
+        refusedDestination = true
+    }
+
     public mutating func dismissRefusal() {
         refusedDestination = false
     }
