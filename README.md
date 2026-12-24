@@ -24,6 +24,10 @@ Native **Swift & SwiftUI** iOS application for **The Five** — a modular multi-
 
 ---
 
+## Start here
+
+Use the existing `staging` branch. [What is actually built and what to do next](docs/ROADMAP.md#takeover-checkpoint) distinguishes the app shell from working employee flows. [Development and proof](docs/DEFINITION-OF-DONE.md#where-to-run-what) explains how to work from a PC without renting a Mac.
+
 ## Documentation
 
 - [Roadmap (Sprint 0 → Sprint 8)](docs/ROADMAP.md)
