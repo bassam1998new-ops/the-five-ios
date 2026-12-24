@@ -44,15 +44,9 @@ public enum OwnLeaveStatusFilter: String, CaseIterable, Hashable, Sendable {
 }
 
 /// UI projection only. The generated client is the sole decoder of network responses.
-public struct OwnLeaveRequest: Identifiable, Equatable, Sendable, CustomStringConvertible,
-    CustomDebugStringConvertible
-{
+public struct OwnLeaveRequest: Identifiable, Equatable, Sendable, CustomStringConvertible {
     public var description: String {
         "OwnLeaveRequest(redacted)"
-    }
-
-    public var debugDescription: String {
-        description
     }
 
     public let id: String
@@ -81,6 +75,12 @@ public struct OwnLeaveRequest: Identifiable, Equatable, Sendable, CustomStringCo
         self.workdays = workdays
         self.reason = reason
         self.decisionNote = decisionNote
+    }
+}
+
+extension OwnLeaveRequest: CustomDebugStringConvertible {
+    public var debugDescription: String {
+        description
     }
 }
 

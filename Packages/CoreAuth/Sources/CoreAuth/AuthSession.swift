@@ -416,6 +416,12 @@ extension AuthSession {
             retryAfter = now().addingTimeInterval(5)
             throw SessionError.forbidden
         }
+        return try publishValidatedCandidate(candidate, context: context, epoch: epoch)
+    }
+
+    private func publishValidatedCandidate(
+        _ candidate: Candidate, context: SessionContext, epoch: UUID
+    ) throws -> SessionState {
         do {
             if persistedRefresh != candidate.tokens.refreshToken {
                 try store.write(candidate.tokens.refreshToken)

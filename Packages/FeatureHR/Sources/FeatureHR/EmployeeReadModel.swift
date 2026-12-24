@@ -159,6 +159,10 @@ public final class EmployeeReadModel {
             discardLeaveIfCurrent(request)
             return
         }
+        applyLeaveResult(result, employeeID: employeeID)
+    }
+
+    private func applyLeaveResult(_ result: EmployeeReadResult<OwnLeaveWindow>, employeeID: String) {
         switch result {
         case let .success(window):
             guard window.requests.allSatisfy({ UUID(uuidString: $0.employeeID) == UUID(uuidString: employeeID) }),

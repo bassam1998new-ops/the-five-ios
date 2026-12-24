@@ -53,10 +53,11 @@ struct RootView: View {
                     language: model.language,
                     onRefresh: { ticket in Task { await model.refresh(ticket) } },
                     onSignOut: { model.signOut() },
-                    onLanguageChange: { model.changeLanguage($0) }
-                ) { route in
-                    feature(route, model: model)
-                }
+                    onLanguageChange: { model.changeLanguage($0) },
+                    content: { route in
+                        feature(route, model: model)
+                    }
+                )
             } else {
                 AuthFeatureView(
                     model: model.auth,

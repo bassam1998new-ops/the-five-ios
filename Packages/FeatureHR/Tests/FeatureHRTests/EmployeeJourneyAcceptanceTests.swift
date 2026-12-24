@@ -28,23 +28,10 @@ struct EmployeeJourneyAcceptanceTests {
         var router = makeRouter()
         let scope = try await establish(authorization, account: "a")
         let routerScope = entitlementScope(scope)
-        router.setScope(routerScope)
-        let grantTicket = router.beginRefresh()
-        let ticket = try #require(grantTicket)
-        let accepted = router.accept(
-            snapshot(routerScope, grants: [homeGrant, leaveGrant]),
-            for: ticket,
-            at: now
-        )
-        #expect(accepted)
+        try admitReadRoutes(routerScope, router: &router)
         let opened = router.open(leaveRoute, at: now)
         #expect(opened)
-        model.setAccess(
-            scope: scope,
-            grants: EmployeeReadGrants(home: .granted, leave: .granted(employeeID: firstEmployee))
-        )
-        await model.loadHome()
-        await model.loadLeave()
+        await readOwnEmployee(model, scope: scope)
         #expect(router.visibleRoute(at: now) == leaveRoute)
         #expect(model.home == .content(AcceptanceReadService.identity(scope)))
         #expect(model.visibleLeaveRows.count == 1)
@@ -93,17 +80,8 @@ struct EmployeeJourneyAcceptanceTests {
 
         let first = try await establish(authorization, account: "a")
         let oldScope = entitlementScope(first)
-        router.setScope(oldScope)
-        let firstRefresh = router.beginRefresh()
-        let firstTicket = try #require(firstRefresh)
-        let firstGrant = router.accept(snapshot(oldScope, grants: [homeGrant, leaveGrant]), for: firstTicket, at: now)
-        #expect(firstGrant)
-        model.setAccess(
-            scope: first,
-            grants: EmployeeReadGrants(home: .granted, leave: .granted(employeeID: firstEmployee))
-        )
-        await model.loadHome()
-        await model.loadLeave()
+        try admitReadRoutes(oldScope, router: &router)
+        await readOwnEmployee(model, scope: first)
         let oldID = try #require(model.visibleLeaveRows.first?.id)
         #expect(model.leaveRequest(id: oldID) != nil)
         let oldRefresh = router.beginRefresh()
@@ -165,6 +143,23 @@ struct EmployeeJourneyAcceptanceTests {
         #expect(renewals == 1)
         #expect(model.home == .content(AcceptanceReadService.identity(scope)))
         #expect(model.visibleLeaveRows.count == 1)
+    }
+
+    private func admitReadRoutes(_ scope: EntitlementScope, router: inout AppRouter) throws {
+        router.setScope(scope)
+        let pending = router.beginRefresh()
+        let ticket = try #require(pending)
+        let accepted = router.accept(snapshot(scope, grants: [homeGrant, leaveGrant]), for: ticket, at: now)
+        #expect(accepted)
+    }
+
+    private func readOwnEmployee(_ model: EmployeeReadModel, scope: SessionScope) async {
+        model.setAccess(
+            scope: scope,
+            grants: EmployeeReadGrants(home: .granted, leave: .granted(employeeID: firstEmployee))
+        )
+        await model.loadHome()
+        await model.loadLeave()
     }
 
     private func establish(_ authorization: AuthSession, account: String) async throws -> SessionScope {

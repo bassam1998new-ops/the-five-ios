@@ -214,14 +214,17 @@ final class AppShellModel {
             resolveAuthority(scope, ticket: ticket)
             // Reopen the old tab only after fresh authority expressly permits it under
             // the identical scope. Its employee content still loads from scratch.
-            if let previousRoute, router.store.scope == entitlementScope,
-               router.availableRoutes().contains(previousRoute)
-            {
-                var restored = router
-                restored.open(previousRoute)
-                applyRouter(restored)
+            if let previousRoute, router.store.scope == entitlementScope {
+                restorePermittedRoute(previousRoute)
             }
         }
+    }
+
+    private func restorePermittedRoute(_ route: AppRoute) {
+        guard router.availableRoutes().contains(route) else { return }
+        var restored = router
+        restored.open(route)
+        applyRouter(restored)
     }
 
     private func resolveAuthority(_ scope: SessionScope, ticket: EntitlementRefresh) {

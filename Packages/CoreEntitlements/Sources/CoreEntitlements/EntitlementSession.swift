@@ -72,9 +72,8 @@ public struct EntitlementSession: Equatable, Sendable {
         var byProduct: [ProductID: EntitlementProductGrant] = [:]
         var duplicate = false
         for grant in products {
-            if byProduct.updateValue(grant, forKey: grant.product) != nil {
-                duplicate = true
-            }
+            let previous = byProduct.updateValue(grant, forKey: grant.product)
+            duplicate = duplicate || previous != nil
         }
         self.products = byProduct
         self.capabilities = capabilities

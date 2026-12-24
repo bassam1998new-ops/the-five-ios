@@ -42,11 +42,7 @@ public enum FiveLocalization {
     }
 
     static func keys(language: FiveAppLanguage) -> Set<String> {
-        if let url = nativeBundle(language: language)?.url(forResource: "EmployeeJourney", withExtension: "strings"),
-           let data = try? Data(contentsOf: url),
-           let dictionary = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-           let strings = dictionary as? [String: String]
-        {
+        if let strings = compiledStrings(language: language) {
             return Set(strings.keys)
         }
         #if DEBUG
@@ -58,6 +54,13 @@ public enum FiveLocalization {
         #endif
     }
 
+    private static func compiledStrings(language: FiveAppLanguage) -> [String: String]? {
+        guard let url = nativeBundle(language: language)?.url(forResource: "EmployeeJourney", withExtension: "strings")
+        else { return nil }
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: String]
+    }
+
     private static func nativeBundle(language: FiveAppLanguage) -> Bundle? {
         guard let resources = Bundle.module.resourceURL else {
             return nil
@@ -66,20 +69,20 @@ public enum FiveLocalization {
     }
 
     #if DEBUG
+    private struct PortableStringUnit: Decodable, Sendable {
+        let value: String
+    }
+
+    private struct PortableLocalization: Decodable, Sendable {
+        let stringUnit: PortableStringUnit
+    }
+
+    private struct PortableEntry: Decodable, Sendable {
+        let localizations: [String: PortableLocalization]
+    }
+
     private struct PortableCatalog: Decodable, Sendable {
-        struct Entry: Decodable, Sendable {
-            struct Localization: Decodable, Sendable {
-                struct StringUnit: Decodable, Sendable {
-                    let value: String
-                }
-
-                let stringUnit: StringUnit
-            }
-
-            let localizations: [String: Localization]
-        }
-
-        let strings: [String: Entry]
+        let strings: [String: PortableEntry]
     }
 
     private static let portableCatalog: PortableCatalog? = {
