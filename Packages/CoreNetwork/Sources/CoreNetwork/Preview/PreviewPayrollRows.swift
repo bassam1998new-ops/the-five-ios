@@ -1,0 +1,105 @@
+#if DEBUG
+import Foundation
+
+/// The invented runs, pay rows and pay profiles.
+extension PreviewPayroll {
+    // MARK: Rows
+
+    static func month(_ back: Int) -> String {
+        let parts = PreviewClock.day(0).split(separator: "-").compactMap { Int($0) }
+        let count = parts[0] * 12 + parts[1] - 1 - back
+        return String(format: "%04d-%02d", count / 12, count % 12 + 1)
+    }
+
+    static func runs(_ state: inout PreviewState) -> [PreviewJSON] {
+        state.rows("payrollRuns") {
+            let office = PreviewPerson.office.userID
+            let owner = PreviewPerson.owner.userID
+            return [
+                run(1, month(2), "paid", by: office, approver: owner),
+                run(2, month(1), "reviewed", by: office),
+                run(3, month(0), "draft", by: owner),
+            ]
+        }
+    }
+
+    static func run(
+        _ number: Int, _ period: String, _ status: String, by creator: String, approver: String? = nil
+    ) -> PreviewJSON {
+        let reviewed = status != "draft"
+        return [
+            "id": .string(PreviewClock.id(700 + number)), "period": .string(period), "status": .string(status),
+            "currency": "EGP", "createdBy": .string(creator),
+            "reviewedBy": reviewed ? .string(creator) : .null,
+            "reviewedAt": reviewed ? .string(PreviewClock.instant(-20)) : .null,
+            "approvedBy": approver.map(PreviewJSON.string) ?? .null,
+            "approvedAt": approver == nil ? .null : .string(PreviewClock.instant(-19)),
+            "paidAt": status == "paid" ? .string(PreviewClock.instant(-18)) : .null,
+            "createdAt": .string(PreviewClock.instant(-25)), "updatedAt": .string(PreviewClock.instant(-18)),
+            "archived": false,
+        ]
+    }
+
+    static func items(_ runID: String, _ state: inout PreviewState) -> [PreviewJSON] {
+        let seeded = (701 ... 703).map(PreviewClock.id)
+        let staff = PreviewPeople.rows(&state)
+        return state.rows("payrollItems-" + runID) {
+            guard seeded.contains(runID) else { return [] }
+            return staff.prefix(3).enumerated().map { item($0.offset, $0.element, runID) }
+        }
+    }
+
+    private static func item(_ index: Int, _ person: PreviewJSON, _ runID: String) -> PreviewJSON {
+        let gross = 1_850_000 + index * 420_050
+        let tax = 120_000 + index * 1000
+        let insurance = 90000
+        let martyrs = 925
+        let employer = 180_000
+        let deductions = tax + insurance + martyrs
+        var row: [String: PreviewJSON] = [
+            "id": .string(PreviewClock.id(Int(runID.suffix(3)).map { $0 * 10 + index } ?? index)),
+            "employeeId": person["id"], "employeeName": person["name"], "empCode": person["code"],
+            "jobTitle": person["title"], "branch": "Cairo", "paymentMethod": index == 2 ? "cash" : "bank",
+            "emailStatus": .string(index == 0 ? "sent" : index == 1 ? "failed" : "pending"),
+            "emailedAt": index == 0 ? .string(PreviewClock.instant(-17)) : .null, "note": .null,
+        ]
+        let amounts = [
+            "grossMinor": gross, "incomeTaxMinor": tax, "employeeInsuranceMinor": insurance,
+            "employerInsuranceMinor": employer, "martyrsFundMinor": martyrs, "totalDeductionsMinor": deductions,
+            "netMinor": gross - deductions, "employerCostMinor": gross + employer,
+        ]
+        for (key, value) in amounts {
+            row[key] = .number(Double(value))
+        }
+        return .object(row)
+    }
+
+    static let amountKeys = [
+        "grossMinor", "incomeTaxMinor", "employeeInsuranceMinor", "employerInsuranceMinor", "martyrsFundMinor",
+        "totalDeductionsMinor", "netMinor", "employerCostMinor",
+    ]
+
+    static func totals(_ items: [PreviewJSON]) -> [String: PreviewJSON] {
+        var totals: [String: PreviewJSON] = ["itemCount": .number(Double(items.count))]
+        for key in amountKeys {
+            totals[key] = .number(items.reduce(0) { $0 + ($1[key].double ?? 0) })
+        }
+        return totals
+    }
+
+    static func profiles(_ state: inout PreviewState) -> [PreviewJSON] {
+        let staff = PreviewPeople.rows(&state)
+        return state.rows("payrollProfiles") {
+            staff.prefix(4).enumerated().map { index, person in
+                [
+                    "id": .string(PreviewClock.id(760 + index)), "employeeId": person["id"],
+                    "enrollmentStatus": index == 3 ? "pending" : "confirmed", "active": true,
+                    "baseSalaryMinor": .number(Double(1_800_000 + index * 250_075)), "currency": "EGP",
+                    "paymentMethod": "bank", "calcMethod": "monthly", "effectiveFrom": .null,
+                    "updatedAt": .string(PreviewClock.instant(-40)),
+                ]
+            }
+        }
+    }
+}
+#endif
