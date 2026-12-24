@@ -128,9 +128,8 @@ struct HRSpaceShell<Content: View>: View {
             TabView(selection: Binding(
                 get: { model.spaceFeatureContext()?.destination.shellTab ?? context.destination.shellTab },
                 set: { tab in
-                    if model.spaceFeatureContext()?.destination.shellTab != tab,
-                       let first = model.availableSpaceDestinations.first(where: { $0.shellTab == tab })
-                    {
+                    guard model.spaceFeatureContext()?.destination.shellTab != tab else { return }
+                    if let first = model.availableSpaceDestinations.first(where: { $0.shellTab == tab }) {
                         model.openSpaceDestination(first)
                     }
                 }

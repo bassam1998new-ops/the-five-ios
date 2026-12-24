@@ -130,29 +130,33 @@ final class HRSpaceComposition {
             retireFeatureData()
             return
         }
-        if current.destination.space == .employee,
-           case let .linked(employeeID) = current.employeeIdentity,
-           let readGrants
-        {
-            // The legacy read owner is admitted only for the selected own route.
-            switch current.destination {
-            case .employee(.home):
-                employee.setAccess(scope: scope, grants: EmployeeReadGrants(home: readGrants.home, leave: .denied))
-            case .employee(.leave):
-                employee.setAccess(
-                    scope: scope,
-                    grants: EmployeeReadGrants(
-                        home: .denied, leave: verifiedLeave(readGrants.leave, employeeID: employeeID)
-                    )
-                )
-            default:
-                employee.setAccess(scope: nil)
-            }
-        } else {
+        admitOwnRead(current)
+        accessChanged(current)
+    }
+
+    private func admitOwnRead(_ current: HRSpaceFeatureContext) {
+        guard current.destination.space == .employee,
+              case let .linked(employeeID) = current.employeeIdentity,
+              let readGrants
+        else {
             // Management and limited shared Work Space have no own employee model.
             employee.setAccess(scope: nil)
+            return
         }
-        accessChanged(current)
+        // The legacy read owner is admitted only for the selected own route.
+        switch current.destination {
+        case .employee(.home):
+            employee.setAccess(scope: current.scope, grants: EmployeeReadGrants(home: readGrants.home, leave: .denied))
+        case .employee(.leave):
+            employee.setAccess(
+                scope: current.scope,
+                grants: EmployeeReadGrants(
+                    home: .denied, leave: verifiedLeave(readGrants.leave, employeeID: employeeID)
+                )
+            )
+        default:
+            employee.setAccess(scope: nil)
+        }
     }
 
     private func verifiedLeave(

@@ -317,15 +317,14 @@ extension HRSpaceNavigationTests {
 
     @Test func unknownNeitherAndMalformedSpaceGrantsFailClosed() throws {
         let scope = fixtureEntitlementScope()
-        let invalidGrants = [
-            [management(), management()],
-            [HRSpaceGrant(space: .management, access: .granted, destinations: [employeeHome])],
-            [HRSpaceGrant(space: .employee, access: .denied, destinations: [leave])],
-            [HRSpaceGrant(space: .employee, access: .granted, destinations: [me],
-                          employeeIdentity: .unlinked, organizationPulseAccess: .verifiedOrganization)],
-            [HRSpaceGrant(space: .management, access: .granted, destinations: [managementHome],
-                          employeeIdentity: .linked(employeeID: employeeID))],
-        ]
+        let invalidGrants = [[management(), management()]] + [
+            HRSpaceGrant(space: .management, access: .granted, destinations: [employeeHome]),
+            HRSpaceGrant(space: .employee, access: .denied, destinations: [leave]),
+            HRSpaceGrant(space: .employee, access: .granted, destinations: [me],
+                         employeeIdentity: .unlinked, organizationPulseAccess: .verifiedOrganization),
+            HRSpaceGrant(space: .management, access: .granted, destinations: [managementHome],
+                         employeeIdentity: .linked(employeeID: employeeID)),
+        ].map { [$0] }
         for grants in invalidGrants {
             let authority = snapshot(scope, grants: grants)
             #expect(!authority.isValid(at: fixtureNow))

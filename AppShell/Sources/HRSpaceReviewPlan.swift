@@ -108,9 +108,7 @@ struct HRSpaceReviewPlan {
                 space: .employee, access: .granted, destinations: routes,
                 employeeIdentity: .linked(employeeID: employeeID)
             ))
-        } else if let selfService, selfService.profile == .accountOnly,
-                  account == .limited || account == .limitedOnly
-        {
+        } else if selfService?.profile == .accountOnly, account == .limited || account == .limitedOnly {
             // Explicit shared Work Space fixture, never a substitute personal employee scope.
             grants.append(HRSpaceGrant(
                 space: .employee, access: .granted, destinations: [.employee(.home), .employee(.me)],

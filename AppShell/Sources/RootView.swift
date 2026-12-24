@@ -81,19 +81,22 @@ struct RootView: View {
                 )
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if model.isFixture {
-                Text(FiveLocalization.text("fixture.previewOnly", language: model.language))
-                    .font(Font.five.hint)
-                    .foregroundStyle(Color.five.inkSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, CGFloat.five.space8)
-                    .background(Color.five.canvas)
-                    .accessibilityIdentifier("employee-fixture-label")
-            }
-        }
+        .safeAreaInset(edge: .top, spacing: 0) { fixtureLabel(model) }
         .environment(\.locale, model.language.locale)
         .environment(\.layoutDirection, model.language.layoutDirection)
+    }
+
+    @ViewBuilder
+    private func fixtureLabel(_ model: AppShellModel) -> some View {
+        if model.isFixture {
+            Text(FiveLocalization.text("fixture.previewOnly", language: model.language))
+                .font(Font.five.hint)
+                .foregroundStyle(Color.five.inkSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CGFloat.five.space8)
+                .background(Color.five.canvas)
+                .accessibilityIdentifier("employee-fixture-label")
+        }
     }
 
     @ViewBuilder

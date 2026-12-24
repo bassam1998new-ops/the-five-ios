@@ -74,9 +74,8 @@ final class HRSpaceReviewFeatures {
         language = next
         // These review sources contain explicitly localized synthetic data. Other sources
         // return domain values and use the selected language in their views.
-        if let context = activeContext, case let .management(destination) = context.destination,
-           destination.reviewWorkToolsSurface != nil || destination == .dina
-        {
+        guard let context = activeContext, case let .management(destination) = context.destination else { return }
+        if destination.reviewWorkToolsSurface != nil || destination == .dina {
             retire()
             accessChanged(context)
         }
@@ -161,43 +160,56 @@ final class HRSpaceReviewFeatures {
             return true
         }
         if let area = destination.reviewPayrollArea, case .organizationRead = plan.payroll[area] {
-            let model = PayrollBusinessModel(
-                api: PayrollBusinessReviewSource(scope: context.scope, authorityRevision: context.authorityRevision),
-                authorization: authorization
-            )
-            model.setAccess(
-                scope: context.scope, grants: PayrollBusinessGrants([area: plan.payroll[area]]),
-                authorityRevision: context.authorityRevision
-            )
-            payrollModel = model
-            if area == .companySettings, case .organizationRead = plan.payroll[.billing] {
-                let billing = PayrollBusinessModel(
-                    api: PayrollBusinessReviewSource(
-                        scope: context.scope,
-                        authorityRevision: context.authorityRevision
-                    ),
-                    authorization: authorization
-                )
-                billingModel = billing
-                billingGrant = plan.payroll[.billing]
-            }
+            admitPayroll(area, context: context, plan: plan)
             return true
         }
-        if destination == .dina, let grants = plan.dina,
-           let model = DinaWorkspaceModel.reviewFixture(
-               authorization: authorization, scope: context.scope, language: language
-           )
-        {
-            model.setAccess(DinaReadAdmission(
-                scope: context.scope, authorityRevision: context.authorityRevision,
-                navigationEpoch: context.navigationEpoch, grants: grants
-            ))
-            dinaModel = model
-            return true
+        if destination == .dina {
+            return admitDina(context: context, plan: plan)
         }
         return false
     }
 
+    private func admitPayroll(
+        _ area: PayrollBusinessArea, context: HRSpaceFeatureContext, plan: HRSpaceReviewPlan
+    ) {
+        let model = PayrollBusinessModel(
+            api: PayrollBusinessReviewSource(scope: context.scope, authorityRevision: context.authorityRevision),
+            authorization: authorization
+        )
+        model.setAccess(
+            scope: context.scope, grants: PayrollBusinessGrants([area: plan.payroll[area]]),
+            authorityRevision: context.authorityRevision
+        )
+        payrollModel = model
+        if area == .companySettings, case .organizationRead = plan.payroll[.billing] {
+            let billing = PayrollBusinessModel(
+                api: PayrollBusinessReviewSource(
+                    scope: context.scope,
+                    authorityRevision: context.authorityRevision
+                ),
+                authorization: authorization
+            )
+            billingModel = billing
+            billingGrant = plan.payroll[.billing]
+        }
+    }
+
+    private func admitDina(context: HRSpaceFeatureContext, plan: HRSpaceReviewPlan) -> Bool {
+        guard let grants = plan.dina,
+              let model = DinaWorkspaceModel.reviewFixture(
+                  authorization: authorization, scope: context.scope, language: language
+              )
+        else { return false }
+        model.setAccess(DinaReadAdmission(
+            scope: context.scope, authorityRevision: context.authorityRevision,
+            navigationEpoch: context.navigationEpoch, grants: grants
+        ))
+        dinaModel = model
+        return true
+    }
+}
+
+extension HRSpaceReviewFeatures {
     /// Reject an out-of-date builder even when the same account is still signed in.
     func view(for context: HRSpaceFeatureContext, shell: AppShellModel) -> AnyView? {
         guard activeContext == context, shell.spaceFeatureContext(for: context.destination) == context else {

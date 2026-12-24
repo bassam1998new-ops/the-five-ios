@@ -133,12 +133,13 @@ final class AppShellModel {
         if next.store.scope != router.store.scope || next.store.session() == nil {
             employee.setAccess(scope: nil)
         }
-        if let spaceComposition,
-           next.store.scope != router.store.scope
-           || next.store.authorityRevision != router.store.authorityRevision
-           || next.store.session() == nil
-        {
-            spaceComposition.clearAuthority()
+        if let spaceComposition {
+            let spaceAuthorityChanged = next.store.scope != router.store.scope
+                || next.store.authorityRevision != router.store.authorityRevision
+                || next.store.session() == nil
+            if spaceAuthorityChanged {
+                spaceComposition.clearAuthority()
+            }
         }
         router = next
     }
