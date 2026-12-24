@@ -19,6 +19,14 @@ METHODS = ("get", "put", "post", "delete", "patch")
 REF = "#/components/schemas/"
 # Not part of any request: the data inside a push message the app receives.
 MESSAGE_SCHEMAS = ("PushDataPayload", "PushNotificationType")
+# The server refuses every other draft change without a key, but the draft export does not say so.
+UNKEYED = ("authSignUp", "deleteDinaConversation", "deleteDinaMemory", "streamDina")
+KEY = {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": True,
+    "schema": {"type": "string", "format": "uuid"},
+}
 
 
 def operations(document):
@@ -131,6 +139,12 @@ class Composer:
             if typed is None:
                 raise SystemExit(f"Draft export has no typed shape for {method} {path}")
             typed["x-live"] = False
+            parameters = typed.setdefault("parameters", [])
+            declared = any(item.get("name") == KEY["name"] for item in parameters)
+            if method != "get" and not declared and typed["operationId"] not in UNKEYED:
+                parameters.append(copy.deepcopy(KEY))
+            if not parameters:
+                del typed["parameters"]
             for status in ("429", "501"):
                 if status in unavailable["responses"]:
                     typed["responses"][status] = unavailable["responses"][status]

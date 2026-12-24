@@ -102,8 +102,8 @@ public extension LiveAPI {
 
     /// A new asset starts in stock; handing it out is its own step.
     func createAsset(_ scope: SessionScope, _ fields: AssetFields) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
-            let data = try await client.createAsset(body: .json(.init(
+        await writeOnce(scope) { client, key in
+            let data = try await client.createAsset(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 name: fields.name, code: WorkToolsWire.text(fields.code),
                 category: WorkToolsWire.text(fields.category), location: WorkToolsWire.text(fields.location),
                 notes: WorkToolsWire.text(fields.notes), status: .in_stock
@@ -143,9 +143,10 @@ extension LiveAPI {
     private func changeAsset(
         _ scope: SessionScope, _ id: UUID, _ body: Components.Schemas.UpdateAssetRequest
     ) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let data = try await client.updateAsset(
-                path: .init(id: id.uuidString.lowercased()), body: .json(body)
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                body: .json(body)
             ).ok.body.json.data
             return try AttendanceWire.id(data.id)
         }

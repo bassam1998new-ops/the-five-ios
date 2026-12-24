@@ -6,13 +6,13 @@ public extension LiveAPI {
     func moveCandidate(
         _ scope: SessionScope, _ move: HiringStageMove
     ) async -> Result<HiringStageReceipt, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             guard let stage = Components.Schemas.TransitionCandidateStageRequest.toStagePayload(
                 rawValue: move.to.wireValue
             ) else { throw APIProblem(.invalid) }
             let data = try await client.transitionHiringCandidateStage(
                 path: .init(id: move.candidateID.uuidString.lowercased()),
-                body: .json(.init(
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                     applicationId: move.applicationID.uuidString.lowercased(), toStage: stage, reason: move.reason
                 ))
             ).ok.body.json.data
@@ -27,9 +27,9 @@ public extension LiveAPI {
     func createHiringRole(
         _ scope: SessionScope, _ fields: HiringRoleFields
     ) async -> Result<HiringRole, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             guard let title = fields.title else { throw APIProblem(.invalid) }
-            let data = try await client.createHiringRole(body: .json(.init(
+            let data = try await client.createHiringRole(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 title: title, dept: fields.department, city: fields.city, seniority: fields.seniority,
                 experience: fields.experience,
                 priority: fields.priority.flatMap { .init(rawValue: $0.rawValue) }, vacancies: fields.vacancies,
@@ -62,9 +62,12 @@ public extension LiveAPI {
     }
 
     func archiveHiringRole(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
-            let data = try await client.archiveHiringRole(path: .init(id: id.uuidString.lowercased()))
-                .ok.body.json.data
+        await writeOnce(scope) { client, key in
+            let data = try await client.archiveHiringRole(
+                path: .init(id: id.uuidString.lowercased()),
+                headers: .init(Idempotency_hyphen_Key: key)
+            )
+            .ok.body.json.data
             let archived = try AttendanceWire.id(data.id)
             guard archived == id else { throw APIProblem(.unreachable) }
             return archived
@@ -74,16 +77,19 @@ public extension LiveAPI {
     func createHiringInterview(
         _ scope: SessionScope, _ draft: HiringInterviewDraft
     ) async -> Result<HiringInterview, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             guard let kind = Components.Schemas.CreateHiringInterviewRequest.kindPayload(
                 rawValue: draft.kind.wireValue
             ) else { throw APIProblem(.invalid) }
-            let data = try await client.createHiringInterview(body: .json(.init(
-                applicationId: draft.applicationID?.uuidString.lowercased(), title: draft.title, kind: kind,
-                startsAt: draft.startsAt, endsAt: draft.endsAt, locationOrLink: draft.locationOrLink,
-                roleTitle: draft.roleTitle, candidateName: draft.candidateName,
-                candidateEmail: draft.candidateEmail
-            ))).created.body.json.data
+            let data = try await client.createHiringInterview(
+                headers: .init(Idempotency_hyphen_Key: key),
+                body: .json(.init(
+                    applicationId: draft.applicationID?.uuidString.lowercased(), title: draft.title, kind: kind,
+                    startsAt: draft.startsAt, endsAt: draft.endsAt, locationOrLink: draft.locationOrLink,
+                    roleTitle: draft.roleTitle, candidateName: draft.candidateName,
+                    candidateEmail: draft.candidateEmail
+                ))
+            ).created.body.json.data
             return try HiringInterview(data)
         }
     }
@@ -91,7 +97,7 @@ public extension LiveAPI {
     func updateHiringInterview(
         _ scope: SessionScope, id: UUID, _ change: HiringInterviewChange
     ) async -> Result<HiringInterview, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let body: Components.Schemas.UpdateHiringInterviewRequest = switch change {
             case let .reschedule(start, end, place): .init(startsAt: start, endsAt: end, locationOrLink: place)
             case .cancel: .init(status: .cancelled)
@@ -99,7 +105,8 @@ public extension LiveAPI {
             case .noShow: .init(status: .no_show)
             }
             let data = try await client.updateHiringInterview(
-                path: .init(id: id.uuidString.lowercased()), body: .json(body)
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                body: .json(body)
             ).ok.body.json.data
             let interview = try HiringInterview(data)
             guard interview.id == id else { throw APIProblem(.unreachable) }
@@ -110,8 +117,8 @@ public extension LiveAPI {
     func createHiringLink(
         _ scope: SessionScope, _ draft: HiringLinkDraft
     ) async -> Result<HiringLink, APIProblem> {
-        await unkeyedWrite(scope) { client in
-            let data = try await client.createHiringLink(body: .json(.init(
+        await writeOnce(scope) { client, key in
+            let data = try await client.createHiringLink(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 roleId: draft.roleID.uuidString.lowercased(), label: draft.label, labelAr: draft.labelArabic,
                 channel: draft.channel, isDefault: draft.isDefault
             ))).created.body.json.data
@@ -124,9 +131,10 @@ extension LiveAPI {
     private func patchRole(
         _ scope: SessionScope, id: UUID, _ body: Components.Schemas.UpdateHiringRoleRequest
     ) async -> Result<HiringRole, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let data = try await client.updateHiringRole(
-                path: .init(id: id.uuidString.lowercased()), body: .json(body)
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                body: .json(body)
             ).ok.body.json.data
             let role = try HiringRole(data)
             guard role.id == id else { throw APIProblem(.unreachable) }

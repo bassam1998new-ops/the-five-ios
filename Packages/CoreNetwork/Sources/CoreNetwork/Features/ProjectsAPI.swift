@@ -108,14 +108,14 @@ public extension LiveAPI {
     }
 
     func createProject(_ scope: SessionScope, _ fields: ProjectFields) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let status: Components.Schemas.CreateProjectRequest.statusPayload =
                 switch fields.status {
                 case .onHold: .on_hold
                 case .done: .done
                 default: .active
                 }
-            let data = try await client.createProject(body: .json(.init(
+            let data = try await client.createProject(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 name: fields.name, status: status, startDate: fields.startDay, dueDate: fields.dueDay
             ))).created.body.json.data
             return try AttendanceWire.id(data.id)
@@ -126,7 +126,7 @@ public extension LiveAPI {
     func updateProject(
         _ scope: SessionScope, id: UUID, stamp: String, _ fields: ProjectFields
     ) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let status: Components.Schemas.UpdateProjectRequest.statusPayload? =
                 switch fields.status {
                 case .active: .active
@@ -136,7 +136,7 @@ public extension LiveAPI {
                 }
             let data = try await client.updateProject(
                 path: .init(id: id.uuidString.lowercased()),
-                body: .json(.init(
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                     name: fields.name, status: status, startDate: fields.startDay, dueDate: fields.dueDay,
                     expectedUpdatedAt: stamp
                 ))
@@ -146,10 +146,13 @@ public extension LiveAPI {
     }
 
     func archiveProject(_ scope: SessionScope, id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let data = try await client.updateProject(
                 path: .init(id: id.uuidString.lowercased()),
-                body: .json(.init(archived: true, expectedUpdatedAt: stamp))
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                    archived: true,
+                    expectedUpdatedAt: stamp
+                ))
             ).ok.body.json.data
             return try AttendanceWire.id(data.id)
         }

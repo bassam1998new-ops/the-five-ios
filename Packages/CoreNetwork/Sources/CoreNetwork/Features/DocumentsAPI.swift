@@ -133,8 +133,8 @@ public extension LiveAPI {
 
     /// Puts the bytes in storage and returns where they are. Nothing is on the record until it is registered.
     func uploadDocumentFile(_ scope: SessionScope, _ file: DocumentFile) async -> Result<String, APIProblem> {
-        await read(scope) { client in
-            let data = try await client.signUpload(body: .json(.init(
+        await writeOnce(scope) { client, key in
+            let data = try await client.signUpload(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 purpose: .document, filename: file.name, contentType: file.contentType, byteSize: file.data.count
             ))).ok.body.json.data
             guard let url = URL(string: data.uploadUrl), file.data.count <= data.maxBytes else {

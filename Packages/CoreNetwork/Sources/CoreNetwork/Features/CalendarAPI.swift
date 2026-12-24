@@ -104,7 +104,7 @@ public extension LiveAPI {
     }
 
     func createCalendarEvent(_ scope: SessionScope, _ fields: CalendarEventFields) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let kind: Components.Schemas.CreateCalendarEventRequest.kindPayload =
                 switch fields.kind {
                 case .video: .video
@@ -112,11 +112,14 @@ public extension LiveAPI {
                 case .inPerson: .in_person
                 case .other, .unknown: .other
                 }
-            let data = try await client.createCalendarEvent(body: .json(.init(
-                title: fields.title, startsAt: CalendarWire.text(fields.start),
-                endsAt: CalendarWire.text(fields.end), kind: kind,
-                locationOrLink: fields.place.isEmpty ? nil : fields.place
-            ))).created.body.json.data
+            let data = try await client.createCalendarEvent(
+                headers: .init(Idempotency_hyphen_Key: key),
+                body: .json(.init(
+                    title: fields.title, startsAt: CalendarWire.text(fields.start),
+                    endsAt: CalendarWire.text(fields.end), kind: kind,
+                    locationOrLink: fields.place.isEmpty ? nil : fields.place
+                ))
+            ).created.body.json.data
             return try AttendanceWire.id(data.id)
         }
     }
@@ -125,7 +128,7 @@ public extension LiveAPI {
     func updateCalendarEvent(
         _ scope: SessionScope, id: UUID, stamp: String, _ fields: CalendarEventFields, status: CalendarEventStatus?
     ) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let kind: Components.Schemas.UpdateCalendarEventRequest.kindPayload? =
                 switch fields.kind {
                 case .video: .video
@@ -139,7 +142,7 @@ public extension LiveAPI {
             }
             let data = try await client.updateCalendarEvent(
                 path: .init(id: id.uuidString.lowercased()),
-                body: .json(.init(
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                     title: fields.title, startsAt: CalendarWire.text(fields.start),
                     endsAt: CalendarWire.text(fields.end), kind: kind, status: next,
                     locationOrLink: fields.place, expectedUpdatedAt: stamp
@@ -150,9 +153,12 @@ public extension LiveAPI {
     }
 
     func deleteCalendarEvent(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
-            let data = try await client.deleteCalendarEvent(path: .init(id: id.uuidString.lowercased()))
-                .ok.body.json.data
+        await writeOnce(scope) { client, key in
+            let data = try await client.deleteCalendarEvent(
+                path: .init(id: id.uuidString.lowercased()),
+                headers: .init(Idempotency_hyphen_Key: key)
+            )
+            .ok.body.json.data
             return try AttendanceWire.id(data.id)
         }
     }

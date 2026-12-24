@@ -2,11 +2,12 @@ import CoreAuth
 import Foundation
 
 extension LiveAPI {
-    /// For routes that take no idempotency key. After a lost answer the caller must look before sending again.
-    func unkeyedWrite<Value: Sendable>(
-        _ scope: SessionScope, _ operation: (Client) async throws -> Value
+    /// For a change the page never sends again by itself: every call is a new action with its own key.
+    /// After a lost answer the caller must look before sending again.
+    func writeOnce<Value: Sendable>(
+        _ scope: SessionScope, _ operation: (Client, String) async throws -> Value
     ) async -> Result<Value, APIProblem> {
-        await write(scope, key: UUID()) { client, _ in try await operation(client) }
+        await write(scope, key: UUID(), operation)
     }
 }
 

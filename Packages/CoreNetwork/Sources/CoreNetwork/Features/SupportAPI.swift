@@ -63,14 +63,17 @@ public extension LiveAPI {
     }
 
     func createSupportTicket(_ scope: SessionScope, _ request: SupportRequest) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             typealias Body = Components.Schemas.CreateSupportTicketRequest
             guard let kind = Body.kindPayload(rawValue: request.kind.rawValue),
                   let severity = Body.severityPayload(rawValue: request.severity.rawValue)
             else { throw APIProblem(.invalid) }
-            let data = try await client.createSupportTicket(body: .json(.init(
-                subject: request.subject, body: request.body, kind: kind, severity: severity
-            ))).created.body.json.data
+            let data = try await client.createSupportTicket(
+                headers: .init(Idempotency_hyphen_Key: key),
+                body: .json(.init(
+                    subject: request.subject, body: request.body, kind: kind, severity: severity
+                ))
+            ).created.body.json.data
             return try AttendanceWire.id(data.id)
         }
     }

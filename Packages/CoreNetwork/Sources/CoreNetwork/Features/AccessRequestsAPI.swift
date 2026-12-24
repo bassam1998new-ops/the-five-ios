@@ -50,13 +50,16 @@ public extension LiveAPI {
         }
     }
 
-    /// The server takes no retry key here. After a lost answer, read the pending list before sending again.
+    /// Never sent again by itself. After a lost answer, read the pending list before sending again.
     func createAccessRequest(
         _ scope: SessionScope, _ draft: AccessAskDraft
     ) async -> Result<AccessRequestReceipt, APIProblem> {
-        await write(scope, key: UUID()) { client, _ in
+        await writeOnce(scope) { client, key in
             let data = try await client.createAccessRequest(
-                body: .json(.init(section: draft.section, note: draft.note))
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                    section: draft.section,
+                    note: draft.note
+                ))
             ).ok.body.json.data
             guard data.section == draft.section, data.grantorCount >= 0 else { throw APIProblem(.unreachable) }
             return try AccessRequestReceipt(

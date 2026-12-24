@@ -88,14 +88,14 @@ public extension LiveAPI {
     }
 
     func createTask(_ scope: SessionScope, _ fields: TaskFields) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let priority: Components.Schemas.CreateTaskRequest.priorityPayload =
                 switch fields.priority {
                 case .low: .low
                 case .high: .high
                 default: .normal
                 }
-            let data = try await client.createTask(body: .json(.init(
+            let data = try await client.createTask(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 title: fields.title, notes: fields.notes.isEmpty ? nil : fields.notes, priority: priority,
                 dueAt: fields.instant, dueLocalDate: fields.dueDay, dueLocalTime: fields.dueTime,
                 dueTimeZone: fields.dueDay == nil ? nil : WorkplaceTime.zone.identifier
@@ -108,7 +108,7 @@ public extension LiveAPI {
     func updateTask(
         _ scope: SessionScope, id: UUID, version: Int, _ fields: TaskFields
     ) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let priority: Components.Schemas.UpdateTaskRequest.priorityPayload? =
                 switch fields.priority {
                 case .low: .low
@@ -118,7 +118,7 @@ public extension LiveAPI {
                 }
             let data = try await client.updateTask(
                 path: .init(id: id.uuidString.lowercased()),
-                body: .json(.init(
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                     title: fields.title, notes: fields.notes, priority: priority, dueAt: fields.instant,
                     dueLocalDate: fields.dueDay, dueLocalTime: fields.dueTime,
                     dueTimeZone: fields.dueDay == nil ? nil : WorkplaceTime.zone.identifier,
@@ -130,18 +130,21 @@ public extension LiveAPI {
     }
 
     func setTaskDone(_ scope: SessionScope, id: UUID, version: Int, done: Bool) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
+        await writeOnce(scope) { client, key in
             let data = try await client.updateTask(
                 path: .init(id: id.uuidString.lowercased()),
-                body: .json(.init(done: done, expectedVersion: version))
+                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(done: done, expectedVersion: version))
             ).ok.body.json.data
             return try AttendanceWire.id(data.id)
         }
     }
 
     func archiveTask(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await unkeyedWrite(scope) { client in
-            let data = try await client.deleteTask(path: .init(id: id.uuidString.lowercased())).ok.body.json.data
+        await writeOnce(scope) { client, key in
+            let data = try await client.deleteTask(
+                path: .init(id: id.uuidString.lowercased()),
+                headers: .init(Idempotency_hyphen_Key: key)
+            ).ok.body.json.data
             return try AttendanceWire.id(data.id)
         }
     }

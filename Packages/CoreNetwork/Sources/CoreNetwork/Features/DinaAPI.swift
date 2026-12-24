@@ -125,11 +125,11 @@ public extension LiveAPI {
         }
     }
 
-    /// The server requires an idempotency key on this route although the contract does not list one.
     func cancelDinaRun(_ scope: SessionScope, key: UUID, runID: UUID) async -> Result<Bool, APIProblem> {
-        await write(scope, key: key) { _, header in
-            let data = try await keyedClient(scope, header)
-                .cancelDinaRun(path: .init(id: DinaWire.text(runID))).ok.body.json.data
+        await write(scope, key: key) { client, header in
+            let data = try await client.cancelDinaRun(
+                path: .init(id: DinaWire.text(runID)), headers: .init(Idempotency_hyphen_Key: header)
+            ).ok.body.json.data
             _ = try DinaWire.same(data.runId, runID)
             return data.cancelled
         }
@@ -149,9 +149,11 @@ public extension LiveAPI {
 
     /// Only the person's own memories are added here: the server does not say who may add company ones.
     func addDinaMemory(_ scope: SessionScope, key: UUID, text: String) async -> Result<UUID, APIProblem> {
-        await write(scope, key: key) { _, header in
-            let data = try await keyedClient(scope, header)
-                .createDinaMemory(body: .json(.init(content: text, scope: .personal))).ok.body.json.data
+        await write(scope, key: key) { client, header in
+            let data = try await client.createDinaMemory(
+                headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(content: text, scope: .personal))
+            ).ok.body.json.data
             return try employeeUUID(data.id)
         }
     }
@@ -185,11 +187,12 @@ public extension LiveAPI {
     func actOnDinaAutomation(
         _ scope: SessionScope, key: UUID, id: UUID, action: DinaAutomationAction
     ) async -> Result<DinaAutomationReceipt, APIProblem> {
-        await write(scope, key: key) { _, header in
+        await write(scope, key: key) { client, header in
             guard let wire = Components.Schemas.DinaAutomationActionRequest.actionPayload(rawValue: action.rawValue)
             else { throw APIProblem(.invalid) }
-            let data = try await keyedClient(scope, header).actOnDinaAutomation(
-                path: .init(id: DinaWire.text(id)), body: .json(.init(action: wire))
+            let data = try await client.actOnDinaAutomation(
+                path: .init(id: DinaWire.text(id)), headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(action: wire))
             ).ok.body.json.data
             guard data.action.rawValue == action.rawValue else { throw APIProblem(.unreachable) }
             return try DinaAutomationReceipt(id: DinaWire.same(data.id, id), action: action)
@@ -228,32 +231,5 @@ enum DinaWire {
     static func same(_ text: String, _ id: UUID) throws -> UUID {
         guard try employeeUUID(text) == id else { throw APIProblem(.unreachable) }
         return id
-    }
-}
-
-extension LiveAPI {
-    private func keyedClient(_ scope: SessionScope, _ key: String) -> Client {
-        network.generatedScopedClient(
-            serverURL: serverURL, scope: scope, authorization: authorization,
-            transport: transport, middlewares: [IdempotencyKeyMiddleware(key: key), ProblemMiddleware()]
-        )
-    }
-}
-
-private struct IdempotencyKeyMiddleware: ClientMiddleware {
-    let key: String
-
-    func intercept(
-        _ request: HTTPRequest,
-        body: HTTPBody?,
-        baseURL: URL,
-        operationID: String,
-        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        var request = request
-        if let field = HTTPField.Name("Idempotency-Key") {
-            request.headerFields[field] = key
-        }
-        return try await next(request, body, baseURL)
     }
 }
