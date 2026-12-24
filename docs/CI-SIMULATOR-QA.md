@@ -10,3 +10,8 @@ The public iOS repository uses standard GitHub-hosted Mac runners. The simulator
 - Evidence is in the job logs and summary. Before adding screenshots, confirm remaining free artifact storage, use only synthetic fixtures, and use one-day retention. Never include private backend information, real HR records, credentials, or signing material in public CI.
 
 TestFlight is held separately. The current AppShell scheme has the production-intended identifier, so staging uploads must not proceed. The manual TestFlight workflow reports the hold even if credentials are present. Issue #2 must provide an approved dedicated staging identity, configuration, and signing setup; a separately authorized release workflow can then replace this hold. The existing archive scaffold is not active. A successful unsigned simulator check is not a TestFlight or physical-device pass. Issues #5, #11, and #40–42 remain open.
+
+The architecture preflight checks the root workspace and every independent package
+with the same SwiftPM graph command. It now prints each manifest before and after
+the command, fails explicitly on a 150-second manifest timeout, and has a 12-minute
+overall boundary-step cap. A timeout is a failed gate, not an omitted check.

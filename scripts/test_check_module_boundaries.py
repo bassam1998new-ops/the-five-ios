@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
+import contextlib
 import importlib.util
+import io
+import subprocess
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "check-module-boundaries.py"
@@ -357,6 +361,36 @@ class PbxprojTests(unittest.TestCase):
         problems = checker.pbxproj_violations(text)
         self.assertTrue(any(item.startswith("pbxproj: Helper ") and "FeatureHR" in item for item in problems))
         self.assertFalse(any(item.startswith("pbxproj: AppShell ") for item in problems))
+
+
+class ManifestDescriptionTests(unittest.TestCase):
+    def test_exact_swift_describe_command_is_bounded_and_logs_manifest_progress(self):
+        payload = {"targets": []}
+        completed = subprocess.CompletedProcess([], 0, '{"targets":[]}', "")
+        output = io.StringIO()
+        with patch.object(checker.subprocess, "run", return_value=completed) as run:
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(checker.describe(REPO_ROOT, "root"), payload)
+        run.assert_called_once_with(
+            ["swift", "package", "describe", "--type", "json"],
+            cwd=REPO_ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=150,
+        )
+        self.assertIn("Checking Swift package manifest: root (timeout 150s)", output.getvalue())
+        self.assertIn("Read Swift package manifest: root", output.getvalue())
+
+    def test_timed_out_manifest_fails_closed_and_is_named(self):
+        timeout = subprocess.TimeoutExpired(["swift", "package", "describe"], 150)
+        output = io.StringIO()
+        with patch.object(checker.subprocess, "run", side_effect=timeout):
+            with contextlib.redirect_stdout(output):
+                with self.assertRaisesRegex(SystemExit, "timed out for CoreNetwork after 150s"):
+                    checker.describe(REPO_ROOT / "Packages/CoreNetwork", "CoreNetwork")
+        self.assertIn("Checking Swift package manifest: CoreNetwork", output.getvalue())
+        self.assertNotIn("Read Swift package manifest: CoreNetwork", output.getvalue())
 
 
 class GraphTests(unittest.TestCase):

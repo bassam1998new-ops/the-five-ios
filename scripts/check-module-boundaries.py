@@ -22,20 +22,31 @@ IMPORT_KINDS = {
 ACCESS_LEVELS = {"public", "internal", "package", "private", "fileprivate"}
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 SKIP_DIR_NAMES = {".build", "DerivedData", ".swiftpm", "xcuserdata"}
+DESCRIBE_TIMEOUT_SECONDS = 150
 
 
-def describe(package_dir: Path) -> dict:
-    result = subprocess.run(
-        ["swift", "package", "describe", "--type", "json"],
-        cwd=package_dir,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+def describe(package_dir: Path, manifest: str) -> dict:
+    print(f"Checking Swift package manifest: {manifest} (timeout {DESCRIBE_TIMEOUT_SECONDS}s)", flush=True)
+    try:
+        result = subprocess.run(
+            ["swift", "package", "describe", "--type", "json"],
+            cwd=package_dir,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=DESCRIBE_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        raise SystemExit(
+            f"swift package describe timed out for {manifest} after {DESCRIBE_TIMEOUT_SECONDS}s; "
+            "architecture gate failed, not skipped."
+        ) from None
     if result.returncode != 0:
         sys.stderr.write(result.stderr)
-        raise SystemExit(f"swift package describe failed in {package_dir}")
-    return json.loads(result.stdout)
+        raise SystemExit(f"swift package describe failed for {manifest}")
+    description = json.loads(result.stdout)
+    print(f"Read Swift package manifest: {manifest}", flush=True)
+    return description
 
 
 def dependency_names(target: dict) -> list[str]:
@@ -435,7 +446,7 @@ def collect_violations(repo_root: Path, describe_graphs: bool = True) -> list[st
             ):
                 graphs.append((package_dir.name, package_dir))
         for origin, path in graphs:
-            problems.extend(violations_in_graph(describe(path), origin))
+            problems.extend(violations_in_graph(describe(path, origin), origin))
     problems.extend(source_import_violations(repo_root))
     problems.extend(pbxproj_file_violations(repo_root))
     return problems

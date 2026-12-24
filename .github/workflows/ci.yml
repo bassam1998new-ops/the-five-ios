@@ -184,6 +184,7 @@ jobs:
           python3 -m unittest scripts/test_check_module_boundaries.py
 
       - name: Module boundary check
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           ./scripts/check-module-boundaries.sh
