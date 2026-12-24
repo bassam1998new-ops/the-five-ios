@@ -69,11 +69,28 @@ targets:
         SENTRY_DSN: "$(SENTRY_DSN)"
         POSTHOG_PROJECT_KEY: "$(POSTHOG_PROJECT_KEY)"
         POSTHOG_HOST: "$(POSTHOG_HOST)"
+  AppShellUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: AppShell
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: space.thefive.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: AppShell
+        TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
   AppShell:
     build:
       targets:
         AppShell: all
+    test:
+      config: Debug
+      targets:
+        - AppShellUITests
     run:
       config: Debug
     archive:

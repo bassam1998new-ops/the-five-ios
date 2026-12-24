@@ -59,6 +59,12 @@ struct AppShellApp: App {
     private func takeoverGallery(group: String) -> some View {
         let scenario = argumentValue("--component-scenario") ?? ""
         switch group {
+        case "journey":
+            TakeoverJourneyGallery(
+                appearance: galleryAppearance,
+                arabic: galleryArabic,
+                start: TakeoverJourneyStart(rawValue: scenario) ?? .signedOut
+            )
         case "auth":
             TakeoverAuthGallery(
                 appearance: galleryAppearance,
