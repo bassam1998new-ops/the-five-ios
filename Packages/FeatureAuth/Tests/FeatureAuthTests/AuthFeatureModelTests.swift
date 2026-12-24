@@ -6,6 +6,17 @@ import Testing
 
 @MainActor
 struct AuthFeatureModelTests {
+    @Test func signInControlRequiresBothFieldsBeforeItEnables() {
+        let fixture = Fixture()
+        #expect(!fixture.model.canSignIn)
+        fixture.model.email = "employee" + "@" + "example.invalid"
+        #expect(!fixture.model.canSignIn)
+        fixture.model.password = "x"
+        #expect(fixture.model.canSignIn)
+        fixture.model.password = ""
+        #expect(!fixture.model.canSignIn)
+    }
+
     @Test func rejectsInvalidEmailWithoutCallingTheService() async {
         let fixture = Fixture()
         fixture.model.email = "not-an-address"

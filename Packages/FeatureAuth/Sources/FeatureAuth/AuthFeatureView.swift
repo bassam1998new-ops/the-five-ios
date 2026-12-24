@@ -15,6 +15,7 @@ public struct AuthFeatureView: View {
     @FocusState private var focusedField: FiveAuthFocus?
     @AccessibilityFocusState private var errorFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(
         model: AuthFeatureModel,
@@ -306,7 +307,8 @@ private extension AuthFeatureView {
         enabled: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        let inactiveFill = colorScheme == .dark ? Color.five.surface : Color.five.grouped
+        return Button(action: action) {
             HStack(spacing: CGFloat.five.space8) {
                 if model.isBusy {
                     ProgressView()
@@ -320,7 +322,12 @@ private extension AuthFeatureView {
             .padding(.horizontal, CGFloat.five.space16)
             .padding(.vertical, CGFloat.five.space8)
             .frame(maxWidth: .infinity, minHeight: FiveButtonMetrics.primaryHeight)
-            .background(enabled ? Color.five.primaryAction : Color.five.grouped, in: Capsule())
+            .background(enabled ? Color.five.primaryAction : inactiveFill, in: Capsule())
+            .overlay {
+                if !enabled, colorScheme == .dark {
+                    Capsule().strokeBorder(Color.five.inkSecondary.opacity(0.7), lineWidth: 1)
+                }
+            }
         }
         .buttonStyle(AuthPressStyle())
         .disabled(!enabled)
