@@ -10,9 +10,14 @@ struct RootView: View {
     @State private var model: AppShellModel?
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("employee-journey-language") private var savedLanguage = "en"
+    private let spaceFeature: (@MainActor (HRSpaceFeatureContext, AppShellModel) -> AnyView?)?
 
-    init(model: AppShellModel? = nil) {
+    init(
+        model: AppShellModel? = nil,
+        spaceFeature: (@MainActor (HRSpaceFeatureContext, AppShellModel) -> AnyView?)? = nil
+    ) {
         _model = State(initialValue: model)
+        self.spaceFeature = spaceFeature
     }
 
     var body: some View {
@@ -47,6 +52,14 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.five.canvas)
+            } else if case .authorized = model.state, model.usesSpaceNavigation {
+                HRSpaceShell(model: model) { context in
+                    if let feature = spaceFeature?(context, model) {
+                        feature
+                    } else {
+                        HRSpaceFeatureUnavailableView(language: model.language)
+                    }
+                }
             } else if case .authorized = model.state {
                 AuthenticatedShell(
                     router: Binding(get: { model.router }, set: { model.applyRouter($0) }),
@@ -68,19 +81,22 @@ struct RootView: View {
                 )
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if model.isFixture {
-                Text(FiveLocalization.text("fixture.previewOnly", language: model.language))
-                    .font(Font.five.hint)
-                    .foregroundStyle(Color.five.inkSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, CGFloat.five.space8)
-                    .background(Color.five.canvas)
-                    .accessibilityIdentifier("employee-fixture-label")
-            }
-        }
+        .safeAreaInset(edge: .top, spacing: 0) { fixtureLabel(model) }
         .environment(\.locale, model.language.locale)
         .environment(\.layoutDirection, model.language.layoutDirection)
+    }
+
+    @ViewBuilder
+    private func fixtureLabel(_ model: AppShellModel) -> some View {
+        if model.isFixture {
+            Text(FiveLocalization.text("fixture.previewOnly", language: model.language))
+                .font(Font.five.hint)
+                .foregroundStyle(Color.five.inkSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CGFloat.five.space8)
+                .background(Color.five.canvas)
+                .accessibilityIdentifier("employee-fixture-label")
+        }
     }
 
     @ViewBuilder

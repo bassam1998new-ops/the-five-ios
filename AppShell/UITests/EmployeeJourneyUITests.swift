@@ -208,48 +208,7 @@ final class EmployeeJourneyUITests: XCTestCase {
 
     @MainActor
     private func capture(_ app: XCUIApplication, name: String) throws {
-        guard app.state == .runningForeground else {
-            XCTFail("Screenshot app is not in the foreground: \(name)")
-            throw CheckpointError.notReady
-        }
-        let screenshot = app.screenshot()
-        guard hasContent(screenshot) else {
-            XCTFail("Blank or uniform native screenshot: \(name)")
-            throw CheckpointError.notReady
-        }
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    /// Inspect a small central content sample without altering the actual native PNG.
-    @MainActor
-    private func hasContent(_ screenshot: XCUIScreenshot) -> Bool {
-        guard let source = screenshot.image.cgImage else { return false }
-        let width = 48
-        let height = 96
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let drew = pixels.withUnsafeMutableBytes { raw -> Bool in
-            guard let context = CGContext(
-                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
-            return true
-        }
-        guard drew else { return false }
-        var bins = [Int](repeating: 0, count: 16)
-        for row in 13 ..< 85 {
-            for column in 3 ..< 45 {
-                let offset = (row * width + column) * 4
-                let shade = (Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])) / 3
-                bins[shade / 16] += 1
-            }
-        }
-        let count = bins.reduce(0, +)
-        return bins.filter { $0 > 0 }.count >= 3 && count - (bins.max() ?? count) >= 35
+        try NativeJourneyCapture.capture(self, app: app, name: name)
     }
 
     private enum CheckpointError: Error {
@@ -289,5 +248,58 @@ private extension EmployeeJourneyUITests {
                 ? label.frame.midX - close.frame.midX : close.frame.midX - label.frame.midX
             XCTAssertGreaterThan(leadingDistance, 20, "Detail content must follow the selected language direction")
         }
+    }
+}
+
+/// The same actual foreground/blank-frame check is required for each native journey.
+enum NativeJourneyCapture {
+    @MainActor
+    static func capture(_ testCase: XCTestCase, app: XCUIApplication, name: String) throws {
+        guard app.state == .runningForeground else {
+            XCTFail("Screenshot app is not in the foreground: \(name)")
+            throw CaptureError.notReady
+        }
+        let screenshot = app.screenshot()
+        guard hasContent(screenshot) else {
+            XCTFail("Blank or uniform native screenshot: \(name)")
+            throw CaptureError.notReady
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
+    }
+
+    /// Inspect a small central content sample without altering the actual native PNG.
+    @MainActor
+    private static func hasContent(_ screenshot: XCUIScreenshot) -> Bool {
+        guard let source = screenshot.image.cgImage else { return false }
+        let width = 48
+        let height = 96
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drew = pixels.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(
+                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            return true
+        }
+        guard drew else { return false }
+        var bins = [Int](repeating: 0, count: 16)
+        for row in 13 ..< 85 {
+            for column in 3 ..< 45 {
+                let offset = (row * width + column) * 4
+                let shade = (Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])) / 3
+                bins[shade / 16] += 1
+            }
+        }
+        let count = bins.reduce(0, +)
+        return bins.filter { $0 > 0 }.count >= 3 && count - (bins.max() ?? count) >= 35
+    }
+
+    private enum CaptureError: Error {
+        case notReady
     }
 }

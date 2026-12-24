@@ -27,6 +27,9 @@ struct AppShellApp: App {
                 appearance: galleryAppearance,
                 arabic: galleryArabic
             )
+        } else if ProcessInfo.processInfo.arguments.contains("--hr-space-journey-fixture") {
+            HRSpaceJourneyRoot(language: galleryArabic ? .arabic : .english)
+                .preferredColorScheme(galleryAppearance)
         } else if ProcessInfo.processInfo.arguments.contains("--employee-journey-fixture") {
             RootView(model: .employeeJourneyFixture(language: galleryArabic ? .arabic : .english))
                 .preferredColorScheme(galleryAppearance)

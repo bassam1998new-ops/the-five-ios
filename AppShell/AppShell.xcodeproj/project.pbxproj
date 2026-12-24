@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F6020000000000000000000C /* HRSpaceReviewFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6020000000000000000000B /* HRSpaceReviewFeatures.swift */; };
+		F6020000000000000000000E /* HRSpaceReviewPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6020000000000000000000D /* HRSpaceReviewPlan.swift */; };
+		F6020000000000000000000A /* HRSpaceRouteLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000009 /* HRSpaceRouteLabels.swift */; };
+		F60200000000000000000002 /* HRSpaceComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000001 /* HRSpaceComposition.swift */; };
+		F60200000000000000000004 /* HRSpaceJourneyFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000003 /* HRSpaceJourneyFixture.swift */; };
+		F60200000000000000000006 /* HRSpaceShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000005 /* HRSpaceShell.swift */; };
+		F60200000000000000000008 /* HRSpaceJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60200000000000000000007 /* HRSpaceJourneyUITests.swift */; };
 		F60100000000000000000008 /* FeatureAuth in Frameworks */ = {isa = PBXBuildFile; productRef = F6010000000000000000000A /* FeatureAuth */; };
 		F60100000000000000000006 /* EmployeeJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60100000000000000000005 /* EmployeeJourneyUITests.swift */; };
 		F60100000000000000000004 /* EmployeeJourneyFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60100000000000000000003 /* EmployeeJourneyFixture.swift */; };
@@ -39,6 +46,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F6020000000000000000000B /* HRSpaceReviewFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceReviewFeatures.swift; sourceTree = "<group>"; };
+		F6020000000000000000000D /* HRSpaceReviewPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceReviewPlan.swift; sourceTree = "<group>"; };
+		F60200000000000000000009 /* HRSpaceRouteLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceRouteLabels.swift; sourceTree = "<group>"; };
+		F60200000000000000000001 /* HRSpaceComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceComposition.swift; sourceTree = "<group>"; };
+		F60200000000000000000003 /* HRSpaceJourneyFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceJourneyFixture.swift; sourceTree = "<group>"; };
+		F60200000000000000000005 /* HRSpaceShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceShell.swift; sourceTree = "<group>"; };
+		F60200000000000000000007 /* HRSpaceJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRSpaceJourneyUITests.swift; sourceTree = "<group>"; };
 		F60100000000000000000007 /* FeatureAuth */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureAuth; path = ../Packages/FeatureAuth; sourceTree = SOURCE_ROOT; };
 		F60100000000000000000005 /* EmployeeJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeJourneyUITests.swift; sourceTree = "<group>"; };
 		F60100000000000000000003 /* EmployeeJourneyFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeJourneyFixture.swift; sourceTree = "<group>"; };
@@ -133,6 +147,12 @@
 				F60100000000000000000001 /* AuthenticatedShell.swift */,
 				C792A18A4C7BC6AE7B94C69C /* RootView.swift */,
 				F60100000000000000000003 /* EmployeeJourneyFixture.swift */,
+				F60200000000000000000001 /* HRSpaceComposition.swift */,
+				F60200000000000000000003 /* HRSpaceJourneyFixture.swift */,
+				F60200000000000000000005 /* HRSpaceShell.swift */,
+				F60200000000000000000009 /* HRSpaceRouteLabels.swift */,
+				F6020000000000000000000B /* HRSpaceReviewFeatures.swift */,
+				F6020000000000000000000D /* HRSpaceReviewPlan.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -153,6 +173,7 @@
 			children = (
 				F50100000000000000000002 /* AppShellSmokeTests.swift */,
 				F60100000000000000000005 /* EmployeeJourneyUITests.swift */,
+				F60200000000000000000007 /* HRSpaceJourneyUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -278,6 +299,12 @@
 				F60100000000000000000002 /* AuthenticatedShell.swift in Sources */,
 				00C050750980640CDE983486 /* RootView.swift in Sources */,
 				F60100000000000000000004 /* EmployeeJourneyFixture.swift in Sources */,
+				F60200000000000000000002 /* HRSpaceComposition.swift in Sources */,
+				F60200000000000000000004 /* HRSpaceJourneyFixture.swift in Sources */,
+				F60200000000000000000006 /* HRSpaceShell.swift in Sources */,
+				F6020000000000000000000A /* HRSpaceRouteLabels.swift in Sources */,
+				F6020000000000000000000C /* HRSpaceReviewFeatures.swift in Sources */,
+				F6020000000000000000000E /* HRSpaceReviewPlan.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -287,6 +314,7 @@
 			files = (
 				F50100000000000000000001 /* AppShellSmokeTests.swift in Sources */,
 				F60100000000000000000006 /* EmployeeJourneyUITests.swift in Sources */,
+				F60200000000000000000008 /* HRSpaceJourneyUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

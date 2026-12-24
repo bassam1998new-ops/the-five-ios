@@ -202,7 +202,7 @@ struct EmployeeJourneyAcceptanceTests {
     }
 }
 
-private final class AcceptanceMemoryStore: RefreshCredentialStore, @unchecked Sendable {
+final class AcceptanceMemoryStore: RefreshCredentialStore, @unchecked Sendable {
     private let lock = NSLock()
     private var value: String?
 
@@ -219,7 +219,7 @@ private final class AcceptanceMemoryStore: RefreshCredentialStore, @unchecked Se
     }
 }
 
-private actor AcceptanceSessionTransport: SessionTransport {
+actor AcceptanceSessionTransport: SessionTransport {
     private(set) var refreshCalls = 0
     func refresh(refreshToken: String) async throws -> SessionTokens {
         guard refreshToken == "sample-refresh-a" else { throw SessionTransportFailure.invalidRefresh }
@@ -241,8 +241,33 @@ private actor AcceptanceSessionTransport: SessionTransport {
     func signOut(accessToken: String) async throws {}
 }
 
-private actor AcceptanceReadService: EmployeeReadAPIProviding {
+actor AcceptanceReadService: EmployeeReadAPIProviding {
     private var calls = 0
+    private var nextLeaveIsDeferred = false
+    private var pendingLeave: (CheckedContinuation<EmployeeReadResult<OwnLeaveWindow>, Never>, OwnLeaveWindow)?
+    private var leaveWaiter: CheckedContinuation<Void, Never>?
+    private var rowID: String?
+
+    func deferNextLeave() {
+        nextLeaveIsDeferred = true
+    }
+
+    func waitForDeferredLeave() async {
+        if pendingLeave != nil {
+            return
+        }
+        await withCheckedContinuation { leaveWaiter = $0 }
+    }
+
+    func completeDeferredLeave() {
+        guard let (continuation, window) = pendingLeave else { return }
+        pendingLeave = nil
+        continuation.resume(returning: .success(window))
+    }
+
+    func setLeaveRowID(_ id: String) {
+        rowID = id
+    }
 
     func callCount() -> Int {
         calls
@@ -264,14 +289,23 @@ private actor AcceptanceReadService: EmployeeReadAPIProviding {
         scope: SessionScope, employeeID: String, status: OwnLeaveStatusFilter
     ) async -> EmployeeReadResult<OwnLeaveWindow> {
         calls += 1
-        return .success(OwnLeaveWindow(requests: [
+        let window = OwnLeaveWindow(requests: [
             OwnLeaveRequest(
-                id: "sample-row-\(scope.organizationID)", employeeID: employeeID,
+                id: rowID ?? "sample-row-\(scope.organizationID)", employeeID: employeeID,
                 leaveTypeID: "sample-type", leaveTypeName: "Sample leave",
                 startDate: "2027-01-01", endDate: "2027-01-02",
                 status: "approved", workdays: .verified(1), reason: nil, decisionNote: nil
             ),
-        ], coverage: .complete))
+        ], coverage: .complete)
+        if nextLeaveIsDeferred {
+            nextLeaveIsDeferred = false
+            return await withCheckedContinuation { continuation in
+                pendingLeave = (continuation, window)
+                leaveWaiter?.resume()
+                leaveWaiter = nil
+            }
+        }
+        return .success(window)
     }
 }
 
