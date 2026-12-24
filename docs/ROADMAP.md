@@ -7,6 +7,8 @@
 
 ## Takeover checkpoint
 
+**Development branch policy:** Use `main` for all iOS development PRs. The `staging` branch in the historical checkpoint below is retained for history, not an integration target. Private hosted staging verification and signed distribution remain independent owner-gated checks. See [#56](https://github.com/bassam1998new-ops/the-five-ios/issues/56) for later exact native acceptance evidence.
+
 **Baseline: December 24, 2026, `staging` at [fd69fc1](https://github.com/bassam1998new-ops/the-five-ios/commit/fd69fc1834dc9069b80a120c966ca070cf854cef).** Check the current PR head before continuing; these are facts about that commit, not a release announcement.
 
 | Work | Verified baseline | Next evidence needed |
