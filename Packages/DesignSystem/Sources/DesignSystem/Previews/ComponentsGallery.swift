@@ -17,56 +17,66 @@ public struct ComponentsGallery: View {
     @State private var iconSelection = "calendar"
     @State private var swatchSelection = 0
     @State private var toastPresented = true
-    @State private var composerText = ""
+    @State private var composerText: String
     @FocusState private var composerFocused: Bool
     private let section: ComponentsGallerySection
 
     public init(
         appearance: ColorScheme = .light,
         arabic: Bool = false,
-        section: ComponentsGallerySection = .overview
+        section: ComponentsGallerySection = .overview,
+        initialComposerDraft: String = ""
     ) {
         _appearance = State(initialValue: appearance)
         _arabic = State(initialValue: arabic)
         self.section = section
+        _composerText = State(initialValue: initialComposerDraft)
     }
 
     public var body: some View {
         let locale = arabic ? Locale(identifier: "ar_SA") : Locale(identifier: "en_US")
-        GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                Color.five.canvas.ignoresSafeArea()
-                ScrollView {
-                    VStack(
-                        alignment: .leading,
-                        spacing: section == .cards ? CGFloat.five.space16 : CGFloat.five.space24
-                    ) {
-                        if showsTopChrome {
-                            topChrome
-                        }
-                        content(locale: locale)
-                    }
-                    .padding(.horizontal, CGFloat.five.screenMargin)
-                    .padding(.top, CGFloat.five.space16)
-                    .padding(.bottom, showsTabBar ? CGFloat.five.scrollBottomInset : CGFloat.five.space24)
-                    .frame(width: geo.size.width, alignment: .leading)
+        ScrollView {
+            VStack(
+                alignment: .leading,
+                spacing: section == .cards ? CGFloat.five.space16 : CGFloat.five.space24
+            ) {
+                if showsTopChrome {
+                    topChrome
                 }
-                if showsTabBar {
-                    FiveTabBar(
-                        model: tabModel,
-                        arabic: arabic,
-                        composerPlaceholder: copy.askDina,
-                        addLabel: copy.add,
-                        micLabel: copy.mic,
-                        sendLabel: copy.send
-                    )
-                }
+                content(locale: locale)
             }
-            .environment(\.locale, locale)
-            .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-            .preferredColorScheme(appearance)
-            .onAppear { menuValue = copy.annual; segment = copy.week }
+            .padding(.horizontal, CGFloat.five.screenMargin)
+            .padding(.vertical, CGFloat.five.space16)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // Only the canvas extends into the system safe areas, never scrolling text.
+        .clipped()
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if section == .dina {
+                composerPreview
+                    .padding(.horizontal, CGFloat.five.screenMargin)
+                    .padding(.vertical, CGFloat.five.space8)
+                    .background(Color.five.canvas)
+            } else if showsTabBar {
+                FiveTabBar(
+                    model: tabModel,
+                    arabic: arabic,
+                    composerPlaceholder: copy.askDina,
+                    addLabel: copy.add,
+                    micLabel: copy.mic,
+                    sendLabel: copy.send
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            Color.five.canvas.ignoresSafeArea()
+        }
+        .environment(\.locale, locale)
+        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+        .preferredColorScheme(appearance)
+        .onAppear { menuValue = copy.annual; segment = copy.week }
     }
 
     private var showsTabBar: Bool {
@@ -74,7 +84,7 @@ public struct ComponentsGallery: View {
     }
 
     private var showsTopChrome: Bool {
-        section != .cards && section != .states
+        section != .cards && section != .states && section != .dina
     }
 
     @ViewBuilder
@@ -106,6 +116,7 @@ public struct ComponentsGallery: View {
             selectionSection
         case .cards:
             cardsSection(locale: locale)
+        case .dina:
             dinaSection
         case .states:
             statesSection
@@ -301,7 +312,7 @@ extension ComponentsGallery {
             status: .pending,
             statusLabel: copy.pending,
             dateRange: FiveDateChipFormat.string(for: sampleDate, locale: locale),
-            balance: "\(balance) \(copy.days)",
+            balance: "\(copy.leaveBalance): \(balance) \(copy.days)",
             approveTitle: copy.approve,
             rejectTitle: copy.reject,
             approveActionName: copy.approve,
@@ -337,15 +348,18 @@ extension ComponentsGallery {
             DinaMessage(role: .user, text: copy.dinaAsk)
             DinaPromptChips(prompts: [copy.promptLeave, copy.promptPay], onSelect: { _ in })
             DinaThinkingPill(status: copy.thinking)
-            DinaComposer(
-                text: $composerText,
-                isFocused: $composerFocused,
-                placeholder: copy.askDina,
-                addLabel: copy.add,
-                micLabel: copy.mic,
-                sendLabel: copy.send
-            )
         }
+    }
+
+    private var composerPreview: some View {
+        DinaComposer(
+            text: $composerText,
+            isFocused: $composerFocused,
+            placeholder: copy.askDina,
+            addLabel: copy.add,
+            micLabel: copy.mic,
+            sendLabel: copy.send
+        )
     }
 
     private var statesSection: some View {

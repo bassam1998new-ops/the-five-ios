@@ -19,7 +19,8 @@ struct AppShellApp: App {
             ComponentsGallery(
                 appearance: galleryAppearance,
                 arabic: galleryArabic,
-                section: gallerySection
+                section: gallerySection,
+                initialComposerDraft: argumentValue("--gallery-draft") ?? ""
             )
         } else if ProcessInfo.processInfo.arguments.contains("--foundations-gallery") {
             FoundationsGallery(

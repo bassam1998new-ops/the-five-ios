@@ -44,6 +44,7 @@ public struct FiveDecisionRow: View {
                 role: .destructive,
                 isLoading: rejectLoading,
                 isDisabled: rejectDisabled,
+                minimumHeight: FiveButtonMetrics.primaryHeight,
                 action: onReject
             )
         }

@@ -2,6 +2,7 @@
 public enum ComponentsGallerySection: String, Sendable {
     case top
     case cards
+    case dina
     case states
     case switcher
     case overview
@@ -52,6 +53,7 @@ struct GalleryCopy {
     var clockIn: String
     var employee: String
     var days: String
+    var leaveBalance: String
     var period: String
     var basic: String
     var allowance: String
@@ -128,6 +130,7 @@ struct GalleryCopy {
         clockIn: "Clock in",
         employee: "Noura Alharbi",
         days: "days",
+        leaveBalance: "Leave balance",
         period: "March 2026",
         basic: "Basic",
         allowance: "Allowance",
@@ -205,6 +208,7 @@ struct GalleryCopy {
         clockIn: "تسجيل حضور",
         employee: "نورة الحربي",
         days: "أيام",
+        leaveBalance: "رصيد الإجازات",
         period: "مارس 2026",
         basic: "الأساسي",
         allowance: "البدل",

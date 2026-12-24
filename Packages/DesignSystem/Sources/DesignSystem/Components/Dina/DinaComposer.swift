@@ -34,9 +34,10 @@ public struct DinaComposer: View {
     }
 
     public var body: some View {
-        HStack(spacing: CGFloat.five.space8) {
+        HStack(alignment: .bottom, spacing: CGFloat.five.space8) {
             iconButton(systemName: "plus", label: addLabel, action: onAdd)
-            TextField(placeholder, text: $text)
+            TextField(placeholder, text: $text, axis: .vertical)
+                .lineLimit(1 ... 3)
                 .font(Font.five.body)
                 .foregroundStyle(Color.five.ink)
                 .focused($isFocused)
@@ -45,8 +46,9 @@ public struct DinaComposer: View {
             sendButton
         }
         .padding(.horizontal, CGFloat.five.space8)
+        .padding(.vertical, 6)
         .frame(minHeight: 56)
-        .fiveGlass(in: Capsule(), interactive: true)
+        .fiveGlass(in: FiveRadius.continuous(FiveRadius.sheetCard), interactive: true)
     }
 
     private var canSend: Bool {
@@ -74,7 +76,7 @@ public struct DinaComposer: View {
         Button { action?() } label: {
             FiveSymbolImage(name: systemName)
                 .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
+                .foregroundStyle(action == nil ? Color.five.inkTertiary : Color.five.ink)
                 .frame(width: CGFloat.five.minTapTarget, height: CGFloat.five.minTapTarget)
         }
         .buttonStyle(FivePressStyle())
