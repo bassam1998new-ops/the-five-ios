@@ -24,6 +24,7 @@ public struct TakeoverRichRow: View {
     private let status: Status?
     private let action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var dynamicType
+    @ScaledMetric(relativeTo: .body) private var minimumLabelWidth: CGFloat = 108
 
     public init(
         title: String,
@@ -53,23 +54,14 @@ public struct TakeoverRichRow: View {
         }
     }
 
+    private var usesStackedLayout: Bool {
+        dynamicType.isAccessibilitySize || dynamicType == .xxLarge || dynamicType == .xxxLarge
+    }
+
     private var row: some View {
-        HStack(alignment: .top, spacing: CGFloat.five.space12) {
+        HStack(alignment: usesStackedLayout ? .top : .center, spacing: CGFloat.five.space12) {
             leadingView
-            if dynamicType.isAccessibilitySize || dynamicType == .xxLarge || dynamicType == .xxxLarge {
-                stackedContent
-            } else {
-                HStack(alignment: .center, spacing: CGFloat.five.space12) {
-                    labels
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-                    if value != nil || status != nil {
-                        metadata(alignment: .trailing)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
+            content
         }
         .padding(.vertical, CGFloat.five.space4)
         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
@@ -77,13 +69,43 @@ public struct TakeoverRichRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if value == nil, status == nil {
+            labels.frame(maxWidth: .infinity, alignment: .leading)
+        } else if usesStackedLayout {
+            stackedContent
+        } else {
+            ViewThatFits(in: .horizontal) {
+                horizontalContent
+                stackedContent
+            }
+        }
+    }
+
+    private var horizontalContent: some View {
+        HStack(alignment: .center, spacing: CGFloat.five.space12) {
+            // Preserve room for a readable leading column while letting it fill the remaining width.
+            labels
+                .frame(
+                    minWidth: minimumLabelWidth,
+                    idealWidth: minimumLabelWidth,
+                    maxWidth: .infinity,
+                    alignment: .leading
+                )
+            // Reserve the value and status as an intact column; never squeeze them into individual letters.
+            metadata(alignment: .trailing)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: true, vertical: true)
+        }
+    }
+
     private var stackedContent: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space8) {
             labels
-            if value != nil || status != nil {
-                metadata(alignment: .leading)
-            }
+            metadata(alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var labels: some View {
