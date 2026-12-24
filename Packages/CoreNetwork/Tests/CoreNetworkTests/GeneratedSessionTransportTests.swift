@@ -94,7 +94,8 @@ private actor SessionFixtureTransport: ClientTransport {
             return response(.ok, """
             {"ok":true,"data":{"user_id":"fixture-user","email":"fixture-email","session_id":"fixture-session",
             "aal":"aal1","org_id":"fixture-org","org_name":"Fixture organization","lifecycle":"active",
-            "person_id":"fixture-person","authority":{}},"meta":{"requestId":"fixture-2","serverTime":"2026-12-24T12:00:00Z"}}
+            "person_id":"fixture-person","authority":{}},
+            "meta":{"requestId":"fixture-2","serverTime":"2026-12-24T12:00:00Z"}}
             """)
         case "authSignOut":
             return response(.ok, """
