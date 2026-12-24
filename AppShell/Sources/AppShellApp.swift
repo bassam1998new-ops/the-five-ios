@@ -15,7 +15,9 @@ struct AppShellApp: App {
     @ViewBuilder
     private var rootContent: some View {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--components-gallery") {
+        if let style = argumentValue("--switcher-review").flatMap(SwitcherReviewGallery.Style.init(rawValue:)) {
+            SwitcherReviewGallery(style: style, arabic: galleryArabic, appearance: galleryAppearance)
+        } else if ProcessInfo.processInfo.arguments.contains("--components-gallery") {
             ComponentsGallery(
                 appearance: galleryAppearance,
                 arabic: galleryArabic,

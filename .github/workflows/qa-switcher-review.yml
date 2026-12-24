@@ -1,0 +1,27 @@
+name: Native switcher alternatives and safe-area review
+on:
+  push:
+    branches: ['qa/ios-switcher-choices-20261224']
+    paths: ['.github/workflows/qa-switcher-review.yml','qa-gallery/**']
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.event.repository.private == false && github.repository == 'bassam1998new-ops/the-five-ios'
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify and capture six native interactions on one simulator
+        run: bash qa-gallery/run.sh
+      - name: Export deliberate synthetic screenshot fixtures only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-switcher-and-safe-area
+          path: ${{ runner.temp }}/native-review/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: warn
