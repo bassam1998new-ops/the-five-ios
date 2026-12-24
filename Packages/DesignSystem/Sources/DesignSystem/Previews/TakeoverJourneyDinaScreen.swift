@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Review-only Dina tab; the journey coordinator owns the real synthetic leave routes.
 public struct TakeoverJourneyDinaScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var conversation = TakeoverJourneyDinaConversation()
     @State private var draft = ""
     @FocusState private var editorFocused: Bool
@@ -35,6 +36,7 @@ public struct TakeoverJourneyDinaScreen: View {
                     }
                     ForEach(conversation.turns) { turn in
                         conversationTurn(turn)
+                            .transition(messageTransition)
                     }
                     Color.clear
                         .frame(height: 1)
@@ -48,7 +50,13 @@ public struct TakeoverJourneyDinaScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: conversation.turns.count) { _, _ in
                 // Only explicit local sends move the view to the new message.
-                proxy.scrollTo("dina-conversation-bottom", anchor: .bottom)
+                if reduceMotion {
+                    proxy.scrollTo("dina-conversation-bottom", anchor: .bottom)
+                } else {
+                    withAnimation(feedbackAnimation) {
+                        proxy.scrollTo("dina-conversation-bottom", anchor: .bottom)
+                    }
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -116,8 +124,10 @@ public struct TakeoverJourneyDinaScreen: View {
     private func quickPrompt(_ destination: Destination) -> some View {
         Button {
             // Selecting a suggestion only fills the draft; the user must send it explicitly.
+            guard !canSend else { return }
             draft = TakeoverJourneyDinaConversation.prompt(destination, arabic: arabic)
             editorFocused = true
+            FiveHaptic.tabSwitch.play()
         } label: {
             Text(TakeoverJourneyDinaConversation.prompt(destination, arabic: arabic))
                 .font(Font.five.body)
@@ -224,9 +234,7 @@ public struct TakeoverJourneyDinaScreen: View {
                 .accessibilityIdentifier("journey-dina-draft")
 
             Button {
-                if conversation.submit(draft) {
-                    draft = ""
-                }
+                sendDraft()
             } label: {
                 Image(systemName: "arrow.up")
                     .font(Font.five.headline)
@@ -250,6 +258,26 @@ public struct TakeoverJourneyDinaScreen: View {
         .padding(.horizontal, CGFloat.five.screenMargin)
         .padding(.vertical, CGFloat.five.space8)
         .background(Color.five.canvas)
+    }
+
+    private var feedbackAnimation: Animation {
+        .easeOut(duration: FiveMotion.streamDoneDuration)
+    }
+
+    private var messageTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8))
+    }
+
+    private func sendDraft() {
+        // A send acknowledges an actual local state change, never a fake AI completion.
+        let accepted = withAnimation(feedbackAnimation) {
+            guard conversation.submit(draft) else { return false }
+            draft = ""
+            return true
+        }
+        if accepted {
+            FiveHaptic.glassPress.play()
+        }
     }
 
     private func localized(_ en: String, _ ar: String) -> String {
