@@ -17,6 +17,16 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
+    func testEnglishPasteControls() throws {
+        try runPasteControls(arabic: false)
+    }
+
+    @MainActor
+    func testArabicPasteControls() throws {
+        try runPasteControls(arabic: true)
+    }
+
+    @MainActor
     func testEnglishJourney() throws {
         try runJourney(arabic: false)
     }
@@ -27,7 +37,12 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(arabic: Bool, purpose: String) -> XCUIApplication {
+    private func launch(
+        arabic: Bool,
+        purpose: String,
+        group: String = "journey",
+        scenario: String = "signedOut"
+    ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         let language = arabic ? "ar" : "en"
@@ -35,8 +50,8 @@ final class AppShellJourneyTests: XCTestCase {
         diagnosticRecorded = false
         diagnosticApp = app
         app.launchArguments = [
-            "--component-group", "journey",
-            "--component-scenario", "signedOut",
+            "--component-group", group,
+            "--component-scenario", scenario,
             "--locale", language, "--appearance", "light",
             "-AppleLanguages", "(\(language))", "-AppleLocale", arabic ? "ar_SA" : "en_US",
         ]
@@ -48,6 +63,12 @@ final class AppShellJourneyTests: XCTestCase {
     private func runAuthControls(arabic: Bool) throws {
         let app = launch(arabic: arabic, purpose: "auth")
         try authenticate(app, arabic: arabic)
+    }
+
+    @MainActor
+    private func runPasteControls(arabic: Bool) throws {
+        let app = launch(arabic: arabic, purpose: "paste", group: "auth", scenario: "verification")
+        try authenticatePaste(app, arabic: arabic)
     }
 
     @MainActor
@@ -64,58 +85,6 @@ final class AppShellJourneyTests: XCTestCase {
 }
 
 private extension AppShellJourneyTests {
-    @MainActor
-    func authenticate(_ app: XCUIApplication, arabic: Bool) throws {
-        let email = app.textFields["auth-review-email"]
-        let password = app.secureTextFields["auth-review-password"]
-        let signIn = app.buttons["auth-review-sign-in"]
-        let signInTitle = app.staticTexts[arabic ? "تسجيل الدخول" : "Sign in"]
-        try checkpoint("01-sign-in", in: app, marker: signInTitle, control: email, arabic: arabic)
-
-        try tap(email, in: app)
-        try require(app.keyboards.firstMatch.waitForExistence(timeout: 12), "Sign-in keyboard did not appear")
-        let fixtureEmail = ["employee", "example.invalid"].joined(separator: "@")
-        email.typeText(fixtureEmail)
-        try waitForValue(email, value: fixtureEmail)
-        try tap(password, in: app)
-        let fixturePassword = String(repeating: "x", count: 8)
-        password.typeText(fixturePassword)
-
-        let reveal = app.buttons["auth-review-password-visibility"]
-        try tap(reveal, in: app)
-        try waitForValue(app.textFields["auth-review-password"], value: fixturePassword)
-        try tap(reveal, in: app)
-        try visible(password, in: app)
-        try waitEnabled(signIn)
-        let keyboard = app.keyboards.firstMatch
-        if signIn.isHittable, !keyboard.exists || !signIn.frame.intersects(keyboard.frame) {
-            signIn.tap()
-        } else {
-            try tap(password, in: app)
-            try require(keyboard.waitForExistence(timeout: 12), "Password keyboard did not appear")
-            // The native password Go key is also supported when the CTA is under the keyboard.
-            password.typeText("\n")
-        }
-
-        let verifyTitle = app.staticTexts[arabic ? "تأكيد الهوية" : "Verify your identity"]
-        let code = app.textFields["auth-review-code"]
-        let verify = app.buttons["auth-review-verify"]
-        try visible(verifyTitle, in: app)
-        try visible(code, in: app)
-        try require(app.keyboards.firstMatch.waitForExistence(timeout: 15), "OTP keyboard did not appear")
-        // The disposable simulator's system clipboard holds a verified mixed-decimal
-        // fixture, seeded by simctl before testing; no review-state or app injection.
-        try tap(app.buttons["auth-review-code-paste"], in: app)
-        try waitEnabled(verify)
-        let value = code.value as? String ?? ""
-        let isMasked = value.count == 6 && value.allSatisfy { "•●*".contains($0) }
-        try require(value == "246810" || isMasked, "Unexpected code AX value after native PasteButton: \(value)")
-        try checkpoint("02-otp-pasted", in: app, marker: verifyTitle, control: code, arabic: arabic)
-        try tap(verify, in: app)
-        // Completion accepts only the exact normalized code (not just any six digits).
-        try visible(element("journey-home", in: app), in: app)
-    }
-
     @MainActor
     func authenticateUsingVisibleDemo(_ app: XCUIApplication, arabic: Bool) throws {
         let demo = app.buttons["auth-review-fill-fixture"]
@@ -273,7 +242,7 @@ private extension AppShellJourneyTests {
     }
 }
 
-private extension AppShellJourneyTests {
+extension AppShellJourneyTests {
     @MainActor
     func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
