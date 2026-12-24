@@ -6,6 +6,7 @@ public struct TakeoverLeaveRequestScreen: View {
     @Binding private var typeID: String?
     @Binding private var range: FiveFormDateRange
     @Binding private var note: String
+    @FocusState private var noteFocused: Bool
     private let appearance: ColorScheme
     private let arabic: Bool
     private let showsCancel: Bool
@@ -36,7 +37,14 @@ public struct TakeoverLeaveRequestScreen: View {
         ScreenContainer {
             ScrollView {
                 VStack(alignment: .leading, spacing: CGFloat.five.space24) {
-                    TakeoverFormsNotice(text: copy.previewNotice)
+                    VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                        TakeoverFormsHeader(
+                            title: copy.formHeading,
+                            step: copy.requestStep,
+                            symbol: "calendar.badge.plus"
+                        )
+                        TakeoverFormsNotice(text: copy.previewNotice)
+                    }
                     requestFields
                 }
                 .frame(maxWidth: CGFloat.five.iPadContentMaxWidth, alignment: .leading)
@@ -49,9 +57,11 @@ public struct TakeoverLeaveRequestScreen: View {
                 TakeoverFormsCTA(
                     title: copy.review,
                     isDisabled: !canReview,
-                    identifier: "journey-request-review"
+                    identifier: "journey-request-review",
+                    hint: reviewBlocker
                 ) {
                     guard canReview else { return }
+                    noteFocused = false
                     onReview()
                 }
             }
@@ -69,8 +79,11 @@ public struct TakeoverLeaveRequestScreen: View {
                 }
                 if showsCancel {
                     ToolbarItem(placement: .primaryAction) {
-                        Button(copy.cancel, action: onCancel)
-                            .accessibilityIdentifier("journey-request-cancel")
+                        Button(copy.cancel) {
+                            noteFocused = false
+                            onCancel()
+                        }
+                        .accessibilityIdentifier("journey-request-cancel")
                     }
                 }
             }
@@ -78,6 +91,7 @@ public struct TakeoverLeaveRequestScreen: View {
             .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
             .preferredColorScheme(appearance)
             .tint(Color.five.ink)
+            .onChange(of: typeID) { _, _ in noteFocused = false }
     }
 
     private var copy: TakeoverFormsCopy {
@@ -90,6 +104,13 @@ public struct TakeoverLeaveRequestScreen: View {
 
     private var canReview: Bool {
         hasAvailableType && range.isChronological
+    }
+
+    private var reviewBlocker: String? {
+        if !hasAvailableType {
+            return copy.chooseTypeToContinue
+        }
+        return range.isChronological ? nil : copy.correctDatesToContinue
     }
 
     private var requestFields: some View {
@@ -112,14 +133,16 @@ public struct TakeoverLeaveRequestScreen: View {
                     startLabel: copy.start,
                     endLabel: copy.end,
                     error: !range.isChronological ? copy.dateError : nil,
-                    accessibilityPrefix: "journey-request"
+                    accessibilityPrefix: "journey-request",
+                    onBeginEditing: { noteFocused = false }
                 )
             }
             FiveFormNoteField(
                 label: copy.note,
                 text: $note,
                 hint: copy.optionalHint,
-                identifier: "journey-request-note"
+                identifier: "journey-request-note",
+                focus: $noteFocused
             )
             Text(copy.reviewHint)
                 .font(Font.five.hint)
@@ -164,10 +187,14 @@ public struct TakeoverLeaveReviewScreen: View {
         ScreenContainer {
             ScrollView {
                 VStack(alignment: .leading, spacing: CGFloat.five.space20) {
-                    TakeoverFormsNotice(text: copy.previewNotice)
-                    Text(copy.reviewHeading)
-                        .font(Font.five.sectionTitle)
-                        .accessibilityAddTraits(.isHeader)
+                    VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                        TakeoverFormsHeader(
+                            title: copy.reviewHeading,
+                            step: copy.reviewStep,
+                            symbol: "doc.text.magnifyingglass"
+                        )
+                        TakeoverFormsNotice(text: copy.previewNotice)
+                    }
                     summary
                     FiveFormFeedback(copy.reviewNotice)
                     if !valid {
@@ -187,7 +214,8 @@ public struct TakeoverLeaveReviewScreen: View {
                     TakeoverFormsCTA(
                         title: copy.saveSample,
                         isDisabled: !valid,
-                        identifier: "journey-review-submit"
+                        identifier: "journey-review-submit",
+                        hint: valid ? nil : copy.reviewError
                     ) {
                         guard valid else { return }
                         onSubmit()
@@ -261,6 +289,33 @@ public struct TakeoverLeaveReviewScreen: View {
     }
 }
 
+private struct TakeoverFormsHeader: View {
+    let title: String
+    let step: String
+    let symbol: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CGFloat.five.space12) {
+            FiveSymbolImage(name: symbol)
+                .font(Font.five.title2)
+                .foregroundStyle(Color.five.moduleAccentLeave)
+                .frame(width: 48, height: 48)
+                .background(Color.five.grouped, in: FiveRadius.continuous(FiveRadius.row))
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                Text(step)
+                    .font(Font.five.hint)
+                    .foregroundStyle(Color.five.inkSecondary)
+                Text(title)
+                    .font(Font.five.sectionTitle)
+                    .foregroundStyle(Color.five.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 private struct TakeoverFormsNotice: View {
     let text: String
 
@@ -280,11 +335,20 @@ private struct TakeoverFormsCTA: View {
     let title: String
     let isDisabled: Bool
     let identifier: String
+    let hint: String?
     let action: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             Divider().overlay(Color.five.hairline)
+            if let hint {
+                Text(hint)
+                    .font(Font.five.hint)
+                    .foregroundStyle(Color.five.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, CGFloat.five.screenMargin)
+                    .padding(.top, CGFloat.five.space8)
+            }
             FiveButton(title, isDisabled: isDisabled, action: action)
                 .accessibilityIdentifier(identifier)
                 .frame(maxWidth: CGFloat.five.iPadContentMaxWidth)

@@ -44,6 +44,7 @@ public struct FiveFormNoteField: View {
     @Environment(\.locale) private var locale
     @Binding private var text: String
     @FocusState private var isFocused: Bool
+    private let externalFocus: FocusState<Bool>.Binding?
     private let label: String
     private let hint: String?
     private let error: String?
@@ -54,13 +55,15 @@ public struct FiveFormNoteField: View {
         text: Binding<String>,
         hint: String? = nil,
         error: String? = nil,
-        identifier: String? = nil
+        identifier: String? = nil,
+        focus: FocusState<Bool>.Binding? = nil
     ) {
         self.label = label
         _text = text
         self.hint = hint
         self.error = error
         self.identifier = identifier
+        externalFocus = focus
     }
 
     public var body: some View {
@@ -74,14 +77,14 @@ public struct FiveFormNoteField: View {
                 .foregroundStyle(Color.five.ink)
                 .textFieldStyle(.plain)
                 .lineLimit(2 ... 5)
-                .focused($isFocused)
+                .focused(focus)
                 .padding(CGFloat.five.space16)
                 .frame(minHeight: 72, alignment: .topLeading)
                 .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
                 .overlay {
                     FiveRadius.continuous(FiveRadius.row).strokeBorder(
                         ringColor,
-                        lineWidth: isFocused || error != nil ? 2 : 1
+                        lineWidth: focus.wrappedValue || error != nil ? 2 : 1
                     )
                 }
                 .accessibilityLabel(label)
@@ -91,9 +94,9 @@ public struct FiveFormNoteField: View {
                     ToolbarItemGroup(placement: .keyboard) {
                         Spacer()
                         Button(FiveTypography.isArabic(locale) ? "تم" : "Done") {
-                            isFocused = false
+                            focus.wrappedValue = false
                         }
-                        .disabled(!isFocused)
+                        .disabled(!focus.wrappedValue)
                     }
                 }
             #endif
@@ -103,10 +106,14 @@ public struct FiveFormNoteField: View {
         }
     }
 
+    private var focus: FocusState<Bool>.Binding {
+        externalFocus ?? $isFocused
+    }
+
     private var ringColor: Color {
         if error != nil {
             return Color.five.destructive
         }
-        return isFocused ? Color.five.ink : Color.five.inkSecondary
+        return focus.wrappedValue ? Color.five.ink : Color.five.inkSecondary
     }
 }

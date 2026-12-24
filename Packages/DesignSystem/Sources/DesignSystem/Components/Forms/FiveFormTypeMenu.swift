@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Native short-list selection. IDs are independent from localized labels.
 public struct FiveFormTypeMenu: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding private var selection: String?
     private let title: String
     private let placeholder: String
@@ -34,7 +35,7 @@ public struct FiveFormTypeMenu: View {
             Menu {
                 ForEach(options) { option in
                     Button {
-                        guard option.isEnabled else { return }
+                        guard option.isEnabled, selection != option.id else { return }
                         selection = option.id
                     } label: {
                         if selection == option.id {
@@ -44,6 +45,7 @@ public struct FiveFormTypeMenu: View {
                         }
                     }
                     .disabled(!option.isEnabled)
+                    .accessibilityAddTraits(selection == option.id ? .isSelected : [])
                     .accessibilityIdentifier("five.forms.option.\(option.id)")
                 }
             } label: {
@@ -51,6 +53,8 @@ public struct FiveFormTypeMenu: View {
                     Text(summary)
                         .font(Font.five.rowTitle)
                         .foregroundStyle(selectedOption == nil ? Color.five.inkSecondary : Color.five.ink)
+                        .contentTransition(.opacity)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: summary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     FiveSymbolImage(name: "chevron.up.chevron.down")
                         .foregroundStyle(Color.five.inkSecondary)
