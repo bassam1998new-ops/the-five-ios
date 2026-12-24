@@ -44,10 +44,12 @@ public struct TakeoverOverlaysGallery: View {
         case confirmation
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let arabic: Bool
     @State private var draft = TakeoverDraftPreviewFlow()
     @State private var showsConfirmation: Bool
     @State private var showsSheet: Bool
+    @State private var feedback: FiveActionFeedback?
 
     public init(arabic: Bool = false, scenario: Scenario = .ready) {
         self.arabic = arabic
@@ -66,9 +68,13 @@ public struct TakeoverOverlaysGallery: View {
             ))
             .font(Font.five.hint)
             .foregroundStyle(Color.five.inkSecondary)
-            requestContent
+            VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+                requestContent
+            }
+            .animation(reduceMotion ? nil : FiveMotion.reduceMotionCrossfade, value: draft.phase)
         }
         .foregroundStyle(Color.five.ink)
+        .fiveActionFeedback(feedback)
         .fiveDestructiveConfirmation(
             isPresented: $showsConfirmation,
             copy: FiveConfirmationCopy(
@@ -129,6 +135,28 @@ public struct TakeoverOverlaysGallery: View {
                 return
             }
             draft.completePreviewAttempt()
+            switch draft.phase {
+            case .failed:
+                feedback = FiveActionFeedback(
+                    id: UUID(),
+                    kind: .failure,
+                    announcement: local(
+                        "Sample removal not confirmed. Try again.",
+                        "لم يتم تأكيد إزالة المسودة التجريبية. أعد المحاولة."
+                    )
+                )
+            case .receipt:
+                feedback = FiveActionFeedback(
+                    id: UUID(),
+                    kind: .success,
+                    announcement: local(
+                        "Sample draft removed. No real draft was changed.",
+                        "تمت إزالة المسودة التجريبية. لم تتغير أي مسودة حقيقية."
+                    )
+                )
+            case .ready, .pending:
+                break
+            }
         }
     }
 
@@ -174,6 +202,7 @@ public struct TakeoverOverlaysGallery: View {
             .accessibilityIdentifier("preview-removal-receipt")
             FiveButton(local("Reset preview", "إعادة ضبط المعاينة"), role: .ghost) {
                 draft = TakeoverDraftPreviewFlow()
+                feedback = nil
             }
         }
     }

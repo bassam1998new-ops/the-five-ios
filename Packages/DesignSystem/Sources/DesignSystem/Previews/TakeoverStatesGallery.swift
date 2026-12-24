@@ -30,11 +30,13 @@ public struct TakeoverStatesGallery: View {
         }
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let arabic: Bool
     private let scenario: Scenario
     @State private var state: FiveDataStateKind
     @State private var isRetrying = false
     @State private var showsAccessSheet = false
+    @State private var feedback: FiveActionFeedback?
 
     public init(arabic: Bool = false, scenario: Scenario = .overview) {
         self.arabic = arabic
@@ -61,9 +63,13 @@ public struct TakeoverStatesGallery: View {
             Text(local("Sample data", "بيانات تجريبية"))
                 .font(Font.five.hint)
                 .foregroundStyle(Color.five.inkSecondary)
-            stateContent
+            VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+                stateContent
+            }
+            .animation(reduceMotion ? nil : FiveMotion.reduceMotionCrossfade, value: displayedState)
         }
         .foregroundStyle(Color.five.ink)
+        .fiveActionFeedback(feedback)
         .task(id: isRetrying) {
             guard isRetrying else {
                 return
@@ -78,6 +84,14 @@ public struct TakeoverStatesGallery: View {
             }
             state = .verifiedZero
             isRetrying = false
+            feedback = FiveActionFeedback(
+                id: UUID(),
+                kind: .information,
+                announcement: local(
+                    "Sample retry completed. No pending approvals.",
+                    "اكتملت محاولة المعاينة. لا توجد موافقات معلّقة."
+                )
+            )
         }
         .sheet(isPresented: $showsAccessSheet) {
             FiveNativeActionSheet(
@@ -99,9 +113,13 @@ public struct TakeoverStatesGallery: View {
         }
     }
 
+    private var displayedState: FiveDataStateKind {
+        isRetrying ? .loading : state
+    }
+
     @ViewBuilder
     private var stateContent: some View {
-        if isRetrying || state == .loading {
+        if displayedState == .loading {
             FiveDataStatePanel(
                 state: .loading,
                 title: local("Loading approvals", "جارٍ تحميل الموافقات"),

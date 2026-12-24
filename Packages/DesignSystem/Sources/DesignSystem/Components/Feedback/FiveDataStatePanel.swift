@@ -15,9 +15,10 @@ public enum FiveDataStateKind: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .loading: "hourglass"
         case .empty: "tray"
-        case .verifiedZero, .success: "checkmark.circle"
-        case .partial: "exclamationmark.circle"
-        case .unavailable: "exclamationmark.triangle"
+        case .verifiedZero: "checkmark.circle"
+        case .success: "checkmark.seal.fill"
+        case .partial: "exclamationmark.circle.fill"
+        case .unavailable: "exclamationmark.triangle.fill"
         case .offline: "wifi.slash"
         case .denied: "lock.fill"
         case .readOnly: "eye"
@@ -26,10 +27,19 @@ public enum FiveDataStateKind: String, CaseIterable, Hashable, Sendable {
 
     var tint: Color {
         switch self {
-        case .loading, .empty, .readOnly: Color.five.inkSecondary
-        case .verifiedZero, .success: Color.five.success
-        case .partial, .offline: Color.five.warning
-        case .unavailable, .denied: Color.five.destructive
+        case .loading, .empty, .denied, .readOnly: Color.five.badgeDraftFg
+        case .verifiedZero, .success: Color.five.badgeApprovedFg
+        case .partial, .offline: Color.five.badgePendingFg
+        case .unavailable: Color.five.badgeRejectedFg
+        }
+    }
+
+    var medallionFill: Color {
+        switch self {
+        case .loading, .empty, .denied, .readOnly: Color.five.badgeDraftBg
+        case .verifiedZero, .success: Color.five.badgeApprovedBg
+        case .partial, .offline: Color.five.badgePendingBg
+        case .unavailable: Color.five.badgeRejectedBg
         }
     }
 }
@@ -45,6 +55,8 @@ public enum FiveDataStatePresentation: Equatable, Sendable {
 /// A recovery action is rendered only when both a title and a handler exist.
 public struct FiveDataStatePanel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     private let state: FiveDataStateKind
     private let title: String
     private let detail: String
@@ -94,6 +106,16 @@ public struct FiveDataStatePanel: View {
             isInline ? Color.five.grouped : Color.five.surface,
             in: FiveRadius.continuous(isInline ? FiveRadius.row : FiveRadius.card)
         )
+        .overlay {
+            if isInline {
+                FiveRadius.continuous(FiveRadius.row)
+                    .strokeBorder(
+                        contrast == .increased ? Color.five.increaseContrastHairline : Color.five.hairline,
+                        lineWidth: 1
+                    )
+            }
+        }
+        .fiveElevation(isInline ? .flat : .card)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("data-state-\(state.rawValue)")
     }
@@ -102,18 +124,32 @@ public struct FiveDataStatePanel: View {
         presentation == .inline
     }
 
-    @ViewBuilder
     private var stateIcon: some View {
-        if state == .loading {
-            ProgressView()
-                .tint(Color.five.ink)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: state.symbol)
-                .font(isInline ? .title3 : .title2)
-                .foregroundStyle(state.tint)
-                .accessibilityHidden(true)
+        // System symbols communicate state; the adjacent text provides the same meaning.
+        ZStack {
+            medallion
+                .id(state)
+                .transition(.opacity)
         }
+        .animation(reduceMotion ? nil : FiveMotion.reduceMotionCrossfade, value: state)
+        .accessibilityHidden(true)
+    }
+
+    private var medallion: some View {
+        ZStack {
+            Circle()
+                .fill(state.medallionFill)
+            if state == .loading {
+                ProgressView()
+                    .tint(state.tint)
+            } else {
+                Image(systemName: state.symbol)
+                    .font(.system(size: isInline ? 20 : 34, weight: .medium))
+                    .foregroundStyle(state.tint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: isInline ? 38 : 76, height: isInline ? 38 : 76)
     }
 
     private var stateCopy: some View {
