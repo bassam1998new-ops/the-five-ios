@@ -12,6 +12,7 @@ public struct FiveButton: View {
     private let role: FiveButtonRole
     private let isLoading: Bool
     private let isDisabled: Bool
+    private let minimumHeight: CGFloat?
     private let action: () -> Void
 
     public init(
@@ -19,6 +20,7 @@ public struct FiveButton: View {
         role: FiveButtonRole = .primary,
         isLoading: Bool = false,
         isDisabled: Bool = false,
+        minimumHeight: CGFloat? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -26,6 +28,7 @@ public struct FiveButton: View {
         self.isLoading = isLoading
         self.isDisabled = isDisabled
         self.action = action
+        self.minimumHeight = minimumHeight
     }
 
     public var body: some View {
@@ -57,7 +60,7 @@ public struct FiveButton: View {
     }
 
     private var height: CGFloat {
-        role == .primary ? FiveButtonMetrics.primaryHeight : CGFloat.five.minTapTarget
+        max(minimumHeight ?? 0, role == .primary ? FiveButtonMetrics.primaryHeight : CGFloat.five.minTapTarget)
     }
 
     private var foreground: Color {

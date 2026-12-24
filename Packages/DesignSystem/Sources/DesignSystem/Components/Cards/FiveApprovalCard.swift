@@ -90,6 +90,7 @@ public struct FiveApprovalCard: View {
                 status: statusLabel
             )
         )
+        .accessibilityValue("\(dateRange), \(balance)")
         .accessibilityActions {
             if showsDecision {
                 Button(approveActionName, action: onApprove)
