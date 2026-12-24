@@ -34,7 +34,13 @@ let package = Package(
         ),
         .testTarget(
             name: "FeatureHRTests",
-            dependencies: ["FeatureHR"],
+            dependencies: [
+                "FeatureHR",
+                .product(name: "CoreContracts", package: "CoreContracts"),
+                .product(name: "CoreAuth", package: "CoreAuth"),
+                .product(name: "CoreEntitlements", package: "CoreEntitlements"),
+                .product(name: "CoreNetwork", package: "CoreNetwork"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
