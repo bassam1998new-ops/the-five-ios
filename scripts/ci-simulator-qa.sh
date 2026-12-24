@@ -63,8 +63,8 @@ resources="Packages/DesignSystem/Sources/DesignSystem/Resources"
 for source in "$resources"/*.xcstrings; do
     table="$(basename "$source" .xcstrings)"
     for lang in en ar; do
-        catalog="$(find "$app" -path "*/$lang.lproj/$table.strings" -type f -print)"
-        [[ -n "$catalog" && "$catalog" != *$'\n'* ]]
+        # The app's own copy; the test bundle inside the app carries another one.
+        catalog="$app/DesignSystem_DesignSystem.bundle/$lang.lproj/$table.strings"
         plutil -lint "$catalog"
         plutil -convert xml1 -o "$qa_root/$table-$lang.plist" "$catalog"
         summary "$(python3 scripts/app_evidence.py catalog \
