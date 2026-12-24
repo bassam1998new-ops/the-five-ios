@@ -187,7 +187,7 @@ jobs:
           set -euo pipefail
           ./scripts/check-module-boundaries.sh
 
-      - name: OpenAPI drift check
+      - name: OpenAPI snapshot integrity and sync regressions
         run: |
           set -euo pipefail
           ./scripts/sync-openapi.sh --check

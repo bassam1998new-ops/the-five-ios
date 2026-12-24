@@ -12,12 +12,13 @@ usage() {
 Usage:
   scripts/sync-openapi.sh --source <path-to-openapi.json>
   OPENAPI_SOURCE_PATH=<path> scripts/sync-openapi.sh
-  scripts/sync-openapi.sh --check
+  scripts/sync-openapi.sh --check [--source <path-to-approved-openapi.json>]
 
 Sync copies a backend OpenAPI 3.1 contract into CoreNetwork, applies the
 deterministic generator transforms, and updates openapi.sha256.
 Check verifies the committed contract, lockfile, hygiene, and transform
-idempotence.
+idempotence. With a source it also compares the exact upstream digest and the
+normalized source with the committed contract. Check mode never writes files.
 EOF
 }
 
@@ -28,7 +29,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --source)
-      SOURCE_PATH="${2:-}"
+      if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
+        echo "--source requires a file path" >&2
+        exit 2
+      fi
+      SOURCE_PATH="$2"
       shift 2
       ;;
     -h|--help)
@@ -326,6 +331,8 @@ committed_bytes, committed_document = load_json(spec_file)
 validate_document(committed_document, committed_bytes.decode("utf-8"), str(spec_file))
 lock = parse_lock(lock_file.read_text(encoding="utf-8"))
 actual_digest = sha256_bytes(committed_bytes)
+if not re.fullmatch(r"[a-f0-9]{64}", lock.get("sourceSha256", "")):
+    fail("openapi.sha256 requires a valid sourceSha256")
 if lock.get("sha256") != actual_digest:
     fail("Committed openapi.json does not match openapi.sha256")
 
@@ -344,5 +351,14 @@ for key, expected in expected_counts.items():
     if lock.get(key) != expected:
         fail(f"openapi.sha256 {key}={lock.get(key)!r} does not match document {expected!r}")
 
-print("OpenAPI contract is in sync.")
+if source_path:
+    source_bytes, source_document = load_json(Path(source_path))
+    validate_document(source_document, source_bytes.decode("utf-8"), "approved upstream input")
+    if sha256_bytes(source_bytes) != lock["sourceSha256"]:
+        fail("Upstream input differs from locked source. Review the change before syncing.")
+    if dump_document(normalize_for_generator(source_document)) != committed_bytes:
+        fail("Committed contract does not match the normalized upstream input.")
+    print("Approved upstream input, generated contract snapshot and lock match.")
+else:
+    print("Committed OpenAPI snapshot and lock match; upstream input was not checked.")
 PY
