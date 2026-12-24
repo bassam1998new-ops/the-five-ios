@@ -48,13 +48,15 @@ public struct TakeoverOverlaysGallery: View {
         .foregroundStyle(Color.five.ink)
         .fiveDestructiveConfirmation(
             isPresented: $showsConfirmation,
-            title: local("Remove this draft?", "هل تريد إزالة هذه المسودة؟"),
-            explanation: local(
-                "This example affects only the preview draft.",
-                "يؤثر هذا المثال على مسودة المعاينة فقط."
+            copy: FiveConfirmationCopy(
+                title: local("Remove this draft?", "هل تريد إزالة هذه المسودة؟"),
+                explanation: local(
+                    "This example affects only the preview draft.",
+                    "يؤثر هذا المثال على مسودة المعاينة فقط."
+                ),
+                confirmTitle: local("Remove draft", "إزالة المسودة"),
+                cancelTitle: local("Cancel", "إلغاء")
             ),
-            confirmTitle: local("Remove draft", "إزالة المسودة"),
-            cancelTitle: local("Cancel", "إلغاء"),
             onConfirm: {
                 if stage == .ready {
                     stage = .pending

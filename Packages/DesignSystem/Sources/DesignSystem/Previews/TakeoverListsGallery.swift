@@ -31,7 +31,9 @@ public struct TakeoverListsGallery: View {
         case approved
         case rejected
 
-        var id: Self { self }
+        var id: Self {
+            self
+        }
 
         func includes(_ status: FiveStatusKind) -> Bool {
             self == .all || rawValue == status.rawValue
@@ -287,18 +289,20 @@ extension TakeoverListsGallery {
         }
     }
 
-    private var emptyRow: some View {
-        let hasFilters = !query.isEmpty || filter != .all
+    private var emptyRow: TakeoverListStateRow {
+        if !query.isEmpty || filter != .all {
+            return TakeoverListStateRow(
+                kind: .empty,
+                title: localized("No matching requests", "لا توجد طلبات مطابقة"),
+                explanation: localized("Try another search or status.", "جرّب بحثًا أو حالة أخرى."),
+                actionTitle: localized("Clear filters", "مسح التصفية"),
+                action: clearFilters
+            )
+        }
         return TakeoverListStateRow(
             kind: .empty,
-            title: hasFilters
-                ? localized("No matching requests", "لا توجد طلبات مطابقة")
-                : localized("No leave requests", "لا توجد طلبات إجازة"),
-            explanation: hasFilters
-                ? localized("Try another search or status.", "جرّب بحثًا أو حالة أخرى.")
-                : localized("Your leave requests will appear here.", "ستظهر طلبات إجازاتك هنا."),
-            actionTitle: hasFilters ? localized("Clear filters", "مسح التصفية") : nil,
-            action: hasFilters ? clearFilters : nil
+            title: localized("No leave requests", "لا توجد طلبات إجازة"),
+            explanation: localized("Your leave requests will appear here.", "ستظهر طلبات إجازاتك هنا.")
         )
     }
 
@@ -382,14 +386,15 @@ extension TakeoverListsGallery {
 
 private extension View {
     func fiveTakeoverNativeList() -> some View {
-        self
         #if os(iOS)
-            .listStyle(.insetGrouped)
-        #else
-            .listStyle(.inset)
-        #endif
+        listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Color.five.canvas)
+        #else
+        listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
+        #endif
     }
 }
 #endif

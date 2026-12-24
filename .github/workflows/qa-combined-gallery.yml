@@ -48,10 +48,8 @@ jobs:
           python3 -m unittest scripts/test_check_module_boundaries.py
           ./scripts/check-module-boundaries.sh
       - name: SwiftLint review evidence
-        continue-on-error: true
         run: swiftlint lint --strict --config .swiftlint.yml
       - name: SwiftFormat review evidence
-        continue-on-error: true
         run: swiftformat --lint --config .swiftformat Package.swift AppShell Packages
       - name: Single native build and bounded synthetic EN/AR capture matrix
         run: bash qa-combined/run.sh

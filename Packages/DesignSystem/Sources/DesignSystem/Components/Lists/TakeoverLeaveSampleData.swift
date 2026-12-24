@@ -12,6 +12,18 @@ struct TakeoverSampleLeaveRequest: Identifiable {
 }
 
 struct TakeoverLeaveSampleData {
+    private struct SampleDates {
+        let month: Int
+        let start: Int
+        let end: Int
+
+        init(_ month: Int, _ start: Int, _ end: Int) {
+            self.month = month
+            self.start = start
+            self.end = end
+        }
+    }
+
     let arabic: Bool
 
     var locale: Locale {
@@ -23,12 +35,12 @@ struct TakeoverLeaveSampleData {
         let sick = localized("Sick leave", "إجازة مرضية")
         let family = localized("Personal leave", "إجازة شخصية")
         return [
-            request(1, annual, (12, 27, 29), .pending, localized("Family visit", "زيارة العائلة")),
-            request(2, sick, (12, 14, 14), .approved, localized("Medical appointment", "موعد طبي")),
-            request(3, annual, (11, 18, 19), .approved, localized("Personal plans", "خطط شخصية")),
-            request(4, family, (11, 2, 2), .rejected, localized("Personal errand", "مشوار شخصي")),
-            request(5, annual, (10, 11, 13), .approved, localized("Family holiday", "عطلة عائلية")),
-            request(6, annual, (9, 6, 8), .approved, localized("Vacation", "عطلة")),
+            request(1, annual, .init(12, 27, 29), .pending, localized("Family visit", "زيارة العائلة")),
+            request(2, sick, .init(12, 14, 14), .approved, localized("Medical appointment", "موعد طبي")),
+            request(3, annual, .init(11, 18, 19), .approved, localized("Personal plans", "خطط شخصية")),
+            request(4, family, .init(11, 2, 2), .rejected, localized("Personal errand", "مشوار شخصي")),
+            request(5, annual, .init(10, 11, 13), .approved, localized("Family holiday", "عطلة عائلية")),
+            request(6, annual, .init(9, 6, 8), .approved, localized("Vacation", "عطلة")),
         ]
     }
 
@@ -67,7 +79,7 @@ struct TakeoverLeaveSampleData {
     private func request(
         _ id: Int,
         _ type: String,
-        _ dates: (month: Int, start: Int, end: Int),
+        _ dates: SampleDates,
         _ status: FiveStatusKind,
         _ note: String
     ) -> TakeoverSampleLeaveRequest {

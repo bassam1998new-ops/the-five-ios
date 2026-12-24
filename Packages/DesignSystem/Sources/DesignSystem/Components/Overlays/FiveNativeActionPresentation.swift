@@ -1,20 +1,31 @@
 import SwiftUI
 
+public struct FiveConfirmationCopy {
+    let title: String
+    let explanation: String
+    let confirmTitle: String
+    let cancelTitle: String
+
+    public init(title: String, explanation: String, confirmTitle: String, cancelTitle: String) {
+        self.title = title
+        self.explanation = explanation
+        self.confirmTitle = confirmTitle
+        self.cancelTitle = cancelTitle
+    }
+}
+
 public extension View {
     /// Native confirmation, with no destructive side effect until the user confirms.
     func fiveDestructiveConfirmation(
         isPresented: Binding<Bool>,
-        title: String,
-        explanation: String,
-        confirmTitle: String,
-        cancelTitle: String,
+        copy: FiveConfirmationCopy,
         onConfirm: @escaping () -> Void
     ) -> some View {
-        confirmationDialog(title, isPresented: isPresented, titleVisibility: .visible) {
-            Button(confirmTitle, role: .destructive, action: onConfirm)
-            Button(cancelTitle, role: .cancel) {}
+        confirmationDialog(copy.title, isPresented: isPresented, titleVisibility: .visible) {
+            Button(copy.confirmTitle, role: .destructive, action: onConfirm)
+            Button(copy.cancelTitle, role: .cancel) {}
         } message: {
-            Text(explanation)
+            Text(copy.explanation)
         }
     }
 }
