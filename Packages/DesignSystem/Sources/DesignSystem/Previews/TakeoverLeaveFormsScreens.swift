@@ -3,10 +3,17 @@ import SwiftUI
 
 /// The coordinator owns the draft. This view edits only the supplied bindings.
 public struct TakeoverLeaveRequestScreen: View {
+    private enum EditingAnchor: Hashable {
+        case note
+        case footer
+    }
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding private var typeID: String?
     @Binding private var range: FiveFormDateRange
     @Binding private var note: String
     @FocusState private var noteFocused: Bool
+    @State private var previousViewportHeight: CGFloat?
     private let appearance: ColorScheme
     private let arabic: Bool
     private let showsCancel: Bool
@@ -35,40 +42,59 @@ public struct TakeoverLeaveRequestScreen: View {
 
     public var body: some View {
         ScreenContainer {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CGFloat.five.space24) {
-                    VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                        TakeoverFormsHeader(
-                            title: copy.formHeading,
-                            step: copy.requestStep,
-                            symbol: "calendar.badge.plus"
-                        )
-                        TakeoverFormsNotice(text: copy.previewNotice)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space24) {
+                        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                            TakeoverFormsHeader(
+                                title: copy.formHeading,
+                                step: copy.requestStep,
+                                symbol: "calendar.badge.plus"
+                            )
+                            TakeoverFormsNotice(text: copy.previewNotice)
+                        }
+                        requestFields
+                        // Keep the CTA in the same scrollable content while typing.
+                        // A second pinned bar above the native keyboard toolbar hides the note.
+                        if noteFocused {
+                            requestCTA(embedded: true)
+                                .id(EditingAnchor.footer)
+                        }
                     }
-                    requestFields
+                    .frame(maxWidth: CGFloat.five.iPadContentMaxWidth, alignment: .leading)
+                    .padding(.horizontal, CGFloat.five.screenMargin)
+                    .padding(.vertical, CGFloat.five.space20)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: CGFloat.five.iPadContentMaxWidth, alignment: .leading)
-                .padding(.horizontal, CGFloat.five.screenMargin)
-                .padding(.vertical, CGFloat.five.space20)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                TakeoverFormsCTA(
-                    title: copy.review,
-                    isDisabled: !canReview,
-                    identifier: "journey-request-review",
-                    hint: reviewBlocker
-                ) {
-                    guard canReview else { return }
-                    noteFocused = false
-                    onReview()
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: noteFocused) { _, focused in
+                    if focused {
+                        revealEditor(using: proxy)
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { geometry in
+                    max(0, geometry.size.height - geometry.safeAreaInsets.top - geometry.safeAreaInsets.bottom)
+                } action: { height in
+                    // Only a shrinking viewport (e.g. a keyboard opening) needs realignment.
+                    // Typing, scrolling by hand, and keyboard dismissal do not reposition the form.
+                    let previous = previousViewportHeight
+                    previousViewportHeight = height
+                    if noteFocused, let previous, height + 1 < previous {
+                        revealEditor(using: proxy)
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !noteFocused {
+                        requestCTA(embedded: false)
+                    }
                 }
             }
         }
         .navigationTitle(Text(copy.title))
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.five.canvas, for: .navigationBar)
+            .toolbarBackground(noteFocused ? .visible : .automatic, for: .navigationBar)
         #endif
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -92,6 +118,26 @@ public struct TakeoverLeaveRequestScreen: View {
             .preferredColorScheme(appearance)
             .tint(Color.five.ink)
             .onChange(of: typeID) { _, _ in noteFocused = false }
+    }
+
+    private func revealEditor(using proxy: ScrollViewProxy) {
+        // On accessibility-sized text, prioritize the entire editor rather than fitting both the
+        // editor and the review action into a small keyboard viewport. The CTA remains scrollable.
+        proxy.scrollTo(dynamicTypeSize.isAccessibilitySize ? EditingAnchor.note : .footer, anchor: .bottom)
+    }
+
+    private func requestCTA(embedded: Bool) -> some View {
+        TakeoverFormsCTA(
+            title: copy.review,
+            isDisabled: !canReview,
+            identifier: "journey-request-review",
+            hint: reviewBlocker,
+            embedded: embedded
+        ) {
+            guard canReview else { return }
+            noteFocused = false
+            onReview()
+        }
     }
 
     private var copy: TakeoverFormsCopy {
@@ -144,6 +190,7 @@ public struct TakeoverLeaveRequestScreen: View {
                 identifier: "journey-request-note",
                 focus: $noteFocused
             )
+            .id(EditingAnchor.note)
             Text(copy.reviewHint)
                 .font(Font.five.hint)
                 .foregroundStyle(Color.five.inkSecondary)
@@ -215,7 +262,8 @@ public struct TakeoverLeaveReviewScreen: View {
                         title: copy.saveSample,
                         isDisabled: !valid,
                         identifier: "journey-review-submit",
-                        hint: valid ? nil : copy.reviewError
+                        hint: valid ? nil : copy.reviewError,
+                        embedded: false
                     ) {
                         guard valid else { return }
                         onSubmit()
@@ -336,23 +384,26 @@ private struct TakeoverFormsCTA: View {
     let isDisabled: Bool
     let identifier: String
     let hint: String?
+    let embedded: Bool
     let action: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            Divider().overlay(Color.five.hairline)
+            if !embedded {
+                Divider().overlay(Color.five.hairline)
+            }
             if let hint {
                 Text(hint)
                     .font(Font.five.hint)
                     .foregroundStyle(Color.five.inkSecondary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, CGFloat.five.screenMargin)
+                    .padding(.horizontal, embedded ? 0 : CGFloat.five.screenMargin)
                     .padding(.top, CGFloat.five.space8)
             }
             FiveButton(title, isDisabled: isDisabled, action: action)
                 .accessibilityIdentifier(identifier)
                 .frame(maxWidth: CGFloat.five.iPadContentMaxWidth)
-                .padding(.horizontal, CGFloat.five.screenMargin)
+                .padding(.horizontal, embedded ? 0 : CGFloat.five.screenMargin)
                 .padding(.vertical, CGFloat.five.space8)
                 .frame(maxWidth: .infinity)
         }
