@@ -1,0 +1,182 @@
+import CoreContracts
+import CoreNetwork
+@testable import DesignSystem
+@testable import FeatureHR
+import Foundation
+import Testing
+
+private func staffID(_ person: PreviewPerson) throws -> UUID {
+    let number = (PreviewPerson.allCases.firstIndex(of: person) ?? 0) + 201
+    return try #require(UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", number)))
+}
+
+@MainActor
+@Suite("People directory and record")
+struct PeopleDirectoryTests {
+    @Test func theDirectorySearchesFiltersAndReadsInPages() async throws {
+        let page = try await StaffPage()
+        let model = try PeopleModel(context: page.context, pageSize: 4)
+        await model.load()
+        let total = try #require(model.directory.value?.total)
+        #expect(model.directory.value?.items.count == 4)
+        while model.hasMore {
+            await model.loadMore()
+        }
+        let ids = model.directory.value?.items.map(\.id) ?? []
+        #expect(ids.count == total)
+        #expect(Set(ids).count == total)
+        await model.load()
+        #expect(model.directory.value?.items.count == total, "a refresh keeps the rows already read")
+
+        model.query.status = .offboarded
+        await model.queryChanged(debounce: .zero)
+        #expect(model.directory.value?.items.map(\.status) == [.offboarded])
+        model.query = PeopleQuery(search: "nobody-by-this-name")
+        await model.queryChanged(debounce: .zero)
+        #expect(model.directory.value?.total == 0)
+        #expect(model.isFiltered)
+    }
+
+    @Test func editingFollowsTheServersAnswerForEachRecord() async throws {
+        let owner = try await StaffPage()
+        let mine = try PeopleModel(context: owner.context).person(staffID(.employee))
+        await mine.load()
+        #expect(mine.canEdit)
+        #expect(mine.statusChoices == [.onLeave, .offboarded])
+
+        let lead = try await StaffPage(.lead, server: owner.server)
+        let team = try PeopleModel(context: lead.context)
+        await team.load()
+        #expect(team.directory.value?.items.map(\.name) == ["Mona Sample"])
+        let theirs = try team.person(staffID(.employee))
+        await theirs.load()
+        #expect(!theirs.canEdit)
+        #expect(theirs.statusChoices.isEmpty)
+        await theirs.setStatus(.offboarded)
+        theirs.beginEdit()
+        theirs.draft.department = "Sales"
+        await theirs.save()
+        #expect(await owner.server.writeKeys.isEmpty)
+    }
+
+    @Test func aLostAnswerKeepsTheDraftAndChecksWithTheSameKey() async throws {
+        let page = try await StaffPage()
+        let people = try PeopleModel(context: page.context)
+        let id = try staffID(.employee)
+        let model = people.person(id)
+        await model.load()
+        model.beginEdit()
+        #expect(model.change == nil)
+        model.draft.jobTitle = "Senior designer"
+        model.draft.phone = ""
+        await page.server.failNext("/v1/people/", .answerLost)
+        await model.save()
+        #expect(model.isLocked)
+        #expect(model.savedKey == nil)
+        #expect(people.person(id) === model)
+        model.beginEdit()
+        model.discardEdit()
+        #expect(model.draft.jobTitle == "Senior designer", "an unknown outcome keeps what was typed")
+        await model.setStatus(.onLeave)
+
+        #expect(await model.write.retry() != nil)
+        await model.confirmed()
+        #expect(model.savedKey == "saved.details")
+        #expect(model.record.value?.title == "Senior designer")
+        #expect(model.record.value?.phone == nil)
+        #expect(model.record.value?.status == .active)
+        let keys = await page.server.writeKeys
+        #expect(keys.count == 2)
+        #expect(Set(keys).count == 1)
+    }
+
+    @Test func aRefusedStatusChangeIsShownAndNothingChanges() async throws {
+        let page = try await StaffPage()
+        let model = try PeopleModel(context: page.context).person(staffID(.owner))
+        await model.load()
+        await model.setStatus(.offboarded)
+        #expect(model.write.problem?.kind == .denied)
+        #expect(model.write.problem?.message == "The owner account is protected.")
+        #expect(model.savedKey == nil)
+        #expect(model.record.value?.status == .active)
+        #expect(page.reported.map(\.kind) == [.denied])
+        await model.setStatus(.onLeave)
+        #expect(model.savedKey == "saved.on_leave")
+        #expect(model.record.value?.status == .onLeave)
+    }
+
+    @Test func badContactDetailsAreNeitherSentNorOpened() {
+        var draft = PersonDraft()
+        let empty = PersonDraft()
+        for (phone, key) in [("abc", "error.phoneChars"), ("12", "error.phone"), ("١٠٠٠٠٠٠٠", "error.phoneChars")] {
+            draft.phone = phone
+            #expect(draft.error(.phone, from: empty) == key)
+        }
+        draft.phone = "+20 100 000 0000"
+        #expect(draft.error(.phone, from: empty) == nil)
+        draft.department = String(repeating: "a", count: 121)
+        #expect(draft.error(.department, from: empty) == "error.textLong")
+        #expect(PersonContactLink.call("+20 (100) 000-0000")?.absoluteString == "tel:+201000000000")
+        #expect(PersonContactLink.call("ext.") == nil)
+        #expect(PersonContactLink.email(["mona.sample", "example.invalid"].joined(separator: "@")) != nil)
+        #expect(PersonContactLink.email(["a", "example.invalid?subject=x"].joined(separator: "@")) == nil)
+    }
+}
+
+@MainActor
+@Suite("Access requests and search")
+struct PeopleAccessAndSearchTests {
+    @Test func askingAgainAfterALostAnswerDoesNotAskTwice() async throws {
+        let page = try await StaffPage(.lead)
+        let model = try AccessRequestsModel(context: page.context)
+        await model.load()
+        model.section = "reports"
+        #expect(model.draft != nil)
+        await page.server.failNext("/v1/access-requests", .answerLost)
+        await model.send()
+        #expect(model.isLocked)
+        #expect(await model.write.retry()?.section == "reports")
+        await model.load()
+        #expect(model.pending.value?.map(\.section) == ["reports"])
+        #expect(!model.choices.contains("reports"))
+        #expect(await page.server.requests.count { $0 == "POST /v1/access-requests" } == 1)
+    }
+
+    @Test func theCardHidesWhenTheServerRefuses() async throws {
+        let page = try await StaffPage()
+        await page.server.failNext("/v1/access-requests/pending", .refused(status: 403, code: "forbidden"))
+        let model = try AccessRequestsModel(context: page.context)
+        await model.load()
+        #expect(model.isHidden)
+        #expect(page.reported.isEmpty)
+    }
+
+    @Test func searchShowsOnlyWhatMayBeOpened() async throws {
+        let owner = try await StaffPage()
+        let model = try SearchModel(context: owner.context)
+        model.text = "s"
+        await model.search(debounce: .zero)
+        #expect(model.groups.isEmpty)
+        #expect(await !owner.server.requests.contains("GET /v1/search"))
+        model.text = "sample"
+        await model.search(debounce: .zero)
+        #expect(Set(model.groups.map(\.kind)) == [.people, .tasks, .projects, .documents])
+        model.text = "sample c"
+        #expect(model.groups.isEmpty, "an answer never outlives its question")
+
+        let employee = try await StaffPage(.employee, server: owner.server)
+        let own = try SearchModel(context: employee.context)
+        try #expect(SearchModel.kinds(employee.context) == [.documents])
+        own.text = "sample"
+        await own.search(debounce: .zero)
+        #expect(own.groups.map(\.kind) == [.documents])
+    }
+
+    @Test(arguments: ["People", "AccessRequests", "Search"])
+    func everyKeyHasEnglishAndArabic(table: String) {
+        let english = FiveFeatureLocalization.keys(language: .english, table: table)
+        let arabic = FiveFeatureLocalization.keys(language: .arabic, table: table)
+        #expect(!english.isEmpty)
+        #expect(english == arabic)
+    }
+}

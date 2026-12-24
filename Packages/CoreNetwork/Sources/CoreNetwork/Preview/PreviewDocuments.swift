@@ -35,25 +35,6 @@ enum PreviewDocuments {
         }
     }
 
-    /// Names for the documents list, for someone who may open People.
-    @Sendable
-    static func ownerNames(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
-        guard call.path == "/v1/people", call.method == "GET", state.features.contains("people"),
-              let person = call.person
-        else { return nil }
-        guard ["all", "team"].contains(reach("people", person, state)) else {
-            return .refusal(403, "forbidden", "You do not have access to this.")
-        }
-        let people = [(201, "Mona Sample"), (202, "Omar Sample")].map { number, name -> PreviewJSON in
-            [
-                "id": .string(PreviewClock.id(number)), "personId": .string(PreviewClock.id(number + 200)),
-                "name": .string(name), "title": nil, "department": nil, "branch": nil, "status": "active",
-                "startDate": nil,
-            ]
-        }
-        return .success(["items": .array(people), "total": .number(Double(people.count))])
-    }
-
     private static func reach(_ section: String, _ person: PreviewPerson, _ state: PreviewState) -> String {
         state.reachChanges[person]?[section] ?? person.reaches[section] ?? "none"
     }

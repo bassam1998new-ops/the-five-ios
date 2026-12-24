@@ -114,6 +114,9 @@ struct SpaceView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { spaceMenu }
+        if workspace.features.contains("search") {
+            ToolbarItem(placement: .topBarTrailing) { HRSearchButton(context: context) }
+        }
         ToolbarItem(placement: .topBarTrailing) { HRNotificationsButton(context: context) }
         ToolbarItem(placement: .topBarTrailing) { accountMenu }
     }
