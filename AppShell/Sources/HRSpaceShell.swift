@@ -24,7 +24,6 @@ struct HRSpaceShell<Content: View>: View {
                 accessState
             }
         }
-        .accessibilityIdentifier("hr-space-shell")
         .task(id: model.router.refreshDeadline) {
             guard let deadline = model.router.refreshDeadline else { return }
             do {
@@ -50,45 +49,63 @@ struct HRSpaceShell<Content: View>: View {
     }
 
     private func header(_ context: HRSpaceFeatureContext) -> some View {
-        HStack(spacing: CGFloat.five.space8) {
-            FiveWebsiteWordmark(product: .hr, height: 24)
-            Spacer(minLength: 0)
-            if model.availableHRSpaces.count > 1 {
-                Menu {
-                    ForEach(model.availableHRSpaces, id: \.self) { space in
-                        Button {
-                            model.selectHRSpace(space)
-                        } label: {
-                            if context.destination.space == space {
-                                Label(spaceName(space), systemImage: "checkmark")
-                            } else {
-                                Text(spaceName(space))
-                            }
-                        }
-                        .accessibilityIdentifier(space == .management ? "hr-space-management" : "hr-space-employee")
-                    }
-                } label: {
-                    HStack(spacing: CGFloat.five.space4) {
-                        Text(spaceName(context.destination.space))
-                            .font(Font.five.secondary.weight(.semibold))
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(Font.five.hint)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(minHeight: CGFloat.five.minTapTarget)
-                }
-                .accessibilityLabel(copy("space.switch"))
-                .accessibilityValue(spaceName(context.destination.space))
-                .accessibilityIdentifier("hr-space-switch")
-            } else {
-                Text(spaceName(context.destination.space))
-                    .font(Font.five.secondary.weight(.semibold))
-                    .accessibilityIdentifier("hr-space-current")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CGFloat.five.space8) {
+                FiveWebsiteWordmark(product: .hr, height: 24)
+                Spacer(minLength: 0)
+                spaceSelector(context)
+                    .fixedSize(horizontal: true, vertical: false)
+                accountMenu
             }
-            accountMenu
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                HStack(spacing: CGFloat.five.space8) {
+                    FiveWebsiteWordmark(product: .hr, height: 24)
+                    Spacer(minLength: 0)
+                    accountMenu
+                }
+                spaceSelector(context)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(.horizontal, CGFloat.five.screenMargin)
         .background(Color.five.canvas)
+    }
+
+    @ViewBuilder
+    private func spaceSelector(_ context: HRSpaceFeatureContext) -> some View {
+        if model.availableHRSpaces.count > 1 {
+            Menu {
+                ForEach(model.availableHRSpaces, id: \.self) { space in
+                    Button {
+                        model.selectHRSpace(space)
+                    } label: {
+                        if context.destination.space == space {
+                            Label(spaceName(space), systemImage: "checkmark")
+                        } else {
+                            Text(spaceName(space))
+                        }
+                    }
+                    .accessibilityIdentifier(space == .management ? "hr-space-management" : "hr-space-employee")
+                }
+            } label: {
+                HStack(spacing: CGFloat.five.space4) {
+                    Text(compactSpaceName(context.destination.space))
+                        .font(Font.five.secondary.weight(.semibold))
+                    Image(systemName: "chevron.down")
+                        .font(Font.five.hint)
+                        .accessibilityHidden(true)
+                }
+                .frame(minWidth: CGFloat.five.minTapTarget, minHeight: CGFloat.five.minTapTarget)
+            }
+            .accessibilityLabel(copy("space.switch"))
+            .accessibilityValue(spaceName(context.destination.space))
+            .accessibilityIdentifier("hr-space-switch")
+        } else {
+            Text(compactSpaceName(context.destination.space))
+                .font(Font.five.secondary.weight(.semibold))
+                .accessibilityLabel(spaceName(context.destination.space))
+                .accessibilityIdentifier("hr-space-current")
+        }
     }
 
     private var accountMenu: some View {
@@ -135,7 +152,10 @@ struct HRSpaceShell<Content: View>: View {
                 }
             )) {
                 ForEach(tabs, id: \.self) { tab in
-                    Group {
+                    // A concrete host preserves every admitted native tab. Inactive
+                    // tabs render no protected feature, model, native path or data.
+                    ZStack {
+                        Color.clear.accessibilityHidden(true)
                         if let selected = model.spaceFeatureContext(), selected.destination.shellTab == tab {
                             page(selected, routes: routes)
                         }
@@ -154,7 +174,7 @@ struct HRSpaceShell<Content: View>: View {
             content(context)
                 .navigationTitle(copy(context.destination.shellTitleKey))
                 .toolbar {
-                    if siblings.count > 1 {
+                    if shouldShowSiblingMenu(context, siblings: siblings) {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {
                                 ForEach(siblings, id: \.self) { route in
@@ -181,6 +201,19 @@ struct HRSpaceShell<Content: View>: View {
                 }
         }
         .id(context.navigationEpoch)
+    }
+
+    private func shouldShowSiblingMenu(
+        _ context: HRSpaceFeatureContext, siblings: [HRSpaceDestination]
+    ) -> Bool {
+        guard siblings.count > 1 else { return false }
+        // The exact review Management Home exposes the separately granted Requests CTA.
+        // Keep the native menu on Requests for Home, and whenever another sibling exists.
+        let homeAndRequestsOnly = Set(siblings) == [.management(.home), .management(.requests)]
+        if model.isFixture, context.destination == .management(.home), homeAndRequestsOnly {
+            return false
+        }
+        return true
     }
 
     private var accessState: some View {
@@ -216,6 +249,13 @@ struct HRSpaceShell<Content: View>: View {
         switch space {
         case .management: copy("space.management")
         case .employee: copy(model.employeeSpaceIdentity == .unlinked ? "space.work" : "space.employee")
+        }
+    }
+
+    private func compactSpaceName(_ space: HRSpace) -> String {
+        switch space {
+        case .management: copy("space.managementCompact")
+        case .employee: copy(model.employeeSpaceIdentity == .unlinked ? "space.work" : "space.employeeCompact")
         }
     }
 
