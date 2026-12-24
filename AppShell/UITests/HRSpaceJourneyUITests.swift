@@ -31,6 +31,7 @@ final class HRSpaceJourneyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["management-open-people"].exists)
         try switchSpace(app, identifier: "hr-space-employee")
         try require(app.staticTexts["hr-space-limited-home"], visible: true)
+        XCTAssertEqual(app.tabBars.buttons.count, 2)
         XCTAssertFalse(app.tabBars.buttons[leave].exists)
         XCTAssertFalse(app.buttons["employee-leave-row"].exists)
         XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
@@ -204,6 +205,11 @@ private extension HRSpaceJourneyUITests {
     @MainActor
     func verifyLinkedManagementAndLeave(_ app: XCUIApplication) throws {
         try require(app.staticTexts["management-workspace-name"], visible: true)
+        for label in ["Home", "People", "Hiring", "Payroll", "More"] {
+            try require(app.tabBars.buttons[label], visible: true)
+        }
+        XCTAssertFalse(app.buttons["dina-review-history-row"].exists)
+        XCTAssertFalse(app.buttons["hwt-open-record"].exists)
         XCTAssertFalse(app.staticTexts["Sample linked employee"].exists)
         try NativeJourneyCapture.capture(self, app: app, name: "hr-space-en-01-linked-management")
         try tap(app.tabBars.buttons["More"])
