@@ -41,17 +41,26 @@ public struct FiveFormFeedback: View {
 }
 
 public struct FiveFormNoteField: View {
+    @Environment(\.locale) private var locale
     @Binding private var text: String
     @FocusState private var isFocused: Bool
     private let label: String
     private let hint: String?
     private let error: String?
+    private let identifier: String?
 
-    public init(label: String, text: Binding<String>, hint: String? = nil, error: String? = nil) {
+    public init(
+        label: String,
+        text: Binding<String>,
+        hint: String? = nil,
+        error: String? = nil,
+        identifier: String? = nil
+    ) {
         self.label = label
         _text = text
         self.hint = hint
         self.error = error
+        self.identifier = identifier
     }
 
     public var body: some View {
@@ -60,13 +69,14 @@ public struct FiveFormNoteField: View {
                 .font(Font.five.secondary)
                 .foregroundStyle(Color.five.inkSecondary)
                 .accessibilityHidden(true)
-            TextEditor(text: $text)
+            TextField(label, text: $text, prompt: Text(hint ?? label), axis: .vertical)
                 .font(Font.five.body)
                 .foregroundStyle(Color.five.ink)
-                .scrollContentBackground(.hidden)
+                .textFieldStyle(.plain)
+                .lineLimit(2 ... 5)
                 .focused($isFocused)
-                .frame(minHeight: 112)
-                .padding(CGFloat.five.space8)
+                .padding(CGFloat.five.space16)
+                .frame(minHeight: 72, alignment: .topLeading)
                 .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
                 .overlay {
                     FiveRadius.continuous(FiveRadius.row).strokeBorder(
@@ -75,11 +85,18 @@ public struct FiveFormNoteField: View {
                     )
                 }
                 .accessibilityLabel(label)
-            if let hint {
-                Text(hint)
-                    .font(Font.five.hint)
-                    .foregroundStyle(Color.five.inkSecondary)
-            }
+                .accessibilityIdentifier(identifier ?? "five.forms.note")
+            #if os(iOS)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(FiveTypography.isArabic(locale) ? "تم" : "Done") {
+                            isFocused = false
+                        }
+                        .disabled(!isFocused)
+                    }
+                }
+            #endif
             if let error {
                 FiveFormFeedback(error, kind: .validation)
             }
@@ -90,6 +107,6 @@ public struct FiveFormNoteField: View {
         if error != nil {
             return Color.five.destructive
         }
-        return isFocused ? Color.five.ink : Color.five.hairline
+        return isFocused ? Color.five.ink : Color.five.inkSecondary
     }
 }

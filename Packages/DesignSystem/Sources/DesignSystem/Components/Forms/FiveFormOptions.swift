@@ -61,14 +61,14 @@ public struct FiveFormOptionsPicker: View {
                         .foregroundStyle(selection.isEmpty ? Color.five.inkSecondary : Color.five.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     FiveSymbolImage(name: "chevron.forward")
-                        .foregroundStyle(Color.five.chevron)
+                        .foregroundStyle(Color.five.inkSecondary)
                 }
                 .padding(CGFloat.five.space16)
                 .frame(minHeight: CGFloat.five.rowMinHeight)
                 .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
                 .overlay {
                     FiveRadius.continuous(FiveRadius.row)
-                        .strokeBorder(error == nil ? Color.five.hairline : Color.five.destructive, lineWidth: 1)
+                        .strokeBorder(error == nil ? Color.five.inkSecondary : Color.five.destructive, lineWidth: 1)
                 }
             }
             .buttonStyle(FivePressStyle())
@@ -82,7 +82,7 @@ public struct FiveFormOptionsPicker: View {
             FiveFormOptionsSheet(title: title, options: options, selection: $selection, mode: mode)
                 .environment(\.locale, locale)
                 .environment(\.layoutDirection, FiveTypography.isArabic(locale) ? .rightToLeft : .leftToRight)
-                .presentationDetents([.large])
+                .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             #if os(iOS)
                 .presentationCornerRadius(FiveRadius.sheetTop)
@@ -122,36 +122,57 @@ private struct FiveFormOptionsSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space16) {
-            Text(title)
-                .font(Font.five.sheetTitle)
-                .foregroundStyle(Color.five.ink)
-                .accessibilityAddTraits(.isHeader)
-            searchField
-            ScrollView {
-                if filtered.isEmpty {
-                    FiveEmptyState(
-                        systemName: "magnifyingglass",
-                        title: copy.noResults,
-                        subtitle: copy.trySearch
-                    )
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(filtered) { option in
-                            optionRow(option)
+        NavigationStack {
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                searchField
+                ScrollView {
+                    if filtered.isEmpty {
+                        FiveEmptyState(
+                            systemName: "magnifyingglass",
+                            title: copy.noResults,
+                            subtitle: copy.trySearch
+                        )
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(filtered) { option in
+                                optionRow(option)
+                            }
                         }
+                        .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
                     }
-                    .background(Color.five.surface, in: FiveRadius.continuous(FiveRadius.row))
                 }
+                .scrollDismissesKeyboard(.interactively)
+                if !canApply {
+                    FiveFormFeedback(copy.unavailable, kind: .validation)
+                }
+                FiveButton(copy.clear, role: .secondary, isDisabled: draft.isEmpty) {
+                    draft = []
+                }
+                .accessibilityIdentifier("five.forms.options.clear")
             }
-            .scrollDismissesKeyboard(.interactively)
-            if !canApply {
-                FiveFormFeedback(copy.unavailable, kind: .validation)
-            }
-            actions
+            .padding(CGFloat.five.space16)
+            .background(Color.five.sheet)
+            .navigationTitle(Text(title))
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(copy.cancel) { dismiss() }
+                            .accessibilityIdentifier("five.forms.options.cancel")
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(copy.apply) {
+                            guard canApply else { return }
+                            selection = draft
+                            dismiss()
+                        }
+                        .disabled(!canApply)
+                        .accessibilityIdentifier("five.forms.options.apply")
+                    }
+                }
         }
-        .padding(CGFloat.five.space16)
-        .background(Color.five.sheet)
+        .tint(Color.five.ink)
     }
 
     private var copy: FiveFormOptionsCopy {
@@ -194,7 +215,7 @@ private struct FiveFormOptionsSheet: View {
         .padding(.horizontal, CGFloat.five.space16)
         .frame(minHeight: CGFloat.five.rowMinHeight)
         .background(Color.five.surface, in: Capsule())
-        .overlay { Capsule().strokeBorder(Color.five.hairline, lineWidth: 1) }
+        .overlay { Capsule().strokeBorder(Color.five.inkSecondary, lineWidth: 1) }
     }
 
     private func optionRow(_ option: FiveFormOption) -> some View {
@@ -247,25 +268,6 @@ private struct FiveFormOptionsSheet: View {
             selected ? "checkmark.circle.fill" : "circle"
         case .multiple:
             selected ? "checkmark.square.fill" : "square"
-        }
-    }
-
-    private var actions: some View {
-        VStack(spacing: CGFloat.five.space8) {
-            FiveAdaptiveStack {
-                FiveButton(copy.cancel, role: .ghost) {
-                    dismiss()
-                }
-                FiveButton(copy.clear, role: .secondary, isDisabled: draft.isEmpty) {
-                    draft = []
-                }
-            }
-            FiveButton(copy.apply, isDisabled: !canApply) {
-                guard canApply else { return }
-                selection = draft
-                dismiss()
-            }
-            .accessibilityIdentifier("five.forms.options.apply")
         }
     }
 }
