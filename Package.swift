@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "CoreNetwork", targets: ["CoreNetwork"]),
         .library(name: "CoreEntitlements", targets: ["CoreEntitlements"]),
         .library(name: "DesignSystem", targets: ["DesignSystem"]),
+        .library(name: "FeatureAuth", targets: ["FeatureAuth"]),
         .library(name: "FeatureHR", targets: ["FeatureHR"]),
         .library(name: "FeatureWorkplace", targets: ["FeatureWorkplace"]),
         .library(name: "FeatureFinance", targets: ["FeatureFinance"]),
@@ -151,6 +152,24 @@ let package = Package(
             resources: [
                 .copy("Fixtures/tokens.json"),
             ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+                .treatAllWarnings(as: .error),
+            ]
+        ),
+        .target(
+            name: "FeatureAuth",
+            dependencies: ["CoreAuth", "CoreNetwork", "DesignSystem"],
+            path: "Packages/FeatureAuth/Sources/FeatureAuth",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+                .treatAllWarnings(as: .error),
+            ]
+        ),
+        .testTarget(
+            name: "FeatureAuthTests",
+            dependencies: ["FeatureAuth", "CoreAuth", "CoreNetwork"],
+            path: "Packages/FeatureAuth/Tests/FeatureAuthTests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),

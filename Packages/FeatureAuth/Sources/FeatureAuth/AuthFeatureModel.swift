@@ -202,12 +202,12 @@ public final class AuthFeatureModel {
     }
 
     public func synchronizeSession() async -> SessionState? {
-        guard let current = beginOperation() else {
-            return nil
-        }
-        defer {
-            finishOperation(current)
-        }
+        let state = await session.state()
+        guard !isBusy else { return nil }
+        // An app-level session observation must not clear a coherent form's error/reset draft.
+        guard !represents(state) else { return state }
+        guard let current = beginOperation() else { return nil }
+        defer { finishOperation(current) }
         return await display(session.state(), operation: current)
     }
 
@@ -294,6 +294,17 @@ public final class AuthFeatureModel {
 }
 
 private extension AuthFeatureModel {
+    func represents(_ state: SessionState) -> Bool {
+        switch state {
+        case .signedOut: [.signIn, .passwordReset, .resetConfirmation].contains(step)
+        case .validating: step == .validating
+        case .authorized: step == .authorized
+        case .needsMFA: [.mfa, .mfaUnavailable].contains(step)
+        case .needsTerms: step == .termsRequired
+        case .unavailable: step == .sessionUnavailable
+        }
+    }
+
     func display(_ state: SessionState, operation current: UUID) async -> SessionState? {
         guard isCurrent(current) else {
             return nil

@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FEATURE_NAMES = ("FeatureHR", "FeatureWorkplace", "FeatureFinance")
+FEATURE_NAMES = ("FeatureAuth", "FeatureHR", "FeatureWorkplace", "FeatureFinance")
 FEATURE_SET = set(FEATURE_NAMES)
 APP_SHELL_NAMES = {"AppShell", "AppShellTests"}
 IMPORT_KINDS = {

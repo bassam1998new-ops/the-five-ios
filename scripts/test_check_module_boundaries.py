@@ -207,6 +207,17 @@ class SourceBoundaryTests(unittest.TestCase):
             problems = checker.source_import_violations(root)
             self.assertTrue(any("CoreContracts" in item and "FeatureHR" in item for item in problems))
 
+    def test_auth_feature_has_same_boundary(self):
+        with self._repo() as tmp:
+            root = Path(tmp)
+            write(root / "Packages/FeatureAuth/Sources/FeatureAuth/Auth.swift", "import FeatureHR\n")
+            write(root / "Packages/CoreNetwork/Sources/CoreNetwork/Leak.swift", "import FeatureAuth\n")
+            write(root / "AppShell/Sources/Auth.swift", "import FeatureAuth\n")
+            problems = checker.source_import_violations(root)
+            self.assertEqual(len(problems), 2)
+            self.assertTrue(any("CoreNetwork" in item and "FeatureAuth" in item for item in problems))
+            self.assertTrue(any("FeatureAuth" in item and "FeatureHR" in item for item in problems))
+
     def test_cross_feature_import_fails(self):
         with self._repo() as tmp:
             root = Path(tmp)

@@ -165,6 +165,7 @@ public struct OwnLeaveReadView: View {
         case let .content(window):
             if window.coverage == .limited {
                 Text(text("leave.receivedOnly"))
+                    .accessibilityIdentifier("employee-leave-limited")
                     .font(Font.five.hint)
                     .foregroundStyle(Color.five.inkSecondary)
             }
@@ -199,6 +200,7 @@ public struct OwnLeaveReadView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("employee-leave-row")
             }
             if model.canRevealMoreLeaveRows {
                 FiveButton(text("leave.loadMore"), role: .secondary) {
@@ -236,6 +238,7 @@ public struct OwnLeaveReadView: View {
                     FiveButton(text("common.close"), role: .secondary) {
                         selection = nil
                     }
+                    .accessibilityIdentifier("employee-leave-close")
                 }
                 .padding(CGFloat.five.screenMargin)
                 .frame(maxWidth: .infinity, alignment: .leading)

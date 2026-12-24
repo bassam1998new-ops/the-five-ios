@@ -18,6 +18,8 @@ packages:
     path: ../Packages/CoreEntitlements
   DesignSystem:
     path: ../Packages/DesignSystem
+  FeatureAuth:
+    path: ../Packages/FeatureAuth
   FeatureHR:
     path: ../Packages/FeatureHR
   FeatureWorkplace:
@@ -47,6 +49,7 @@ targets:
       - package: CoreNetwork
       - package: CoreEntitlements
       - package: DesignSystem
+      - package: FeatureAuth
       - package: FeatureHR
       - package: FeatureWorkplace
       - package: FeatureFinance

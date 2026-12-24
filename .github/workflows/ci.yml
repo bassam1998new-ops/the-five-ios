@@ -20,7 +20,7 @@ jobs:
   ci:
     name: Lint, test, and build
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -168,6 +168,7 @@ jobs:
             Packages/CoreNetwork/.build
             Packages/CoreObservability/.build
             Packages/DesignSystem/.build
+            Packages/FeatureAuth/.build
             Packages/FeatureFinance/.build
             Packages/FeatureHR/.build
             Packages/FeatureWorkplace/.build

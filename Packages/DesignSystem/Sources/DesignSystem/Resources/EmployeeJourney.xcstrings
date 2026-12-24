@@ -885,6 +885,23 @@
         }
       }
     },
+    "fixture.previewOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthetic review only"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بيانات تجريبية فقط"
+          }
+        }
+      }
+    },
     "home.identityUnavailable": {
       "extractionState": "manual",
       "localizations": {

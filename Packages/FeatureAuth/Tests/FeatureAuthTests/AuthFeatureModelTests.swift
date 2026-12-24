@@ -172,6 +172,33 @@ struct AuthFeatureModelTests {
         #expect(try fixture.store.read() == nil)
     }
 
+    @Test func observedSignedOutStatePreservesCurrentErrorAndResetDraft() async {
+        let fixture = Fixture()
+        await fixture.workflow.setSignInFailure(.invalidCredentials)
+        fixture.fillSignIn()
+        _ = await fixture.model.signIn()
+        let observed = await fixture.model.synchronizeSession()
+        #expect(observed == .signedOut)
+        #expect(fixture.model.failure == .invalidCredentials)
+        fixture.model.openPasswordReset()
+        fixture.model.email = "sample-reset" + "@example.invalid"
+        _ = await fixture.model.synchronizeSession()
+        #expect(fixture.model.step == .passwordReset)
+        #expect(fixture.model.email == "sample-reset" + "@example.invalid")
+    }
+
+    @Test func observedValidationAndSignOutResynchronizeStaleAuthPresentation() async throws {
+        let fixture = Fixture()
+        let attempt = try await fixture.session.beginAuthentication()
+        let validating = await fixture.model.synchronizeSession()
+        #expect(validating == .validating)
+        #expect(fixture.model.step == .validating)
+        await fixture.session.cancelAuthentication(attempt)
+        let signedOut = await fixture.model.synchronizeSession()
+        #expect(signedOut == .signedOut)
+        #expect(fixture.model.step == .signIn)
+    }
+
     @Test func contractValidationPreservesExistingPasswordAndAsciiDigits() {
         let address = "employee+" + "tag@" + "example.invalid"
         #expect(AuthInputValidation.email(" " + address + " ") == address)

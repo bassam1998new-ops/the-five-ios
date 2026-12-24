@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F60100000000000000000008 /* FeatureAuth in Frameworks */ = {isa = PBXBuildFile; productRef = F6010000000000000000000A /* FeatureAuth */; };
+		F60100000000000000000006 /* EmployeeJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60100000000000000000005 /* EmployeeJourneyUITests.swift */; };
+		F60100000000000000000004 /* EmployeeJourneyFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60100000000000000000003 /* EmployeeJourneyFixture.swift */; };
+		F60100000000000000000002 /* AuthenticatedShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60100000000000000000001 /* AuthenticatedShell.swift */; };
 		F50100000000000000000001 /* AppShellSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000002 /* AppShellSmokeTests.swift */; };
 		00C050750980640CDE983486 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C792A18A4C7BC6AE7B94C69C /* RootView.swift */; };
 		0474794A636CB02628796778 /* FeatureHR in Frameworks */ = {isa = PBXBuildFile; productRef = 62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */; };
@@ -35,6 +39,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F60100000000000000000007 /* FeatureAuth */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureAuth; path = ../Packages/FeatureAuth; sourceTree = SOURCE_ROOT; };
+		F60100000000000000000005 /* EmployeeJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeJourneyUITests.swift; sourceTree = "<group>"; };
+		F60100000000000000000003 /* EmployeeJourneyFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeJourneyFixture.swift; sourceTree = "<group>"; };
+		F60100000000000000000001 /* AuthenticatedShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticatedShell.swift; sourceTree = "<group>"; };
 		F50100000000000000000002 /* AppShellSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellSmokeTests.swift; sourceTree = "<group>"; };
 		F50100000000000000000004 /* AppShellUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppShellUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		06EE8A98C82A0520F393AE33 /* AppShellModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellModel.swift; sourceTree = "<group>"; };
@@ -72,6 +80,7 @@
 				F8A78FA86D45342B8B1B7098 /* CoreNetwork in Frameworks */,
 				85FB7219ADD85890B8BD4B62 /* CoreEntitlements in Frameworks */,
 				4372B93EDC5F988E53B95813 /* DesignSystem in Frameworks */,
+				F60100000000000000000008 /* FeatureAuth in Frameworks */,
 				0474794A636CB02628796778 /* FeatureHR in Frameworks */,
 				701D822071DAAADA3495FD88 /* FeatureWorkplace in Frameworks */,
 				764673CB700BE9357B92B73D /* FeatureFinance in Frameworks */,
@@ -99,6 +108,7 @@
 				82764381F4D1766A5E74628A /* CoreNetwork */,
 				92E947D4B615725B9A2CE29F /* CoreObservability */,
 				51AEE4D5E3F76DE128886DBD /* DesignSystem */,
+				F60100000000000000000007 /* FeatureAuth */,
 				516654147E1B221D36C0283E /* FeatureFinance */,
 				FDA26E19961281B41E3D89DE /* FeatureHR */,
 				25F5D423A9744F884BC96129 /* FeatureWorkplace */,
@@ -120,7 +130,9 @@
 				FE8BA3D82471429A22ED59DC /* AppDelegate.swift */,
 				20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */,
 				06EE8A98C82A0520F393AE33 /* AppShellModel.swift */,
+				F60100000000000000000001 /* AuthenticatedShell.swift */,
 				C792A18A4C7BC6AE7B94C69C /* RootView.swift */,
+				F60100000000000000000003 /* EmployeeJourneyFixture.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -140,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				F50100000000000000000002 /* AppShellSmokeTests.swift */,
+				F60100000000000000000005 /* EmployeeJourneyUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -167,6 +180,7 @@
 				1633B58C0BB8CA7E23E7D788 /* CoreNetwork */,
 				862A43877113813CEB2BD721 /* CoreEntitlements */,
 				4F4139A9954300ECA0524EEC /* DesignSystem */,
+				F6010000000000000000000A /* FeatureAuth */,
 				62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */,
 				3E0DD900EB6773ADF5195B44 /* FeatureWorkplace */,
 				705508457E20C7D39FFA47CC /* FeatureFinance */,
@@ -215,6 +229,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ar,
 			);
 			mainGroup = 6ECB784F98436F8957E5AED0;
 			minimizedProjectReferenceProxies = 1;
@@ -227,6 +242,7 @@
 				3BFD01C4D852608210FB9F23 /* XCLocalSwiftPackageReference "../Packages/DesignSystem" */,
 				B2E0E0475BF3588F37A07879 /* XCLocalSwiftPackageReference "../Packages/FeatureFinance" */,
 				9F454F4DE539F195E952168D /* XCLocalSwiftPackageReference "../Packages/FeatureHR" */,
+				F60100000000000000000009 /* XCLocalSwiftPackageReference "../Packages/FeatureAuth" */,
 				C3EBF1937229F4EDC04E668A /* XCLocalSwiftPackageReference "../Packages/FeatureWorkplace" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -259,7 +275,9 @@
 				32ADF951FD9591FC17E13ACF /* AppDelegate.swift in Sources */,
 				A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */,
 				A1D0FB2909E03305C302A322 /* AppShellModel.swift in Sources */,
+				F60100000000000000000002 /* AuthenticatedShell.swift in Sources */,
 				00C050750980640CDE983486 /* RootView.swift in Sources */,
+				F60100000000000000000004 /* EmployeeJourneyFixture.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -268,6 +286,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F50100000000000000000001 /* AppShellSmokeTests.swift in Sources */,
+				F60100000000000000000006 /* EmployeeJourneyUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -518,6 +537,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		F60100000000000000000009 /* XCLocalSwiftPackageReference "../Packages/FeatureAuth" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/FeatureAuth;
+		};
 		3BFD01C4D852608210FB9F23 /* XCLocalSwiftPackageReference "../Packages/DesignSystem" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/DesignSystem;
@@ -557,6 +580,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		F6010000000000000000000A /* FeatureAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FeatureAuth;
+		};
 		1633B58C0BB8CA7E23E7D788 /* CoreNetwork */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CoreNetwork;

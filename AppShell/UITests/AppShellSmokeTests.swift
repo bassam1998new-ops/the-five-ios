@@ -8,7 +8,10 @@ final class AppShellSmokeTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["The Five"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["app-availability-title"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["auth-sign-in"].exists)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["employee-fixture-label"].exists)
         XCTAssertEqual(app.state, .runningForeground)
     }
 

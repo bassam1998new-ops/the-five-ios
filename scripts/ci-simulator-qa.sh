@@ -51,6 +51,15 @@ common=(
 # OpenAPI generator plugin; the plugin still runs and must compile successfully.
 xcodebuild "${common[@]}" -skipPackagePluginValidation build-for-testing
 
+stage="verify compiled employee journey catalog"
+app="$qa_root/DerivedData/Build/Products/Debug-iphonesimulator/AppShell.app"
+for lang in en ar; do
+    catalog="$(find "$app" -path "*/$lang.lproj/EmployeeJourney.strings" -type f -print -quit)"
+    test -n "$catalog"
+    plutil -lint "$catalog"
+    summary "Compiled EmployeeJourney catalog: $lang"
+done
+
 stage="install and launch app"
 app="$qa_root/DerivedData/Build/Products/Debug-iphonesimulator/AppShell.app"
 test -d "$app"
@@ -64,12 +73,13 @@ result="$qa_root/Smoke.xcresult"
 xcodebuild "${common[@]}" \
     -parallel-testing-enabled NO \
     -only-testing:AppShellUITests/AppShellSmokeTests \
+    -only-testing:AppShellUITests/EmployeeJourneyUITests \
     -resultBundlePath "$result" \
     test-without-building
 
 stage="verify XCTest result bundle"
 xcrun xcresulttool get test-results summary --path "$result" > "$qa_root/result.json"
-result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" 5)"
+result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" 7)"
 summary "$result_summary"
-summary "Scope: foreground shell, native English/Arabic product selection, status-area pixel stability, multiline draft and keyboard controls; other iOS versions, physical devices, signed-in workflows and signing remain unverified."
+summary "Scope: foreground shell, native English/Arabic product selection, status-area pixel stability, multiline draft and keyboard controls; synthetic employee auth/MFA, Home, read-only Leave, sign-out and account isolation. Live authority, live data, other iOS versions, physical devices and signing remain unverified."
 # No artifacts: the result bundle stays on this temporary runner.

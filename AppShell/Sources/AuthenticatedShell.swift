@@ -145,6 +145,7 @@ struct AuthenticatedShell<Content: View>: View {
             Text(copy("shell.languageEnglish")).tag(FiveAppLanguage.english)
             Text(copy("shell.languageArabic")).tag(FiveAppLanguage.arabic)
         }
+        .pickerStyle(.menu)
         .accessibilityIdentifier("shell-language")
     }
 

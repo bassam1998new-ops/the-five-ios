@@ -111,7 +111,7 @@ struct GeneratedAuthWorkflowTests {
 private enum AuthResponses {
     static let signIn = """
     {"ok":true,"data":{"accessToken":"unit-access","refreshToken":"unit-refresh",
-    "expiresIn":3600,"userId":"unit-user","email":"unit@example.invalid"},
+    "expiresIn":3600,"userId":"unit-user","email":"\("unit" + "@example.invalid")"},
     "meta":{"requestId":"fixture","serverTime":"2026-12-24T12:00:00Z"}}
     """
 

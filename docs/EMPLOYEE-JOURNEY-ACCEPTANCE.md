@@ -89,3 +89,31 @@ verification, owner visual review, and physical-device testing.
    keyboard/password/OTP device behavior, hardware performance, supported OS materials,
    consent/privacy and signed distribution remain distinct pending gates. No skipped TestFlight
    upload or green compiled-only run establishes any of these.
+
+## Integrated synthetic Wave B candidate
+
+The default app launch remains explicitly unavailable. The current contract cannot
+verify the iOS version/config response or a typed capability authority. It does not
+use a guessed service URL. Generated auth, session and read adapters are composed
+only after a verified iOS launch gate and endpoint are available; unknown authority
+remains denied. No live account or endpoint is exercised by this candidate.
+
+In a Debug build, the explicit `--employee-journey-fixture --locale en|ar` launch
+runs the actual auth UI, session actor, scoped product router, employee models and
+read views with disposable in-process transports. The visible synthetic banner
+identifies it; there is no Keychain, remote email or external service. Fixture A
+requires native numeric MFA and permits HR Home/own Leave; fixture B is a distinct
+organization/person and permits only Home. Both use only reserved .invalid account
+addresses assembled in source. Sign-out and every authority refresh invalidate
+protected navigation and employee caches before reading new scope.
+
+The shared native simulator job now requires seven executed passing XCUITests:
+the five existing shell/gallery regressions and the two EN/light and AR/dark
+employee journeys. The latter require real native sign-in, MFA, same-scope language
+change, limited read history, detail, sign-out, second-account isolation and the
+absence of mutation routes. Both compiled localization tables must exist inside
+the built application; runtime labels are checked as well. Test-only screenshots
+remain in the runner result bundle unless an explicitly bounded public-safe
+review artifact is enabled. Native compile/results and broader accessibility,
+keyboard/paste, physical-device and actual authorized-hosted evidence are still
+required. This is not a release or completion of #56.

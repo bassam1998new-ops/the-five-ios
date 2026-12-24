@@ -10,6 +10,7 @@ public struct AuthFeatureView: View {
     private let arabic: Bool
     private let onLanguageChange: (Bool) -> Void
     private let onSessionChanged: (SessionState) -> Void
+    private let sessionSignal: SessionState?
 
     @FocusState private var focusedField: FiveAuthFocus?
     @AccessibilityFocusState private var errorFocused: Bool
@@ -19,12 +20,14 @@ public struct AuthFeatureView: View {
         model: AuthFeatureModel,
         arabic: Bool,
         onLanguageChange: @escaping (Bool) -> Void,
-        onSessionChanged: @escaping (SessionState) -> Void
+        onSessionChanged: @escaping (SessionState) -> Void,
+        sessionSignal: SessionState? = nil
     ) {
         self.model = model
         self.arabic = arabic
         self.onLanguageChange = onLanguageChange
         self.onSessionChanged = onSessionChanged
+        self.sessionSignal = sessionSignal
     }
 
     public var body: some View {
@@ -42,7 +45,7 @@ public struct AuthFeatureView: View {
         .background(Color.five.canvas.ignoresSafeArea())
         .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
         .environment(\.locale, Locale(identifier: arabic ? "ar_SA" : "en_US"))
-        .task {
+        .task(id: sessionSignal) {
             await informShell(model.synchronizeSession())
         }
         .onChange(of: focusedField) { previous, next in
