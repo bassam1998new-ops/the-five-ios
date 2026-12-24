@@ -14,7 +14,8 @@ How the HR part of the app works, what it can do, and what still depends on the 
 
 1. `CoreNetwork/Features/<Area>API.swift` calls the generated client and turns the answer into checked values. A malformed
    answer is a failure, never a zero or an empty list.
-2. `FeatureHR/<Area>/` holds the model and the views. Reads use `LiveLoad`; every change uses `SafeWrite`.
+2. `FeatureHR/<Area>/` holds the model and the views. Reads use `LiveLoad`; a change uses `SafeWrite` when the route takes a
+   key, and `OnceWrite` or a read-back when it does not.
 3. `HRFeaturePages` lists the pages that exist. A page appears only when it is built, the server's feature list has it, and
    the person may open it.
 4. `CoreNetwork/Preview/` is an in-process server with invented data, compiled only into Debug builds. Tests and simulator
@@ -25,6 +26,10 @@ How the HR part of the app works, what it can do, and what still depends on the 
 - One key per action, kept across retries. A new edit gets a new key.
 - Success is shown only from the server's answer. If the answer is lost, the page offers one thing: check the request,
   with the same key.
+- Some routes take no key: hiring, tasks, projects, calendar, assets and support tickets. The app never sends those again
+  by itself. It reads the record or the list again and lets the person look.
+- A payroll run is read again before each step. If its figures changed, nothing is sent.
+- Payroll amounts are hundredths in every currency. Invoices use the currency's own smallest unit.
 - Nothing personal is written to disk. Temporary files are removed when the page closes, and everything is cleared on
   sign-out or when access is lost.
 
@@ -38,7 +43,7 @@ which features are on, so a page behind a 501 stays hidden in a real build.
 
 | Area | Server today | In the app |
 |---|---|---|
-| Sign-in, second factor, terms, devices, deletion | Live | Built |
+| Sign-in, second factor, terms, devices, deletion | Live | Built, deletion also from a suspended workspace |
 | Leave: balances, quote, request, withdraw, history | Live | Built |
 | Payslips | Live, no PDF file yet | Built, no PDF button |
 | Approvals: leave and attendance corrections | Live | Built |
@@ -47,6 +52,10 @@ which features are on, so a page behind a 501 stays hidden in a real build.
 | People, access requests, search | Answers 501 | Built, hidden until switched on |
 | Hiring | Answers 501 | Built, hidden until switched on |
 | Finance summary, reports, audit | Answers 501 | Built, hidden until switched on |
+| Payroll: overview, runs, steps, export, settings | Answers 501 | Built, hidden until switched on |
+| Tasks, projects, calendar, assets | Answers 501 | Built, hidden until switched on |
+| Company, billing (read only), support, what's new | Answers 501 | Built, hidden until switched on |
+| Dina: chat, memory, files, automations | Answers 501 | Built, hidden until switched on. Chats are not saved by the server yet |
 | Check-in with location, code or face | No consent or face-check route | Not built |
 
 ## Not proved by the tests
