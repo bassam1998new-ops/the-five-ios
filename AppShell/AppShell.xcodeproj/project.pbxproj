@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		F50100000000000000000001 /* AppShellSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000002 /* AppShellSmokeTests.swift */; };
 		F5010000000000000000000D /* AppShellJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5010000000000000000000E /* AppShellJourneyTests.swift */; };
+		F5010000000000000000000F /* AppShellJourneyEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000010 /* AppShellJourneyEvidence.swift */; };
 		00C050750980640CDE983486 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C792A18A4C7BC6AE7B94C69C /* RootView.swift */; };
 		0474794A636CB02628796778 /* FeatureHR in Frameworks */ = {isa = PBXBuildFile; productRef = 62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */; };
 		32ADF951FD9591FC17E13ACF /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8BA3D82471429A22ED59DC /* AppDelegate.swift */; };
@@ -38,6 +39,7 @@
 /* Begin PBXFileReference section */
 		F50100000000000000000002 /* AppShellSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellSmokeTests.swift; sourceTree = "<group>"; };
 		F5010000000000000000000E /* AppShellJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellJourneyTests.swift; sourceTree = "<group>"; };
+		F50100000000000000000010 /* AppShellJourneyEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellJourneyEvidence.swift; sourceTree = "<group>"; };
 		F50100000000000000000004 /* AppShellUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppShellUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		06EE8A98C82A0520F393AE33 /* AppShellModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellModel.swift; sourceTree = "<group>"; };
 		20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellApp.swift; sourceTree = "<group>"; };
@@ -143,6 +145,7 @@
 			children = (
 				F50100000000000000000002 /* AppShellSmokeTests.swift */,
 				F5010000000000000000000E /* AppShellJourneyTests.swift */,
+				F50100000000000000000010 /* AppShellJourneyEvidence.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -272,6 +275,7 @@
 			files = (
 				F50100000000000000000001 /* AppShellSmokeTests.swift in Sources */,
 				F5010000000000000000000D /* AppShellJourneyTests.swift in Sources */,
+				F5010000000000000000000F /* AppShellJourneyEvidence.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

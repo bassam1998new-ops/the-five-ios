@@ -34,6 +34,20 @@ common=(
 xcodebuild -quiet "${common[@]}" build-for-testing
 echo "build_ok=true" >> "$GITHUB_OUTPUT"
 
+# Seed and verify the *simulator's* public system clipboard, not the test-runner process.
+# Mixed decimal digits must normalize to the exact six-digit synthetic fixture in both locales.
+fixture='2٤6٨1٠'
+clipboard_ready=false
+if xcrun simctl help pbcopy >/dev/null && printf '%s' "$fixture" | xcrun simctl pbcopy "$udid" &&
+    [[ "$(xcrun simctl pbpaste "$udid")" == "$fixture" ]]; then
+    clipboard_ready=true
+    trap 'printf "" | xcrun simctl pbcopy "$udid" >/dev/null 2>&1 || true' EXIT
+else
+    # Keep the independent fixture-flow tests running, but never report complete
+    # native auth evidence when system clipboard setup was not verified.
+    echo "System clipboard fixture round-trip failed; strict native auth evidence will remain incomplete."
+fi
+
 result="$temp/Journey.xcresult"
 native_exit=0
 xcodebuild -quiet "${common[@]}" \
@@ -47,13 +61,16 @@ if [[ ! -d "$result" ]]; then
     exit 1
 fi
 xcrun xcresulttool get test-results summary --path "$result" > "$temp/summary.json" || printf '{}\n' > "$temp/summary.json"
+# Preserve exact failures in stdout and the bounded artifact, rather than relying on quiet
+# xcodebuild or exporting an entire .xcresult. All test inputs are synthetic.
+xcrun xcresulttool get test-results tests --path "$result" > "$temp/tests.json" || printf '{}\n' > "$temp/tests.json"
 xcrun xcresulttool export attachments --path "$result" --output-path "$temp/export"
 export_exit=0
-python3 qa-journey/export.py "$temp/export" "$out" "$temp/summary.json" "$sha" "$name" "$runtime" "$native_exit" || export_exit=$?
+python3 qa-journey/export.py "$temp/export" "$out" "$temp/summary.json" "$temp/tests.json" "$sha" "$name" "$runtime" "$native_exit" "$clipboard_ready" || export_exit=$?
 if [[ "$export_exit" -eq 0 || "$export_exit" -eq 2 ]]; then
     echo "export_ready=true" >> "$GITHUB_OUTPUT"
     if [[ "$export_exit" -eq 0 ]]; then
-        echo "Both native journeys passed, all readiness/blank guards and 22 named checkpoints passed." >> "$GITHUB_STEP_SUMMARY"
+        echo "All four native tests (typed/paste auth and connected demo journey in EN/AR), readiness/blank guards and 22 named checkpoints passed." >> "$GITHUB_STEP_SUMMARY"
     else
         echo "PARTIAL review evidence only. Native test or exact checkpoint validation failed." >> "$GITHUB_STEP_SUMMARY"
     fi

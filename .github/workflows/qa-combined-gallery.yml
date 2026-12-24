@@ -51,10 +51,10 @@ jobs:
         run: swiftlint lint --strict --config .swiftlint.yml
       - name: SwiftFormat review evidence
         run: swiftformat --lint --config .swiftformat Package.swift AppShell Packages
-      - name: One unsigned build and two connected native journey tests
+      - name: One unsigned build and four native auth and connected journey tests
         id: journey
         run: bash qa-journey/run.sh
-      - name: Deliver validated synthetic checkpoints (partial output clearly marked)
+      - name: Deliver validated synthetic checkpoints and separate bounded failure diagnostics
         if: always() && !cancelled() && steps.journey.outputs.export_ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

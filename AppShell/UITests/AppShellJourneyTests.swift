@@ -2,6 +2,20 @@ import UIKit
 import XCTest
 
 final class AppShellJourneyTests: XCTestCase {
+    private var diagnosticApp: XCUIApplication?
+    private var diagnosticName = ""
+    private var diagnosticRecorded = false
+
+    @MainActor
+    func testEnglishAuthControls() throws {
+        try runAuthControls(arabic: false)
+    }
+
+    @MainActor
+    func testArabicAuthControls() throws {
+        try runAuthControls(arabic: true)
+    }
+
     @MainActor
     func testEnglishJourney() throws {
         try runJourney(arabic: false)
@@ -13,10 +27,13 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func runJourney(arabic: Bool) throws {
+    private func launch(arabic: Bool, purpose: String) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         let language = arabic ? "ar" : "en"
+        diagnosticName = "journey-diagnostic-\(language)-\(purpose)"
+        diagnosticRecorded = false
+        diagnosticApp = app
         app.launchArguments = [
             "--component-group", "journey",
             "--component-scenario", "signedOut",
@@ -24,9 +41,21 @@ final class AppShellJourneyTests: XCTestCase {
             "-AppleLanguages", "(\(language))", "-AppleLocale", arabic ? "ar_SA" : "en_US",
         ]
         app.launch()
-        defer { UIPasteboard.general.string = nil }
+        return app
+    }
 
+    @MainActor
+    private func runAuthControls(arabic: Bool) throws {
+        let app = launch(arabic: arabic, purpose: "auth")
         try authenticate(app, arabic: arabic)
+    }
+
+    @MainActor
+    private func runJourney(arabic: Bool) throws {
+        let app = launch(arabic: arabic, purpose: "flow")
+        // This independent interaction test uses only the visible local demo actions.
+        // It must not hide a native keyboard, password or paste failure in the auth-control test.
+        try authenticateUsingVisibleDemo(app, arabic: arabic)
         try openExistingRequest(app, arabic: arabic)
         try editDraft(app, arabic: arabic)
         try reviewAndSave(app, arabic: arabic)
@@ -39,26 +68,68 @@ private extension AppShellJourneyTests {
     func authenticate(_ app: XCUIApplication, arabic: Bool) throws {
         let email = app.textFields["auth-review-email"]
         let password = app.secureTextFields["auth-review-password"]
+        let signIn = app.buttons["auth-review-sign-in"]
         let signInTitle = app.staticTexts[arabic ? "تسجيل الدخول" : "Sign in"]
         try checkpoint("01-sign-in", in: app, marker: signInTitle, control: email, arabic: arabic)
 
         try tap(email, in: app)
         try require(app.keyboards.firstMatch.waitForExistence(timeout: 12), "Sign-in keyboard did not appear")
-        email.typeText(["employee", "example.invalid"].joined(separator: "@"))
+        let fixtureEmail = ["employee", "example.invalid"].joined(separator: "@")
+        email.typeText(fixtureEmail)
+        try waitForValue(email, value: fixtureEmail)
         try tap(password, in: app)
-        password.typeText(String(repeating: "x", count: 8))
-        try tap(element("auth-review-sign-in", in: app), in: app)
+        let fixturePassword = String(repeating: "x", count: 8)
+        password.typeText(fixturePassword)
+
+        let reveal = app.buttons["auth-review-password-visibility"]
+        try tap(reveal, in: app)
+        try waitForValue(app.textFields["auth-review-password"], value: fixturePassword)
+        try tap(reveal, in: app)
+        try visible(password, in: app)
+        try waitEnabled(signIn)
+        let keyboard = app.keyboards.firstMatch
+        if signIn.isHittable, !keyboard.exists || !signIn.frame.intersects(keyboard.frame) {
+            signIn.tap()
+        } else {
+            try tap(password, in: app)
+            try require(keyboard.waitForExistence(timeout: 12), "Password keyboard did not appear")
+            // The native password Go key is also supported when the CTA is under the keyboard.
+            password.typeText("\n")
+        }
 
         let verifyTitle = app.staticTexts[arabic ? "تأكيد الهوية" : "Verify your identity"]
         let code = app.textFields["auth-review-code"]
+        let verify = app.buttons["auth-review-verify"]
         try visible(verifyTitle, in: app)
         try visible(code, in: app)
         try require(app.keyboards.firstMatch.waitForExistence(timeout: 15), "OTP keyboard did not appear")
-        UIPasteboard.general.string = arabic ? "٢٤٦٨١٠" : "246810"
-        try tap(element("auth-review-code-paste", in: app), in: app)
-        try waitForValue(code, value: "246810")
+        // The disposable simulator's system clipboard holds a verified mixed-decimal
+        // fixture, seeded by simctl before testing; no review-state or app injection.
+        try tap(app.buttons["auth-review-code-paste"], in: app)
+        try waitEnabled(verify)
+        let value = code.value as? String ?? ""
+        let isMasked = value.count == 6 && value.allSatisfy { "•●*".contains($0) }
+        try require(value == "246810" || isMasked, "Unexpected code AX value after native PasteButton: \(value)")
         try checkpoint("02-otp-pasted", in: app, marker: verifyTitle, control: code, arabic: arabic)
-        try tap(element("auth-review-verify", in: app), in: app)
+        try tap(verify, in: app)
+        // Completion accepts only the exact normalized code (not just any six digits).
+        try visible(element("journey-home", in: app), in: app)
+    }
+
+    @MainActor
+    func authenticateUsingVisibleDemo(_ app: XCUIApplication, arabic: Bool) throws {
+        let demo = app.buttons["auth-review-fill-fixture"]
+        let signIn = app.buttons["auth-review-sign-in"]
+        try tap(demo, in: app)
+        try waitEnabled(signIn)
+        try tap(signIn, in: app)
+        try visible(app.staticTexts[arabic ? "تأكيد الهوية" : "Verify your identity"], in: app)
+        // The local fixture is accessible to an actual reviewer; no hidden launch state or session injection.
+        try tap(demo, in: app)
+        let verify = app.buttons["auth-review-verify"]
+        try waitEnabled(verify)
+        try tap(verify, in: app)
+        try visible(element("journey-home", in: app), in: app)
     }
 
     @MainActor
@@ -223,11 +294,27 @@ private extension AppShellJourneyTests {
     @MainActor
     func tap(_ item: XCUIElement, in app: XCUIApplication) throws {
         try require(item.waitForExistence(timeout: 20), "Missing tap target: \(item.identifier)")
-        if !item.isHittable {
-            app.swipeUp()
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0 ..< 2 {
+            let occluded = keyboard.exists && item.frame.intersects(keyboard.frame)
+            if item.isHittable, !occluded {
+                break
+            }
+            // Scroll the actual container rather than swiping across the software keyboard.
+            let scroll = app.scrollViews.firstMatch
+            if scroll.exists, scroll.isHittable {
+                scroll.swipeUp()
+            } else {
+                app.swipeUp()
+            }
         }
         try wait(item, predicate: NSPredicate(format: "exists == true AND hittable == true AND enabled == true"))
         item.tap()
+    }
+
+    @MainActor
+    func waitEnabled(_ item: XCUIElement) throws {
+        try wait(item, predicate: NSPredicate(format: "exists == true AND enabled == true"))
     }
 
     @MainActor
@@ -243,7 +330,10 @@ private extension AppShellJourneyTests {
     @MainActor
     func wait(_ item: XCUIElement, predicate: NSPredicate) throws {
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: item)
-        try require(XCTWaiter.wait(for: [expectation], timeout: 20) == .completed, "Readiness failed: \(item)")
+        if XCTWaiter.wait(for: [expectation], timeout: 20) != .completed {
+            let state = AppShellJourneyEvidence.elementState(item)
+            try require(false, "Readiness failed for \(item.identifier): \(predicate.predicateFormat); \(state)")
+        }
     }
 
     @MainActor
@@ -266,7 +356,7 @@ private extension AppShellJourneyTests {
         try visible(control, in: app)
         let screenshot = app.screenshot()
         let name = "journey-\(arabic ? "ar" : "en")-light-\(step)"
-        try require(hasContent(screenshot), "Blank or uniform native capture: \(name)")
+        try require(AppShellJourneyEvidence.hasContent(screenshot), "Blank or uniform native capture: \(name)")
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -274,45 +364,22 @@ private extension AppShellJourneyTests {
     }
 
     @MainActor
-    func hasContent(_ screenshot: XCUIScreenshot) -> Bool {
-        guard let source = screenshot.image.cgImage else {
-            return false
-        }
-        // Analyze a copy of the central content only; return the untouched XCTest screenshot.
-        let width = 48
-        let height = 96
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let drew = pixels.withUnsafeMutableBytes { raw -> Bool in
-            guard let context = CGContext(
-                data: raw.baseAddress,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else {
-                return false
-            }
-            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
-            return true
-        }
-        guard drew else { return false }
-        var bins = [Int](repeating: 0, count: 16)
-        for row in 13 ..< 85 {
-            for column in 3 ..< 45 {
-                let offset = (row * width + column) * 4
-                let shade = (Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2])) / 3
-                bins[shade / 16] += 1
-            }
-        }
-        let count = bins.reduce(0, +)
-        return bins.filter { $0 > 0 }.count >= 3 && count - (bins.max() ?? count) >= 35
-    }
-
-    @MainActor
     func require(_ condition: Bool, _ message: String) throws {
         guard condition else {
+            // This app instance is confined to synthetic preview data. Never export a general
+            // test result bundle or diagnostics for a real session.
+            if !diagnosticRecorded, let app = diagnosticApp, app.state == .runningForeground {
+                diagnosticRecorded = true
+                let screenshot = XCTAttachment(screenshot: app.screenshot())
+                screenshot.name = "\(diagnosticName)-screen"
+                screenshot.lifetime = .keepAlways
+                add(screenshot)
+                let hierarchy = String(app.debugDescription.prefix(6000))
+                let description = XCTAttachment(string: message + "\n" + hierarchy)
+                description.name = "\(diagnosticName)-hierarchy"
+                description.lifetime = .keepAlways
+                add(description)
+            }
             XCTFail(message)
             throw NSError(domain: "SyntheticJourneyEvidence", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
         }
