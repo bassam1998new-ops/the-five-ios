@@ -38,6 +38,20 @@ public struct FiveFormDateRange: Equatable, Sendable {
     mutating func changeEnd(_ date: Date) {
         end = Self.calendar.startOfDay(for: date)
     }
+
+    static func feedback(from previous: Self, to current: Self) -> FiveFormDateCommitFeedback {
+        guard previous != current else { return .none }
+        if current.isChronological {
+            return .selection
+        }
+        return previous.isChronological ? .warning : .none
+    }
+}
+
+enum FiveFormDateCommitFeedback: Equatable {
+    case none
+    case selection
+    case warning
 }
 
 public struct FiveFormDateRangeSelector: View {
@@ -52,25 +66,32 @@ public struct FiveFormDateRangeSelector: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing: Endpoint?
+    @State private var acceptedChanges = 0
+    @State private var rangeWarnings = 0
+    @State private var announcesInvalidRange = false
     @Binding private var range: FiveFormDateRange
     private let startLabel: String
     private let endLabel: String
     private let error: String?
     private let accessibilityPrefix: String
+    private let onBeginEditing: () -> Void
 
     public init(
         range: Binding<FiveFormDateRange>,
         startLabel: String,
         endLabel: String,
         error: String? = nil,
-        accessibilityPrefix: String = "five.form.date"
+        accessibilityPrefix: String = "five.form.date",
+        onBeginEditing: @escaping () -> Void = {}
     ) {
         _range = range
         self.startLabel = startLabel
         self.endLabel = endLabel
         self.error = error
         self.accessibilityPrefix = accessibilityPrefix
+        self.onBeginEditing = onBeginEditing
     }
 
     public var body: some View {
@@ -91,25 +112,52 @@ public struct FiveFormDateRangeSelector: View {
                 FiveFormFeedback(error, kind: .validation)
             }
         }
-        .sheet(item: $editing) { endpoint in
+        .sheet(item: $editing, onDismiss: announceValidation) { endpoint in
             FiveFormDateEditor(
                 title: endpoint == .start ? startLabel : endLabel,
                 initialDate: endpoint == .start ? range.start : range.end,
                 locale: locale
             ) { date in
-                switch endpoint {
-                case .start: range.changeStart(date)
-                case .end: range.changeEnd(date)
-                }
+                commit(date, endpoint: endpoint)
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
+        .sensoryFeedback(.selection, trigger: acceptedChanges)
+        .sensoryFeedback(.warning, trigger: rangeWarnings)
+    }
+
+    private func commit(_ date: Date, endpoint: Endpoint) {
+        let previous = range
+        switch endpoint {
+        case .start: range.changeStart(date)
+        case .end: range.changeEnd(date)
+        }
+        switch FiveFormDateRange.feedback(from: previous, to: range) {
+        case .selection:
+            acceptedChanges += 1
+        case .warning:
+            rangeWarnings += 1
+            announcesInvalidRange = true
+        case .none:
+            break
+        }
+    }
+
+    private func announceValidation() {
+        guard announcesInvalidRange else { return }
+        announcesInvalidRange = false
+        guard !range.isChronological else { return }
+        let fallback = FiveTypography.isArabic(locale)
+            ? "يجب ألا يسبق تاريخ النهاية تاريخ البداية."
+            : "End date must not be before start date."
+        AccessibilityNotification.Announcement(error ?? fallback).post()
     }
 
     private func dateRow(_ label: String, date: Date, endpoint: Endpoint) -> some View {
         let formatted = FiveFormDateRange.display(date, locale: locale)
         return Button {
+            onBeginEditing()
             editing = endpoint
         } label: {
             VStack(alignment: .leading, spacing: CGFloat.five.space8) {
@@ -152,8 +200,10 @@ public struct FiveFormDateRangeSelector: View {
             Text(formatted)
                 .font(Font.five.numbers(Font.five.rowTitle))
                 .foregroundStyle(Color.five.ink)
+                .contentTransition(.opacity)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: formatted)
             FiveSymbolImage(name: "calendar")
-                .foregroundStyle(Color.five.inkSecondary)
+                .foregroundStyle(Color.five.moduleAccentLeave)
         }
     }
 }
@@ -175,18 +225,23 @@ private struct FiveFormDateEditor: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                DatePicker(title, selection: $date, displayedComponents: .date)
-                    .labelsHidden()
-                #if os(iOS)
-                    .datePickerStyle(.graphical)
-                #endif
-                    .environment(\.locale, FiveLocale.westernDigits(for: locale))
-                    .environment(\.calendar, FiveFormDateRange.calendar)
-                    .environment(\.timeZone, FiveFormDateRange.calendar.timeZone)
-                    .tint(Color.five.ink)
-                    .accessibilityLabel(title)
-                    .accessibilityIdentifier("journey-date-picker")
-                    .padding(CGFloat.five.space16)
+                VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+                    selectedDate
+                    DatePicker(title, selection: $date, displayedComponents: .date)
+                        .labelsHidden()
+                    #if os(iOS)
+                        .datePickerStyle(.graphical)
+                    #endif
+                        .environment(\.locale, FiveLocale.westernDigits(for: locale))
+                        .environment(\.calendar, FiveFormDateRange.calendar)
+                        .environment(\.timeZone, FiveFormDateRange.calendar.timeZone)
+                        .tint(Color.five.ink)
+                        .accessibilityLabel(title)
+                        .accessibilityIdentifier("journey-date-picker")
+                }
+                .frame(maxWidth: CGFloat.five.iPadContentMaxWidth)
+                .padding(CGFloat.five.space16)
+                .frame(maxWidth: .infinity)
             }
             .background(Color.five.canvas)
             .navigationTitle(Text(title))
@@ -212,6 +267,27 @@ private struct FiveFormDateEditor: View {
         .environment(\.locale, FiveLocale.westernDigits(for: locale))
         .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
         .tint(Color.five.ink)
+    }
+
+    private var selectedDate: some View {
+        HStack(spacing: CGFloat.five.space12) {
+            FiveSymbolImage(name: "calendar")
+                .font(Font.five.title3)
+                .foregroundStyle(Color.five.moduleAccentLeave)
+                .frame(width: CGFloat.five.minTapTarget, height: CGFloat.five.minTapTarget)
+                .background(Color.five.grouped, in: FiveRadius.continuous(FiveRadius.chip))
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                Text(arabic ? "التاريخ المحدد" : "Selected date")
+                    .font(Font.five.hint)
+                    .foregroundStyle(Color.five.inkSecondary)
+                Text(FiveFormDateRange.display(date, locale: locale))
+                    .font(Font.five.rowTitle)
+                    .foregroundStyle(Color.five.ink)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("journey-date-selection")
     }
 
     private var arabic: Bool {

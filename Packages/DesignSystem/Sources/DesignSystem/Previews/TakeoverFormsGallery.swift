@@ -166,6 +166,26 @@ struct TakeoverFormsCopy {
         arabic ? "راجع التفاصيل قبل الحفظ التجريبي." : "Review the details before saving a sample."
     }
 
+    var formHeading: String {
+        arabic ? "تفاصيل الإجازة" : "Leave details"
+    }
+
+    var requestStep: String {
+        arabic ? "الخطوة 1 من 2" : "Step 1 of 2"
+    }
+
+    var reviewStep: String {
+        arabic ? "الخطوة 2 من 2" : "Step 2 of 2"
+    }
+
+    var chooseTypeToContinue: String {
+        arabic ? "اختر نوع الإجازة للمتابعة." : "Choose a leave type to continue."
+    }
+
+    var correctDatesToContinue: String {
+        arabic ? "صحّح التواريخ للمتابعة." : "Correct the dates to continue."
+    }
+
     var reviewHeading: String {
         arabic ? "تفاصيل الطلب" : "Request details"
     }

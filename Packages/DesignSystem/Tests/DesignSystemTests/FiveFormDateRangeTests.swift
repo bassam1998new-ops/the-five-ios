@@ -37,4 +37,20 @@ struct FiveFormDateRangeTests {
         #expect(range.start == date)
         #expect(range.end == date)
     }
+
+    @Test func onlyMeaningfulDateCommitsProduceFeedback() {
+        let first = Date(timeIntervalSince1970: 1_801_353_600)
+        let second = Date(timeIntervalSince1970: 1_801_440_000)
+        let third = Date(timeIntervalSince1970: 1_801_526_400)
+        let original = FiveFormDateRange(start: first, end: second)
+        let edited = FiveFormDateRange(start: first, end: third)
+        let invalid = FiveFormDateRange(start: third, end: first)
+        let stillInvalid = FiveFormDateRange(start: third, end: second)
+
+        #expect(FiveFormDateRange.feedback(from: original, to: original) == .none)
+        #expect(FiveFormDateRange.feedback(from: original, to: edited) == .selection)
+        #expect(FiveFormDateRange.feedback(from: edited, to: invalid) == .warning)
+        #expect(FiveFormDateRange.feedback(from: invalid, to: stillInvalid) == .none)
+        #expect(FiveFormDateRange.feedback(from: stillInvalid, to: original) == .selection)
+    }
 }
