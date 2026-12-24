@@ -118,15 +118,9 @@ public struct TakeoverAuthGallery: View {
                 .foregroundStyle(Color.five.ink)
                 .accessibilityLabel(localized("Back", "رجوع"))
                 .accessibilityIdentifier("auth-review-back")
-            } else {
-                Circle()
-                    .fill(Color.five.brandMark)
-                    .frame(width: 8, height: 8)
-                    .accessibilityHidden(true)
             }
-            Text("The Five")
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
+            FiveWebsiteWordmark(height: 24)
+                .accessibilityIdentifier("auth-review-wordmark")
 
             Spacer(minLength: CGFloat.five.space8)
 

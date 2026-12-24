@@ -81,6 +81,11 @@ final class AppShellJourneyTests: XCTestCase {
         try editDraft(app, arabic: arabic)
         try reviewAndSave(app, arabic: arabic)
         try followDinaShortcut(app, arabic: arabic)
+        // Capture a single real launcher frame only after a completed flow.
+        // This is optional visual evidence, separate from the behavior verdict.
+        if arabic {
+            captureLauncherIconIfVisible()
+        }
     }
 }
 

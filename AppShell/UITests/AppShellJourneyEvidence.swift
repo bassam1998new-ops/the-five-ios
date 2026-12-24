@@ -56,6 +56,28 @@ enum AppShellJourneyEvidence {
 
 extension AppShellJourneyTests {
     @MainActor
+    func captureLauncherIconIfVisible() {
+        XCUIDevice.shared.press(.home)
+        let launcher = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let icon = launcher.icons["The Five"]
+        // No guessed coordinates, additional test run or assertion about OS-level styling.
+        guard icon.waitForExistence(timeout: 5),
+              launcher.state == .runningForeground,
+              icon.label == "The Five",
+              icon.isHittable,
+              icon.frame.width >= 40,
+              icon.frame.height >= 40,
+              launcher.frame.contains(icon.frame)
+        else { return }
+        let screenshot = launcher.screenshot()
+        guard AppShellJourneyEvidence.hasContent(screenshot) else { return }
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "journey-launcher-light-icon"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
     func keyboardClear(_ item: XCUIElement, in app: XCUIApplication, minimumHeight: CGFloat) throws {
         try visible(item, in: app)
         let keyboard = app.keyboards.firstMatch

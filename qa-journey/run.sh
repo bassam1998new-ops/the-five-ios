@@ -19,6 +19,14 @@ if [[ "$state" == Shutdown ]]; then
 fi
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl status_bar "$udid" override --time 9:41 || true
+# Light launcher evidence is optional, and only valid after system mode verification.
+launcher_light_ready=false
+if xcrun simctl ui "$udid" appearance light &&
+    [[ "$(xcrun simctl ui "$udid" appearance | tr -d '\r\n')" == light ]]; then
+    launcher_light_ready=true
+else
+    echo "Native light launcher appearance was not verified; optional launcher proof remains held."
+fi
 
 common=(
     -project AppShell/AppShell.xcodeproj
@@ -82,7 +90,7 @@ xcrun xcresulttool get test-results summary --path "$result" > "$temp/summary.js
 xcrun xcresulttool get test-results tests --path "$result" > "$temp/tests.json" || printf '{}\n' > "$temp/tests.json"
 xcrun xcresulttool export attachments --path "$result" --output-path "$temp/export"
 export_exit=0
-python3 qa-journey/export.py "$temp/export" "$out" "$temp/summary.json" "$temp/tests.json" "$sha" "$name" "$runtime" "$native_exit" "$clipboard_ready" || export_exit=$?
+python3 qa-journey/export.py "$temp/export" "$out" "$temp/summary.json" "$temp/tests.json" "$sha" "$name" "$runtime" "$native_exit" "$clipboard_ready" "$launcher_light_ready" || export_exit=$?
 if [[ "$export_exit" -eq 0 || "$export_exit" -eq 2 ]]; then
     echo "export_ready=true" >> "$GITHUB_OUTPUT"
     if [[ "$export_exit" -eq 0 ]]; then

@@ -171,10 +171,10 @@ public struct TakeoverJourneyGallery: View {
                 .pickerStyle(.inline)
             } label: {
                 HStack(spacing: CGFloat.five.space8) {
-                    Image(systemName: productSymbol(session.product))
-                        .foregroundStyle(Color.five.brandMark)
-                        .accessibilityHidden(true)
-                    Text(productName(session.product))
+                    FiveWebsiteWordmark(
+                        product: session.product == .hr ? .hr : .workplace,
+                        height: 20
+                    )
                     Image(systemName: "chevron.down")
                         .font(Font.five.caption.weight(.semibold))
                         .accessibilityHidden(true)
@@ -186,14 +186,8 @@ public struct TakeoverJourneyGallery: View {
             .accessibilityLabel(localized("Switch product", "تبديل المنتج"))
             .accessibilityValue(productName(session.product))
         } else {
-            HStack(spacing: CGFloat.five.space8) {
-                Image(systemName: productSymbol(.hr))
-                    .foregroundStyle(Color.five.brandMark)
-                    .accessibilityHidden(true)
-                Text(productName(.hr))
-            }
-            .font(Font.five.headline)
-            .accessibilityIdentifier("journey-product-title")
+            FiveWebsiteWordmark(product: .hr, height: 20)
+                .accessibilityIdentifier("journey-product-title")
         }
     }
 }
