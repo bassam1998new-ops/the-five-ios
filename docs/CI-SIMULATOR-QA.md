@@ -1,17 +1,23 @@
-# Free simulator QA and release hold
+# Free simulator checks and the release hold
 
-The public iOS repository uses standard GitHub-hosted Mac runners. The simulator job is independent of the lint and package job, uses no Apple credentials, and performs an unsigned Debug build. It only uploads bounded synthetic screenshot evidence on this public repository with one-day retention; no paid runner or expanded storage is used.
+The public repository uses GitHub's standard free Mac runners. No Apple credentials, paid runners or signing are used.
+Three jobs run in parallel for each PR to `main` and each push to `main`:
 
-- Each PR to `main`, and each `main` push, runs lint and package checks and independently runs unsigned simulator UI tests. The historical iOS `staging` branch is not a development target.
-- The simulator job records the exact checkout/PR head, Xcode version, installed iOS runtime and simulator, and requires all ten specific XCTest methods to pass (the seven existing component/shell and employee checks, plus three HR-space journeys). Every named feature catalog, including EmployeeJourney and ManagementJourney, must be installed in the app with exact EN/AR key parity.
-- The native job has a 75-minute ceiling for cold simulator boot, pinned dependency compilation and all ten tests; this retains the existing free standard Intel runner.
-- A missing simulator, build failure, failed install or launch, zero tests, skipped tests, unexpected count, or failed test is a failed job. No passing build is treated as a passing test.
-- Five foundation tests verify the running app shell, native English/Arabic product selection, status-safe scrolling, leave-balance label, and preserved multiline Dina draft with 44pt controls above the keyboard. The two additional employee tests exercise explicitly synthetic Debug-only EN/AR sign-in, typed MFA, read-only Home/Leave, language switch, foreground reset, sign-out and second-account isolation. The three HR-space journeys additionally require Management-first linked/employee account isolation, limited Arabic Work Space/denied access, native Management requests filter and detail, People search and Arabic person detail, Hiring detail, scoped Dina history/records and Account My Day routing. These are in-process fixtures, not verified live HR records, live authentication or signed distribution. New Dina sending/attachments/voice, downloads, actual approval actions and broad feature controls remain unverified. Issue #11 still requires the rest of the appearance, Dynamic Type, accessibility and device matrix. The minimum iOS 17 runtime requires separate coverage if absent from the runner.
-- Evidence is in job logs, summary, and the bounded 20 named synthetic checkpoints (12 original employee checkpoints plus eight actual representative HR-space screenshots, maximum 12 MiB, one-day retention; only the exactly identical original Arabic post-signout pair can be validated and deduplicated). Before increasing evidence storage, confirm the free storage allowance. Never include private backend information, real HR records, credentials, or signing material in public CI.
+| Job | What it proves |
+| --- | --- |
+| Lint, test, and build | Hygiene scan, module boundaries, contract integrity, SwiftLint, SwiftFormat and every package test. |
+| Simulator launch and UI smoke | The app is installed on a booted iPhone simulator. Unit and UI tests run against the in-process preview server, through the real generated client. |
+| Unsigned release build | The Release configuration compiles for a device, carries its privacy manifest and contains no preview server. |
 
-TestFlight is held separately. The current AppShell scheme has the production-intended identifier, so staging uploads must not proceed. The manual TestFlight workflow reports the hold even if credentials are present. Issue #2 must provide an approved dedicated staging identity, configuration, and signing setup; a separately authorized release workflow can then replace this hold. The existing archive scaffold is not active. A successful unsigned simulator check is not a TestFlight or physical-device pass. Issues #5, #11, and #40–42 remain open.
+Rules:
 
-The architecture preflight checks the root workspace and every independent package
-with the same SwiftPM graph command. It now prints each manifest before and after
-the command, fails explicitly on a 150-second manifest timeout, and has a 12-minute
-overall boundary-step cap. A timeout is a failed gate, not an omitted check.
+- Every `@Test` and `func test…` in `AppShell/UnitTests` and `AppShell/UITests` must run and pass. A lower count, a skip or an expected failure fails the job.
+- Every string catalog in the design system must be installed with the same English and Arabic keys.
+- `scripts/app_checkpoints.txt` names the screenshots each run must deliver. A missing or duplicated picture fails the job. Pictures hold invented data only and are kept for one day.
+- Never include private backend details, real HR records, credentials or signing material in public CI.
+
+What it does not prove: a live server, a real account, push, camera or location hardware, signing, TestFlight or a physical iPhone. The oldest supported system, iOS 17, needs its own run when the runner image has no iOS 17 simulator.
+
+TestFlight is held. The manual workflow reports the hold even if credentials are present. It needs an approved staging identity, configuration and signing setup first.
+
+The architecture check prints each manifest before and after its command, fails on a 150-second manifest timeout and has a 12-minute cap. A timeout is a failure, not an omitted check.

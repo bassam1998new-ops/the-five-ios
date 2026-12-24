@@ -42,14 +42,20 @@ common=(
     -configuration Debug
     -destination "platform=iOS Simulator,id=$udid"
     -derivedDataPath "$qa_root/DerivedData"
+    -clonedSourcePackagesDirPath "$HOME/five-ios-packages"
     CODE_SIGNING_ALLOWED=NO
+    # One architecture and no index: the build tools are otherwise compiled twice.
+    ONLY_ACTIVE_ARCH=YES
+    "ARCHS=$(uname -m)"
+    COMPILER_INDEX_STORE_ENABLE=NO
     SENTRY_DSN=
     POSTHOG_PROJECT_KEY=
     POSTHOG_HOST=
 )
 # Retain staging's existing noninteractive build flag for the pinned
 # OpenAPI generator plugin; the plugin still runs and must compile successfully.
-xcodebuild "${common[@]}" -skipPackagePluginValidation build-for-testing
+xcodebuild "${common[@]}" -skipPackagePluginValidation -quiet build-for-testing
+summary "Built for testing after $((SECONDS / 60)) minutes."
 
 stage="verify compiled feature catalogs"
 app="$qa_root/DerivedData/Build/Products/Debug-iphonesimulator/AppShell.app"
@@ -74,18 +80,6 @@ xcrun simctl launch "$udid" space.thefive.app
 xcrun simctl terminate "$udid" space.thefive.app
 summary "Simulator boot, app installation and process launch passed."
 
-stage="build the release configuration"
-xcodebuild -project AppShell/AppShell.xcodeproj -scheme AppShell -configuration Release \
-    -destination "generic/platform=iOS Simulator" -derivedDataPath "$qa_root/DerivedData" \
-    CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation build
-release="$qa_root/DerivedData/Build/Products/Release-iphonesimulator/AppShell.app"
-test -f "$release/PrivacyInfo.xcprivacy"
-if grep -rqa "preview.example.invalid" "$release"; then
-    echo "The preview server must not be in a release build." >&2
-    exit 1
-fi
-summary "Release configuration builds, without the preview server."
-
 stage="run unit and UI tests"
 result="$qa_root/Smoke.xcresult"
 # Every test function in the app's own targets must run; a lost file cannot pass quietly.
@@ -97,6 +91,8 @@ xcodebuild "${common[@]}" \
     test-without-building
 native_exit=$?
 set -e
+
+summary "Tests finished after $((SECONDS / 60)) minutes."
 
 stage="verify XCTest result bundle"
 xcrun xcresulttool get test-results summary --path "$result" > "$qa_root/result.json"

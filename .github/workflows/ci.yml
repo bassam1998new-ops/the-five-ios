@@ -18,7 +18,7 @@ concurrency:
 jobs:
   ci:
     name: Lint, test, and build
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 75
     steps:
       - name: Checkout
@@ -173,9 +173,9 @@ jobs:
             Packages/FeatureWorkplace/.build
             ~/Library/Caches/org.swift.swiftpm
             ~/Library/org.swift.swiftpm
-          key: ${{ runner.os }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            ${{ runner.os }}-${{ runner.arch }}-spm-
 
       - name: Module boundary unit tests
         run: |
@@ -203,7 +203,7 @@ jobs:
       - name: Install SwiftLint
         run: |
           set -euo pipefail
-          # macos-26-intel preinstalls SwiftLint. Homebrew bottles ship only the
+          # macos-26 preinstalls SwiftLint. Homebrew bottles ship only the
           # current formula; versioned swiftlint formulae are not available.
           if ! command -v swiftlint >/dev/null 2>&1; then
             brew install swiftlint
@@ -218,7 +218,7 @@ jobs:
       - name: Install SwiftFormat
         run: |
           set -euo pipefail
-          # macos-26-intel preinstalls SwiftFormat. Homebrew bottles ship only the
+          # macos-26 preinstalls SwiftFormat. Homebrew bottles ship only the
           # current formula; versioned swiftformat formulae are not available.
           if ! command -v swiftformat >/dev/null 2>&1; then
             brew install swiftformat
@@ -239,7 +239,7 @@ jobs:
 
   simulator_qa:
     name: Simulator launch and UI smoke
-    runs-on: macos-26-intel
+    runs-on: macos-26
     # Cold simulator boot and the pinned OpenAPI toolchain can take longer than the tests.
     timeout-minutes: 75
     steps:
@@ -292,3 +292,45 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
           compression-level: 0
+
+  release_build:
+    name: Unsigned release build
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode with Swift 6.2 or newer
+        run: |
+          set -euo pipefail
+          selected=""
+          best_version="0"
+          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
+            [ -d "$app" ] || continue
+            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
+            [ -n "$version" ] || continue
+            major="${version%%.*}"
+            if [ "$major" -ge 26 ]; then
+              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+                best_version="$version"
+                selected="$app"
+              fi
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
+            for app in /Applications/Xcode*.app; do
+              [ -e "$app" ] && echo "$app"
+            done
+            exit 1
+          fi
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcodebuild -version
+          swift --version
+
+      - name: Build the release configuration
+        run: ./scripts/ci-release-build.sh
