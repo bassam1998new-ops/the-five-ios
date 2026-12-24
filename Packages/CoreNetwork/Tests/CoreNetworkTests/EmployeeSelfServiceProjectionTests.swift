@@ -162,6 +162,62 @@ struct EmployeeSelfServiceProjectionTests {
         #expect(await transport.requests().count == 6)
     }
 
+    private func decode<Value: Decodable>(_ type: Value.Type, _ value: String) throws -> Value {
+        try JSONDecoder().decode(type, from: Data(value.utf8))
+    }
+    #endif
+
+    private func sampleSubject() throws -> OwnEmployeeSubject {
+        let scope = SessionScope(
+            userID: "sample-user", sessionID: "sample-session", organizationID: "sample-org",
+            personID: "sample-person", generation: UUID()
+        )
+        return try OwnEmployeeSubject(scope: scope, employeeID: #require(UUID(uuidString: employeeID)))
+    }
+
+    private let employeeID = "00000000-0000-4000-8000-000000000001"
+    private let slipID = "00000000-0000-4000-8000-000000000002"
+    private let profile = #"""
+    {"ok":true,"data":{"userId":"sample-user","personId":"sample-person","orgId":"sample-org",
+    "fullName":"Sample employee","email":"sample\u0040example.invalid","phone":"sample phone","emergencyContact":null,
+    "locale":"en","avatarUrl":null,"role":"Sample label","jobTitle":"Sample job","department":"Sample department"},
+    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
+    """#
+    private let attendance = #"""
+    {"ok":true,"data":{"month":"2026-12","summary":{"present":1,"late":0,"absent":0,"leave":0,"totalMinutes":0},
+    "days":[{"date":"2026-12-24","status":"present","checkInAt":null,"checkOutAt":null,
+    "workedMinutes":null,"placeName":null}]},"meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
+    """#
+    private let attendanceDay = #"""
+    {"ok":true,"data":{"date":"2026-12-24","status":"present","checkInAt":"2026-12-24T07:00:00Z",
+    "checkOutAt":null,"workedMinutes":null,"events":[{"id":"sample-event","kind":"check_in",
+    "recordedAt":"2026-12-24T07:00:00Z","source":null,"placeName":null}],"correctionPending":false},
+    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
+    """#
+    private let payslips = #"""
+    {"ok":true,"data":{"items":[{"id":"00000000-0000-4000-8000-000000000002",
+    "runId":"00000000-0000-4000-8000-000000000003","period":"2026-12","currency":"EGP",
+    "grossAmount":1200,"deductionsAmount":0,"netAmount":1200,"status":"paid","issuedAt":null,"hasPdf":false}]},
+    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
+    """#
+    private let payslipDetail = #"""
+    {"ok":true,"data":{"id":"00000000-0000-4000-8000-000000000002",
+    "runId":"00000000-0000-4000-8000-000000000003","period":"2026-12","currency":"EGP",
+    "grossAmount":1200,"deductionsAmount":0,"netAmount":1200,
+    "earnings":[{"label":"Sample earnings","kind":"earning","amount":1200}],"deductions":[],
+    "status":"paid","issuedAt":null,"hasPdf":false,"note":null},
+    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
+    """#
+    private let documents = #"""
+    {"ok":true,"data":{"items":[{"id":"00000000-0000-4000-8000-000000000004",
+    "employeeId":"00000000-0000-4000-8000-000000000001","title":"Sample document","category":"Sample",
+    "issuedAt":"2026-12-24","expiresAt":null,"createdAt":null}]},
+    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
+    """#
+}
+
+#if DEBUG
+struct EmployeeSelfServiceReviewFixtureTests {
     @Test func reviewedFixtureBindsOnlyExactLinkedScopeAndOwnSubject() async throws {
         let scope = reviewScope("employee")
         let employeeID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000011"))
@@ -240,60 +296,8 @@ struct EmployeeSelfServiceProjectionTests {
         formatter.dateFormat = "yyyy-MM"
         return formatter.string(from: Date())
     }
-
-    private func decode<Value: Decodable>(_ type: Value.Type, _ value: String) throws -> Value {
-        try JSONDecoder().decode(type, from: Data(value.utf8))
-    }
-    #endif
-
-    private func sampleSubject() throws -> OwnEmployeeSubject {
-        let scope = SessionScope(
-            userID: "sample-user", sessionID: "sample-session", organizationID: "sample-org",
-            personID: "sample-person", generation: UUID()
-        )
-        return try OwnEmployeeSubject(scope: scope, employeeID: #require(UUID(uuidString: employeeID)))
-    }
-
-    private let employeeID = "00000000-0000-4000-8000-000000000001"
-    private let slipID = "00000000-0000-4000-8000-000000000002"
-    private let profile = #"""
-    {"ok":true,"data":{"userId":"sample-user","personId":"sample-person","orgId":"sample-org",
-    "fullName":"Sample employee","email":"sample\u0040example.invalid","phone":"sample phone","emergencyContact":null,
-    "locale":"en","avatarUrl":null,"role":"Sample label","jobTitle":"Sample job","department":"Sample department"},
-    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
-    """#
-    private let attendance = #"""
-    {"ok":true,"data":{"month":"2026-12","summary":{"present":1,"late":0,"absent":0,"leave":0,"totalMinutes":0},
-    "days":[{"date":"2026-12-24","status":"present","checkInAt":null,"checkOutAt":null,
-    "workedMinutes":null,"placeName":null}]},"meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
-    """#
-    private let attendanceDay = #"""
-    {"ok":true,"data":{"date":"2026-12-24","status":"present","checkInAt":"2026-12-24T07:00:00Z",
-    "checkOutAt":null,"workedMinutes":null,"events":[{"id":"sample-event","kind":"check_in",
-    "recordedAt":"2026-12-24T07:00:00Z","source":null,"placeName":null}],"correctionPending":false},
-    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
-    """#
-    private let payslips = #"""
-    {"ok":true,"data":{"items":[{"id":"00000000-0000-4000-8000-000000000002",
-    "runId":"00000000-0000-4000-8000-000000000003","period":"2026-12","currency":"EGP",
-    "grossAmount":1200,"deductionsAmount":0,"netAmount":1200,"status":"paid","issuedAt":null,"hasPdf":false}]},
-    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
-    """#
-    private let payslipDetail = #"""
-    {"ok":true,"data":{"id":"00000000-0000-4000-8000-000000000002",
-    "runId":"00000000-0000-4000-8000-000000000003","period":"2026-12","currency":"EGP",
-    "grossAmount":1200,"deductionsAmount":0,"netAmount":1200,
-    "earnings":[{"label":"Sample earnings","kind":"earning","amount":1200}],"deductions":[],
-    "status":"paid","issuedAt":null,"hasPdf":false,"note":null},
-    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
-    """#
-    private let documents = #"""
-    {"ok":true,"data":{"items":[{"id":"00000000-0000-4000-8000-000000000004",
-    "employeeId":"00000000-0000-4000-8000-000000000001","title":"Sample document","category":"Sample",
-    "issuedAt":"2026-12-24","expiresAt":null,"createdAt":null}]},
-    "meta":{"requestId":"sample-request","serverTime":"2026-12-24T00:00:00Z"}}
-    """#
 }
+#endif
 
 private actor SelfServiceFixtureAuthorization: SessionAuthorizationProviding {
     let scope: SessionScope

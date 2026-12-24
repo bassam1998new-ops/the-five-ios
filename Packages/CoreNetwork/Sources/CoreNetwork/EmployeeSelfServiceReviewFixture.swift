@@ -64,7 +64,7 @@ private struct Transport: ClientTransport {
             "meta": ["requestId": "sample-space-read", "serverTime": date + "T00:00:00Z"],
         ]
         let encoded = try JSONSerialization.data(withJSONObject: response)
-        let json = String(decoding: encoded, as: UTF8.self)
+        guard let json = String(bytes: encoded, encoding: .utf8) else { throw SessionError.unavailable }
         return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(json))
     }
 
@@ -74,24 +74,34 @@ private struct Transport: ClientTransport {
         }
         guard let employee = binding.employeeID?.uuidString.lowercased() else { return nil }
         switch operationID {
-        case "getAttendanceMe":
-            guard let month = query("month", url: url), EmployeeDateKey.isMonth(month) else { return nil }
-            return attendance(month)
-        case "getAttendanceMeDay":
-            guard query("date", url: url) == date else { return nil }
-            return attendanceDay
-        case "listMyPayslips":
-            guard let year = query("year", url: url), EmployeeDateKey.isYear(year) else { return nil }
-            return ["items": year == self.year ? [slip] : []]
-        case "getMyPayslipDetail":
-            guard url.path.split(separator: "/").last.map(String.init) == slipID else { return nil }
-            return slipDetail
+        case "getAttendanceMe", "getAttendanceMeDay":
+            return attendancePayload(operationID: operationID, url: url)
+        case "listMyPayslips", "getMyPayslipDetail":
+            return payslipPayload(operationID: operationID, url: url)
         case "listDocuments":
             guard query("employeeId", url: url) == employee else { return nil }
             return ["items": [document(employee)]]
         default:
             return nil
         }
+    }
+
+    private func attendancePayload(operationID: String, url: URLComponents) -> [String: Any]? {
+        if operationID == "getAttendanceMe" {
+            guard let month = query("month", url: url), EmployeeDateKey.isMonth(month) else { return nil }
+            return attendance(month)
+        }
+        guard query("date", url: url) == date else { return nil }
+        return attendanceDay
+    }
+
+    private func payslipPayload(operationID: String, url: URLComponents) -> [String: Any]? {
+        if operationID == "listMyPayslips" {
+            guard let year = query("year", url: url), EmployeeDateKey.isYear(year) else { return nil }
+            return ["items": year == self.year ? [slip] : []]
+        }
+        guard url.path.split(separator: "/").last.map(String.init) == slipID else { return nil }
+        return slipDetail
     }
 
     private func query(_ name: String, url: URLComponents) -> String? {

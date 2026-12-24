@@ -19,15 +19,17 @@ public struct HeldEmployeeSelfServiceAPI: EmployeeSelfServiceAPIProviding {
         .unavailable
     }
 
-    public func attendanceMonth(subject: OwnEmployeeSubject,
-                                month: String) async -> EmployeeReadResult<OwnAttendanceMonth>
-    {
+    public func attendanceMonth(
+        subject: OwnEmployeeSubject,
+        month: String
+    ) async -> EmployeeReadResult<OwnAttendanceMonth> {
         .unavailable
     }
 
-    public func attendanceDay(subject: OwnEmployeeSubject,
-                              date: String) async -> EmployeeReadResult<OwnAttendanceDayDetail>
-    {
+    public func attendanceDay(
+        subject: OwnEmployeeSubject,
+        date: String
+    ) async -> EmployeeReadResult<OwnAttendanceDayDetail> {
         .unavailable
     }
 
