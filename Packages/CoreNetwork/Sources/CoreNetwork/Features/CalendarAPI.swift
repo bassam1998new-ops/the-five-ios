@@ -140,14 +140,16 @@ public extension LiveAPI {
             let next = status.flatMap {
                 Components.Schemas.UpdateCalendarEventRequest.statusPayload(rawValue: $0.wireValue)
             }
-            let data = try await client.updateCalendarEvent(
-                path: .init(id: id.uuidString.lowercased()),
-                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
-                    title: fields.title, startsAt: CalendarWire.text(fields.start),
-                    endsAt: CalendarWire.text(fields.end), kind: kind, status: next,
-                    locationOrLink: fields.place, expectedUpdatedAt: stamp
-                ))
-            ).ok.body.json.data
+            let data = try await ExplicitNull.sending(fields.place.isEmpty ? ["locationOrLink"] : []) {
+                try await client.updateCalendarEvent(
+                    path: .init(id: id.uuidString.lowercased()),
+                    headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                        title: fields.title, startsAt: CalendarWire.text(fields.start),
+                        endsAt: CalendarWire.text(fields.end), kind: kind, status: next,
+                        locationOrLink: fields.place.isEmpty ? nil : fields.place, expectedUpdatedAt: stamp
+                    ))
+                ).ok.body.json.data
+            }
             return try AttendanceWire.id(data.id)
         }
     }

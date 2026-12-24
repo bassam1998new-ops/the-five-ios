@@ -62,6 +62,33 @@ struct ProjectsCalendarFeatureTests {
         #expect(!model.rows.contains { $0.id == added.id })
     }
 
+    @Test func savedProjectDatesAndAnEventPlaceCanBeRemoved() async throws {
+        let (signedIn, context) = try await owner()
+        let model = ProjectsModel(context: context)
+        await model.load()
+        let project = try #require(model.rows.first { $0.startDay != nil && $0.dueDay != nil })
+        let form = ProjectFormModel(context: context, project: project, reload: model.load)
+        form.hasStart = false
+        form.hasDue = false
+        #expect(await form.save())
+        let cleared = try #require(model.rows.first { $0.id == project.id })
+        #expect(cleared.startDay == nil && cleared.dueDay == nil && cleared.name == project.name)
+
+        let calendar = CalendarModel(context: context)
+        await calendar.load()
+        let meeting = try #require(calendar.range.value?.events.first { $0.applicationID == nil })
+        let edit = calendar.form(meeting)
+        edit.place = "Sample room"
+        #expect(await edit.save())
+        let placed = try #require(calendar.event(meeting.id))
+        #expect(placed.place == "Sample room")
+        let again = calendar.form(placed)
+        again.place = " "
+        #expect(await again.save())
+        #expect(calendar.event(meeting.id)?.place == nil)
+        #expect(await signedIn.server.writeKeys.count == 3)
+    }
+
     @Test func theCalendarGroupsByDayAndMovesByWeekAndMonth() async throws {
         let (_, context) = try await owner()
         let model = CalendarModel(context: context)

@@ -185,6 +185,30 @@ struct HiringFormTests {
         #expect(saved.salaryMin == 9000 && saved.vacancies == 3 && saved.skills == ["Swift", "Sample"])
     }
 
+    @Test func aSavedSalaryAndDeadlineCanBeRemoved() async throws {
+        let setup = try await HiringSetup.open()
+        let model = RolesModel(context: setup.context)
+        await model.reload()
+        let role = try #require(model.list.value?.roles.first { $0.title == "Sample Accountant" })
+        let first = model.form(editing: role)
+        first.hasDeadline = true
+        first.deadline = Date().addingTimeInterval(30 * 86400)
+        await first.save()
+        let dated = try #require(model.list.value?.roles.first { $0.id == role.id })
+        #expect(dated.deadline != nil && dated.salaryMin != nil)
+
+        let form = model.form(editing: dated)
+        form.salaryMin = ""
+        form.hasDeadline = false
+        #expect(form.errors.isEmpty && form.changes.removed == [.salaryMin, .deadline])
+        await setup.server.failNext("/v1/hiring/roles", .answerLost)
+        await form.save()
+        #expect(form.update.phase == .found(true) || form.isSaved, "the check sees the values are gone")
+        await model.reload()
+        let saved = try #require(model.list.value?.roles.first { $0.id == role.id })
+        #expect(saved.salaryMin == nil && saved.deadline == nil && saved.salaryMax == dated.salaryMax)
+    }
+
     @Test func editingSendsOnlyWhatChangedAndRolesCloseAndArchive() async throws {
         let setup = try await HiringSetup.open()
         let model = RolesModel(context: setup.context)
@@ -192,8 +216,6 @@ struct HiringFormTests {
         let role = try #require(model.list.value?.roles.first { $0.title == "Sample Accountant" })
         let form = model.form(editing: role)
         #expect(!form.hasChanges)
-        form.salaryMin = ""
-        #expect(form.errors[.salaryMin] == "form.error.keepSalary")
         form.salaryMin = "18000"
         form.city = "Sample Town"
         var expected = HiringRoleFields()

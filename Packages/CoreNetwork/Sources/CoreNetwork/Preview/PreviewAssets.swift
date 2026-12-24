@@ -69,11 +69,8 @@ enum PreviewAssets {
             ],
             to: &row
         )
-        if status == "assigned" {
-            row["assignedAt"] = .string(PreviewClock.now)
-        } else if status != nil {
-            row["assignedEmployeeId"] = .null
-            row["assignedAt"] = .null
+        if call.body.has("assignedEmployeeId") {
+            row["assignedAt"] = call.body["assignedEmployeeId"] == .null ? .null : .string(PreviewClock.now)
         }
         row["updatedAt"] = PreviewWork.stamp(&state)
         state.tables["assets"]?[index] = row

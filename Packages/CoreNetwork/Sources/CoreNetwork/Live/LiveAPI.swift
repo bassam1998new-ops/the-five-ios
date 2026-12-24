@@ -72,7 +72,7 @@ public struct LiveAPI: Sendable {
     private func client(_ scope: SessionScope) -> Client {
         network.generatedScopedClient(
             serverURL: serverURL, scope: scope, authorization: authorization,
-            transport: transport, middlewares: [ProblemMiddleware()]
+            transport: transport, middlewares: [ProblemMiddleware(), ExplicitNullMiddleware()]
         )
     }
 }

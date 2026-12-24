@@ -48,6 +48,15 @@ struct AppModelTests {
         return false
     }
 
+    @Test func signingOutRemovesAPayTableLeftForSharing() async throws {
+        let model = try app(person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let file = try PayrollExportFile.write(Data("sample".utf8), period: "2030-01")
+        model.signOut()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func aPersonWhoRunsWorkLandsOnManagementAndCanSwitch() async throws {
         let model = try app(person: .owner)
         await model.activate()

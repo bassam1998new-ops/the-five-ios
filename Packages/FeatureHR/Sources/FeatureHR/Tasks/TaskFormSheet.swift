@@ -40,24 +40,27 @@ struct TaskFormSheet: View {
     private var due: some View {
         Section {
             Toggle(copy("field.due"), isOn: $model.hasDue)
-                .disabled(model.keepsDue)
                 .accessibilityIdentifier("task-form-due")
             if model.hasDue {
                 WorkDatePicker(
-                    label: copy("field.date"), date: $model.day, language: copy.language, identifier: "task-form-date"
+                    label: copy("field.date"), date: $model.day, language: copy.language, identifier: "task-form-date",
+                    zone: model.zone
                 )
                 Toggle(copy("field.hasTime"), isOn: $model.hasTime)
-                    .disabled(model.keepsTime)
                     .accessibilityIdentifier("task-form-has-time")
                 if model.hasTime {
                     WorkDatePicker(
                         label: copy("field.time"), date: $model.time, components: .hourAndMinute,
-                        language: copy.language, identifier: "task-form-time"
+                        language: copy.language, identifier: "task-form-time", zone: model.zone
                     )
                 }
             }
         } footer: {
-            Text(copy("cairo") + (model.keepsDue ? " " + copy("due.locked") : ""))
+            if model.zone.identifier == WorkplaceTime.zone.identifier {
+                Text(copy("cairo"))
+            } else {
+                Text(copy("zone.other", FiveLocalization.isolateLTR(model.zone.identifier)))
+            }
         }
     }
 }

@@ -61,11 +61,48 @@ struct TasksFeatureTests {
         #expect(titles(model).count { $0 == "Order sample chairs" } == 1, "the reload shows what was saved")
     }
 
+    @Test func aDeadlineInAnotherZoneDoesNotMoveWhenTheTaskIsEdited() async throws {
+        let (owner, model) = try await model(.owner)
+        let first = try #require(model.sections.first?.tasks.first)
+        let elsewhere = TaskFields(
+            title: first.title, notes: "", priority: .high, dueDay: first.dueDay, dueTime: "09:30",
+            dueZone: "Asia/Tokyo"
+        )
+        _ = try await owner.api.updateTask(owner.scope, id: first.id, version: first.version, elsewhere).get()
+        await model.load()
+        let task = try #require(model.sections.flatMap(\.tasks).first { $0.id == first.id })
+        let form = TaskFormModel(context: model.context, task: task, reload: model.load)
+        #expect(form.zone.identifier == "Asia/Tokyo")
+        form.title = "Sample renamed"
+        #expect(form.fields?.dueTime == "09:30" && form.fields?.dueDay == first.dueDay)
+        #expect(await form.save())
+        let saved = try #require(model.sections.flatMap(\.tasks).first { $0.id == first.id })
+        #expect(saved.dueZone == "Asia/Tokyo" && saved.dueTime == "09:30" && saved.dueDay == first.dueDay)
+    }
+
+    @Test func aDeadlineAndItsDescriptionCanBeRemoved() async throws {
+        let (_, model) = try await model(.owner)
+        let task = try #require(model.sections.first?.tasks.first)
+        let timed = TaskFormModel(context: model.context, task: task, reload: model.load)
+        timed.notes = "Sample description"
+        timed.hasTime = true
+        #expect(await timed.save())
+        let withTime = try #require(model.sections.flatMap(\.tasks).first { $0.id == task.id })
+        #expect(withTime.dueTime != nil && withTime.notes != nil)
+
+        let form = TaskFormModel(context: model.context, task: withTime, reload: model.load)
+        form.notes = ""
+        form.hasDue = false
+        #expect(await form.save())
+        model.view = .open
+        let saved = try #require(model.sections.flatMap(\.tasks).first { $0.id == task.id })
+        #expect(saved.notes == nil && saved.dueDay == nil && saved.dueTime == nil && saved.dueZone == nil)
+    }
+
     @Test func editingKeepsASavedDateAndArchivingRemovesTheTask() async throws {
         let (_, model) = try await model(.owner)
         let task = try #require(model.sections.first?.tasks.first)
         let form = TaskFormModel(context: model.context, task: task, reload: model.load)
-        #expect(form.keepsDue && !form.keepsTime)
         #expect(form.fields?.dueDay == task.dueDay)
         form.notes = "Bring the sample folder"
         #expect(await form.save())

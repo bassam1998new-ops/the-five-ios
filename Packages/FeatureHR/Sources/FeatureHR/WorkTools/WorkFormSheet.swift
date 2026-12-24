@@ -75,18 +75,19 @@ struct WorkTextField: View {
     }
 }
 
-/// A date chosen and shown in the workplace time zone, whatever the device's zone is.
+/// A date chosen and shown in one time zone, the workplace's unless the record has its own.
 struct WorkDatePicker: View {
     let label: String
     @Binding var date: Date
     var components: DatePickerComponents = .date
     let language: FiveAppLanguage
     let identifier: String
+    var zone = WorkplaceTime.zone
 
     var body: some View {
         DatePicker(label, selection: $date, displayedComponents: components)
-            .environment(\.timeZone, WorkplaceTime.zone)
-            .environment(\.calendar, WorkplaceTime.calendar)
+            .environment(\.timeZone, zone)
+            .environment(\.calendar, WorkplaceTime.calendar(in: zone))
             .environment(\.locale, FiveLocale.westernDigits(for: language.locale))
             .accessibilityIdentifier(identifier)
     }

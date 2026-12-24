@@ -24,7 +24,7 @@ public struct WorkTask: Sendable, Equatable, Identifiable {
     public let notes: String?
     public let priority: TaskPriority
     public let dueDay: String?
-    /// `HH:mm` in `dueZone`.
+    /// `HH:mm` in `dueZone`. A task without a zone is read at the workplace.
     public let dueTime: String?
     public let dueZone: String?
     public let doneAt: Date?
@@ -35,25 +35,47 @@ public struct WorkTask: Sendable, Equatable, Identifiable {
     }
 }
 
-/// What a person typed. Nil fields are left as they are on the server.
+/// What a person typed. A nil day or time, or empty notes, means the task has none.
 public struct TaskFields: Sendable, Equatable {
     public let title: String
     public let notes: String
     public let priority: TaskPriority
     public let dueDay: String?
     public let dueTime: String?
+    /// The zone the day and time are read in. Nil is the workplace zone.
+    public let dueZone: String?
 
-    public init(title: String, notes: String, priority: TaskPriority, dueDay: String?, dueTime: String?) {
+    public init(
+        title: String, notes: String, priority: TaskPriority, dueDay: String?, dueTime: String?,
+        dueZone: String? = nil
+    ) {
         self.title = title
         self.notes = notes
         self.priority = priority
         self.dueDay = dueDay
         self.dueTime = dueTime
+        self.dueZone = dueZone
     }
 
     var instant: Date? {
         guard let dueDay, let dueTime else { return nil }
-        return WorkplaceTime.instant(day: dueDay, clock: dueTime)
+        let zone = dueZone.map(TimeZone.init(identifier:)) ?? WorkplaceTime.zone
+        return zone.flatMap { WorkplaceTime.instant(day: dueDay, clock: dueTime, in: $0) }
+    }
+
+    var wireZone: String? {
+        dueDay == nil ? nil : dueZone ?? WorkplaceTime.zone.identifier
+    }
+
+    /// What an edit has to empty on the server.
+    var emptied: Set<String> {
+        var names: Set<String> = notes.isEmpty ? ["notes"] : []
+        if dueDay == nil {
+            names.formUnion(["dueAt", "dueLocalDate", "dueLocalTime", "dueTimeZone"])
+        } else if dueTime == nil {
+            names.formUnion(["dueAt", "dueLocalTime"])
+        }
+        return names
     }
 }
 
@@ -71,11 +93,13 @@ public extension LiveAPI {
                     query: .init(status: status == .open ? .open : .done, limit: 100, offset: page * 100)
                 ).ok.body.json.data
                 found += try data.tasks.map { item in
-                    try WorkTask(
+                    let due = try TasksWire.due(
+                        day: item.dueLocalDate, clock: item.dueLocalTime, instant: item.dueAt, zone: item.dueTimeZone
+                    )
+                    return try WorkTask(
                         id: AttendanceWire.id(item.id), ownerID: AttendanceWire.id(item.ownerId), title: item.title,
                         notes: WorkToolsWire.text(item.notes), priority: TaskPriority(item.priority.rawValue),
-                        dueDay: TasksWire.day(item.dueLocalDate, instant: item.dueAt),
-                        dueTime: WorkToolsWire.clock(ifPresent: item.dueLocalTime), dueZone: item.dueTimeZone,
+                        dueDay: due.day, dueTime: due.clock, dueZone: item.dueTimeZone,
                         doneAt: AttendanceWire.instant(ifPresent: item.doneAt), version: item.version
                     )
                 }
@@ -98,7 +122,7 @@ public extension LiveAPI {
             let data = try await client.createTask(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 title: fields.title, notes: fields.notes.isEmpty ? nil : fields.notes, priority: priority,
                 dueAt: fields.instant, dueLocalDate: fields.dueDay, dueLocalTime: fields.dueTime,
-                dueTimeZone: fields.dueDay == nil ? nil : WorkplaceTime.zone.identifier
+                dueTimeZone: fields.wireZone
             ))).created.body.json.data
             return try AttendanceWire.id(data.id)
         }
@@ -116,15 +140,16 @@ public extension LiveAPI {
                 case .high: .high
                 case .other: nil
                 }
-            let data = try await client.updateTask(
-                path: .init(id: id.uuidString.lowercased()),
-                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
-                    title: fields.title, notes: fields.notes, priority: priority, dueAt: fields.instant,
-                    dueLocalDate: fields.dueDay, dueLocalTime: fields.dueTime,
-                    dueTimeZone: fields.dueDay == nil ? nil : WorkplaceTime.zone.identifier,
-                    expectedVersion: version
-                ))
-            ).ok.body.json.data
+            let data = try await ExplicitNull.sending(fields.emptied) {
+                try await client.updateTask(
+                    path: .init(id: id.uuidString.lowercased()),
+                    headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                        title: fields.title, notes: fields.notes.isEmpty ? nil : fields.notes, priority: priority,
+                        dueAt: fields.instant, dueLocalDate: fields.dueDay, dueLocalTime: fields.dueTime,
+                        dueTimeZone: fields.wireZone, expectedVersion: version
+                    ))
+                ).ok.body.json.data
+            }
             return try AttendanceWire.id(data.id)
         }
     }
@@ -151,11 +176,15 @@ public extension LiveAPI {
 }
 
 enum TasksWire {
-    /// An older task may carry only an instant; its day is then the workplace day.
-    static func day(_ local: String?, instant: String?) throws -> String? {
-        if let local {
-            return try AttendanceWire.day(local)
+    /// An older task may carry only an instant; its day and time are then read in the task's zone.
+    static func due(
+        day: String?, clock: String?, instant: String?, zone: String?
+    ) throws -> (day: String?, clock: String?) {
+        if let day {
+            return try (AttendanceWire.day(day), WorkToolsWire.clock(ifPresent: clock))
         }
-        return try AttendanceWire.instant(ifPresent: instant).map { WorkplaceTime.day(of: $0) }
+        guard let date = try AttendanceWire.instant(ifPresent: instant) else { return (nil, nil) }
+        let zone = WorkplaceTime.zone(named: zone)
+        return (WorkplaceTime.day(of: date, in: zone), WorkplaceTime.clock(of: date, in: zone))
     }
 }

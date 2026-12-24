@@ -22,6 +22,12 @@ enum PreviewJSON: Equatable, Sendable {
         }
     }
 
+    /// Whether the field was sent at all, even as `null`.
+    func has(_ key: String) -> Bool {
+        guard case let .object(fields) = self else { return false }
+        return fields[key] != nil
+    }
+
     var text: String? {
         guard case let .string(value) = self else { return nil }
         return value

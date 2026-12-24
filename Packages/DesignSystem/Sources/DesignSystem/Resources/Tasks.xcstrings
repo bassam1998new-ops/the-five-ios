@@ -137,23 +137,6 @@
         }
       }
     },
-    "due.locked": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن تغيير التاريخ أو الوقت المحفوظ هنا، لكن لا يمكن حذفه."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A saved date or time can be changed here, but not removed."
-          }
-        }
-      }
-    },
     "edit": {
       "extractionState": "manual",
       "localizations": {
@@ -643,6 +626,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open"
+          }
+        }
+      }
+    },
+    "zone.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأوقات بتوقيت %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times are in %@ time."
           }
         }
       }

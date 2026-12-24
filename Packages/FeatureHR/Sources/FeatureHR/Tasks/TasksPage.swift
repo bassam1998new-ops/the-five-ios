@@ -143,7 +143,10 @@ struct TaskRow: View {
         guard let clock = task.dueTime, let instant = WorkplaceTime.instant(day: day, clock: clock) else {
             return date
         }
-        return "\(date) · \(copy.time(of: instant))"
+        let line = "\(date) · \(copy.time(of: instant))"
+        // The reading is the task's own; name its zone when that is not the workplace's.
+        guard let zone = task.dueZone, zone != WorkplaceTime.zone.identifier else { return line }
+        return "\(line) (\(FiveLocalization.isolateLTR(zone)))"
     }
 }
 

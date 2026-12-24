@@ -69,23 +69,6 @@
         }
       }
     },
-    "dates.locked": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن تغيير التاريخ المحفوظ هنا، لكن لا يمكن حذفه."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A saved date can be changed here, but not removed."
-          }
-        }
-      }
-    },
     "due": {
       "extractionState": "manual",
       "localizations": {

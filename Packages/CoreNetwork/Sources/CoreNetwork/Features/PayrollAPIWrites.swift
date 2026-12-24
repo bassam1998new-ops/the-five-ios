@@ -47,9 +47,11 @@ public extension LiveAPI {
                 autoUnpaidLeave: change.autoUnpaidLeave, paymentMethodsEnabled: change.paymentMethods,
                 payslipLanguage: change.payslipLanguage.flatMap(Body.payslipLanguagePayload.init(rawValue:))
             )
-            let data = try await client.updateHrPayrollSettings(
-                headers: .init(Idempotency_hyphen_Key: header), body: .json(body)
-            ).ok.body.json.data
+            let data = try await ExplicitNull.sending(Set(change.removed.map(\.rawValue))) {
+                try await client.updateHrPayrollSettings(
+                    headers: .init(Idempotency_hyphen_Key: header), body: .json(body)
+                ).ok.body.json.data
+            }
             _ = try employeeUUID(data.id)
             return true
         }

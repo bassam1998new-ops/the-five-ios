@@ -84,6 +84,24 @@ struct RegisterFeatureTests {
         #expect(model.changes.isEmpty)
     }
 
+    @Test func optionalCompanyFieldsCanBeEmptiedButRequiredOnesCannot() async throws {
+        let (signedIn, context) = try await owner()
+        let model = CompanyModel(context: context)
+        await model.load()
+        model.draft[.name] = ""
+        await model.save()
+        #expect(model.error(.name).key == "error.required")
+        model.draft[.name] = model.settings.value?[.name]
+        model.draft[.email] = ""
+        model.draft[.country] = ""
+        model.draft[.phone] = ""
+        await model.save()
+        #expect(model.write.problem == nil && model.errors.isEmpty)
+        let saved = try await signedIn.api.companySettings(signedIn.scope).get()
+        #expect(saved[.email] == "" && saved[.country] == "" && saved[.phone] == "")
+        #expect(saved[.legalName] == "Sample Company LLC", "an untouched field stays")
+    }
+
     @Test func aStaleCompanySaveKeepsTheEditsOnTheNewerVersion() async throws {
         let (signedIn, context) = try await owner()
         let model = CompanyModel(context: context)

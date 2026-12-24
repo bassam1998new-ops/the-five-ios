@@ -203,6 +203,18 @@ struct PayrollFeatureTests {
         #expect(!model.canSave)
     }
 
+    @Test func emptiedSettingsAreUnsetOnTheServer() async throws {
+        let (_, context) = try await owner()
+        let model = PayrollSettingsModel(context: context)
+        await model.load()
+        model.form.payDay = nil
+        model.form.language = nil
+        #expect(model.change.removed == [.payDay, .payslipLanguage] && model.canSave)
+        await model.save()
+        #expect(model.settings.value?.payDay == nil && model.settings.value?.payslipLanguage == nil)
+        #expect(model.change.isEmpty)
+    }
+
     @Test func theCatalogHasTheSameKeysInBothLanguages() {
         let english = FiveFeatureLocalization.keys(language: .english, table: "Payroll")
         #expect(english.count > 100)

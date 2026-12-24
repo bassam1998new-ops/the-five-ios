@@ -40,9 +40,7 @@ struct PayrollSettingsPage: View {
             choice("settings.calcMode", $model.form.calcMode, ["simple", "statutory"], prefix: "settings.calc.")
             dayPicker("settings.payDay", $model.form.payDay, identifier: "payroll-pay-day")
             Picker(copy("settings.language"), selection: $model.form.language) {
-                if model.form.language == nil {
-                    Text(copy("overview.notSet")).tag(String?.none)
-                }
+                Text(copy("overview.notSet")).tag(String?.none)
                 ForEach(["en", "ar", "bilingual"], id: \.self) { value in
                     Text(copy("settings.language.\(value)")).tag(String?.some(value))
                 }
@@ -124,9 +122,7 @@ struct PayrollSettingsPage: View {
 
     private func dayPicker(_ key: String, _ day: Binding<Int?>, identifier: String) -> some View {
         Picker(copy(key), selection: day) {
-            if day.wrappedValue == nil {
-                Text(copy("overview.notSet")).tag(Int?.none)
-            }
+            Text(copy("overview.notSet")).tag(Int?.none)
             ForEach(1 ... 31, id: \.self) { value in
                 Text(copy.number(value)).tag(Int?.some(value))
             }

@@ -42,9 +42,9 @@ enum PreviewWork {
         return .string(PreviewClock.id(base + state.signIns))
     }
 
-    /// Copies the fields the request named onto a row.
+    /// Copies the fields the request named onto a row. A `null` empties one, a missing field keeps it.
     static func apply(_ body: PreviewJSON, _ keys: [String], to row: inout PreviewJSON) {
-        for key in keys where body[key] != .null {
+        for key in keys where body.has(key) {
             row[key] = body[key]
         }
     }

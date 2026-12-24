@@ -43,12 +43,17 @@ public extension LiveAPI {
     func updateHiringRole(
         _ scope: SessionScope, id: UUID, _ fields: HiringRoleFields
     ) async -> Result<HiringRole, APIProblem> {
-        await patchRole(scope, id: id, .init(
+        let texts = [
+            "dept": fields.department, "city": fields.city, "seniority": fields.seniority,
+            "experience": fields.experience,
+        ]
+        let emptied = texts.filter { $0.value?.isEmpty == true }.keys
+        return await patchRole(scope, id: id, .init(
             title: fields.title, dept: fields.department, city: fields.city, seniority: fields.seniority,
             experience: fields.experience, priority: fields.priority.flatMap { .init(rawValue: $0.rawValue) },
             vacancies: fields.vacancies, salaryMin: fields.salaryMin?.wireNumber,
             salaryMax: fields.salaryMax?.wireNumber, skills: fields.skills, deadline: fields.deadline
-        ))
+        ), nulls: Set(emptied).union(fields.removed.map(\.rawValue)))
     }
 
     /// Marks a role filled (`placed`) or opens it again. Archiving has its own call.
@@ -104,10 +109,16 @@ public extension LiveAPI {
             case .completed: .init(status: .completed)
             case .noShow: .init(status: .no_show)
             }
-            let data = try await client.updateHiringInterview(
-                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
-                body: .json(body)
-            ).ok.body.json.data
+            var nulls: Set<String> = []
+            if case let .reschedule(_, _, place) = change, place.isEmpty {
+                nulls = ["locationOrLink"]
+            }
+            let data = try await ExplicitNull.sending(nulls) {
+                try await client.updateHiringInterview(
+                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                    body: .json(body)
+                ).ok.body.json.data
+            }
             let interview = try HiringInterview(data)
             guard interview.id == id else { throw APIProblem(.unreachable) }
             return interview
@@ -129,13 +140,16 @@ public extension LiveAPI {
 
 extension LiveAPI {
     private func patchRole(
-        _ scope: SessionScope, id: UUID, _ body: Components.Schemas.UpdateHiringRoleRequest
+        _ scope: SessionScope, id: UUID, _ body: Components.Schemas.UpdateHiringRoleRequest,
+        nulls: Set<String> = []
     ) async -> Result<HiringRole, APIProblem> {
         await writeOnce(scope) { client, key in
-            let data = try await client.updateHiringRole(
-                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
-                body: .json(body)
-            ).ok.body.json.data
+            let data = try await ExplicitNull.sending(nulls) {
+                try await client.updateHiringRole(
+                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                    body: .json(body)
+                ).ok.body.json.data
+            }
             let role = try HiringRole(data)
             guard role.id == id else { throw APIProblem(.unreachable) }
             return role

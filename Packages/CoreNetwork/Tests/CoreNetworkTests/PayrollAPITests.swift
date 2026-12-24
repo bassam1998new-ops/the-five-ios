@@ -61,8 +61,9 @@ struct PayrollAPITests {
         #expect(hub.currency == currency)
     }
 
-    /// The finance page mixes payroll totals with invoices, which the server counts differently.
-    @Test func financeTotalsUseTheServersUnitForEachKindOfAmount() async throws {
+    /// Payroll totals are hundredths even where the currency has three decimals. Invoice sums mix
+    /// currencies on the server, so only their count is kept.
+    @Test func financeTotalsKeepPayrollHundredthsAndOnlyCountInvoices() async throws {
         let me = try await owner()
         let answer = """
         {"currency":"KWD","payrollRunsCount":1,"finalizedRunsCount":1,"grossTotalMinor":123456,\
@@ -72,7 +73,7 @@ struct PayrollAPITests {
         let summary = try await me.answering(FixedPayrollAnswer(data: answer)).financeSummary(me.scope).get()
         #expect(summary.gross == Decimal(string: "1234.56"))
         #expect(summary.net == 1000)
-        #expect(summary.paidInvoices == Decimal(string: "12.5"))
+        #expect(summary.invoices == 2)
     }
 
     @Test func anImpossibleAnswerFailsInsteadOfShowingSomething() async throws {

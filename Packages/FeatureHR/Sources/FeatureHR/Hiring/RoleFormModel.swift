@@ -112,28 +112,21 @@ final class RoleFormModel {
         if skillList.count > 50 || skillList.contains(where: { $0.count > 60 }) {
             errors[.skills] = "form.error.skills"
         }
-        if !hasDeadline, original?.deadline != nil {
-            errors[.deadline] = "form.error.keepDeadline"
-        }
         return errors
     }
 
     private var salaryErrors: [Field: String] {
         var errors: [Field: String] = [:]
-        errors[.salaryMin] = salaryError(salaryMin, saved: original?.salaryMin)
-        errors[.salaryMax] = salaryError(salaryMax, saved: original?.salaryMax)
+        errors[.salaryMin] = salaryError(salaryMin)
+        errors[.salaryMax] = salaryError(salaryMax)
         if let low = HiringInput.amount(salaryMin), let high = HiringInput.amount(salaryMax), low > high {
             errors[.salaryMax] = "form.error.salaryOrder"
         }
         return errors
     }
 
-    private func salaryError(_ text: String, saved: Decimal?) -> String? {
-        if HiringInput.clean(text).isEmpty {
-            // A saved number cannot be removed: the request has no way to say so.
-            return saved == nil ? nil : "form.error.keepSalary"
-        }
-        return HiringInput.amount(text) == nil ? "form.error.number" : nil
+    private func salaryError(_ text: String) -> String? {
+        HiringInput.clean(text).isEmpty || HiringInput.amount(text) != nil ? nil : "form.error.number"
     }
 
     func error(_ field: Field) -> String? {
@@ -159,7 +152,24 @@ final class RoleFormModel {
         fields.skills = skillList == (original?.skills ?? []) ? nil : skillList
         let day = hasDeadline ? WorkplaceTime.day(of: deadline) : nil
         fields.deadline = day == original?.deadline ? nil : day
+        fields.removed = removed(salaryMin: low, salaryMax: high, deadline: day)
         return fields
+    }
+
+    private func removed(salaryMin: Decimal?, salaryMax: Decimal?, deadline: String?) -> Set<
+        HiringRoleFields.Removable
+    > {
+        var removed: Set<HiringRoleFields.Removable> = []
+        if salaryMin == nil, original?.salaryMin != nil {
+            removed.insert(.salaryMin)
+        }
+        if salaryMax == nil, original?.salaryMax != nil {
+            removed.insert(.salaryMax)
+        }
+        if deadline == nil, original?.deadline != nil {
+            removed.insert(.deadline)
+        }
+        return removed
     }
 
     private func changed(_ text: String, _ saved: String?) -> String? {

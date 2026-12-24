@@ -15,7 +15,14 @@ enum PreviewCompany {
         }
         guard case let .object(fields) = call.body else { return PreviewWork.invalid }
         for (name, value) in fields where name != "expectedUpdatedAt" {
-            row[name] = value.text == "" ? .null : value
+            // An email or a country is either well formed or `null`; an empty text is refused.
+            if value == "", ["name", "currency", "country", "email", "emailReplyTo"].contains(name) {
+                return PreviewWork.invalid
+            }
+            if value == .null, CompanyField(rawValue: name)?.isClearable != true {
+                return PreviewWork.invalid
+            }
+            row[name] = value == "" ? .null : value
         }
         guard PreviewWork.length(row["name"], 1 ... 200) else { return PreviewWork.invalid }
         row["updatedAt"] = PreviewWork.stamp(&state)

@@ -26,7 +26,7 @@ struct OversightAPITests {
         let summary = try await api.financeSummary(scope).get()
         #expect(summary.net == Decimal(string: "1010000.05"))
         #expect(summary.gross == Decimal(string: "1234567.89"))
-        #expect(summary.openInvoices == Decimal(string: "1250.50"))
+        #expect(summary.invoices == 3)
         #expect(summary.currency == "EGP")
     }
 

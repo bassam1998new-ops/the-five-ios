@@ -73,8 +73,6 @@ struct FinancePage: View {
         if summary.invoices > 0 {
             EmployeeCard(title: copy("invoices.title")) {
                 FinanceFact(label: copy("invoices.count"), value: "\(summary.invoices)")
-                row("invoices.paid", summary.paidInvoices, summary)
-                row("invoices.open", summary.openInvoices, summary)
             }
         }
     }

@@ -62,7 +62,25 @@ struct PayrollSettingsForm: Equatable {
         change.autoUnpaidLeave = autoUnpaidLeave == saved.autoUnpaidLeave ? nil : autoUnpaidLeave
         change.paymentMethods = Set(methods) == Set(saved.paymentMethods) ? nil : methods
         change.payslipLanguage = language == saved.payslipLanguage ? nil : language
+        change.removed = removed(from: saved)
         return change
+    }
+
+    private func removed(from saved: PayrollSettings) -> Set<PayrollSettingsChange.Removable> {
+        var removed: Set<PayrollSettingsChange.Removable> = []
+        if monthlyHours.trimmingCharacters(in: .whitespaces).isEmpty, saved.requiredMonthlyHours != nil {
+            removed.insert(.requiredMonthlyHours)
+        }
+        if payDay == nil, saved.payDay != nil {
+            removed.insert(.payDay)
+        }
+        if closingDay == nil, saved.attendanceClosingDay != nil {
+            removed.insert(.attendanceClosingDay)
+        }
+        if language == nil, saved.payslipLanguage != nil {
+            removed.insert(.payslipLanguage)
+        }
+        return removed
     }
 }
 

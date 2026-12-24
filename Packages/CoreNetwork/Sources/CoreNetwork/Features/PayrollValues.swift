@@ -182,6 +182,12 @@ public struct PayrollSettingsChange: Sendable, Equatable {
     public var autoUnpaidLeave: Bool?
     public var paymentMethods: [String]?
     public var payslipLanguage: String?
+    /// Saved values to unset. A nil above only means "not changed".
+    public var removed: Set<Removable> = []
+
+    public enum Removable: String, Sendable {
+        case requiredMonthlyHours, payDay, attendanceClosingDay, payslipLanguage
+    }
 
     public init() {}
 

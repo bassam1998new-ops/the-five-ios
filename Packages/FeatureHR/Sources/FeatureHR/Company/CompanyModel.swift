@@ -93,6 +93,9 @@ final class CompanyModel {
         if length > limit(field) {
             return "error.tooLong"
         }
+        if value.isEmpty, field.isClearable {
+            return nil
+        }
         switch field {
         case .name: return value.isEmpty ? "error.required" : nil
         case .currency: return length < 3 ? "error.currency" : nil

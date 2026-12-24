@@ -1,4 +1,5 @@
 import DesignSystem
+import FeatureHR
 import Foundation
 import SwiftUI
 import UIKit
@@ -10,6 +11,8 @@ struct AppShellApp: App {
     @State private var model: AppModel?
 
     init() {
+        // A pay table left behind when the app was stopped mid-share must not outlive that run.
+        PayrollExportFile.remove()
         #if DEBUG
         if PreviewLaunch.isRequested {
             let arabic = Self.argumentValue("--locale")?.lowercased().hasPrefix("ar") == true

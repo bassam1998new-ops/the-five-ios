@@ -31,16 +31,37 @@ enum WorkToolsWire {
 }
 
 public extension WorkplaceTime {
+    /// The zone a record names, or the workplace zone when it names none this device knows.
+    static func zone(named identifier: String?) -> TimeZone {
+        identifier.flatMap(TimeZone.init(identifier:)) ?? zone
+    }
+
+    static func calendar(in zone: TimeZone) -> Calendar {
+        var calendar = Self.calendar
+        calendar.timeZone = zone
+        return calendar
+    }
+
+    static func day(of date: Date, in zone: TimeZone) -> String {
+        let parts = calendar(in: zone).dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    static func clock(of date: Date, in zone: TimeZone) -> String {
+        let parts = calendar(in: zone).dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
     /// The instant of a wall-clock reading. Nil when the clock skipped that time.
-    static func instant(day: String, clock: String) -> Date? {
-        let parts = clock.split(separator: ":").compactMap { Int($0) }
-        guard let noon = noon(of: day), parts.count == 2 else { return nil }
-        var fields = calendar.dateComponents([.year, .month, .day], from: noon)
-        fields.hour = parts[0]
-        fields.minute = parts[1]
-        guard let date = calendar.date(from: fields), self.clock(of: date) == clock, self.day(of: date) == day else {
-            return nil
-        }
-        return date
+    static func instant(day: String, clock: String, in zone: TimeZone = WorkplaceTime.zone) -> Date? {
+        let date = day.split(separator: "-").compactMap { Int($0) }
+        let time = clock.split(separator: ":").compactMap { Int($0) }
+        guard ServerDate.isDay(day), date.count == 3, time.count == 2,
+              let instant = calendar(in: zone).date(from: DateComponents(
+                  year: date[0], month: date[1], day: date[2], hour: time[0], minute: time[1]
+              )),
+              self.clock(of: instant, in: zone) == clock, self.day(of: instant, in: zone) == day
+        else { return nil }
+        return instant
     }
 }

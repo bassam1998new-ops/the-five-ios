@@ -10,9 +10,8 @@ public struct FinanceSummary: Sendable, Equatable {
     public let deductions: Decimal
     public let net: Decimal
     public let employerCost: Decimal
+    /// Only a count: the server adds invoice amounts across currencies, so those sums mean nothing.
     public let invoices: Int
-    public let paidInvoices: Decimal
-    public let openInvoices: Decimal
     /// `yyyy-MM`. Nil while nothing has been paid.
     public let latestPaidPeriod: String?
 }
@@ -25,12 +24,9 @@ public extension LiveAPI {
             guard currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else {
                 throw APIProblem(.unreachable)
             }
-            // Payroll totals are hundredths in every currency; invoices use the currency's own minor unit.
+            // Payroll totals are hundredths in every currency.
             func pay(_ minor: Int) throws -> Decimal {
                 try payrollAmount(financeCount(minor))
-            }
-            func invoice(_ minor: Int) throws -> Decimal {
-                try BillingWire.amount(financeCount(minor), currency)
             }
             if let period = data.latestPaidPeriod, !ServerDate.isMonth(period) {
                 throw APIProblem(.unreachable)
@@ -44,8 +40,6 @@ public extension LiveAPI {
                 net: pay(data.netTotalMinor),
                 employerCost: pay(data.employerCostTotalMinor),
                 invoices: financeCount(data.invoicesCount),
-                paidInvoices: invoice(data.paidInvoicesTotalMinor),
-                openInvoices: invoice(data.openInvoicesTotalMinor),
                 latestPaidPeriod: data.latestPaidPeriod
             )
         }

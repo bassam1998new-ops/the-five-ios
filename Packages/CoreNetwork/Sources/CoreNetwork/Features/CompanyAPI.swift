@@ -8,6 +8,11 @@ public enum CompanyField: String, Sendable, CaseIterable, Hashable {
     case country, address, addressEn, addressAr, cityAr
     case taxId, regNo
     case currency, financialYearStart
+
+    /// Whether the server lets the field be emptied.
+    public var isClearable: Bool {
+        ![.name, .currency, .financialYearStart].contains(self)
+    }
 }
 
 public struct CompanySettings: Sendable, Equatable {
@@ -21,7 +26,7 @@ public struct CompanySettings: Sendable, Equatable {
     }
 }
 
-/// Only the fields the person changed, against the version they were looking at.
+/// Only the fields the person changed, against the version they were looking at. Empty clears.
 public struct CompanyChange: Sendable, Equatable {
     public let values: [CompanyField: String]
     public let stamp: String
@@ -55,20 +60,23 @@ public extension LiveAPI {
         _ scope: SessionScope, key: UUID, _ change: CompanyChange
     ) async -> Result<String, APIProblem> {
         await write(scope, key: key) { client, header in
-            let values = change.values
-            return try await client.updateCompanySettings(
-                headers: .init(Idempotency_hyphen_Key: header),
-                body: .json(.init(
-                    name: values[.name], legalName: values[.legalName], legalNameAr: values[.legalNameAr],
-                    industry: values[.industry], country: values[.country], currency: values[.currency],
-                    email: values[.email], emailFromName: values[.emailFromName],
-                    emailReplyTo: values[.emailReplyTo], phone: values[.phone], address: values[.address],
-                    addressEn: values[.addressEn], addressAr: values[.addressAr], cityAr: values[.cityAr],
-                    taxId: values[.taxId], regNo: values[.regNo],
-                    financialYearStart: values[.financialYearStart], teamSize: values[.teamSize],
-                    expectedUpdatedAt: change.stamp
-                ))
-            ).ok.body.json.data.updatedAt
+            let emptied = change.values.filter { $0.value.isEmpty && $0.key.isClearable }.keys
+            let values = change.values.filter { !emptied.contains($0.key) }
+            return try await ExplicitNull.sending(Set(emptied.map(\.rawValue))) {
+                try await client.updateCompanySettings(
+                    headers: .init(Idempotency_hyphen_Key: header),
+                    body: .json(.init(
+                        name: values[.name], legalName: values[.legalName], legalNameAr: values[.legalNameAr],
+                        industry: values[.industry], country: values[.country], currency: values[.currency],
+                        email: values[.email], emailFromName: values[.emailFromName],
+                        emailReplyTo: values[.emailReplyTo], phone: values[.phone], address: values[.address],
+                        addressEn: values[.addressEn], addressAr: values[.addressAr], cityAr: values[.cityAr],
+                        taxId: values[.taxId], regNo: values[.regNo],
+                        financialYearStart: values[.financialYearStart], teamSize: values[.teamSize],
+                        expectedUpdatedAt: change.stamp
+                    ))
+                ).ok.body.json.data.updatedAt
+            }
         }
     }
 }

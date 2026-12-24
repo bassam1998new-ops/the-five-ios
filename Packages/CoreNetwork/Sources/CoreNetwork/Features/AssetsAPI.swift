@@ -115,10 +115,14 @@ public extension LiveAPI {
     func updateAsset(
         _ scope: SessionScope, id: UUID, stamp: String, _ fields: AssetFields
     ) async -> Result<UUID, APIProblem> {
-        await changeAsset(scope, id, .init(
-            name: fields.name, code: fields.code, category: fields.category, location: fields.location,
-            notes: fields.notes, expectedUpdatedAt: stamp
-        ))
+        let optional = [
+            "code": fields.code, "category": fields.category, "location": fields.location, "notes": fields.notes,
+        ]
+        return await changeAsset(scope, id, .init(
+            name: fields.name, code: WorkToolsWire.text(fields.code),
+            category: WorkToolsWire.text(fields.category), location: WorkToolsWire.text(fields.location),
+            notes: WorkToolsWire.text(fields.notes), expectedUpdatedAt: stamp
+        ), nulls: Set(optional.filter { WorkToolsWire.text($0.value) == nil }.keys))
     }
 
     func moveAsset(
@@ -131,7 +135,9 @@ public extension LiveAPI {
         case .retire: .init(status: .retired, expectedUpdatedAt: stamp)
         case .unretire: .init(status: .in_stock, expectedUpdatedAt: stamp)
         }
-        return await changeAsset(scope, id, body)
+        // Leaving `assigned` ends the custody, and the server keeps the holder unless told otherwise.
+        let nulls: Set<String> = if case .assign = move { [] } else { ["assignedEmployeeId"] }
+        return await changeAsset(scope, id, body, nulls: nulls)
     }
 
     func archiveAsset(_ scope: SessionScope, id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
@@ -141,13 +147,16 @@ public extension LiveAPI {
 
 extension LiveAPI {
     private func changeAsset(
-        _ scope: SessionScope, _ id: UUID, _ body: Components.Schemas.UpdateAssetRequest
+        _ scope: SessionScope, _ id: UUID, _ body: Components.Schemas.UpdateAssetRequest,
+        nulls: Set<String> = []
     ) async -> Result<UUID, APIProblem> {
         await writeOnce(scope) { client, key in
-            let data = try await client.updateAsset(
-                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
-                body: .json(body)
-            ).ok.body.json.data
+            let data = try await ExplicitNull.sending(nulls) {
+                try await client.updateAsset(
+                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                    body: .json(body)
+                ).ok.body.json.data
+            }
             return try AttendanceWire.id(data.id)
         }
     }

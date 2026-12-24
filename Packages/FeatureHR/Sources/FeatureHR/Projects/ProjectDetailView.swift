@@ -133,12 +133,8 @@ struct ProjectFormSheet: View {
                 .accessibilityIdentifier("project-form-status")
             }
             Section {
-                date("start", on: $model.hasStart, $model.start, keeps: model.project?.startDay != nil)
-                date("due", on: $model.hasDue, $model.due, keeps: model.project?.dueDay != nil)
-            } footer: {
-                if model.project?.startDay != nil || model.project?.dueDay != nil {
-                    Text(copy("dates.locked"))
-                }
+                date("start", on: $model.hasStart, $model.start)
+                date("due", on: $model.hasDue, $model.due)
             }
             if let key = model.errorKey {
                 Text(copy(key))
@@ -153,9 +149,8 @@ struct ProjectFormSheet: View {
     }
 
     @ViewBuilder
-    private func date(_ key: String, on: Binding<Bool>, _ value: Binding<Date>, keeps: Bool) -> some View {
+    private func date(_ key: String, on: Binding<Bool>, _ value: Binding<Date>) -> some View {
         Toggle(copy(key), isOn: on)
-            .disabled(keeps)
             .accessibilityIdentifier("project-form-has-\(key)")
         if on.wrappedValue {
             WorkDatePicker(

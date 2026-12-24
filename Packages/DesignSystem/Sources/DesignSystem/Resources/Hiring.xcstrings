@@ -851,40 +851,6 @@
         }
       }
     },
-    "form.error.keepDeadline": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن تغيير آخر موعد هنا، ولا يمكن حذفه."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A saved deadline can be changed here, not removed."
-          }
-        }
-      }
-    },
-    "form.error.keepSalary": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن تغيير الراتب المحفوظ هنا، ولا يمكن حذفه."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A saved salary can be changed here, not removed."
-          }
-        }
-      }
-    },
     "form.error.number": {
       "extractionState": "manual",
       "localizations": {

@@ -7,7 +7,14 @@ extension HiringRoleFields {
         func same<Value: Equatable>(_ sent: Value?, _ saved: Value) -> Bool {
             sent.map { $0 == saved } ?? true
         }
-        return same(title, role.title) && same(department, role.department ?? "")
+        let gone = removed.allSatisfy { field in
+            switch field {
+            case .salaryMin: role.salaryMin == nil
+            case .salaryMax: role.salaryMax == nil
+            case .deadline: role.deadline == nil
+            }
+        }
+        return gone && same(title, role.title) && same(department, role.department ?? "")
             && same(city, role.city ?? "") && same(seniority, role.seniority ?? "")
             && same(experience, role.experience ?? "") && same(priority, role.priority)
             && same(vacancies, role.vacancies) && same(salaryMin, role.salaryMin ?? -1)

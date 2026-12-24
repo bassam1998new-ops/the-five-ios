@@ -134,13 +134,16 @@ public extension LiveAPI {
                 case .done: .done
                 case .other: nil
                 }
-            let data = try await client.updateProject(
-                path: .init(id: id.uuidString.lowercased()),
-                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
-                    name: fields.name, status: status, startDate: fields.startDay, dueDate: fields.dueDay,
-                    expectedUpdatedAt: stamp
-                ))
-            ).ok.body.json.data
+            let dates = ["startDate": fields.startDay, "dueDate": fields.dueDay]
+            let data = try await ExplicitNull.sending(Set(dates.filter { $0.value == nil }.keys)) {
+                try await client.updateProject(
+                    path: .init(id: id.uuidString.lowercased()),
+                    headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                        name: fields.name, status: status, startDate: fields.startDay, dueDate: fields.dueDay,
+                        expectedUpdatedAt: stamp
+                    ))
+                ).ok.body.json.data
+            }
             return try AttendanceWire.id(data.id)
         }
     }

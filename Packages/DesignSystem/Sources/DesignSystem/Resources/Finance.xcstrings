@@ -69,40 +69,6 @@
         }
       }
     },
-    "invoices.open" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الفواتير المفتوحة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open invoices"
-          }
-        }
-      }
-    },
-    "invoices.paid" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الفواتير المدفوعة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paid invoices"
-          }
-        }
-      }
-    },
     "invoices.title" : {
       "extractionState" : "manual",
       "localizations" : {

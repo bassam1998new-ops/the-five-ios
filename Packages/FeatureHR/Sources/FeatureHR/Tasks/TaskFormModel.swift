@@ -8,6 +8,8 @@ final class TaskFormModel: Identifiable {
     let context: HRFeatureContext
     /// Nil adds a new task.
     let task: WorkTask?
+    /// The task keeps its own zone; a new one is read at the workplace.
+    let zone: TimeZone
     let write = OnceWrite()
     var title = ""
     var notes = ""
@@ -22,40 +24,34 @@ final class TaskFormModel: Identifiable {
     init(context: HRFeatureContext, task: WorkTask?, reload: @escaping @MainActor () async -> Void) {
         self.context = context
         self.task = task
+        zone = WorkplaceTime.zone(named: task?.dueZone)
         self.reload = reload
         guard let task else { return }
         title = task.title
         notes = task.notes ?? ""
         priority = task.priority
-        if let due = task.dueDay, let noon = WorkplaceTime.noon(of: due) {
+        if let due = task.dueDay, let noon = WorkplaceTime.instant(day: due, clock: "12:00", in: zone) {
             hasDue = true
             day = noon
-            if let clock = task.dueTime, let instant = WorkplaceTime.instant(day: due, clock: clock) {
+            if let clock = task.dueTime, let instant = WorkplaceTime.instant(day: due, clock: clock, in: zone) {
                 hasTime = true
                 time = instant
             }
         }
     }
 
-    /// The server cannot be told to remove a saved date or time.
-    var keepsDue: Bool {
-        task?.dueDay != nil
-    }
-
-    var keepsTime: Bool {
-        task?.dueTime != nil
-    }
-
     var fields: TaskFields? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1 ... 200).contains(title.utf16.count), notes.utf16.count <= 2000 else { return nil }
-        let due = hasDue ? WorkplaceTime.day(of: day) : nil
-        let clock = hasDue && hasTime ? WorkplaceTime.clock(of: time) : nil
-        if let due, let clock, WorkplaceTime.instant(day: due, clock: clock) == nil {
+        let due = hasDue ? WorkplaceTime.day(of: day, in: zone) : nil
+        let clock = hasDue && hasTime ? WorkplaceTime.clock(of: time, in: zone) : nil
+        if let due, let clock, WorkplaceTime.instant(day: due, clock: clock, in: zone) == nil {
             return nil
         }
-        return TaskFields(title: title, notes: notes, priority: priority, dueDay: due, dueTime: clock)
+        return TaskFields(
+            title: title, notes: notes, priority: priority, dueDay: due, dueTime: clock, dueZone: task?.dueZone
+        )
     }
 
     private var invalidKey: String {

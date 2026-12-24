@@ -148,6 +148,12 @@ public struct HiringRoleFields: Equatable, Sendable {
     public var salaryMax: Decimal?
     public var skills: [String]?
     public var deadline: String?
+    /// Saved values to remove. A nil above only means "not changed".
+    public var removed: Set<Removable> = []
+
+    public enum Removable: String, Sendable {
+        case salaryMin, salaryMax, deadline
+    }
 
     public init() {}
 }
