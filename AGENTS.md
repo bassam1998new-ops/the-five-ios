@@ -16,6 +16,6 @@ These rules apply to every engineer and coding agent contributing to `the-five-i
 9. **Keep views small and composable.** Avoid monolithic screen files; decompose complex flows into focused view models and subviews.
 
 ## Workflow & Public Repo Safety
-10. **Target `staging`.** All day-to-day PRs must target `staging`, not `main`.
+10. **Target `main`.** All day-to-day iOS PRs must target `main`; use reviewed pull requests, not direct pushes. Signed distribution and private hosted staging verification remain separate gates.
 11. **Public repo hygiene.** Never commit secrets, certificates, provisioning profiles, plist keys, DSNs, personal emails, internal hostnames, or proprietary backend source code. See `docs/PUBLIC-REPO-HYGIENE.md`.
 12. **Tests required.** Every PR must pass SwiftLint/SwiftFormat, unit tests, OpenAPI contract checks, and EN/AR snapshot tests (for UI changes).

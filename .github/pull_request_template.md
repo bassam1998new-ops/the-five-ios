@@ -7,7 +7,7 @@ Closes #
 - [ ] `FeatureHR` / `FeatureWorkplace` / `FeatureFinance`
 
 ## Checklist
-- [ ] PR targets `staging` (not `main`)
+- [ ] PR targets `main` (no direct pushes)
 - [ ] Uses generated OpenAPI client (no hand-written `/v1` paths or DTOs)
 - [ ] Capability-gated via `CoreEntitlements` (zero hardcoded role checks)
 - [ ] Zero direct cross-imports between `Feature*` packages

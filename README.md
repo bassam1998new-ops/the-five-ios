@@ -19,10 +19,14 @@ Native **Swift & SwiftUI** iOS application for **The Five** — a modular multi-
 
 ## Branching & Workflow
 
-- **`staging`** — Default day-to-day integration branch. Every feature and bugfix PR targets `staging`.
-- **`main`** — Core architecture milestones and release baselines. Only promote clean, tested changes to `main`.
+- **`main`** — The single iOS development and integration branch. Every feature and bugfix targets a ready, reviewed PR to `main`; never push directly.
+- **`staging`** — Retained historical iOS branch, not a development target. Private hosted staging verification and owner-approved signed distribution remain separate gates; merging to `main` is not an App Store release.
 
 ---
+
+## Start here
+
+Start a reviewed feature branch from `main`. [What is actually built and what to do next](docs/ROADMAP.md#takeover-checkpoint) distinguishes the app shell from working employee flows. [Development and proof](docs/DEFINITION-OF-DONE.md#where-to-run-what) explains how to work from a PC without renting a Mac.
 
 ## Documentation
 
