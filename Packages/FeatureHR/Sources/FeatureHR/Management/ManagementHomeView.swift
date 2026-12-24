@@ -22,41 +22,70 @@ public struct ManagementHomeView: View {
         List {
             Section {
                 identity
+                    .listRowInsets(identityInsets)
                 // No management metric is available from the current safe contract.
                 ManagementStateRow(copy.text("summaryUnavailable"), icon: "chart.bar.xaxis")
+                    .listRowInsets(summaryInsets)
                     .accessibilityIdentifier("management-metrics-unavailable")
             }
-            if !model.approvalKinds.isEmpty, let onOpenRequests {
+            if requestAction != nil || peopleAction != nil {
                 Section {
-                    Button(action: onOpenRequests) {
-                        ManagementRecordRow(
-                            title: copy.text("openRequests"), subtitle: nil, status: nil, opensDetail: true
+                    if let requestAction {
+                        shortcut(
+                            copy.text("openRequests"),
+                            identifier: "management-open-requests",
+                            action: requestAction
                         )
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("management-open-requests")
-                }
-            }
-            if case .granted = model.grants.people, let onOpenPeople {
-                Section {
-                    Button(action: onOpenPeople) {
-                        ManagementRecordRow(
-                            title: copy.text("openPeople"), subtitle: nil, status: nil, opensDetail: true
-                        )
+                    if let peopleAction {
+                        shortcut(copy.text("openPeople"), identifier: "management-open-people", action: peopleAction)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("management-open-people")
                 }
             }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
+        .listSectionSpacing(.compact)
         #else
         .listStyle(.inset)
         #endif
         .accessibilityIdentifier("management-home")
         .task(id: model.accessRevision) { await model.loadHome() }
         .refreshable { await model.loadHome() }
+    }
+
+    private var requestAction: (() -> Void)? {
+        model.approvalKinds.isEmpty ? nil : onOpenRequests
+    }
+
+    private var peopleAction: (() -> Void)? {
+        guard case .granted = model.grants.people else { return nil }
+        return onOpenPeople
+    }
+
+    private var identityInsets: EdgeInsets {
+        EdgeInsets(
+            top: CGFloat.five.space8, leading: CGFloat.five.space16,
+            bottom: CGFloat.five.space8, trailing: CGFloat.five.space16
+        )
+    }
+
+    private var summaryInsets: EdgeInsets {
+        EdgeInsets(
+            top: CGFloat.five.space4, leading: CGFloat.five.space16,
+            bottom: CGFloat.five.space4, trailing: CGFloat.five.space16
+        )
+    }
+
+    private func shortcut(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ManagementRecordRow(title: title, subtitle: nil, status: nil, opensDetail: true)
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(
+            top: 0, leading: CGFloat.five.space16, bottom: 0, trailing: CGFloat.five.space16
+        ))
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder
@@ -70,7 +99,7 @@ public struct ManagementHomeView: View {
                 retry: { Task { await model.loadDashboard() } }
             )
         case let .content(identity):
-            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
                 if let name = identity.organizationName, !name.isEmpty {
                     Text(name)
                         .font(Font.five.sectionTitle)
@@ -84,7 +113,6 @@ public struct ManagementHomeView: View {
                     Text(copy.text("identityUnavailable")).font(Font.five.secondary)
                 }
             }
-            .padding(.vertical, CGFloat.five.space8)
         }
     }
 }
