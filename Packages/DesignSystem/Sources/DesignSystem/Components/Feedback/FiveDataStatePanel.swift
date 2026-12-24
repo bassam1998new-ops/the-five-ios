@@ -70,7 +70,7 @@ public struct FiveDataStatePanel: View {
 
     public var body: some View {
         VStack(alignment: isInline ? .leading : .center, spacing: CGFloat.five.space12) {
-            if isInline && !dynamicTypeSize.isAccessibilitySize {
+            if isInline, !dynamicTypeSize.isAccessibilitySize {
                 HStack(alignment: .top, spacing: CGFloat.five.space12) {
                     stateIcon
                     stateCopy

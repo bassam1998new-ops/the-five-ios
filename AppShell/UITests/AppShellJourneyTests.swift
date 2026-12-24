@@ -30,10 +30,13 @@ final class AppShellJourneyTests: XCTestCase {
         try openExistingRequest(app, arabic: arabic)
         try editDraft(app, arabic: arabic)
         try reviewAndSave(app, arabic: arabic)
+        try followDinaShortcut(app, arabic: arabic)
     }
+}
 
+private extension AppShellJourneyTests {
     @MainActor
-    private func authenticate(_ app: XCUIApplication, arabic: Bool) throws {
+    func authenticate(_ app: XCUIApplication, arabic: Bool) throws {
         let email = app.textFields["auth-review-email"]
         let password = app.secureTextFields["auth-review-password"]
         let signInTitle = app.staticTexts[arabic ? "تسجيل الدخول" : "Sign in"]
@@ -59,7 +62,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func openExistingRequest(_ app: XCUIApplication, arabic: Bool) throws {
+    func openExistingRequest(_ app: XCUIApplication, arabic: Bool) throws {
         let home = element("journey-home", in: app)
         let homeLeave = element("journey-home-leave", in: app)
         try checkpoint("03-home", in: app, marker: home, control: homeLeave, arabic: arabic)
@@ -86,7 +89,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func editDraft(_ app: XCUIApplication, arabic: Bool) throws {
+    func editDraft(_ app: XCUIApplication, arabic: Bool) throws {
         let requestAction = element("journey-leave-request", in: app)
         try tap(requestAction, in: app)
         let request = element("journey-request", in: app)
@@ -120,7 +123,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func reviewAndSave(_ app: XCUIApplication, arabic: Bool) throws {
+    func reviewAndSave(_ app: XCUIApplication, arabic: Bool) throws {
         let request = element("journey-request", in: app)
         let note = element("journey-request-note", in: app)
         let reviewAction = element("journey-request-review", in: app)
@@ -150,7 +153,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func finishReceipt(_ app: XCUIApplication, arabic: Bool) throws {
+    func finishReceipt(_ app: XCUIApplication, arabic: Bool) throws {
         let receipt = element("journey-receipt", in: app)
         let done = element("journey-receipt-done", in: app)
         try checkpoint("09-local-receipt", in: app, marker: receipt, control: done, arabic: arabic)
@@ -166,7 +169,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func returnHome(_ app: XCUIApplication, arabic: Bool) throws {
+    func returnHome(_ app: XCUIApplication, arabic: Bool) throws {
         let title = arabic ? "الرئيسية" : "Home"
         let nav = app.navigationBars.firstMatch
         let named = nav.buttons.matching(
@@ -182,12 +185,31 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+    func followDinaShortcut(_ app: XCUIApplication, arabic: Bool) throws {
+        try tap(app.tabBars.buttons[arabic ? "دينا" : "Dina"], in: app)
+        let prompt = element("journey-dina-prompt-leave", in: app)
+        let draft = element("journey-dina-draft", in: app)
+        let link = element("journey-dina-leave", in: app)
+        try visible(prompt, in: app)
+        try require(!link.exists, "A local route appeared before an explicit send")
+        try tap(prompt, in: app)
+        try waitForValue(draft, value: arabic ? "عرض إجازاتي" : "View my leave")
+        try tap(element("journey-dina-send", in: app), in: app)
+        try checkpoint("11-dina-local-reply", in: app, marker: link, control: draft, arabic: arabic)
+        try tap(link, in: app)
+        try visible(element("journey-leave", in: app), in: app)
+        try visible(element("journey-leave-row-1000", in: app), in: app)
+    }
+}
+
+private extension AppShellJourneyTests {
+    @MainActor
+    func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
     @MainActor
-    private func tapMenuItem(_ label: String, in app: XCUIApplication) throws {
+    func tapMenuItem(_ label: String, in app: XCUIApplication) throws {
         let item = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
         if item.waitForExistence(timeout: 4), item.isHittable {
             item.tap()
@@ -199,7 +221,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func tap(_ item: XCUIElement, in app: XCUIApplication) throws {
+    func tap(_ item: XCUIElement, in app: XCUIApplication) throws {
         try require(item.waitForExistence(timeout: 20), "Missing tap target: \(item.identifier)")
         if !item.isHittable {
             app.swipeUp()
@@ -209,23 +231,23 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForValue(_ item: XCUIElement, value: String) throws {
+    func waitForValue(_ item: XCUIElement, value: String) throws {
         try wait(item, predicate: NSPredicate(format: "exists == true AND value == %@", value))
     }
 
     @MainActor
-    private func waitForLabel(_ item: XCUIElement, containing expected: String) throws {
+    func waitForLabel(_ item: XCUIElement, containing expected: String) throws {
         try wait(item, predicate: NSPredicate(format: "exists == true AND label CONTAINS %@", expected))
     }
 
     @MainActor
-    private func wait(_ item: XCUIElement, predicate: NSPredicate) throws {
+    func wait(_ item: XCUIElement, predicate: NSPredicate) throws {
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: item)
         try require(XCTWaiter.wait(for: [expectation], timeout: 20) == .completed, "Readiness failed: \(item)")
     }
 
     @MainActor
-    private func visible(_ item: XCUIElement, in app: XCUIApplication) throws {
+    func visible(_ item: XCUIElement, in app: XCUIApplication) throws {
         try require(item.waitForExistence(timeout: 20), "Screen marker missing: \(item.identifier)")
         try require(app.state == .runningForeground, "App is not foreground")
         let frame = item.frame.intersection(app.frame)
@@ -233,7 +255,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func checkpoint(
+    func checkpoint(
         _ step: String,
         in app: XCUIApplication,
         marker: XCUIElement,
@@ -252,7 +274,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func hasContent(_ screenshot: XCUIScreenshot) -> Bool {
+    func hasContent(_ screenshot: XCUIScreenshot) -> Bool {
         guard let source = screenshot.image.cgImage else {
             return false
         }
@@ -272,7 +294,7 @@ final class AppShellJourneyTests: XCTestCase {
             ) else {
                 return false
             }
-            context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
             return true
         }
         guard drew else { return false }
@@ -289,7 +311,7 @@ final class AppShellJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func require(_ condition: Bool, _ message: String) throws {
+    func require(_ condition: Bool, _ message: String) throws {
         guard condition else {
             XCTFail(message)
             throw NSError(domain: "SyntheticJourneyEvidence", code: 1, userInfo: [NSLocalizedDescriptionKey: message])

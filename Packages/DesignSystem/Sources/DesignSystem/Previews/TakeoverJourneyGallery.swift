@@ -209,34 +209,12 @@ extension TakeoverJourneyGallery {
     }
 
     private var dinaTab: some View {
-        List {
-            Section {
-                HStack(spacing: CGFloat.five.space12) {
-                    DinaOrb(size: .inline)
-                    Text(localized("Local shortcuts", "اختصارات المعاينة"))
-                        .font(Font.five.rowTitle)
-                }
-                Button {
-                    session.openLeave()
-                } label: {
-                    TakeoverRichRow(title: localized("View my leave", "عرض إجازاتي"))
-                }
-                .accessibilityIdentifier("journey-dina-leave")
-                Button {
-                    session.openRequest()
-                } label: {
-                    TakeoverRichRow(title: localized("Request leave", "طلب إجازة"))
-                }
-                .accessibilityIdentifier("journey-dina-request")
-            } footer: {
-                Text(localized(
-                    "Dina is not connected to an AI service in this review.",
-                    "دينا غير متصلة بخدمة ذكاء اصطناعي في هذه المعاينة."
-                ))
-            }
-        }
-        .takeoverJourneyList()
-        .navigationTitle(Text(localized("Dina", "دينا")))
+        TakeoverJourneyDinaScreen(
+            appearance: appearance,
+            arabic: arabic,
+            onViewLeave: { session.openLeave() },
+            onRequestLeave: { session.openRequest() }
+        )
     }
 
     private var moreTab: some View {

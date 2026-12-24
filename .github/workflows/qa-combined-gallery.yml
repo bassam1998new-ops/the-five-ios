@@ -1,15 +1,15 @@
-name: Native combined component review
+name: Native connected synthetic journey review
 on:
   push:
     branches: [aurora/review-combined-gallery]
-    paths: ['.github/workflows/qa-combined-gallery.yml', 'qa-combined/**']
+    paths: ['.github/workflows/qa-combined-gallery.yml', 'qa-journey/**', 'AppShell/UITests/**']
 permissions:
   contents: read
 jobs:
   capture:
     if: github.event.repository.private == false && github.repository == 'bassam1998new-ops/the-five-ios'
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -51,21 +51,25 @@ jobs:
         run: swiftlint lint --strict --config .swiftlint.yml
       - name: SwiftFormat review evidence
         run: swiftformat --lint --config .swiftformat Package.swift AppShell Packages
-      - name: Single native build and bounded synthetic EN/AR capture matrix
-        run: bash qa-combined/run.sh
-      - name: Deliver only validated synthetic PNGs and manifest
+      - name: One unsigned build and two connected native journey tests
+        id: journey
+        run: bash qa-journey/run.sh
+      - name: Deliver validated synthetic checkpoints (partial output clearly marked)
+        if: always() && !cancelled() && steps.journey.outputs.export_ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: corrected-list-and-sheet-native-previews
-          path: ${{ runner.temp }}/combined-native-review/
+          name: native-connected-journey-previews
+          path: ${{ runner.temp }}/connected-native-review/
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
-      - name: Native SwiftUI row-layout regression (three focused cases)
+      - name: Focused native SwiftUI and local fixture regressions
+        if: always() && !cancelled() && steps.journey.outputs.build_ok == 'true'
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/row-layout-regression.log"
-          swift test --package-path Packages/DesignSystem --filter TakeoverRichRowLayoutTests 2>&1 | tee "$log"
-          grep -E 'compactLeaveRowsKeepValuesAndStatusesTogether.*passed' "$log"
-          grep -E 'detailDatesDoNotInflateNativeRows.*passed' "$log"
-          grep -E 'narrowAndAccessibilityWidthsStackWholeGroups.*passed' "$log"
+          log="$RUNNER_TEMP/journey-regressions.log"
+          suites='AuthCodeInputTests|FiveFormDateRangeTests|TakeoverDraftPreviewTests|TakeoverJourneyStateTests|TakeoverRichRowLayoutTests|TakeoverJourneyDinaConversationTests'
+          swift test --package-path Packages/DesignSystem --filter "$suites" 2>&1 | tee "$log"
+          for suite in AuthCodeInputTests FiveFormDateRangeTests TakeoverDraftPreviewTests TakeoverJourneyStateTests TakeoverRichRowLayoutTests TakeoverJourneyDinaConversationTests; do
+            grep -E "Suite $suite passed" "$log"
+          done
