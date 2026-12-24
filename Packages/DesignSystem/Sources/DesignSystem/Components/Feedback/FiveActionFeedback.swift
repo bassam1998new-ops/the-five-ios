@@ -31,7 +31,7 @@ public struct FiveActionFeedback: Equatable, Sendable {
     }
 }
 
-// Scoped to one mounted parent: no announcement on appearance or a replayed result.
+/// Scoped to one mounted parent: no announcement on appearance or a replayed result.
 struct FiveActionFeedbackGate {
     private var observed = false
     private var seen = Set<UUID>()
