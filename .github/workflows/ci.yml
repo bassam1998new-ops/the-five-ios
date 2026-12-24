@@ -238,7 +238,8 @@ jobs:
   simulator_qa:
     name: Simulator launch and UI smoke
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    # Cold simulator boot and the pinned OpenAPI toolchain can take longer than the tests.
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

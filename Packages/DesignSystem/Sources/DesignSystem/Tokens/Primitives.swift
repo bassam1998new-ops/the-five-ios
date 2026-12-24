@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Raw palette values from `tokens.json`. Views must use semantic `Color.five.*` tokens instead.
+/// Internal raw palette reference from `tokens.json`.
+/// Views must use semantic `Color.five.*` tokens instead of these primitive values.
 /// Kept as the internal source of truth for primitive hexes; semantic colors load from `Colors.xcassets`.
+/// Tests still read this type; it is not part of the public view-styling API.
 enum FivePrimitives {
     enum Neutral {
         static let n0 = Color(red: 1, green: 1, blue: 1)

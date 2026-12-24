@@ -33,6 +33,7 @@ if [[ "$state" == "Shutdown" ]]; then
     xcrun simctl boot "$udid"
 fi
 xcrun simctl bootstatus "$udid" -b
+xcrun simctl status_bar "$udid" override --time 9:41
 
 stage="build for testing"
 common=(
@@ -58,17 +59,17 @@ xcrun simctl launch "$udid" space.thefive.app
 xcrun simctl terminate "$udid" space.thefive.app
 summary "Simulator boot, app installation and process launch passed."
 
-stage="run XCTest shell smoke"
+stage="run XCTest shell and approved design smoke"
 result="$qa_root/Smoke.xcresult"
 xcodebuild "${common[@]}" \
     -parallel-testing-enabled NO \
-    -only-testing:AppShellUITests/AppShellSmokeTests/testLaunchShowsShellHeader \
+    -only-testing:AppShellUITests/AppShellSmokeTests \
     -resultBundlePath "$result" \
     test-without-building
 
 stage="verify XCTest result bundle"
 xcrun xcresulttool get test-results summary --path "$result" > "$qa_root/result.json"
-result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json")"
+result_summary="$(python3 scripts/simulator_evidence.py verify "$qa_root/result.json" 5)"
 summary "$result_summary"
-summary "Scope: one foreground shell test; visual parity, other iOS versions, physical devices, and signing remain unverified."
+summary "Scope: foreground shell, native English/Arabic product selection, status-area pixel stability, multiline draft and keyboard controls; other iOS versions, physical devices, signed-in workflows and signing remain unverified."
 # No artifacts: the result bundle stays on this temporary runner.

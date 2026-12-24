@@ -123,8 +123,18 @@ public enum FiveColorCatalog {
     }
 
     /// Resolves a catalog color for the given appearance. Used by contrast tests.
+    /// If a Dark entry is missing, falls back to Light — the same invariant as `fallbackColor(named:)`.
     public static func rgba(named name: String, dark: Bool) -> FiveSRGB? {
-        resolvedNamedColor(named: name, dark: dark) ?? parsedCatalogColor(named: name, dark: dark)
+        if let resolved = resolvedNamedColor(named: name, dark: dark) {
+            return resolved
+        }
+        if let parsed = parsedCatalogColor(named: name, dark: dark) {
+            return parsed
+        }
+        if dark {
+            return parsedCatalogColor(named: name, dark: false)
+        }
+        return nil
     }
 
     static func namedColorExists(_ name: String) -> Bool {

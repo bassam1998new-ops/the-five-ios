@@ -30,10 +30,12 @@ def choose_simulator(payload):
     return runtime, device["name"], device["udid"], device["state"]
 
 
-def verify_summary(summary):
+def verify_summary(summary, expected_count=1):
+    if type(expected_count) is not int or expected_count < 1:
+        raise ValueError("Expected positive XCTest count.")
     expected = {
-        "totalTestCount": 1,
-        "passedTests": 1,
+        "totalTestCount": expected_count,
+        "passedTests": expected_count,
         "failedTests": 0,
         "skippedTests": 0,
         "expectedFailures": 0,
@@ -41,18 +43,21 @@ def verify_summary(summary):
     for field, count in expected.items():
         if type(summary.get(field)) is not int or summary[field] != count:
             raise ValueError(f"Unexpected XCTest count for {field}: {summary.get(field)!r} (expected {count}).")
-    return "XCTest result: 1 executed, 1 passed, 0 failed, 0 skipped, 0 expected failures."
+    return f"XCTest result: {expected_count} executed, {expected_count} passed, 0 failed, 0 skipped, 0 expected failures."
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in {"select", "verify"}:
-        raise SystemExit("Usage: simulator_evidence.py select|verify JSON_FILE")
+    if len(sys.argv) not in {3, 4} or sys.argv[1] not in {"select", "verify"}:
+        raise SystemExit("Usage: simulator_evidence.py select JSON_FILE | verify JSON_FILE [EXPECTED_COUNT]")
     try:
         payload = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
         if sys.argv[1] == "select":
+            if len(sys.argv) != 3:
+                raise ValueError("Select does not accept a test count.")
             print("\t".join(choose_simulator(payload)))
         else:
-            print(verify_summary(payload))
+            expected_count = int(sys.argv[3]) if len(sys.argv) == 4 else 1
+            print(verify_summary(payload, expected_count))
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise SystemExit(f"Simulator QA evidence invalid: {error}") from error
 
