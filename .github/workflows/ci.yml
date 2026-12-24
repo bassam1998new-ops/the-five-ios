@@ -187,6 +187,17 @@ jobs:
           set -euo pipefail
           ./scripts/check-module-boundaries.sh
 
+      - name: OpenAPI snapshot integrity and sync regressions
+        run: |
+          set -euo pipefail
+          ./scripts/sync-openapi.sh --check
+          ./scripts/test-sync-openapi.sh
+
+      - name: CoreNetwork OpenAPI build
+        run: |
+          set -euo pipefail
+          swift build --package-path Packages/CoreNetwork
+
       - name: Install SwiftLint
         run: |
           set -euo pipefail
@@ -260,6 +271,7 @@ jobs:
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${udid}" \
             -derivedDataPath DerivedData \
+            -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             clean build
           end="$(python3 -c 'import time; print(time.time())')"

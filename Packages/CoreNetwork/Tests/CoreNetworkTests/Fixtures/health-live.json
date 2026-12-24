@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "data": {
+    "status": "ok"
+  },
+  "meta": {
+    "requestId": "req_health_live_1",
+    "serverTime": "2026-12-23T12:00:00Z"
+  }
+}
