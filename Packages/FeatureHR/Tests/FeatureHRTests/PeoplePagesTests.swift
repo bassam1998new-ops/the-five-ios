@@ -37,6 +37,28 @@ struct PeopleDirectoryTests {
         #expect(model.isFiltered)
     }
 
+    @Test func theListNarrowsToOneDepartment() async throws {
+        let page = try await StaffPage()
+        let model = try PeopleModel(context: page.context)
+        await model.load()
+        await model.loadDepartments()
+        #expect(model.departments == ["Design", "Engineering", "Finance", "Management", "Operations"])
+
+        model.query.department = "Design"
+        await model.queryChanged(debounce: .zero)
+        #expect(model.directory.value?.items.map(\.department) == ["Design", "Design"])
+        #expect(model.isFiltered)
+    }
+
+    @Test func aRefusedReadOffersNoDepartments() async throws {
+        let page = try await StaffPage(.employee)
+        let model = try PeopleModel(context: page.context)
+        await model.loadDepartments()
+        #expect(model.departments.isEmpty && model.departmentChoices.isEmpty)
+        model.query.department = "Design"
+        #expect(model.departmentChoices == ["Design"], "the chosen one can still be changed")
+    }
+
     @Test func editingFollowsTheServersAnswerForEachRecord() async throws {
         let owner = try await StaffPage()
         let mine = try PeopleModel(context: owner.context).person(staffID(.employee))

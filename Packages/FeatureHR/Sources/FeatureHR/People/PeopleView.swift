@@ -22,7 +22,11 @@ public struct PeopleView: View {
         }
         .searchable(text: $model.query.search, prompt: copy.text("list.search"))
         .task(id: model.query) { await model.queryChanged() }
-        .refreshable { await model.load() }
+        .task { await model.loadDepartments() }
+        .refreshable {
+            await model.load()
+            await model.loadDepartments()
+        }
         .navigationDestination(item: $opened) { id in
             PersonView(model: model.person(id), related: model.person)
         }
@@ -37,6 +41,14 @@ public struct PeopleView: View {
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("people-status")
+            if !model.departmentChoices.isEmpty {
+                Picker(copy.text("list.department"), selection: $model.query.department) {
+                    Text(copy.text("list.department.all")).tag(String?.none)
+                    ForEach(model.departmentChoices, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("people-department")
+            }
         }
     }
 
