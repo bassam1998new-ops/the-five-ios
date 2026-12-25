@@ -5,6 +5,7 @@ import CoreEntitlements
 import DesignSystem
 @testable import FeatureHR
 import Foundation
+import SwiftUI
 import Testing
 
 private final class FixedLocation: LocationReading {
@@ -19,6 +20,20 @@ private final class FixedLocation: LocationReading {
     @MainActor
     func current() async -> Result<DeviceFix, LocationFailure> {
         answer
+    }
+}
+
+private struct NoCamera: FaceChecking {
+    @MainActor
+    func cameraAllowed() async -> Bool {
+        false
+    }
+
+    @MainActor
+    func screen(
+        _ session: FaceSession, language: String, onEnd: @escaping @MainActor (FaceCheckEnd) -> Void
+    ) -> AnyView {
+        CheckinDevice.preview.face.screen(session, language: language, onEnd: onEnd)
     }
 }
 
@@ -38,7 +53,8 @@ private struct Page {
 
     init(
         _ scenario: PreviewCheckinScenario = PreviewCheckinScenario(),
-        location: any LocationReading = FixedLocation()
+        location: any LocationReading = FixedLocation(),
+        face: any FaceChecking = CheckinDevice.preview.face
     ) async throws {
         server = PreviewServer(enabling: ["checkin", "home"])
         await server.setCheckin(scenario)
@@ -53,7 +69,7 @@ private struct Page {
             open: { _ in }, report: { _ in }, account: HRAccountActions(setLanguage: { _ in }, signOut: {})
         )
         let device = CheckinDevice(
-            location: location, face: CheckinDevice.preview.face, scanner: CheckinDevice.preview.scanner
+            location: location, face: face, scanner: CheckinDevice.preview.scanner
         )
         model = CheckinModel(context: context, device: device)
     }
@@ -102,10 +118,10 @@ struct CheckinFeatureTests {
     @Test func todayOnHomeShowsTheNewRecord() async throws {
         let page = try await Page()
         let context = page.model.context
-        let before = await context.api.todayAttendance(context.scope, employeeID: try #require(context.employeeID))
+        let before = try await context.api.todayAttendance(context.scope, employeeID: #require(context.employeeID))
         #expect(try before.get() == nil)
         try await page.throughFaceCheck()
-        let after = await context.api.todayAttendance(context.scope, employeeID: try #require(context.employeeID))
+        let after = try await context.api.todayAttendance(context.scope, employeeID: #require(context.employeeID))
         #expect(try after.get()?.checkedInAt != nil)
     }
 
@@ -160,6 +176,13 @@ struct CheckinFeatureTests {
         await page.model.begin(.checkIn)
         #expect(page.model.stage == .stopped(notice))
         #expect(await page.sent("/location") == 0)
+    }
+
+    @Test func aRefusedCameraSpendsNoAttempt() async throws {
+        let page = try await Page(face: NoCamera())
+        await page.model.begin(.checkIn)
+        #expect(page.model.stage == .stopped(.cameraDenied))
+        #expect(await page.sent("/attempts") == 0)
     }
 
     @Test(arguments: CheckinNotice.knownCodes)

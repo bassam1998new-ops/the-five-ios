@@ -43,9 +43,7 @@ public protocol LocationReading: Sendable {
 }
 
 /// The one-time pass for a face check. The keys are temporary and secret: never log or keep them.
-public struct FaceSession: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible,
-    CustomReflectable
-{
+public struct FaceSession: Sendable, Equatable {
     public let sessionID: String
     public let region: String
     public let accessKeyID: String
@@ -64,7 +62,10 @@ public struct FaceSession: Sendable, Equatable, CustomStringConvertible, CustomD
         self.sessionToken = sessionToken
         self.expiration = expiration
     }
+}
 
+/// Printing or dumping a pass never shows its keys.
+extension FaceSession: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public var description: String {
         "FaceSession(redacted)"
     }
@@ -87,6 +88,8 @@ public enum FaceCheckEnd: Sendable, Equatable {
 }
 
 public protocol FaceChecking: Sendable {
+    /// Asks for the camera when the person has not answered yet, before an attempt is spent.
+    @MainActor func cameraAllowed() async -> Bool
     @MainActor func screen(
         _ session: FaceSession, language: String, onEnd: @escaping @MainActor (FaceCheckEnd) -> Void
     ) -> AnyView
@@ -100,5 +103,5 @@ public enum CodeScanEnd: Sendable, Equatable {
 }
 
 public protocol CodeScanning: Sendable {
-    @MainActor func screen(onEnd: @escaping @MainActor (CodeScanEnd) -> Void) -> AnyView
+    @MainActor func screen(language: String, onEnd: @escaping @MainActor (CodeScanEnd) -> Void) -> AnyView
 }

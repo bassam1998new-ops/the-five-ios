@@ -63,7 +63,14 @@ been used with a real account. What the website does that the app does not is in
 | Tasks, projects, calendar, assets | Written | Built |
 | Company, billing (read only), support, what's new | Written | Built |
 | Dina: chat, memory, files, automations | Written | Built. Chats are not saved by the server yet |
-| Check-in with location, office code and face check | Built into the server's check-in engine | Screens built; face check kit and permissions not yet |
+| Check-in with location, office code and face check | Built into the server's check-in engine | Built. Not yet compiled with Xcode or tried on a real phone |
+
+## Face check
+
+`Integrations/FaceCheckAWS` wraps Amazon's [`amplify-ui-swift-liveness`](https://github.com/aws-amplify/amplify-ui-swift-liveness)
+(1.7.0, Apache-2.0, iOS 15 or newer). The server creates each session and sends one-time keys, which the kit takes
+through its `credentialsProvider`; the app neither stores nor logs them and does not configure Amplify. Everything
+else uses the `FaceChecking` protocol in `CoreContracts`, with a fake in tests and with the sample server.
 
 ## Not proved by the tests
 

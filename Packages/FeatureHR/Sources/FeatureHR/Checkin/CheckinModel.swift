@@ -94,7 +94,13 @@ final class CheckinModel {
         case .stale: stage = .stopped(.reason("gps_stale"))
         case .unavailable: stage = .stopped(.reason("gps_inaccurate"))
         // An uncertain place may still be accepted, after HR looks at it.
-        default: await start(kind, proof: .location(fix))
+        default:
+            // Asked here so that a refused camera does not spend one of the day's attempts.
+            guard await device.face.cameraAllowed() else {
+                stage = .stopped(.cameraDenied)
+                return
+            }
+            await start(kind, proof: .location(fix))
         }
     }
 

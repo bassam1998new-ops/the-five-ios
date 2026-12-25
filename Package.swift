@@ -81,6 +81,7 @@ let package = Package(
         .target(
             name: "CoreNetwork",
             dependencies: [
+                "CoreContracts",
                 "CoreObservability",
                 "CoreAuth",
                 .product(name: "HTTPTypes", package: "swift-http-types"),

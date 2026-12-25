@@ -54,10 +54,11 @@ enum PreviewCheckin {
 
     private static func location(_ scenario: PreviewCheckinScenario) -> PreviewReply {
         let distance: Double = scenario.place == "outside" ? 420 : 25
-        return .success(["assessment": [
+        let assessment: PreviewJSON = [
             "status": .string(scenario.place), "placeId": .string(PreviewClock.id(8100)),
             "distanceM": .number(distance), "accuracyM": 12, "requiredAccuracyM": 50,
-        ]])
+        ]
+        return .success(["assessment": assessment])
     }
 
     private static func officeCode(_ scenario: PreviewCheckinScenario) -> PreviewReply {
@@ -100,13 +101,14 @@ enum PreviewCheckin {
             ])
         }
         let later = PreviewClock.instant(1)
-        return .success(["attemptId": row["id"], "liveness": [
-            "sessionId": "sample-session", "region": "sample-region", "expiresAt": .string(later),
-            "credentials": [
-                "accessKeyId": "sample", "secretAccessKey": "sample", "sessionToken": "sample",
-                "expiration": .string(later),
-            ],
-        ]])
+        let keys: PreviewJSON = [
+            "accessKeyId": "sample", "secretAccessKey": "sample", "sessionToken": "sample",
+            "expiration": .string(later),
+        ]
+        let liveness: PreviewJSON = [
+            "sessionId": "sample-session", "region": "sample-region", "expiresAt": .string(later), "credentials": keys,
+        ]
+        return .success(["attemptId": row["id"], "liveness": liveness])
     }
 
     private static func attempt(

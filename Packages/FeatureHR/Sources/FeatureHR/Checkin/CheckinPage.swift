@@ -70,7 +70,7 @@ struct CheckinPage: View {
     private var camera: some View {
         switch model.stage {
         case .scanning:
-            model.device.scanner.screen { end in
+            model.device.scanner.screen(language: model.context.language.rawValue) { end in
                 Task { await model.scanEnded(end) }
             }
         case let .faceCheck(session):

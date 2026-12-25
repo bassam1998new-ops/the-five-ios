@@ -27,8 +27,12 @@
 	<string>$(FIVE_API_BASE_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>The Five uses the camera for the face check and to scan the office code when you check in or out.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>The Five uses Face ID to unlock the app when screen lock is on.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The Five reads your location when you check in or out, to confirm you are at your workplace.</string>
 	<key>POSTHOG_HOST</key>
 	<string>$(POSTHOG_HOST)</string>
 	<key>POSTHOG_PROJECT_KEY</key>

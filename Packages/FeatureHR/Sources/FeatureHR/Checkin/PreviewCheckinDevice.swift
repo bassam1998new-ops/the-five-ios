@@ -18,6 +18,11 @@ private struct PreviewLocation: LocationReading {
 
 private struct PreviewFace: FaceChecking {
     @MainActor
+    func cameraAllowed() async -> Bool {
+        true
+    }
+
+    @MainActor
     func screen(
         _: FaceSession, language _: String, onEnd: @escaping @MainActor (FaceCheckEnd) -> Void
     ) -> AnyView {
@@ -33,7 +38,7 @@ private struct PreviewFace: FaceChecking {
 
 private struct PreviewScanner: CodeScanning {
     @MainActor
-    func screen(onEnd: @escaping @MainActor (CodeScanEnd) -> Void) -> AnyView {
+    func screen(language _: String, onEnd: @escaping @MainActor (CodeScanEnd) -> Void) -> AnyView {
         AnyView(VStack(spacing: CGFloat.five.space16) {
             FiveButton("Sample office code") { onEnd(.read(String(repeating: "a", count: 43))) }
                 .accessibilityIdentifier("sample-code-read")
