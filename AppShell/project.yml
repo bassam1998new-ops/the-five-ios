@@ -28,6 +28,8 @@ packages:
     path: ../Packages/FeatureWorkplace
   FeatureFinance:
     path: ../Packages/FeatureFinance
+  FaceCheckAWS:
+    path: ../Integrations/FaceCheckAWS
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -60,6 +62,7 @@ targets:
       - package: FeatureHR
       - package: FeatureWorkplace
       - package: FeatureFinance
+      - package: FaceCheckAWS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: space.thefive.app
@@ -81,6 +84,8 @@ targets:
         CFBundleLocalizations: [en, ar]
         FIVE_API_BASE_URL: "$(FIVE_API_BASE_URL)"
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "The Five uses the camera for the face check and to scan the office code when you check in or out."
+        NSLocationWhenInUseUsageDescription: "The Five reads your location when you check in or out, to confirm you are at your workplace."
         NSFaceIDUsageDescription: "The Five uses Face ID to unlock the app when screen lock is on."
         SENTRY_DSN: "$(SENTRY_DSN)"
         POSTHOG_PROJECT_KEY: "$(POSTHOG_PROJECT_KEY)"

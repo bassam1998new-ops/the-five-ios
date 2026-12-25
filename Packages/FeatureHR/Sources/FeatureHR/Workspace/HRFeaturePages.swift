@@ -19,6 +19,7 @@ public enum HRFeaturePages {
         .management(.payrollOverview), .management(.payrollRuns), .management(.payrollHistory),
         .management(.payrollEmployees), .management(.payrollSettings),
         .employee(.me), .management(.profile), .management(.dina), .management(.automations),
+        .employee(.checkIn),
     ]
 
     @ViewBuilder
@@ -58,6 +59,10 @@ public enum HRFeaturePages {
         case .management(.payrollSettings): PayrollSettingsPage(context: context)
         case .management(.dina): DinaPage(context: context)
         case .management(.automations): AutomationsPage(context: context)
+        case .employee(.checkIn):
+            if let device = context.checkin {
+                CheckinPage(context: context, device: device)
+            }
         default:
             EmptyView()
         }

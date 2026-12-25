@@ -148,7 +148,7 @@ struct EmployeeHomeTests {
 
 @Suite("Employee copy")
 struct EmployeeCopyTests {
-    @Test(arguments: ["Leave", "Payslips", "EmployeeHome"])
+    @Test(arguments: ["Leave", "Payslips", "EmployeeHome", "Checkin"])
     func everyKeyHasBothLanguages(table: String) {
         let english = FiveFeatureLocalization.keys(language: .english, table: table)
         let arabic = FiveFeatureLocalization.keys(language: .arabic, table: table)

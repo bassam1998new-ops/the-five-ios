@@ -1,5 +1,6 @@
 #if DEBUG
 import CoreAuth
+import CoreContracts
 import CoreNetwork
 import DesignSystem
 import FeatureHR
@@ -34,7 +35,8 @@ enum PreviewLaunch {
         let passes = ProcessInfo.processInfo.arguments.contains("--preview-unlock")
         return AppModel(
             connection: connection, store: PreviewCredentialStore(person?.refreshCredential), preferences: preferences,
-            authenticator: passes ? PassingAuthenticator() : DeviceAuthenticator(), locksAskOnTheirOwn: !passes
+            authenticator: passes ? PassingAuthenticator() : DeviceAuthenticator(), locksAskOnTheirOwn: !passes,
+            checkinDevice: .preview
         )
     }
 

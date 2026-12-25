@@ -1,7 +1,12 @@
 import CoreAuth
+import CoreContracts
 import CoreNetwork
 import CoreObservability
+import FeatureHR
 import Foundation
+#if canImport(FaceCheckAWS)
+import FaceCheckAWS
+#endif
 
 /// The language sent with every request, readable from the network's own threads.
 final class AppLanguageHeader: @unchecked Sendable {
@@ -35,7 +40,17 @@ enum AppEnvironment {
             store: KeychainRefreshCredentialStore(
                 service: "space.thefive.app.session.\(connection.serverURL.absoluteString)"
             ),
-            preferences: preferences
+            preferences: preferences,
+            checkinDevice: phone
         )
+    }
+
+    /// The phone's own parts. Without the face-check kit there is no check-in.
+    private static var phone: CheckinDevice? {
+        #if os(iOS) && canImport(FaceCheckAWS)
+        CheckinDevice(location: PhoneLocation(), face: AmazonFaceCheck(), scanner: PhoneCodeScanner())
+        #else
+        nil
+        #endif
     }
 }

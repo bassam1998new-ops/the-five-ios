@@ -29,13 +29,16 @@ public struct HRFeatureContext {
     /// Tell the shell when an answer means the account, its access or the app version changed.
     public let report: @MainActor (APIProblem) -> Void
     public let account: HRAccountActions
+    /// The phone's location, camera and face check. Nil in a build without them.
+    public let checkin: CheckinDevice?
 
     public init(
         scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
         destinations: Set<HRSpaceDestination>, everywhere: Set<HRSpaceDestination>? = nil,
         features: Set<String>, capabilities: Set<HRCapability> = [], language: FiveAppLanguage,
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
-        report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions
+        report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions,
+        checkin: CheckinDevice? = nil
     ) {
         self.scope = scope
         self.api = api
@@ -50,6 +53,7 @@ public struct HRFeatureContext {
         self.open = open
         self.report = report
         self.account = account
+        self.checkin = checkin
     }
 
     public var isArabic: Bool {

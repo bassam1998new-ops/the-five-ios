@@ -27,7 +27,9 @@
 		764673CB700BE9357B92B73D /* FeatureWorkplace in Frameworks */ = {isa = PBXBuildFile; productRef = 3E0DD900EB6773ADF5195B44 /* FeatureWorkplace */; };
 		78AC81A42F371181D926C070 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 08B31E67537C81F7F02A3CCF /* PrivacyInfo.xcprivacy */; };
 		85FB7219ADD85890B8BD4B62 /* CoreEntitlements in Frameworks */ = {isa = PBXBuildFile; productRef = 862A43877113813CEB2BD721 /* CoreEntitlements */; };
+		930555EFA91EB6E28AF6B17A /* FaceCheckAWS in Frameworks */ = {isa = PBXBuildFile; productRef = 3E71D267912F631139918781 /* FaceCheckAWS */; };
 		9370EFE8FA321A62D69658EA /* HRSpaceRouteLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CF689DC1BE7EC9FF36EEE0 /* HRSpaceRouteLabels.swift */; };
+		9497FF6E0CD8AE77645F4DBF /* CheckinJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC32129A890BCE2AB19A57B1 /* CheckinJourneyUITests.swift */; };
 		94ACD5DECFACE8EB4C9744FE /* AppJourney.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1183722228FC5C4FF94E6F8A /* AppJourney.swift */; };
 		981F2087E0CBA412DE59F1BC /* PrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0B52F88AE18F1C0646FD2B7 /* PrivacyCover.swift */; };
 		A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */; };
@@ -81,9 +83,11 @@
 		7C3A9F40E0035087331FF536 /* ScreenLockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLockView.swift; sourceTree = "<group>"; };
 		7C3E5F13859ECD7CB3CE22E1 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
 		82764381F4D1766A5E74628A /* CoreNetwork */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreNetwork; path = ../Packages/CoreNetwork; sourceTree = SOURCE_ROOT; };
+		8725A6C3616E8BC319C2C222 /* FaceCheckAWS */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FaceCheckAWS; path = ../Integrations/FaceCheckAWS; sourceTree = SOURCE_ROOT; };
 		92E947D4B615725B9A2CE29F /* CoreObservability */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreObservability; path = ../Packages/CoreObservability; sourceTree = SOURCE_ROOT; };
 		9352F62D12462AAFDFFD2AA4 /* ScreenLockCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLockCover.swift; sourceTree = "<group>"; };
 		A85C8A4C1E05C06BE26311F3 /* WorkJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkJourneyUITests.swift; sourceTree = "<group>"; };
+		AC32129A890BCE2AB19A57B1 /* CheckinJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckinJourneyUITests.swift; sourceTree = "<group>"; };
 		ADADFFC5AE0E45C880A51D1B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B0B52F88AE18F1C0646FD2B7 /* PrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyCover.swift; sourceTree = "<group>"; };
 		C1F6F959BCCFB80EE6D7244E /* CoreAuth */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreAuth; path = ../Packages/CoreAuth; sourceTree = SOURCE_ROOT; };
@@ -118,6 +122,7 @@
 				701D822071DAAADA3495FD88 /* FeatureHR in Frameworks */,
 				764673CB700BE9357B92B73D /* FeatureWorkplace in Frameworks */,
 				720359AA888D4EF1C108A7F1 /* FeatureFinance in Frameworks */,
+				930555EFA91EB6E28AF6B17A /* FaceCheckAWS in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -143,6 +148,7 @@
 				82764381F4D1766A5E74628A /* CoreNetwork */,
 				92E947D4B615725B9A2CE29F /* CoreObservability */,
 				51AEE4D5E3F76DE128886DBD /* DesignSystem */,
+				8725A6C3616E8BC319C2C222 /* FaceCheckAWS */,
 				3CC92DF9D7D65B69FD18361A /* FeatureAuth */,
 				516654147E1B221D36C0283E /* FeatureFinance */,
 				FDA26E19961281B41E3D89DE /* FeatureHR */,
@@ -201,6 +207,7 @@
 				FE353E0E290E7AA3B71D54BB /* AccountJourneyUITests.swift */,
 				1183722228FC5C4FF94E6F8A /* AppJourney.swift */,
 				6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */,
+				AC32129A890BCE2AB19A57B1 /* CheckinJourneyUITests.swift */,
 				1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */,
 				F1E5A4EE4342F32E29F8B091 /* PageTourUITests.swift */,
 				A85C8A4C1E05C06BE26311F3 /* WorkJourneyUITests.swift */,
@@ -261,6 +268,7 @@
 				62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */,
 				3E0DD900EB6773ADF5195B44 /* FeatureWorkplace */,
 				705508457E20C7D39FFA47CC /* FeatureFinance */,
+				3E71D267912F631139918781 /* FaceCheckAWS */,
 			);
 			productName = AppShell;
 			productReference = F2D12FC9ECF6F2E720535C0E /* AppShell.app */;
@@ -318,6 +326,7 @@
 				8BCA81D0124B292384901B48 /* XCLocalSwiftPackageReference "../Packages/CoreNetwork" */,
 				83B8D98E1E47F8B48DDF8A04 /* XCLocalSwiftPackageReference "../Packages/CoreObservability" */,
 				3BFD01C4D852608210FB9F23 /* XCLocalSwiftPackageReference "../Packages/DesignSystem" */,
+				D780FC904BB5868A219C97EF /* XCLocalSwiftPackageReference "../Integrations/FaceCheckAWS" */,
 				CDAA44F05AD2E6D53AD59FC0 /* XCLocalSwiftPackageReference "../Packages/FeatureAuth" */,
 				B2E0E0475BF3588F37A07879 /* XCLocalSwiftPackageReference "../Packages/FeatureFinance" */,
 				9F454F4DE539F195E952168D /* XCLocalSwiftPackageReference "../Packages/FeatureHR" */,
@@ -378,6 +387,7 @@
 				2D3B9452DFEDDC29B406BFD6 /* AccountJourneyUITests.swift in Sources */,
 				94ACD5DECFACE8EB4C9744FE /* AppJourney.swift in Sources */,
 				6D24D03789531D67D9D09BEA /* AppShellSmokeTests.swift in Sources */,
+				9497FF6E0CD8AE77645F4DBF /* CheckinJourneyUITests.swift in Sources */,
 				6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */,
 				68AE9757CB0E6023CBD16A60 /* PageTourUITests.swift in Sources */,
 				F4DCE91F00C7FA66C4DD0FAD /* WorkJourneyUITests.swift in Sources */,
@@ -753,6 +763,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/FeatureAuth;
 		};
+		D780FC904BB5868A219C97EF /* XCLocalSwiftPackageReference "../Integrations/FaceCheckAWS" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Integrations/FaceCheckAWS;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -763,6 +777,10 @@
 		3E0DD900EB6773ADF5195B44 /* FeatureWorkplace */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FeatureWorkplace;
+		};
+		3E71D267912F631139918781 /* FaceCheckAWS */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FaceCheckAWS;
 		};
 		4F4139A9954300ECA0524EEC /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;

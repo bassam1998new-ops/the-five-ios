@@ -42,6 +42,7 @@ public actor PreviewServer: ClientTransport {
         PreviewHelp.handle,
         PreviewPayroll.handle,
         PreviewDina.handle,
+        PreviewCheckin.handle,
     ]
 
     private struct PendingFault {
@@ -72,6 +73,11 @@ public actor PreviewServer: ClientTransport {
     /// Makes the server refuse to delete this person's account for the given reason.
     public func blockDeletion(_ reason: String, for person: PreviewPerson) {
         state.deletionBlocks[person] = reason
+    }
+
+    /// What the sample check-in engine answers from now on.
+    public func setCheckin(_ scenario: PreviewCheckinScenario) {
+        state.checkin = scenario
     }
 
     /// Changes the sample work schedule, so an earlier workday count is out of date.
@@ -220,6 +226,7 @@ struct PreviewRequest: Sendable {
 /// Everything the preview server remembers. Areas keep their rows in `tables` under their own names.
 struct PreviewState: Sendable {
     var features: Set<String> = ["leave", "payslips"]
+    var checkin = PreviewCheckinScenario()
     var maintenance = false
     var reachChanges: [PreviewPerson: [String: String]] = [:]
     var deletionBlocks: [PreviewPerson: String] = [:]

@@ -59,6 +59,7 @@ final class AppModel {
     }
 
     let screenLock: ScreenLockModel
+    let checkinDevice: CheckinDevice?
 
     @ObservationIgnored private let owner: AuthSession
     @ObservationIgnored private let configuration: any LaunchConfigurationProviding
@@ -78,7 +79,8 @@ final class AppModel {
     init(
         connection: ServerConnection, store: any RefreshCredentialStore, preferences: AppPreferences,
         now: @escaping @Sendable () -> Date = { Date() },
-        authenticator: any DeviceAuthenticating = DeviceAuthenticator(), locksAskOnTheirOwn: Bool = true
+        authenticator: any DeviceAuthenticating = DeviceAuthenticator(), locksAskOnTheirOwn: Bool = true,
+        checkinDevice: CheckinDevice? = nil
     ) {
         owner = AuthSession(store: store, transport: connection.sessionTransport, now: now)
         auth = AuthFeatureModel(session: owner, workflow: connection.authWorkflow)
@@ -86,6 +88,7 @@ final class AppModel {
         configuration = connection.launchConfiguration
         self.preferences = preferences
         self.now = now
+        self.checkinDevice = checkinDevice
         passwordLinks = connection.authWorkflow
         language = preferences.language
         appearance = preferences.appearance

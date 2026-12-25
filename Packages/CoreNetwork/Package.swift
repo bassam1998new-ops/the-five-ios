@@ -13,6 +13,7 @@ let package = Package(
     dependencies: [
         .package(path: "../CoreObservability"),
         .package(path: "../CoreAuth"),
+        .package(path: "../CoreContracts"),
         .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.4.0"),
@@ -24,6 +25,7 @@ let package = Package(
             dependencies: [
                 .product(name: "CoreObservability", package: "CoreObservability"),
                 .product(name: "CoreAuth", package: "CoreAuth"),
+                .product(name: "CoreContracts", package: "CoreContracts"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
@@ -42,6 +44,7 @@ let package = Package(
                 "CoreNetwork",
                 .product(name: "CoreObservability", package: "CoreObservability"),
                 .product(name: "CoreAuth", package: "CoreAuth"),
+                .product(name: "CoreContracts", package: "CoreContracts"),
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
