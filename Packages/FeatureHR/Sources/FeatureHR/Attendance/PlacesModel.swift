@@ -60,9 +60,11 @@ struct PlaceDraft: Equatable {
 @Observable
 final class PlacesModel {
     let context: HRFeatureContext
-    let places = LiveLoad<[WorkPlace]>()
+    let places = LiveLoad<[PlaceSetup]>()
     let write: SafeWrite<NewWorkPlace, WorkPlace>
     var draft = PlaceDraft()
+    /// Changes still waiting to be read back, so leaving a place does not allow a second send.
+    var unanswered: [UUID: PlaceChange] = [:]
     private(set) var showsInvalid = false
 
     init(context: HRFeatureContext) {
@@ -73,7 +75,7 @@ final class PlacesModel {
     }
 
     func load() async {
-        await note(places.load { [context] in await context.api.workPlaces(context.scope) })
+        await note(places.load { [context] in await context.api.placeSetup(context.scope) })
     }
 
     func save() async {

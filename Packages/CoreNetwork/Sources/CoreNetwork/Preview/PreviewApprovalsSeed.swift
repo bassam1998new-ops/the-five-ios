@@ -55,6 +55,9 @@ enum PreviewApprovalsSeed {
             Leave(head: "d4c6f3a0", person: .lead, name: "Layla Sample", days: (20, 24), count: 5, age: 4),
             Leave(head: "e5b7a490", person: .owner, name: "Omar Sample", days: (30, 31), count: 2, age: 5),
             Leave(
+                head: "a7b9c670", name: "Salma Example", days: (-1, 1), count: 3, age: 9, status: "approved"
+            ),
+            Leave(
                 head: "f6a8b580", person: .employee, name: "Mona Sample", days: (-40, -39), count: 2, age: 45,
                 status: "approved"
             ),

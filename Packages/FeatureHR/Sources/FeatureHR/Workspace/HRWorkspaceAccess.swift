@@ -56,7 +56,9 @@ public enum HRWorkspaceAccess {
         case .assets: isWide("assets", authority)
         case .leaves: isWide("leaves", authority)
         case .projects: isWide("projects", authority)
-        case .checkIn, .workplaces, .attendance: isWide("fingerprint", authority)
+        case .checkIn: isWide("fingerprint", authority)
+        // Everyone's records and the company's places: a team reach is refused by the server.
+        case .workplaces, .attendance: reachesEveryone("fingerprint", authority)
         case .hiringPipeline: isWide("pipeline", authority)
         case .candidates: isWide("candidates", authority)
         case .roles, .hiringLinks: isWide("roles", authority)
@@ -84,6 +86,10 @@ public enum HRWorkspaceAccess {
         return authority.reaches[section] == .all || authority.reaches[section] == .team
     }
 
+    private static func reachesEveryone(_ section: String, _ authority: SessionAuthority) -> Bool {
+        authority.sections.contains(section) && authority.reaches[section] == .all
+    }
+
     private static func isOn(_ feature: String?, _ enabled: Set<String>) -> Bool {
         feature.map(enabled.contains) ?? true
     }
@@ -99,8 +105,7 @@ extension ManagementSpaceDestination {
         case .documents: "documents"
         case .assets: "assets"
         case .projects: "projects"
-        case .checkIn: "checkin"
-        case .workplaces, .attendance: "attendance"
+        case .checkIn, .workplaces, .attendance: "checkin"
         case .hiringPipeline, .candidates, .roles, .hiringLinks, .imports, .archive: "hiring"
         case .calendar: "calendar"
         case .payrollOverview, .payrollEmployees, .payrollRuns, .payrollHistory, .payrollSettings: "payroll"

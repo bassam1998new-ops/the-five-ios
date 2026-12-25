@@ -46,6 +46,9 @@ def soften(node):
             del item["additionalProperties"]
         if isinstance(item.get("const"), str) and item.get("type") == "string":
             item["enum"] = [item.pop("const")]
+        # A map's required keys cannot be typed: the generator skips each one with a warning.
+        if item.get("type") == "object" and "properties" not in item and isinstance(item.get("required"), list):
+            del item["required"]
     return node
 
 

@@ -100,10 +100,8 @@ final class MyAttendanceModel {
     }
 
     func moveMonth(_ delta: Int) async {
-        guard delta < 0 || canGoForward, let next = WorkplaceTime.noon(of: shownMonth + "-15")
-            .flatMap({ WorkplaceTime.calendar.date(byAdding: .month, value: delta, to: $0) })
-        else { return }
-        shownMonth = String(WorkplaceTime.day(of: next).prefix(7))
+        guard delta < 0 || canGoForward, let next = WorkplaceTime.month(shownMonth, adding: delta) else { return }
+        shownMonth = next
         await loadMonth(fresh: true)
     }
 

@@ -41,11 +41,11 @@ struct AttendanceAdapterTests {
     }
 
     @Test func anUnknownStateOrTypeStaysNeutral() async throws {
-        let server = PreviewServer(enabling: ["attendance", "documents"])
+        let server = PreviewServer(enabling: ["checkin", "documents"])
         let owner = try await SignedIn(.owner, server: server)
-        let team = try await altered(owner, "not_started", "on_mission")
-            .teamAttendance(owner.scope, day: WorkplaceTime.day(of: Date())).get()
-        #expect(team.members.last?.state == .other("on_mission"))
+        let team = try await altered(owner, "on_leave", "on_mission")
+            .teamDay(owner.scope, day: WorkplaceTime.day(of: Date())).get()
+        #expect(team.people.last?.state == .unknown)
         let documents = try await altered(owner, "\"passport\"", "\"badge\"")
             .documents(owner.scope, employeeID: nil).get()
         #expect(documents.contains { $0.kind == .unknown("badge") })
@@ -66,5 +66,14 @@ struct AttendanceAdapterTests {
         let link = try DocumentLink(url: #require(URL(string: "http://storage.example.invalid/a")), filename: "a.pdf")
         #expect(await employee.api.documentData(employee.scope, link) == .failure(APIProblem(.unreachable)))
         #expect(await employee.server.requests.allSatisfy { !$0.hasSuffix("/a") })
+    }
+
+    @Test func aTotalThatWasNeverAddedUpIsNotShown() {
+        let day = PersonMonthDay(
+            day: "2026-03-01", state: .present, firstIn: "09:00", lastOut: "17:00", minutes: nil, lateMinutes: nil
+        )
+        #expect(AttendanceWire.workedMinutes("0h 0m", days: [day]) == nil)
+        #expect(AttendanceWire.workedMinutes("0h 0m", days: []) == 0)
+        #expect(AttendanceWire.workedMinutes("12h 5m", days: []) == 725)
     }
 }

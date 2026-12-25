@@ -1,59 +1,15 @@
 import CoreNetwork
 import DesignSystem
-import Observation
 import SwiftUI
-
-@MainActor
-@Observable
-final class TeamAttendanceModel {
-    static let filters: [AttendanceState] = [.present, .late, .absent, .leave, .notStarted]
-
-    let context: HRFeatureContext
-    let team = LiveLoad<TeamDay>()
-    private(set) var day: String
-    var search = ""
-    /// Nil shows everyone.
-    var filter: AttendanceState?
-
-    private let now: () -> Date
-
-    init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
-        self.context = context
-        self.now = now
-        day = WorkplaceTime.day(of: now())
-    }
-
-    var canGoForward: Bool {
-        day < WorkplaceTime.day(of: now())
-    }
-
-    var members: [TeamMemberDay] {
-        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (team.value?.members ?? []).filter { member in
-            (filter == nil || member.state == filter)
-                && (text.isEmpty || member.name.localizedStandardContains(text))
-        }
-    }
-
-    func load(fresh: Bool = false) async {
-        let wanted = day
-        let problem = await team.load(fresh: fresh) { [context] in
-            await context.api.teamAttendance(context.scope, day: wanted)
-        }
-        if let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) {
-            context.report(problem)
-        }
-    }
-
-    func move(_ delta: Int) async {
-        guard delta < 0 || canGoForward, let next = WorkplaceTime.day(day, adding: delta) else { return }
-        day = next
-        await load(fresh: true)
-    }
-}
 
 struct TeamAttendancePage: View {
     @State private var model: TeamAttendanceModel
+    @State private var opened: TeamPerson?
+    @State private var schedule: Schedule?
+
+    private enum Schedule: Hashable {
+        case shifts, week
+    }
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: TeamAttendanceModel(context: context))
@@ -66,83 +22,151 @@ struct TeamAttendancePage: View {
     var body: some View {
         List {
             Section {
-                PeriodStepper(
-                    title: copy.day(model.day), previous: copy("team.previous"), next: copy("team.next"),
-                    canNext: model.canGoForward, identifier: "team-attendance-day"
-                ) { delta in
-                    Task { await model.move(delta) }
+                Picker(copy("team.view"), selection: $model.tab) {
+                    Text(copy("team.view.day")).tag(TeamAttendanceModel.Tab.day)
+                    Text(copy("team.view.people")).tag(TeamAttendanceModel.Tab.people)
                 }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("team-attendance-view")
             }
-            RecordRows(load: model.team, language: copy.language, retry: reload) { value in
-                summary(value)
-                people(value)
+            Section {
+                link("shifts.title", symbol: "clock.arrow.2.circlepath", .shifts, id: "team-shifts")
+                link("week.title", symbol: "calendar", .week, id: "team-week")
+            }
+            switch model.tab {
+            case .day: TeamDaySections(model: model, copy: copy) { opened = $0 }
+            case .people: TeamPeopleSection(model: model, copy: copy) { opened = $0 }
             }
         }
         .searchable(text: $model.search, prompt: copy("team.search"))
-        .task { await model.load() }
+        .task(id: model.tab) { await model.load() }
         .refreshable { await model.load() }
+        .navigationDestination(item: $opened) { person in
+            PersonMonthPage(context: model.context, person: person, month: model.thisMonth)
+        }
+        .navigationDestination(item: $schedule) { page in
+            switch page {
+            case .shifts: ShiftsPage(model: model.shifts)
+            case .week: WorkingDaysPage(model: model.week)
+            }
+        }
+    }
+
+    private func link(_ title: String, symbol: String, _ page: Schedule, id: String) -> some View {
+        Button {
+            schedule = page
+        } label: {
+            Label(copy(title), systemImage: symbol)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+        }
+        .accessibilityIdentifier(id)
+    }
+}
+
+struct TeamDaySections: View {
+    @Bindable var model: TeamAttendanceModel
+    let copy: AttendanceCopy
+    let open: (TeamPerson) -> Void
+
+    var body: some View {
+        Section {
+            PeriodStepper(
+                title: copy.day(model.day), previous: copy("team.previous"), next: copy("team.next"),
+                canNext: model.canGoForward, identifier: "team-attendance-day"
+            ) { delta in
+                Task { await model.move(delta) }
+            }
+        }
+        RecordRows(load: model.sheet, language: copy.language, retry: reload) { sheet in
+            numbers(sheet.numbers)
+            people(sheet)
+        }
     }
 
     private func reload() async {
         await model.load()
     }
 
-    private func summary(_ value: TeamDay) -> some View {
+    private func numbers(_ value: TeamDayNumbers?) -> some View {
         Section(copy("summary.title")) {
-            LabeledContent(copy("summary.total"), value: copy.number(value.total))
-            LabeledContent(copy("summary.present"), value: copy.number(value.present))
-            LabeledContent(copy("summary.late"), value: copy.number(value.late))
-            LabeledContent(copy("summary.notStarted"), value: copy.number(value.notStarted))
-            LabeledContent(copy("summary.absent"), value: copy.number(value.absent))
-            LabeledContent(copy("summary.leave"), value: copy.number(value.leave))
+            if let value {
+                LabeledContent(copy("summary.present"), value: copy.number(value.present))
+                LabeledContent(copy("summary.late"), value: copy.number(value.late))
+                LabeledContent(copy("summary.absent"), value: copy.number(value.absent))
+                LabeledContent(copy("summary.leave"), value: copy.number(value.onLeave))
+                LabeledContent(copy("summary.pending"), value: copy.number(value.pending))
+                    .accessibilityIdentifier("team-attendance-pending")
+            } else {
+                Text(copy("team.numbersUnknown"))
+                    .foregroundStyle(Color.five.inkSecondary)
+                    .accessibilityIdentifier("team-attendance-numbers-unknown")
+            }
         }
     }
 
-    private func people(_ value: TeamDay) -> some View {
+    private func people(_ sheet: TeamDaySheet) -> some View {
         Section(copy("team.people")) {
             Picker(selection: $model.filter) {
-                Text(copy("team.filterAll")).tag(AttendanceState?.none)
+                Text(copy("team.filterAll")).tag(TeamDayState?.none)
                 ForEach(TeamAttendanceModel.filters, id: \.self) { state in
-                    Text(copy.state(state)).tag(AttendanceState?.some(state))
+                    Text(copy.state(state)).tag(TeamDayState?.some(state))
                 }
             } label: {
                 Text(copy("team.filter"))
             }
             .accessibilityIdentifier("team-attendance-filter")
-            if model.members.isEmpty {
-                Text(copy(value.members.isEmpty ? "team.empty" : "team.noMatch"))
+            if model.rows.isEmpty {
+                Text(copy(sheet.people.isEmpty ? "team.empty" : "team.noMatch"))
                     .foregroundStyle(Color.five.inkSecondary)
                     .accessibilityIdentifier("team-attendance-empty")
             }
-            ForEach(model.members) { TeamMemberRow(member: $0, copy: copy) }
+            ForEach(model.rows) { row in
+                Button {
+                    open(TeamPerson(id: row.id, name: row.name))
+                } label: {
+                    TeamDayRowView(row: row, copy: copy)
+                }
+                .accessibilityIdentifier("team-attendance-row")
+            }
         }
     }
 }
 
-struct TeamMemberRow: View {
-    let member: TeamMemberDay
+struct TeamPeopleSection: View {
+    let model: TeamAttendanceModel
     let copy: AttendanceCopy
+    let open: (TeamPerson) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(member.name)
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-            Text(copy.state(member.state))
-                .font(Font.five.secondary.weight(.semibold))
-                .foregroundStyle(Color.five.ink)
-            if member.checkInAt != nil || member.checkOutAt != nil {
-                Text("\(copy("day.checkIn")): \(copy.time(member.checkInAt))")
-                Text("\(copy("day.checkOut")): \(copy.time(member.checkOutAt))")
-            }
-            if let place = member.placeName {
-                Text(place)
+        Section(copy("team.people")) {
+            RecordRows(load: model.roster, language: copy.language, retry: reload) { all in
+                if model.people.isEmpty {
+                    Text(copy(all.isEmpty ? "team.empty" : "team.noMatch"))
+                        .foregroundStyle(Color.five.inkSecondary)
+                }
+                ForEach(model.people) { person in
+                    Button {
+                        open(person)
+                    } label: {
+                        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                            Text(person.name)
+                                .font(Font.five.headline)
+                                .foregroundStyle(Color.five.ink)
+                            if let position = person.position, !position.isEmpty {
+                                Text(position)
+                                    .font(Font.five.secondary)
+                                    .foregroundStyle(Color.five.inkSecondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("team-person-row")
+                }
             }
         }
-        .font(Font.five.secondary)
-        .foregroundStyle(Color.five.inkSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("team-attendance-row")
+    }
+
+    private func reload() async {
+        await model.load()
     }
 }

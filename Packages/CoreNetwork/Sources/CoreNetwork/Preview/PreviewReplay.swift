@@ -93,6 +93,8 @@ struct PreviewReplays: Sendable {
         "postApprovalsAttendanceIdDecision": ["id": .data("id"), "kind": .data("kind"), "status": .data("status")],
         "postApprovalsLeaveIdDecision": ["id": .data("id"), "kind": .data("kind"), "status": .data("status")],
         "createAttendanceCorrection": idStatus,
+        "postAttendanceShiftsIdAssignment": ["shiftId": .data("shiftId")],
+        "postAttendanceWorkingdays": ["week": .data("week")],
         "decideAttendanceCorrection": idStatus,
         "createAttendancePlace": ["id": .data("id"), "status": .text("active")],
         "createLeaveRequest": idStatus("pending"),
