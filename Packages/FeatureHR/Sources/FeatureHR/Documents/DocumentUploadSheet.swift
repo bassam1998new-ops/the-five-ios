@@ -31,7 +31,7 @@ struct DocumentUploadSheet: View {
             }
         }
         .interactiveDismissDisabled(model.isBusy)
-        .filePicker(isPresented: $picks, chosen: model.choose)
+        .filePicker(isPresented: $picks, accepted: model.accepted, chosen: model.choose)
     }
 
     private var receipt: some View {
@@ -76,7 +76,7 @@ struct DocumentUploadSheet: View {
                     .accessibilityIdentifier("documents-upload-for")
             }
         } footer: {
-            Text(sized("upload.hint"))
+            Text(sized(model.hintKey))
         }
         .disabled(model.isBusy || model.write.unconfirmedDraft != nil)
     }

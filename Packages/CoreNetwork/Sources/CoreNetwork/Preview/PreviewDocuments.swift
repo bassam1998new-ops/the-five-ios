@@ -72,6 +72,9 @@ enum PreviewDocuments {
         let proofKey = call.body["purpose"] == "request_proof" ? call.body["requestKey"].text : nil
         let isWide = proofKey == nil && reach("documents", person, state) == "all"
         let limit = isWide ? 10_485_760 : 5_242_880
+        if isWide, call.body["purpose"] == "document", call.body["employeeId"].text == nil {
+            return .refusal(400, "validation_error", "Say whose document this is.")
+        }
         guard let size = call.body["byteSize"].double, size > 0, size <= Double(limit),
               call.body["purpose"] == "document" || proofKey != nil
         else { return .refusal(400, "validation_error", "Invalid request body.") }

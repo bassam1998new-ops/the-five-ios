@@ -13,7 +13,8 @@ enum PreviewHelp {
             return pieces.isEmpty ? support(call, person, &state) : thread(call, person, pieces, &state)
         }
         if call.path == "/v1/release-notes", state.features.contains("release_notes") {
-            return .success(["notes": .array(notes())])
+            // The website's published updates are for the owner; others get none yet.
+            return .success(["notes": .array(person == .owner ? notes() : [])])
         }
         return nil
     }

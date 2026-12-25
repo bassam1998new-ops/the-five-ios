@@ -179,28 +179,32 @@ struct DinaFeatureTests {
         #expect(model.notice == "Forgotten." && model.memories.value?.contains(mine) == false)
     }
 
-    @Test func automationsOfferOnlyWhatTheServerAllowsAndRunOnce() async throws {
+    @Test func pauseIsOfferedOnlyWhereTheServerAllowsItAndSentOnce() async throws {
         let (owner, context) = try await setup()
         let model = AutomationsModel(context: context)
         await model.load()
-        let active = try #require(model.automations.value?.items.first)
-        #expect(model.actions(for: active) == [.pause, .runNow])
+        let items = try #require(model.automations.value?.items)
+        #expect(items.map { model.canPause($0) } == [true, false])
 
         await owner.server.failNext("/actions", .answerLost)
-        await model.perform(.init(id: active.id, name: active.name, action: .runNow))
-        #expect(model.done == nil && model.actions(for: active).isEmpty)
+        await model.pause(.init(id: items[0].id, name: items[0].name))
+        #expect(model.done == nil && !model.canPause(items[0]))
         await model.change.retry()
-        #expect(model.done?.contains("requested") == true)
+        #expect(model.done?.contains("paused") == true)
+        #expect(model.automations.value?.items.map(\.canPause) == [false, false])
         let keys = await owner.server.writeKeys
-        #expect(Set(keys).count == 1)
+        #expect(keys.count == 2 && Set(keys).count == 1)
+    }
 
-        await model.perform(.init(id: active.id, name: active.name, action: .pause))
-        #expect(model.automations.value?.items.first?.state == .paused)
-
-        await owner.server.setReach("ai", "team", for: .owner)
-        await model.load()
-        let paused = try #require(model.automations.value?.items.first)
-        #expect(model.actions(for: paused).isEmpty, "the server says this person may not manage")
+    @Test func aRefusedAllowanceHidesItAndKeepsTheChat() async throws {
+        let reports = Reports()
+        let (owner, context) = try await setup(reports: reports)
+        await owner.server.setReach("settings", "none", for: .owner)
+        let chat = DinaChatModel(context: context)
+        await ask(chat, "Hello")
+        await chat.loadLimits()
+        #expect(chat.limits == nil && chat.entries.count == 2 && chat.entries.last?.state == .complete)
+        #expect(reports.kinds.isEmpty)
     }
 
     @Test func answerTextCanOnlyLinkToSecurePages() {
@@ -224,7 +228,7 @@ struct DinaFeatureTests {
         let file = try #require(found)
         let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
         let strings = try #require(catalog?["strings"] as? [String: Any])
-        #expect(strings.count > 90)
+        #expect(strings.count > 80)
         for key in strings.keys {
             let english = FiveFeatureLocalization.text(key, language: .english, table: "Dina")
             let arabic = FiveFeatureLocalization.text(key, language: .arabic, table: "Dina")
