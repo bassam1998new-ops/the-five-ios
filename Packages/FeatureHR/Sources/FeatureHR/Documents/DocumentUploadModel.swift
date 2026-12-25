@@ -43,8 +43,21 @@ final class DocumentUploadModel {
         employeeID == context.employeeID ? Self.kinds : DocumentKind.known
     }
 
+    private var managesDocuments: Bool {
+        context.may(.uploadEmployeeDocuments)
+    }
+
     var sizeLimit: Int {
-        context.may(.uploadEmployeeDocuments) ? Self.limit : Self.ownLimit
+        managesDocuments ? Self.limit : Self.ownLimit
+    }
+
+    var accepted: PickedFile.Accepted {
+        managesDocuments ? .register : .basic
+    }
+
+    /// The words that list the kinds of file this upload takes.
+    var hintKey: String {
+        managesDocuments ? "upload.hint.register" : "upload.hint"
     }
 
     var sizeLimitMegabytes: Int {
@@ -60,7 +73,7 @@ final class DocumentUploadModel {
         storedPath = nil
         uploadProblem = nil
         write.clear()
-        switch PickedFile.read(url, limit: sizeLimit) {
+        switch PickedFile.read(url, limit: sizeLimit, accepted: accepted) {
         case let .success(picked):
             rejection = nil
             file = picked
@@ -68,7 +81,7 @@ final class DocumentUploadModel {
                 title = String((url.lastPathComponent as NSString).deletingPathExtension.prefix(200))
             }
         case let .failure(problem):
-            rejection = problem.copyKey
+            rejection = problem == .invalidType && managesDocuments ? "upload.invalidType.register" : problem.copyKey
         }
     }
 
@@ -104,7 +117,8 @@ final class DocumentUploadModel {
         }
         isUploading = true
         defer { isUploading = false }
-        switch await context.api.uploadDocumentFile(context.scope, file) {
+        let person = managesDocuments ? employeeID : nil
+        switch await context.api.uploadDocumentFile(context.scope, file, managedFor: person) {
         case let .success(path):
             storedPath = path
             return path
