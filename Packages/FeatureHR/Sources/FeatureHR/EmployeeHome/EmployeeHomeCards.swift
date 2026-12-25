@@ -12,7 +12,7 @@ struct HomeLeaveCard: View {
     let copy: LeaveCopy
 
     var body: some View {
-        EmployeeCard(title: homeText("home.leave", copy.language)) {
+        EmployeeCard(title: homeText("home.leave", copy.language), page: .employee(.leave)) {
             LiveStateView(
                 model.leave.requests, language: copy.language, retry: { await model.leave.loadRequests() },
                 content: { _ in content }
@@ -52,7 +52,7 @@ struct HomeBalanceCard: View {
     let copy: LeaveCopy
 
     var body: some View {
-        EmployeeCard(title: copy.text("balances.title")) {
+        EmployeeCard(title: copy.text("balances.title"), page: .employee(.leave)) {
             LiveStateView(
                 model.leave.balances, language: copy.language, retry: { await model.leave.loadBalances() },
                 content: { LeaveBalanceList(balances: $0.items, copy: copy) }
@@ -67,7 +67,7 @@ struct HomePayslipCard: View {
     let copy: PayslipsCopy
 
     var body: some View {
-        EmployeeCard(title: homeText("home.payslip", copy.language)) {
+        EmployeeCard(title: homeText("home.payslip", copy.language), page: .employee(.payslips)) {
             LiveStateView(
                 model.payslips.payslips, language: copy.language, retry: { await model.payslips.load() },
                 content: { _ in latest }
@@ -97,13 +97,12 @@ struct EmployeeHomeLinks: View {
                     Button {
                         context.open(link)
                     } label: {
-                        Label(
+                        FiveTileLabel(
                             FiveLocalization.text(link.entry.titleKey, language: context.language),
-                            systemImage: link.entry.symbol
+                            systemName: link.entry.symbol, tint: link.tint
                         )
                         .font(Font.five.rowTitle)
-                        .foregroundStyle(Color.five.ink)
-                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

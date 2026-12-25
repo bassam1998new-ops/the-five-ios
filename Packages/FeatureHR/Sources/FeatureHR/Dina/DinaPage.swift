@@ -21,6 +21,7 @@ struct DinaPage: View {
 
     var body: some View {
         List {
+            introduction
             actions
             chats
         }
@@ -57,6 +58,19 @@ struct DinaPage: View {
         case .chat: DinaChatView(model: model.chat).navigationTitle(copy("dina"))
         case .memory: DinaMemoryPage(context: model.context).navigationTitle(copy("memory.link"))
         case .files: DinaFilesPage(context: model.context).navigationTitle(copy("files.link"))
+        }
+    }
+
+    private var introduction: some View {
+        Section {
+            HStack(spacing: CGFloat.five.space16) {
+                DinaPortrait(.waving, size: 72)
+                Text(copy("welcome"))
+                    .font(Font.five.body)
+                    .foregroundStyle(Color.five.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, CGFloat.five.space4)
         }
     }
 
@@ -98,8 +112,7 @@ struct DinaPage: View {
             LiveWriteNotice(model.removal, language: copy.language) { _ in }
             RecordRows(load: model.conversations, language: copy.language, retry: model.load) { all in
                 if all.isEmpty {
-                    Text(copy("chats.empty"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "bubble.left.and.bubble.right", text: copy("chats.empty"))
                         .accessibilityIdentifier("dina-chats-empty")
                 }
                 ForEach(all) { chat($0) }

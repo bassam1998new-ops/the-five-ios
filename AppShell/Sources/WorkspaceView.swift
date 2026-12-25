@@ -77,8 +77,9 @@ struct SpaceView: View {
         } else {
             List(members(of: tab), id: \.self) { destination in
                 NavigationLink(value: destination) {
-                    Label(copy(destination.entry.titleKey), systemImage: destination.entry.symbol)
-                        .frame(minHeight: CGFloat.five.minTapTarget)
+                    FiveTileLabel(
+                        copy(destination.entry.titleKey), systemName: destination.entry.symbol, tint: destination.tint
+                    )
                 }
                 .accessibilityIdentifier("hr-space-page-\(destination.entry.titleKey)")
             }

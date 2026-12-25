@@ -57,7 +57,7 @@ struct FinancePage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: amounts) }
         }

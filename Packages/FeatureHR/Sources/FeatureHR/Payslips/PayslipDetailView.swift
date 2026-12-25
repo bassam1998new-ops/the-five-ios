@@ -30,7 +30,7 @@ struct PayslipDetailView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .navigationTitle(copy.text("detail.title"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }

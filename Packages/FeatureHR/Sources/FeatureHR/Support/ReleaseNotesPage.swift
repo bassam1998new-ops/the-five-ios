@@ -14,8 +14,7 @@ struct ReleaseNotesPage: View {
         List {
             RecordRows(load: notes, language: copy.language, retry: load) { notes in
                 if notes.isEmpty {
-                    Text(copy("empty"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "megaphone", text: copy("empty"))
                         .accessibilityIdentifier("release-notes-empty")
                 }
                 ForEach(notes) { note in

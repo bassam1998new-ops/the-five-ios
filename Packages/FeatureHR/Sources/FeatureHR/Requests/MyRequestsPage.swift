@@ -94,8 +94,7 @@ struct MyRequestsPage: View {
     }
 
     private func empty(_ identifier: String) -> some View {
-        Text(copy("empty"))
-            .foregroundStyle(Color.five.inkSecondary)
+        FiveEmptyRow(systemName: "paperplane", text: copy("empty"))
             .accessibilityIdentifier(identifier)
     }
 }

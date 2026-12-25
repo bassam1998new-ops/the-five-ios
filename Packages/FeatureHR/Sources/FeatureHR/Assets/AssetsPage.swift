@@ -26,9 +26,11 @@ struct AssetsPage: View {
                             .accessibilityIdentifier("assets-truncated")
                     }
                     if model.rows.isEmpty {
-                        Text(copy(list.assets.isEmpty && model.filter == nil ? "empty" : "noMatch"))
-                            .foregroundStyle(Color.five.inkSecondary)
-                            .accessibilityIdentifier("assets-empty")
+                        FiveEmptyRow(
+                            systemName: "laptopcomputer",
+                            text: copy(list.assets.isEmpty && model.filter == nil ? "empty" : "noMatch")
+                        )
+                        .accessibilityIdentifier("assets-empty")
                     }
                     ForEach(model.rows) { row($0) }
                 }

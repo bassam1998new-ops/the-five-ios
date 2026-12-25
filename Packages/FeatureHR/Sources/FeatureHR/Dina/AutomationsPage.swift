@@ -29,8 +29,7 @@ struct AutomationsPage: View {
                             .accessibilityIdentifier("automations-read-only")
                     }
                     if all.items.isEmpty {
-                        Text(copy("automations.empty"))
-                            .foregroundStyle(Color.five.inkSecondary)
+                        FiveEmptyRow(systemName: "bolt", text: copy("automations.empty"))
                             .accessibilityIdentifier("automations-empty")
                     }
                     ForEach(all.items) { row($0) }

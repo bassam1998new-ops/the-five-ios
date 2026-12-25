@@ -25,7 +25,7 @@ struct LeaveRequestDetailView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .navigationTitle(copy.text("detail.title"))
         .refreshable { await model.refresh() }
         // A check of an unconfirmed withdrawal can also end in a refusal.

@@ -116,8 +116,7 @@ struct TeamDaySections: View {
             }
             .accessibilityIdentifier("team-attendance-filter")
             if model.rows.isEmpty {
-                Text(copy(sheet.people.isEmpty ? "team.empty" : "team.noMatch"))
-                    .foregroundStyle(Color.five.inkSecondary)
+                FiveEmptyRow(systemName: "clock", text: copy(sheet.people.isEmpty ? "team.empty" : "team.noMatch"))
                     .accessibilityIdentifier("team-attendance-empty")
             }
             ForEach(model.rows) { row in

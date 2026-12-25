@@ -64,8 +64,7 @@ struct AwayPage: View {
             }
             RecordRows(load: model.leave, language: copy.language, retry: model.load) { _ in
                 if model.away.isEmpty {
-                    Text(copy("away.empty"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "sun.max", text: copy("away.empty"))
                         .accessibilityIdentifier("away-empty")
                 }
                 ForEach(model.away) { row($0) }

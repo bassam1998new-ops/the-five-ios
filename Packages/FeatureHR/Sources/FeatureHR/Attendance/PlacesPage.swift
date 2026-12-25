@@ -31,8 +31,7 @@ struct PlacesPage: View {
             Section(copy("places.title")) {
                 RecordRows(load: model.places, language: copy.language, retry: model.load) { places in
                     if places.isEmpty {
-                        Text(copy("places.empty"))
-                            .foregroundStyle(Color.five.inkSecondary)
+                        FiveEmptyRow(systemName: "building.2", text: copy("places.empty"))
                             .accessibilityIdentifier("places-empty")
                     }
                     ForEach(places) { row($0) }

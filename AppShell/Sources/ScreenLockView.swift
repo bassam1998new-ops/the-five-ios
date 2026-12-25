@@ -35,15 +35,10 @@ struct ScreenLockView: View {
     }
 
     private var unlockButton: some View {
-        Button {
+        FiveButton(copy("lock.screen.unlock"), isDisabled: model.screenLock.isChecking) {
             let reason = copy("lock.reason.unlock")
             Task { await model.screenLock.unlock(reason: reason) }
-        } label: {
-            Text(copy("lock.screen.unlock"))
-                .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
         }
-        .buttonStyle(.borderedProminent)
-        .disabled(model.screenLock.isChecking)
         .accessibilityIdentifier("screen-lock-unlock")
     }
 

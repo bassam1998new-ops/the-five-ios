@@ -144,9 +144,7 @@ struct ApprovalsPage: View {
             }
             if model.load.value != nil {
                 if model.rows.isEmpty {
-                    Text(emptyText)
-                        .font(Font.five.body)
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "checkmark.circle", text: emptyText)
                         .accessibilityIdentifier("approvals-empty")
                 } else {
                     ForEach(model.rows) { row($0) }

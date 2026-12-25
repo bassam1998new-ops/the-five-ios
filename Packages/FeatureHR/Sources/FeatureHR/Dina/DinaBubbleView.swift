@@ -32,9 +32,14 @@ struct DinaBubbleView: View {
 
     private var message: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-            Text(copy(entry.mine ? "you" : "dina"))
-                .font(Font.five.secondary.weight(.semibold))
-                .foregroundStyle(Color.five.inkSecondary)
+            HStack(spacing: CGFloat.five.space8) {
+                if !entry.mine {
+                    DinaPortrait(size: 28)
+                }
+                Text(copy(entry.mine ? "you" : "dina"))
+                    .font(Font.five.secondary.weight(.semibold))
+                    .foregroundStyle(Color.five.inkSecondary)
+            }
             ForEach(Array(DinaText.lines(entry.text).enumerated()), id: \.offset) { _, line in
                 Text(DinaText.attributed(line))
                     .font(Font.five.body)

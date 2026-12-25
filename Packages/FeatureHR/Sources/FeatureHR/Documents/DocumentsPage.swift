@@ -42,8 +42,7 @@ struct DocumentsPage: View {
                             .accessibilityIdentifier("documents-open-failed")
                     }
                     if model.rows.isEmpty {
-                        Text(copy(all.isEmpty ? "empty" : "noMatch"))
-                            .foregroundStyle(Color.five.inkSecondary)
+                        FiveEmptyRow(systemName: "folder", text: copy(all.isEmpty ? "empty" : "noMatch"))
                             .accessibilityIdentifier("documents-empty")
                     }
                     ForEach(model.rows) { row($0) }

@@ -25,7 +25,7 @@ struct CheckinPage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .task { await model.load() }
         .sheet(isPresented: cameraOpen) {
             camera.interactiveDismissDisabled()

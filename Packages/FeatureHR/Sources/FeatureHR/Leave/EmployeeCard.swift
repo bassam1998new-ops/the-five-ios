@@ -1,18 +1,26 @@
+import CoreContracts
 import DesignSystem
 import SwiftUI
 
 /// A titled block on the employee pages.
 struct EmployeeCard<Content: View>: View {
     var title: String?
+    /// The page this card belongs to. Its icon stands before the title.
+    var page: HRSpaceDestination?
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space12) {
             if let title {
-                Text(title)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: CGFloat.five.space12) {
+                    if let page {
+                        FiveIconTile(systemName: page.entry.symbol, tint: page.tint)
+                    }
+                    Text(title)
+                        .font(Font.five.headline)
+                        .foregroundStyle(Color.five.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
             }
             content
         }

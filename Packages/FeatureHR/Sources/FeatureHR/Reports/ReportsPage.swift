@@ -54,7 +54,7 @@ struct ReportsPage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("reports-page")

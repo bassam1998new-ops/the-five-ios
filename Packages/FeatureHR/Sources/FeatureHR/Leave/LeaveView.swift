@@ -24,7 +24,7 @@ public struct LeaveView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $opened) { id in

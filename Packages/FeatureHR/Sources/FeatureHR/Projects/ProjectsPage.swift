@@ -38,9 +38,11 @@ struct ProjectsPage: View {
             Section {
                 RecordRows(load: model.list, language: copy.language, retry: model.load) { list in
                     if model.rows.isEmpty {
-                        Text(copy(list.projects.isEmpty ? "empty" : "noMatch"))
-                            .foregroundStyle(Color.five.inkSecondary)
-                            .accessibilityIdentifier("projects-empty")
+                        FiveEmptyRow(
+                            systemName: "square.stack.3d.up",
+                            text: copy(list.projects.isEmpty ? "empty" : "noMatch")
+                        )
+                        .accessibilityIdentifier("projects-empty")
                     }
                     ForEach(model.rows) { row($0) }
                 }

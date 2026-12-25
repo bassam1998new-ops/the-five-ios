@@ -17,7 +17,10 @@ old numeral icon, or a new palette, on 2026-12-24. Native visual evidence is sti
   75% of the 1024-pixel square. The square files do not bake in iOS corners or shadows.
 - `fiveWebsiteWorkplace`: new matching rounded-stroke lettering study from the
   chosen board. Only a visual suffix, not an entitlement or claim of launch.
-  No private brand assets, character illustrations, or customer data are included.
+  No customer data is included.
+- `dinaWave` and `dinaPortrait`: crops of the website's own pictures of Dina, used by
+  `DinaPortrait`. The owner approved them for this public repository on 2026-12-25.
+  No other illustration is included.
 
 Use `FiveWebsiteWordmark(product: .hr, height: 28)` (or no suffix for master brand)
 where the full lockup fits. Use `FiveWebsiteCompactMark(width: 44)` sparingly when

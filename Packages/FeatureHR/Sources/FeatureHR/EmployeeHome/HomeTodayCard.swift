@@ -8,7 +8,7 @@ struct HomeTodayCard: View {
     let copy: AttendanceCopy
 
     var body: some View {
-        EmployeeCard(title: text("home.today")) {
+        EmployeeCard(title: text("home.today"), page: .employee(.attendance)) {
             VStack(alignment: .leading, spacing: CGFloat.five.space8) {
                 if let state = today.state {
                     Text(copy.state(state))

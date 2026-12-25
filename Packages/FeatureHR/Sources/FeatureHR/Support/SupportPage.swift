@@ -29,8 +29,7 @@ struct SupportPage: View {
             Section(copy(model.tickets.value?.canViewAll == true ? "tickets.all" : "tickets")) {
                 RecordRows(load: model.tickets, language: copy.language, retry: model.load) { page in
                     if page.tickets.isEmpty {
-                        Text(copy("empty"))
-                            .foregroundStyle(Color.five.inkSecondary)
+                        FiveEmptyRow(systemName: "questionmark.circle", text: copy("empty"))
                             .accessibilityIdentifier("support-empty")
                     }
                     ForEach(page.tickets) { row($0) }

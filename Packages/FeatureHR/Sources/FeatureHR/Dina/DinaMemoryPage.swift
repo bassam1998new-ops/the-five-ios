@@ -78,8 +78,7 @@ struct DinaMemoryPage: View {
             LiveWriteNotice(model.removal, language: copy.language) { _ in }
             RecordRows(load: model.memories, language: copy.language, retry: model.load) { all in
                 if all.isEmpty {
-                    Text(copy("memory.empty"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "brain", text: copy("memory.empty"))
                         .accessibilityIdentifier("dina-memory-empty")
                 }
                 ForEach(all) { row($0) }

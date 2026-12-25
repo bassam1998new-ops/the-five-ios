@@ -73,8 +73,7 @@ struct BillingPage: View {
                 .accessibilityIdentifier("billing-open-failed")
         }
         if page.invoices.isEmpty {
-            Text(copy("invoices.empty"))
-                .foregroundStyle(Color.five.inkSecondary)
+            FiveEmptyRow(systemName: "doc.text", text: copy("invoices.empty"))
                 .accessibilityIdentifier("billing-empty")
         }
         ForEach(page.invoices) { invoice in

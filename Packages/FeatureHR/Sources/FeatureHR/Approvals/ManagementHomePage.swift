@@ -97,12 +97,11 @@ struct ManagementHomePage: View {
                     Button {
                         context.open(page)
                     } label: {
-                        Label(
+                        FiveTileLabel(
                             FiveLocalization.text(page.entry.titleKey, language: context.language),
-                            systemImage: page.entry.symbol
+                            systemName: page.entry.symbol, tint: page.tint
                         )
-                        .foregroundStyle(Color.five.ink)
-                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("management-link-\(page.entry.testName)")
                 }

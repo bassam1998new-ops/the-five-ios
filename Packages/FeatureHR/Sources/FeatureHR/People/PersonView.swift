@@ -27,7 +27,7 @@ struct PersonView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         .navigationTitle(copy.text("person.title"))
         .task { await model.load() }
         .onDisappear { model.access.forget() }

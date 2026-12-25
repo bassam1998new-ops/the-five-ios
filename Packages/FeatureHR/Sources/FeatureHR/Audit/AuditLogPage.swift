@@ -29,7 +29,7 @@ struct AuditLogPage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.canvas)
+        .background(Color.five.grouped)
         // Coming back from an entry must not throw away the older pages already shown.
         .task {
             if model.log.value == nil {

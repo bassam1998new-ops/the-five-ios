@@ -52,11 +52,17 @@ struct DinaChatView: View {
                     EmptyView()
                 }
             } else {
-                Text(copy(model.history.value == nil ? "welcome" : "history.empty"))
-                    .font(Font.five.body)
-                    .foregroundStyle(Color.five.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("dina-chat-empty")
+                VStack(spacing: CGFloat.five.space16) {
+                    DinaPortrait(.waving, size: 96)
+                    Text(copy(model.history.value == nil ? "welcome" : "history.empty"))
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.inkSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("dina-chat-empty")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CGFloat.five.space20)
             }
         }
     }

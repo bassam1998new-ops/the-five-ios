@@ -20,8 +20,7 @@ struct TasksPage: View {
             header
             RecordRows(load: model.list, language: copy.language, retry: model.load) { _ in
                 if model.sections.isEmpty {
-                    Text(copy("empty.\(model.view.rawValue)"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "checklist", text: copy("empty.\(model.view.rawValue)"))
                         .accessibilityIdentifier("tasks-empty")
                 }
                 ForEach(model.sections) { section in

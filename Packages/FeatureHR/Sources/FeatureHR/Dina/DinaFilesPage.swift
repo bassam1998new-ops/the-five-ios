@@ -24,8 +24,7 @@ struct DinaFilesPage: View {
             }
             RecordRows(load: model.files, language: copy.language, retry: model.load) { all in
                 if all.isEmpty {
-                    Text(copy("files.empty"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "doc", text: copy("files.empty"))
                         .accessibilityIdentifier("dina-files-empty")
                 }
                 ForEach(all) { row($0) }

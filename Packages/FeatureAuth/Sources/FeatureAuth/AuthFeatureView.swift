@@ -135,6 +135,7 @@ public struct AuthFeatureView: View {
 private extension AuthFeatureView {
     var signInForm: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+            DinaPortrait(.waving, size: 96)
             heading("auth.title", subtitle: "auth.subtitle")
             emailField(submit: {
                 model.validateEmail()

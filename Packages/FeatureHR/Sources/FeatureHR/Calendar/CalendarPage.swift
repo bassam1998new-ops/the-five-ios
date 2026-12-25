@@ -25,8 +25,7 @@ struct CalendarPage: View {
                         .accessibilityIdentifier("calendar-truncated")
                 }
                 if range.events.isEmpty {
-                    Text(copy(model.status == nil ? "empty" : "empty.filtered"))
-                        .foregroundStyle(Color.five.inkSecondary)
+                    FiveEmptyRow(systemName: "calendar", text: copy(model.status == nil ? "empty" : "empty.filtered"))
                         .accessibilityIdentifier("calendar-empty")
                 }
                 ForEach(model.days) { day in

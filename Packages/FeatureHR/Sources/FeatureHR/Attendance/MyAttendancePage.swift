@@ -29,8 +29,7 @@ struct MyAttendancePage: View {
             Section(copy("list.title")) {
                 RecordRows(load: model.corrections, language: copy.language, retry: model.loadCorrections) { items in
                     if items.isEmpty {
-                        Text(copy("list.empty"))
-                            .foregroundStyle(Color.five.inkSecondary)
+                        FiveEmptyRow(systemName: "clock", text: copy("list.empty"))
                             .accessibilityIdentifier("attendance-corrections-empty")
                     }
                     ForEach(items) { item in
