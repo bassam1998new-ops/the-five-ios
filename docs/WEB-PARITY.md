@@ -39,9 +39,9 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
 | Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
-| Hiring | Candidate notes and adding a candidate to a role are in the app. No candidate edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | Candidates can be edited, archived and restored in the app, and notes and roles added. No candidate merge | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No offers or contracts | Recruiters, HR, owners | Needs server work | #64 |
-| Hiring | Scorecards can be read in the app. None can be written, and there are no interview results | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | Scorecards can be read and filled in from the first interview template. There is no choice of template and there are no interview results | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | Cannot publish a role to the careers page | Recruiters, HR, owners | Needs server work | #64 |
 | AI interviews | AI interviews are missing: setup, sending, live view, review and transcript | Recruiters, HR, owners | Needs server work | #67 |
 

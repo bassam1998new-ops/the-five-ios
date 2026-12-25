@@ -28113,9 +28113,7 @@
             "enum": [
               "phone",
               "video",
-              "onsite",
-              "technical",
-              "panel"
+              "onsite"
             ]
           },
           "startsAt": {
@@ -28262,6 +28260,15 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "canRecordOutcome": {
+                "type": "boolean"
+              },
+              "canReschedule": {
+                "type": "boolean"
+              },
+              "canCancel": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -28280,7 +28287,10 @@
               "bookedSlot",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "canRecordOutcome",
+              "canReschedule",
+              "canCancel"
             ]
           },
           "meta": {
@@ -33719,6 +33729,15 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "canRecordOutcome": {
+                      "type": "boolean"
+                    },
+                    "canReschedule": {
+                      "type": "boolean"
+                    },
+                    "canCancel": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -33737,7 +33756,10 @@
                     "bookedSlot",
                     "archivedAt",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "canRecordOutcome",
+                    "canReschedule",
+                    "canCancel"
                   ]
                 }
               },
@@ -43674,6 +43696,15 @@
               },
               "updatedAt": {
                 "type": "string"
+              },
+              "canRecordOutcome": {
+                "type": "boolean"
+              },
+              "canReschedule": {
+                "type": "boolean"
+              },
+              "canCancel": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -43692,7 +43723,10 @@
               "bookedSlot",
               "archivedAt",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "canRecordOutcome",
+              "canReschedule",
+              "canCancel"
             ]
           },
           "meta": {

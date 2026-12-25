@@ -26,6 +26,9 @@ app-ar-leave-replied
 app-en-proof-location-sent
 app-en-payslip-pdf
 app-en-proof-photo
+app-en-candidate-edit
+app-en-candidates-archived
+app-en-scorecard-form
 app-en-my-requests
 app-en-record-leave-receipt
 app-ar-my-requests

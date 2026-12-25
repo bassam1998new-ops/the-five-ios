@@ -37,6 +37,7 @@ final class CandidatesModel {
         var roleID: UUID?
         var stage: HiringStage?
         var search: String
+        var archived = false
     }
 
     let pages: HiringPages<Question, HiringCandidateList>
@@ -46,6 +47,8 @@ final class CandidatesModel {
     let interviews: InterviewsModel
     var query = ""
     var showsArchived = false
+    /// The server answers the archived list to this person.
+    private(set) var seesArchived = false
     var stageFilter: HiringStage?
     var roleFilter: UUID?
     var boardStage = HiringStage.applied
@@ -136,6 +139,21 @@ final class CandidatesModel {
     var stagesArePartial: Bool {
         guard let list = list.value else { return false }
         return list.total > Self.indexLimit || list.total > list.candidates.count
+    }
+
+    // MARK: Archived
+
+    /// Asks for the archived list once, so the choice is offered only to someone it is answered to.
+    func askForArchived() async {
+        switch await api.hiringCandidates(scope, archived: true, limit: 1) {
+        case .success:
+            seesArchived = true
+        case let .failure(problem) where problem.kind == .denied:
+            seesArchived = false
+            showsArchived = false
+        case .failure:
+            break
+        }
     }
 
     // MARK: Moving
@@ -281,6 +299,8 @@ final class CandidatesModel {
         applications = [:]
         notice = nil
         query = ""
+        showsArchived = false
+        seesArchived = false
         await pages.refuse(problem)
         await detail.refuse(problem)
         await rolePages.refuse(problem)

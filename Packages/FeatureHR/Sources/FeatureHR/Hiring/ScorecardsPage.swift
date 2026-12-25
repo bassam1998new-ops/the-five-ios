@@ -6,8 +6,11 @@ import SwiftUI
 struct ScorecardsPage: View {
     let model: CandidatesModel
     let application: UUID
+    /// The server's answer for this application.
+    let canScore: Bool
     let language: FiveAppLanguage
     @State private var cards = LiveLoad<[Scorecard]>()
+    @State private var scoring: ScorecardFormModel?
 
     private var copy: HiringCopy {
         HiringCopy(language: language)
@@ -15,6 +18,13 @@ struct ScorecardsPage: View {
 
     var body: some View {
         List {
+            if canScore {
+                Button(copy("scorecard.add")) {
+                    scoring = ScorecardFormModel(candidates: model, application: application)
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("scorecard-add")
+            }
             if let value = cards.value {
                 if value.isEmpty {
                     HiringNote(copy("scorecards.empty"))
@@ -31,6 +41,14 @@ struct ScorecardsPage: View {
         .navigationTitle(copy("scorecards.title"))
         .task { await load() }
         .refreshable { await load() }
+        .sheet(item: $scoring) { form in
+            ScorecardFormView(form: form, language: language) { saved in
+                scoring = nil
+                if saved {
+                    Task { await load() }
+                }
+            }
+        }
     }
 
     private func load() async {

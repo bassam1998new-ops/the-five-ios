@@ -3,6 +3,7 @@ import XCTest
 /// The main management jobs behind server features: approve pay, add a task, ask Dina.
 final class ManagementJourneyUITests: XCTestCase {
     private static let peopleTab = 1
+    private static let hiringTab = 2
     private static let payrollTab = 3
     private static let moreTab = 4
 
@@ -104,6 +105,52 @@ final class ManagementJourneyUITests: XCTestCase {
         let journey = open("en", tab: Self.peopleTab, page: "leaves", route: "shell.leave")
         journey.tap("team-leave-away")
         journey.expect(journey.element("away-row"))
+    }
+
+    @MainActor func testEditingACandidate() {
+        let journey = openFirstCandidate()
+        journey.tap("candidate-edit")
+        journey.type(" Lead", into: "candidate-edit-title")
+        journey.capture("candidate-edit")
+        journey.tap("candidate-edit-save")
+        journey.expect(journey.element("candidate-edit"))
+        XCTAssertFalse(journey.element("candidate-edit-title").exists, "The form closes once the change is saved")
+    }
+
+    @MainActor func testArchivingThenRestoringACandidate() {
+        let journey = openFirstCandidate()
+        journey.tap("candidate-archive")
+        journey.confirm("Archive candidate")
+        journey.expect(journey.element("candidate-restore"))
+        journey.app.navigationBars.buttons.firstMatch.tap()
+        journey.tap("candidate-archived-filter")
+        journey.app.buttons["Archived"].firstMatch.tap()
+        journey.settle("archived candidates")
+        journey.capture("candidates-archived")
+        journey.tap("candidate-row")
+        journey.tap("candidate-restore")
+        journey.confirm("Restore candidate")
+        journey.expect(journey.element("candidate-archive"))
+    }
+
+    @MainActor func testSendingAScorecard() {
+        let journey = openFirstCandidate()
+        journey.tap("candidate-scorecards")
+        journey.tap("scorecard-add")
+        journey.tap("scorecard-score-communication")
+        journey.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "4")).firstMatch.tap()
+        journey.capture("scorecard-form")
+        journey.tap("scorecard-send")
+        journey.expect(journey.element("scorecard-add"))
+        XCTAssertFalse(journey.element("scorecard-send").exists, "The form closes once the card is sent")
+    }
+
+    @MainActor
+    private func openFirstCandidate() -> AppJourney {
+        let journey = open("en", tab: Self.hiringTab, page: "candidates")
+        journey.tap("candidate-row")
+        journey.settle("candidate")
+        return journey
     }
 
     @MainActor

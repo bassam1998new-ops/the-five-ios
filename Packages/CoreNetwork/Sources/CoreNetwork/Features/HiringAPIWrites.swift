@@ -33,7 +33,7 @@ public extension LiveAPI {
                 title: title, dept: fields.department, city: fields.city, seniority: fields.seniority,
                 experience: fields.experience,
                 priority: fields.priority.flatMap { .init(rawValue: $0.rawValue) }, vacancies: fields.vacancies,
-                salaryMin: fields.salaryMin?.wireNumber, salaryMax: fields.salaryMax?.wireNumber,
+                salaryMin: fields.salaryMin.map(HiringWire.number), salaryMax: fields.salaryMax.map(HiringWire.number),
                 skills: fields.skills, deadline: fields.deadline
             ))).created.body.json.data
             return try HiringRole(data)
@@ -51,8 +51,8 @@ public extension LiveAPI {
         return await patchRole(scope, id: id, .init(
             title: fields.title, dept: fields.department, city: fields.city, seniority: fields.seniority,
             experience: fields.experience, priority: fields.priority.flatMap { .init(rawValue: $0.rawValue) },
-            vacancies: fields.vacancies, salaryMin: fields.salaryMin?.wireNumber,
-            salaryMax: fields.salaryMax?.wireNumber, skills: fields.skills, deadline: fields.deadline
+            vacancies: fields.vacancies, salaryMin: fields.salaryMin.map(HiringWire.number),
+            salaryMax: fields.salaryMax.map(HiringWire.number), skills: fields.skills, deadline: fields.deadline
         ), nulls: Set(emptied).union(fields.removed.map(\.rawValue)))
     }
 
@@ -154,11 +154,5 @@ extension LiveAPI {
             guard role.id == id else { throw APIProblem(.unreachable) }
             return role
         }
-    }
-}
-
-private extension Decimal {
-    var wireNumber: Double {
-        NSDecimalNumber(decimal: self).doubleValue
     }
 }

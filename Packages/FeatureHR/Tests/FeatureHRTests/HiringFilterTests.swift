@@ -83,7 +83,7 @@ struct HiringFilterTests {
 
         let board = CandidatesModel(context: context, pageSize: 1)
         await board.reload(atLeast: CandidatesModel.indexLimit)
-        #expect(board.list.value?.candidates.count == 4 && !board.pages.hasMore)
+        #expect(board.list.value?.candidates.count == 3 && !board.pages.hasMore)
     }
 
     @Test func linksReadOn() async throws {

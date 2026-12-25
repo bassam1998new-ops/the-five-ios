@@ -7,6 +7,10 @@ enum HiringWire {
         return amount
     }
 
+    static func number(_ value: Decimal) -> Double {
+        NSDecimalNumber(decimal: value).doubleValue
+    }
+
     static func text(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == false ? trimmed : nil
@@ -131,7 +135,8 @@ extension HiringApplication {
             id: AttendanceWire.id(row.id), roleID: AttendanceWire.id(row.roleId), stage: HiringStage(row.stageKey),
             matchScore: HiringWire.amount(row.matchScore), sourceChannel: HiringWire.text(row.sourceChannel),
             enteredStageAt: AttendanceWire.instant(row.enteredStageAt),
-            createdAt: AttendanceWire.instant(row.createdAt), isArchived: row.archivedAt != nil
+            createdAt: AttendanceWire.instant(row.createdAt), isArchived: row.archivedAt != nil,
+            canScore: row.canScore
         )
     }
 }
@@ -149,6 +154,9 @@ protocol HiringInterviewRow {
     var startsAt: String? { get }
     var endsAt: String? { get }
     var archivedAt: String? { get }
+    var canRecordOutcome: Bool { get }
+    var canReschedule: Bool { get }
+    var canCancel: Bool { get }
 }
 
 extension Components.Schemas.HiringInterviewsListResponse.dataPayload.interviewsPayloadPayload: HiringInterviewRow {}
@@ -164,7 +172,8 @@ extension HiringInterview {
             candidateEmail: HiringWire.text(row.candidateEmail),
             locationOrLink: HiringWire.text(row.locationOrLink),
             startsAt: AttendanceWire.instant(ifPresent: row.startsAt),
-            endsAt: AttendanceWire.instant(ifPresent: row.endsAt), isArchived: row.archivedAt != nil
+            endsAt: AttendanceWire.instant(ifPresent: row.endsAt), isArchived: row.archivedAt != nil,
+            canRecordOutcome: row.canRecordOutcome, canReschedule: row.canReschedule, canCancel: row.canCancel
         )
     }
 }

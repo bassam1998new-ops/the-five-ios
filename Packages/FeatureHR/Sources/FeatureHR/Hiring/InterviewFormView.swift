@@ -43,7 +43,7 @@ struct InterviewFormView: View {
             field("interview.role", $form.roleTitle, "interview-role")
             field("interview.titleField", $form.title, "interview-title")
             Picker(copy("interview.kind"), selection: $form.kind) {
-                ForEach(HiringInterview.Kind.known, id: \.self) { kind in
+                ForEach(HiringInterview.Kind.bookable, id: \.self) { kind in
                     Text(copy.kind(kind)).tag(kind)
                 }
             }

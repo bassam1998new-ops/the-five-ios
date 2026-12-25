@@ -22,10 +22,11 @@ enum PreviewHiring {
         case "roles" where call.method == "POST" && rest.count == 2 && rest[1] == "applications":
             return PreviewHiringRecord.add(call, rest[0], &state)
         case "applications" where rest.count == 2 && rest[1] == "scorecards":
-            return PreviewHiringRecord.scorecards(rest[0], &state)
+            return PreviewHiringRecord.scorecards(call, rest[0], &state)
+        case "scorecard-templates": return PreviewHiringRecord.templates(&state)
         case "roles": return PreviewHiringRoles.handle(call, rest, &state)
         case "candidates": return candidates(call, rest, person, &state)
-        case "interviews": return PreviewHiringSchedule.interviews(call, rest, &state)
+        case "interviews": return PreviewHiringSchedule.interviews(call, rest, person, &state)
         case "links": return PreviewHiringSchedule.links(call, rest, &state)
         default: return nil
         }
@@ -48,9 +49,15 @@ enum PreviewHiring {
         // Moving a stage needs both the board and the people on it.
         case "candidates": return method == "GET" ? wide("candidates") || wide("pipeline")
             : wide("candidates") && wide("pipeline")
-        case "applications": return wide("candidates")
+        case "applications": return method == "GET" ? wide("candidates") : wide("pipeline")
+        case "scorecard-templates": return wide("candidates") || wide("pipeline")
         default: return false
         }
+    }
+
+    /// What the sample server lets a person change.
+    static func may(_ section: String, _ person: PreviewPerson, _ state: PreviewState) -> Bool {
+        reach(section, person, state) == "all"
     }
 
     static func notFound() -> PreviewReply {
@@ -101,7 +108,12 @@ enum PreviewHiring {
         }
         let rows = state.rows(candidateTable, seed: PreviewHiringSeed.candidates)
         if call.method == "GET", rest.isEmpty {
-            return list("candidates", found(call, rows, &state).map(shown), call)
+            let archived = call.query["archived"] == "true"
+            if archived, reach("archive", person, state) != "all" {
+                return .refusal(403, "forbidden", "You do not have access to this.")
+            }
+            let wanted = rows.filter { ($0["archivedAt"] != .null) == archived }
+            return list("candidates", found(call, wanted, &state).map(shown), call)
         }
         guard let id = rest.first, let candidate = rows.first(where: { $0["id"].text == id }) else {
             return notFound()
@@ -111,14 +123,18 @@ enum PreviewHiring {
             let own = applications.filter { $0["candidateId"].text == id }.map { row -> PreviewJSON in
                 guard case var .object(fields) = row else { return row }
                 fields["candidateId"] = nil
-                fields["canScore"] = true
+                fields["canScore"] = .bool(may("pipeline", person, state) && row["archivedAt"] == .null)
                 return .object(fields)
             }
-            let canChange = allowed("candidates", "POST", person, state)
             return .success([
                 "candidate": shown(candidate), "applications": .array(own),
-                "canEdit": .bool(canChange), "canArchive": .bool(canChange), "canEditPay": .bool(!hidesPay),
+                "canEdit": .bool(may("candidates", person, state)),
+                "canArchive": .bool(may("archive", person, state)),
+                "canEditPay": .bool(may("candidates", person, state) && !hidesPay),
             ])
+        }
+        if PreviewHiringChanges.writes(call, rest) {
+            return PreviewHiringChanges.handle(call, rest, candidate, person, &state)
         }
         if rest.count == 2, rest[1] == "notes" {
             return PreviewHiringRecord.notes(call, candidate, &state)

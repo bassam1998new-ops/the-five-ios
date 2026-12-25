@@ -10,6 +10,7 @@ final class CandidateRecordModel {
     let notes = LiveLoad<[CandidateNote]>()
     let note: SafeWrite<CandidateNoteDraft, UUID>
     let addition: SafeWrite<CandidateRoleAddition, UUID>
+    let archive: SafeWrite<CandidateArchiveChange, UUID>
     var text = ""
     var audience = CandidateNote.Audience.team
 
@@ -23,6 +24,7 @@ final class CandidateRecordModel {
         let scope = candidates.scope
         note = SafeWrite { [api] draft, key in await api.addCandidateNote(scope, key: key, draft) }
         addition = SafeWrite { [api] draft, key in await api.addCandidateToRole(scope, key: key, draft) }
+        archive = SafeWrite { [api] draft, key in await api.changeCandidateArchive(scope, key: key, draft) }
     }
 
     /// Nil until the note can be sent.
@@ -62,6 +64,21 @@ final class CandidateRecordModel {
         if addition.isSaved {
             await parent.open(candidate, fresh: false)
         } else if let problem = addition.problem {
+            await parent.tell(problem)
+        }
+    }
+
+    /// After a change that was confirmed later, by checking.
+    func reload() async {
+        await parent.reloadAfterChange(candidate)
+    }
+
+    func setArchived(_ isArchived: Bool) async {
+        let change = CandidateArchiveChange(candidateID: candidate, isArchived: isArchived)
+        await archive.send(archive.unconfirmedDraft ?? change)
+        if archive.isSaved {
+            await reload()
+        } else if let problem = archive.problem {
             await parent.tell(problem)
         }
     }

@@ -4,7 +4,7 @@ import Foundation
 /// What the list and the board show of what was read.
 extension CandidatesModel {
     var rows: [HiringCandidate] {
-        (list.value?.candidates ?? []).filter { $0.isArchived == showsArchived }
+        list.value?.candidates ?? []
     }
 
     private var board: [Entry] {

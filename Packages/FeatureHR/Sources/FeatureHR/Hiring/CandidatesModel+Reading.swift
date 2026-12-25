@@ -15,12 +15,12 @@ extension CandidatesModel {
     var question: Question {
         Question(
             roleID: roleFilter, stage: stageFilter,
-            search: query.trimmingCharacters(in: .whitespacesAndNewlines)
+            search: query.trimmingCharacters(in: .whitespacesAndNewlines), archived: showsArchived
         )
     }
 
     var isFiltered: Bool {
-        question != Question(roleID: nil, stage: nil, search: "")
+        question != Question(roleID: nil, stage: nil, search: "", archived: showsArchived)
     }
 
     func questionChanged(debounce: Duration = .milliseconds(350)) async {
@@ -42,6 +42,12 @@ extension CandidatesModel {
         }
     }
 
+    /// Reads a changed candidate again, and the list they may have left or joined.
+    func reloadAfterChange(_ id: UUID) async {
+        await open(id, fresh: false)
+        await reload()
+    }
+
     func loadMore() async {
         if let problem = await pages.loadMore(read: read) {
             await tell(problem)
@@ -53,7 +59,7 @@ extension CandidatesModel {
     ) async -> Result<HiringCandidateList, APIProblem> {
         await api.hiringCandidates(
             scope, roleID: question.roleID, stage: question.stage, search: question.search,
-            limit: limit, offset: offset
+            archived: question.archived, limit: limit, offset: offset
         )
     }
 }
