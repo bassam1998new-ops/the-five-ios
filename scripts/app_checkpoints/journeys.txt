@@ -30,3 +30,15 @@ app-en-my-requests
 app-en-record-leave-receipt
 app-ar-my-requests
 app-ar-record-leave-receipt
+app-en-person-invite
+app-ar-person-invite
+app-en-person-add-receipt
+app-en-person-edit-form
+app-ar-person-add-receipt
+app-ar-person-edit-form
+app-en-person-invite-cancelled
+app-ar-person-invite-cancelled
+app-en-project-member-form
+app-ar-project-member-form
+app-en-project-team
+app-ar-project-team

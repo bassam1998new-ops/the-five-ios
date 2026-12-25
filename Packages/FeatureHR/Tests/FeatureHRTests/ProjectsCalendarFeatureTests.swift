@@ -32,6 +32,33 @@ struct ProjectsCalendarFeatureTests {
         #expect(detail.names[member.employeeID] == "Mona Sample")
     }
 
+    @Test func aPersonIsPutOnAProjectOnceAndTakenOffIt() async throws {
+        let (signedIn, context) = try await owner()
+        let model = ProjectsModel(context: context)
+        await model.load()
+        let first = try #require(model.rows.first)
+        let detail = ProjectDetailModel(context: context, id: first.id, listChanged: model.load)
+        await detail.load()
+        let form = detail.memberForm()
+        let seeded = try #require(detail.detail.value?.members.first)
+        #expect(!form.choices.contains { $0.id == seeded.employeeID })
+        #expect(!form.canSave)
+        form.employeeID = try #require(form.choices.first).id
+        form.role = String(repeating: "a", count: 81)
+        #expect(!form.canSave && form.isRoleTooLong)
+        form.role = " Driver "
+        await signedIn.server.failNext("/members", .answerLost)
+        #expect(await !form.save())
+        #expect(form.write.unconfirmedDraft != nil)
+        await form.write.retry()
+        #expect(await form.finished())
+        #expect(detail.detail.value?.members.map(\.role) == ["Sample coordinator", "Driver"])
+
+        await detail.remove(seeded)
+        #expect(detail.removal.isSaved)
+        #expect(detail.detail.value?.members.map(\.role) == ["Driver"])
+    }
+
     @Test func aProjectIsAddedCheckedAndArchivedAgainstItsVersion() async throws {
         let (signedIn, context) = try await owner()
         let model = ProjectsModel(context: context)

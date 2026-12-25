@@ -39,6 +39,7 @@ final class ProjectDetailModel {
     let id: UUID
     let detail = LiveLoad<ProjectDetail>()
     let write = OnceWrite()
+    let removal: SafeWrite<UUID, UUID>
     private(set) var names: [UUID: String] = [:]
     private(set) var isArchived = false
     private let listChanged: @MainActor () async -> Void
@@ -47,6 +48,9 @@ final class ProjectDetailModel {
         self.context = context
         self.id = id
         self.listChanged = listChanged
+        removal = SafeWrite { member, key in
+            await context.api.removeProjectMember(context.scope, key: key, project: id, member: member)
+        }
     }
 
     func load() async {
@@ -54,7 +58,8 @@ final class ProjectDetailModel {
         await context.noteEmployeeProblem(
             detail.load { [context, id] in await context.api.project(context.scope, id: id) }
         )
-        if detail.value?.members.isEmpty == false, names.isEmpty {
+        let needsNames = detail.value?.members.isEmpty == false || detail.value?.canChangeMembers == true
+        if needsNames, names.isEmpty {
             names = await context.peopleNames()
         }
     }
@@ -86,6 +91,27 @@ final class ProjectDetailModel {
         } else if write.phase != .idle {
             await reload()
         }
+    }
+
+    func remove(_ member: ProjectMember) async {
+        guard detail.value?.canChangeMembers == true else { return }
+        await removal.send(member.id)
+        if removal.isSaved {
+            await load()
+        } else if case let .refused(problem) = removal.phase {
+            context.noteEmployeeProblem(problem)
+            await load()
+        }
+    }
+
+    /// The people who can still be put on the project, by name.
+    func memberForm() -> ProjectMemberFormModel {
+        removal.clear()
+        let members = Set(detail.value?.members.map(\.employeeID) ?? [])
+        let choices = names.filter { !members.contains($0.key) }
+            .sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }
+            .map { (id: $0.key, name: $0.value) }
+        return ProjectMemberFormModel(context: context, project: id, choices: choices, reload: load)
     }
 
     func form() -> ProjectFormModel {
