@@ -24,34 +24,45 @@ enum PreviewReportCharts {
     }
 
     private static var attendance: PreviewJSON {
-        let days: [PreviewJSON] = (1 ... 12).map { number in
-            [
-                "date": .string("2026-12-\(number < 10 ? "0" : "")\(number)"),
-                "present": .number(Double(8 + number % 3)), "late": .number(Double(number % 3)),
-                "missingCheckout": .number(Double(number % 2)), "onLeave": 1,
-                "expected": number == 4 ? nil : 12,
-            ]
-        }
-        return ["month": "2026-12", "days": .array(days)]
+        ["month": "2026-12", "days": .array((1 ... 12).map(day))]
+    }
+
+    private static func day(_ number: Int) -> PreviewJSON {
+        let present = Double(8 + number % 3)
+        let late = Double(number % 3)
+        let missing = Double(number % 2)
+        let expected: PreviewJSON = number == 4 ? .null : .number(12)
+        return [
+            "date": .string("2026-12-\(twoDigits(number))"), "present": .number(present), "late": .number(late),
+            "missingCheckout": .number(missing), "onLeave": 1, "expected": expected,
+        ]
+    }
+
+    private static func twoDigits(_ number: Int) -> String {
+        number < 10 ? "0\(number)" : "\(number)"
     }
 
     /// A month with nothing paid has no entry.
     private static var paidPayroll: PreviewJSON {
-        func month(_ period: String, _ net: Int) -> PreviewJSON {
-            [
-                "period": .string(period), "netMinor": .number(Double(net)),
-                "employerCostMinor": .number(Double(net * 14 / 10)), "payslips": 12,
-            ]
+        let periods: [String] = (1 ... 12).map { "2026-\(twoDigits($0))" }
+        let pounds: [PreviewJSON] = periods.indices.filter { $0 != 2 && $0 < 11 }.map { index in
+            paidMonth(periods[index], 90_000_000 + index * 1_000_000)
         }
-        let periods = (1 ... 12).map { "2026-\($0 < 10 ? "0" : "")\($0)" }
-        let pounds = periods.enumerated().filter { $0.offset != 2 && $0.offset < 11 }
-            .map { month($0.element, 90_000_000 + $0.offset * 1_000_000) }
+        let dollars: [PreviewJSON] = [paidMonth("2026-10", 1_250_000), paidMonth("2026-11", 1_300_000)]
         return [
             "periods": .array(periods.map { .string($0) }),
             "currencies": [
                 ["currency": "EGP", "months": .array(pounds)],
-                ["currency": "USD", "months": [month("2026-10", 1_250_000), month("2026-11", 1_300_000)]],
+                ["currency": "USD", "months": .array(dollars)],
             ],
+        ]
+    }
+
+    private static func paidMonth(_ period: String, _ net: Int) -> PreviewJSON {
+        let cost = Double(net * 14 / 10)
+        return [
+            "period": .string(period), "netMinor": .number(Double(net)),
+            "employerCostMinor": .number(cost), "payslips": 12,
         ]
     }
 
