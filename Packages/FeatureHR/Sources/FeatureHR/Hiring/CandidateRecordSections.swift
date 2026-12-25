@@ -27,28 +27,25 @@ struct AddToRoleSection: View {
                         Button(copy.format("add.role", role.title)) { chosen = role }
                             .frame(minHeight: CGFloat.five.minTapTarget)
                             .accessibilityIdentifier("candidate-add-role")
+                            .confirmationDialog(
+                                copy.format("add.confirm", role.title), isPresented: isAsking(about: role),
+                                titleVisibility: .visible
+                            ) {
+                                Button(copy("add.title")) {
+                                    Task { await model.add(to: role.id) }
+                                }
+                                Button(copy("action.cancel"), role: .cancel) {}
+                            }
                     }
                 }
             } header: {
                 Text(copy("add.title"))
             }
-            .confirmationDialog(
-                copy.format("add.confirm", chosen?.title ?? ""),
-                isPresented: Binding(get: { chosen != nil }, set: {
-                    if !$0 {
-                        chosen = nil
-                    }
-                }),
-                titleVisibility: .visible
-            ) {
-                if let role = chosen {
-                    Button(copy("add.title")) {
-                        Task { await model.add(to: role.id) }
-                    }
-                }
-                Button(copy("action.cancel"), role: .cancel) {}
-            }
         }
+    }
+
+    private func isAsking(about role: HiringRole) -> Binding<Bool> {
+        Binding(get: { chosen?.id == role.id }, set: { if !$0 { chosen = nil } })
     }
 }
 

@@ -24,27 +24,18 @@ struct ProjectTeamSection: View {
                     .frame(minHeight: CGFloat.five.minTapTarget)
                     .disabled(model.removal.isSending || model.removal.unconfirmedDraft != nil)
                     .accessibilityIdentifier("project-member-add")
+                    .sheet(item: $adding) { form in
+                        ProjectMemberFormSheet(model: form, copy: copy)
+                    }
             }
             LiveWriteNotice(model.removal, language: copy.language) { _ in
                 Task { await model.load() }
             }
         }
-        .sheet(item: $adding) { form in
-            ProjectMemberFormSheet(model: form, copy: copy)
-        }
-        .confirmationDialog(
-            copy("member.remove.title"), isPresented: isAsking, titleVisibility: .visible, presenting: removing
-        ) { member in
-            Button(copy("member.remove"), role: .destructive) {
-                Task { await model.remove(member) }
-            }
-        } message: { member in
-            Text(copy("member.remove.body", name(member)))
-        }
     }
 
-    private var isAsking: Binding<Bool> {
-        Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+    private func isAsking(about member: ProjectMember) -> Binding<Bool> {
+        Binding(get: { removing?.id == member.id }, set: { if !$0 { removing = nil } })
     }
 
     private func name(_ member: ProjectMember) -> String {
@@ -61,6 +52,15 @@ struct ProjectTeamSection: View {
                     .disabled(model.removal.isSending || model.removal.unconfirmedDraft != nil)
                     .accessibilityLabel(copy("member.remove.label", name(member)))
                     .accessibilityIdentifier("project-member-remove")
+                    .confirmationDialog(
+                        copy("member.remove.title"), isPresented: isAsking(about: member), titleVisibility: .visible
+                    ) {
+                        Button(copy("member.remove"), role: .destructive) {
+                            Task { await model.remove(member) }
+                        }
+                    } message: {
+                        Text(copy("member.remove.body", name(member)))
+                    }
             }
         }
         .font(Font.five.secondary)

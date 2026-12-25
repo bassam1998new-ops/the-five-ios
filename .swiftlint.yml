@@ -50,6 +50,11 @@ custom_rules:
     regex: '\bDispatchQueue\b'
     message: "Use Swift Concurrency (async/await, actor) instead of DispatchQueue."
     severity: error
+  no_sheet_on_a_section:
+    name: "No sheet or dialog on a list section"
+    regex: '^( *)(Section|ForEach|Group)\b[^\n]*\{\n((\1[ }.)][^\n]*)?\n)*?\1\.(sheet|confirmationDialog|alert|fullScreenCover|popover)\b'
+    message: "SwiftUI repeats it on every row, and the copies close each other. Put it on the button or on the page."
+    severity: error
   no_hardcoded_v1_path:
     name: "No hardcoded /v1 paths"
     regex: '["'']/v1/'

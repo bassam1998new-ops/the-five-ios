@@ -21,9 +21,6 @@ struct PayslipProblemSection: View {
             }
         }
         .task(id: model.payslipID) { await model.load() }
-        .sheet(isPresented: $model.isWriting) {
-            PayslipProblemSheet(model: model)
-        }
     }
 
     @ViewBuilder
@@ -48,6 +45,9 @@ struct PayslipProblemSection: View {
                 model.compose()
             }
             .accessibilityIdentifier("payslip-problem-report")
+            .sheet(isPresented: $model.isWriting) {
+                PayslipProblemSheet(model: model)
+            }
         }
     }
 
