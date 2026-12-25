@@ -20,7 +20,7 @@ struct ProjectDetailView: View {
         List {
             RecordRows(load: model.detail, language: copy.language, retry: model.load) { detail in
                 summary(detail)
-                team(detail.members)
+                ProjectTeamSection(model: model, detail: detail, copy: copy)
                 if detail.canManage {
                     actions(detail.project)
                 }
@@ -56,35 +56,6 @@ struct ProjectDetailView: View {
             LabeledContent(copy("filter"), value: ProjectStatusText.name(detail.project.status, copy))
             Text(ProjectStatusText.dates(detail.project, copy))
                 .foregroundStyle(Color.five.inkSecondary)
-        }
-    }
-
-    private func team(_ members: [ProjectMember]) -> some View {
-        Section(copy("team")) {
-            if members.isEmpty {
-                Text(copy("team.empty"))
-                    .foregroundStyle(Color.five.inkSecondary)
-            }
-            ForEach(members) { member in
-                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                    Text(model.names[member.employeeID] ?? copy("team.member"))
-                        .font(Font.five.headline)
-                        .foregroundStyle(Color.five.ink)
-                    if let role = member.role {
-                        Text(role)
-                    }
-                    if let start = member.startDay {
-                        Text(copy("from", copy.day(start)))
-                    }
-                    if let end = member.endDay {
-                        Text(copy("until", copy.day(end)))
-                    }
-                }
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("project-member")
-            }
         }
     }
 

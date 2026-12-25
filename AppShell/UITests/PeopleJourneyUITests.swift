@@ -57,6 +57,10 @@ final class PeopleJourneyUITests: XCTestCase {
         journey.tap("person-invite-email")
         journey.expect(journey.element("person-invite-result"))
         journey.capture("person-invite")
+        journey.tap("person-cancel-invitation")
+        journey.confirm(language == "ar" ? "إلغاء الدعوة" : "Cancel the invitation")
+        journey.expect(journey.element("person-access-done"))
+        journey.capture("person-invite-cancelled")
     }
 
     @MainActor

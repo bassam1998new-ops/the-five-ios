@@ -26,6 +26,8 @@ enum PreviewPeople {
         case ("GET", 2) where pieces[1] == "sign-in": return PreviewPeopleAccess.signIn(pieces[0], person, &state)
         case ("POST", 2) where pieces[1] == "invite":
             return PreviewPeopleAccess.invite(call, pieces[0], person, &state)
+        case ("POST", 3) where pieces[1] == "sign-in":
+            return PreviewPeopleAccess.change(pieces[2], pieces[0], person, &state)
         default: return nil
         }
     }

@@ -48,6 +48,8 @@ public struct ProjectDetail: Sendable, Equatable {
     public let project: Project
     public let members: [ProjectMember]
     public let canManage: Bool
+    /// People may be put on the project and taken off it.
+    public let canChangeMembers: Bool
 }
 
 public struct ProjectFields: Sendable, Equatable {
@@ -103,7 +105,10 @@ public extension LiveAPI {
                     endDay: WorkToolsWire.day(ifPresent: member.endDate)
                 )
             }
-            return ProjectDetail(project: project, members: members, canManage: data.canManage)
+            return ProjectDetail(
+                project: project, members: members, canManage: data.canManage,
+                canChangeMembers: data.canChangeMembers ?? false
+            )
         }
     }
 
