@@ -71,7 +71,8 @@ struct ApprovalDetailView: View {
             if case let .leave(request) = model.item(id) {
                 UndoApprovalSheet(
                     write: model.withdrawal, language: language,
-                    send: { await model.withdraw(request.id, note: $0) }, checked: { await model.readAfterWithdrawal(request.id) },
+                    send: { await model.withdraw(request.id, note: $0) },
+                    checked: { await model.readAfterWithdrawal(request.id) },
                     summary: {
                         Text(withdrawalSummary(request))
                             .font(Font.five.body)
