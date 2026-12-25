@@ -18,6 +18,11 @@ struct PayrollStepSection: View {
                     .frame(minHeight: CGFloat.five.minTapTarget)
                     .accessibilityIdentifier("payroll-action-\(action.rawValue)")
                 }
+                // The run does not say whether its files are saved, so this is said every time.
+                if model.actions.contains(.markPaid) {
+                    EmployeeNote(text: copy("mark_paid.files"))
+                        .accessibilityIdentifier("payroll-mark-paid-files")
+                }
                 if model.isBusy {
                     ProgressView()
                 }
@@ -63,14 +68,24 @@ struct PayrollStepSection: View {
                 .foregroundStyle(Color.five.ink)
                 .accessibilityIdentifier("payroll-step-done")
         case let .refused(problem):
-            Text(problem.message ?? LiveCopy.title(problem, language: copy.language))
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.destructive)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("write-refused")
+            refused(problem)
         case .unconfirmed:
             unconfirmed
         }
+    }
+
+    /// The server's sentence is not translated, so the app's own line comes first.
+    private func refused(_ problem: APIProblem) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Label(copy("notice.refused"), systemImage: "exclamationmark.triangle")
+                .font(Font.five.headline)
+            Text(problem.message ?? LiveCopy.title(problem, language: copy.language))
+                .font(Font.five.secondary)
+        }
+        .foregroundStyle(Color.five.destructive)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("write-refused")
     }
 
     private var unconfirmed: some View {
