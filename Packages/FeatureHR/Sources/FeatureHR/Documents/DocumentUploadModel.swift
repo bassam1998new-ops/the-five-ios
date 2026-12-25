@@ -2,7 +2,8 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// Uploads a file for the signed-in employee: the bytes go to storage, then the record is registered.
+/// Uploads a file for one employee, the signed-in one unless another is named.
+/// The bytes go to storage, then the record is registered.
 @MainActor
 @Observable
 final class DocumentUploadModel {
@@ -10,6 +11,8 @@ final class DocumentUploadModel {
     static let kinds: [DocumentKind] = [.nationalID, .passport, .visa, .certificate, .other]
 
     let context: HRFeatureContext
+    /// Whose record the file is added to. Nil when there is nobody to add it to.
+    let employeeID: UUID?
     let write: SafeWrite<DocumentRegistration, UUID>
     var title = ""
     var kind = DocumentKind.nationalID
@@ -21,11 +24,19 @@ final class DocumentUploadModel {
     /// Where the chosen file already is, so trying again does not send it twice.
     private var storedPath: String?
 
-    init(context: HRFeatureContext) {
+    /// Another person's record needs the capability for it.
+    init(context: HRFeatureContext, for person: UUID? = nil) {
         self.context = context
+        let isOwn = person == nil || person == context.employeeID
+        employeeID = isOwn ? context.employeeID : context.may(.uploadEmployeeDocuments) ? person : nil
         write = SafeWrite { [context] document, key in
             await context.api.registerDocument(context.scope, key: key, document)
         }
+    }
+
+    /// A contract is added by HR, not by the person it is with.
+    var kinds: [DocumentKind] {
+        employeeID == context.employeeID ? Self.kinds : DocumentKind.known
     }
 
     var isBusy: Bool {
@@ -83,7 +94,7 @@ final class DocumentUploadModel {
     /// True once the server has confirmed the record.
     func submit() async -> Bool {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let file, let employeeID = context.employeeID, !isBusy, write.unconfirmedDraft == nil else {
+        guard let file, let employeeID, !isBusy, write.unconfirmedDraft == nil else {
             return false
         }
         guard (1 ... 200).contains(name.count) else {

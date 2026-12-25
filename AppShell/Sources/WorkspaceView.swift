@@ -96,6 +96,7 @@ struct SpaceView: View {
             scope: workspace.scope, api: model.api, space: space, organizationName: workspace.organizationName,
             employeeID: workspace.employeeID, destinations: Set(destinations), everywhere: everywhere,
             features: workspace.features,
+            capabilities: model.capabilities(in: workspace),
             language: model.language, open: open, report: { model.report($0) },
             account: HRAccountActions(
                 setLanguage: { model.language = $0 }, signOut: { model.signOut() },
