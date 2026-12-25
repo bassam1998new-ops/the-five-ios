@@ -13,6 +13,8 @@ struct CorrectionProofView: View {
     let copy: AttendanceCopy
     @State private var picking: ProofKind?
     @State private var isPicking = false
+    @State private var showsCamera = false
+    @State private var showsPhotos = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space8) {
@@ -23,10 +25,11 @@ struct CorrectionProofView: View {
             }
         }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: allowedTypes) { result in
-            if case let .success(url) = result, let proof = picking {
-                Task { await model.choose(url, for: proof) }
+            if case let .success(url) = result {
+                Task { await choose(url) }
             }
         }
+        .proofSources(camera: $showsCamera, photos: $showsPhotos, video: picking == .video) { await choose($0) }
     }
 
     private var asked: some View {
@@ -59,34 +62,84 @@ struct CorrectionProofView: View {
                 Link(copy("question.web"), destination: website)
                     .frame(minHeight: CGFloat.five.minTapTarget)
             }
-        } else {
+        } else if proof == .location {
             Button {
-                if proof == .location {
-                    Task { await model.sendLocation() }
-                } else {
-                    picking = proof
-                    isPicking = true
-                }
+                Task { await model.sendLocation() }
             } label: {
-                Label(
-                    copy("proof.send.\(proof.rawValue)"), systemImage: proof == .location ? "location" : "paperclip"
-                )
-                .frame(minHeight: CGFloat.five.minTapTarget)
+                label(proof, systemImage: "location")
             }
             // Without this a list row fires every button it holds.
             .buttonStyle(.borderless)
             .disabled(model.isBlocked)
             .accessibilityIdentifier("attendance-proof-\(proof.rawValue)")
+        } else {
+            sources(proof)
+        }
+    }
+
+    private func sources(_ proof: ProofKind) -> some View {
+        Menu {
+            if ProofSources.hasCamera {
+                Button {
+                    Task { await openCamera(proof) }
+                } label: {
+                    Label(copy(proof == .video ? "proof.from.record" : "proof.from.camera"), systemImage: "camera")
+                }
+                .accessibilityIdentifier("attendance-proof-camera")
+            }
+            if ProofSources.hasPhotos {
+                Button {
+                    picking = proof
+                    showsPhotos = true
+                } label: {
+                    Label(copy("proof.from.photos"), systemImage: "photo")
+                }
+                .accessibilityIdentifier("attendance-proof-library")
+            }
+            Button {
+                picking = proof
+                isPicking = true
+            } label: {
+                Label(copy("proof.from.files"), systemImage: "folder")
+            }
+            .accessibilityIdentifier("attendance-proof-files")
+        } label: {
+            label(proof, systemImage: "paperclip")
+        }
+        .buttonStyle(.borderless)
+        .disabled(model.isBlocked)
+        .accessibilityIdentifier("attendance-proof-\(proof.rawValue)")
+    }
+
+    private func label(_ proof: ProofKind, systemImage: String) -> some View {
+        Label(copy("proof.send.\(proof.rawValue)"), systemImage: systemImage)
+            .frame(minHeight: CGFloat.five.minTapTarget)
+    }
+
+    private func openCamera(_ proof: ProofKind) async {
+        picking = proof
+        if await ProofSources.cameraAllowed(video: proof == .video) {
+            showsCamera = true
+        } else {
+            model.cameraRefused()
+        }
+    }
+
+    private func choose(_ url: URL) async {
+        if let proof = picking {
+            await model.choose(url, for: proof)
         }
     }
 
     @ViewBuilder
     private var progress: some View {
-        if model.isBusy {
+        if case .preparing = model.phase {
+            ProgressView(copy("proof.preparing"))
+        } else if model.isBusy {
             ProgressView(copy("proof.busy"))
         }
         switch model.phase {
-        case .idle, .sending:
+        case .idle, .preparing, .sending:
             EmptyView()
         case let .rejected(key):
             problemText(copy(key))
@@ -117,7 +170,7 @@ struct CorrectionProofView: View {
 
     private var allowedTypes: [UTType] {
         #if canImport(UniformTypeIdentifiers)
-        (picking?.contentTypes ?? []).compactMap { UTType(mimeType: $0) }
+        picking == .video ? [.movie] : [.image]
         #else
         []
         #endif

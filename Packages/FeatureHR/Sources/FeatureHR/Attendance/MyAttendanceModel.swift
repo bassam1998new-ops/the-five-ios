@@ -21,9 +21,13 @@ final class MyAttendanceModel {
     private(set) var showsInvalid = false
 
     private let now: () -> Date
+    @ObservationIgnored private let media: any ProofConverting
     @ObservationIgnored private var proofs: [UUID: CorrectionProofModel] = [:]
 
-    init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
+    init(
+        context: HRFeatureContext, now: @escaping () -> Date = Date.init, media: any ProofConverting = ProofMedia.phone
+    ) {
+        self.media = media
         self.context = context
         self.now = now
         let today = WorkplaceTime.day(of: now())
@@ -70,7 +74,7 @@ final class MyAttendanceModel {
         if let model = proofs[correction] {
             return model
         }
-        let model = CorrectionProofModel(context: context, correction: correction) { [weak self] in
+        let model = CorrectionProofModel(context: context, correction: correction, media: media) { [weak self] in
             await self?.loadCorrections()
         }
         proofs[correction] = model

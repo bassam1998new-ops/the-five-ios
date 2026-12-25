@@ -12,6 +12,8 @@ import Observation
 final class CorrectionProofModel {
     enum Phase: Equatable {
         case idle
+        /// Being made into a file the server takes.
+        case preparing(ProofKind)
         case sending(ProofKind)
         /// A copy key for something the app will not send.
         case rejected(String)
@@ -27,8 +29,13 @@ final class CorrectionProofModel {
     @ObservationIgnored let correction: UUID
     @ObservationIgnored private let context: HRFeatureContext
     @ObservationIgnored private let reload: @MainActor () async -> Void
+    @ObservationIgnored private let media: any ProofConverting
 
-    init(context: HRFeatureContext, correction: UUID, reload: @escaping @MainActor () async -> Void) {
+    init(
+        context: HRFeatureContext, correction: UUID, media: any ProofConverting,
+        reload: @escaping @MainActor () async -> Void
+    ) {
+        self.media = media
         self.context = context
         self.correction = correction
         self.reload = reload
@@ -50,8 +57,9 @@ final class CorrectionProofModel {
     }
 
     var isBusy: Bool {
-        if case .sending = phase {
-            return true
+        switch phase {
+        case .preparing, .sending: return true
+        default: break
         }
         return isLocating || location.isSending
     }
@@ -64,17 +72,10 @@ final class CorrectionProofModel {
         return isBusy || location.unconfirmedDraft != nil
     }
 
-    static func contentType(forName name: String) -> String? {
-        switch (name as NSString).pathExtension.lowercased() {
-        case "jpg", "jpeg": "image/jpeg"
-        case "png": "image/png"
-        case "mp4": "video/mp4"
-        case "webm": "video/webm"
-        default: nil
-        }
-    }
-
+    /// Takes a photo or video from the camera, Photos or Files, makes it fit, then sends it.
     func choose(_ url: URL, for proof: ProofKind) async {
+        guard !isBlocked, proof != .location else { return }
+        phase = .preparing(proof)
         #if canImport(Darwin)
         let scoped = url.startAccessingSecurityScopedResource()
         defer {
@@ -83,25 +84,21 @@ final class CorrectionProofModel {
             }
         }
         #endif
-        let name = url.lastPathComponent
-        guard let type = Self.contentType(forName: name), proof.contentTypes.contains(type) else {
-            phase = .rejected("proof.invalidType")
-            return
+        let isVideo = proof == .video
+        switch isVideo ? await media.mp4(at: url) : await media.jpeg(at: url) {
+        case let .success(data):
+            phase = .idle
+            let file = isVideo
+                ? DocumentFile(name: "proof.mp4", contentType: "video/mp4", data: data)
+                : DocumentFile(name: "proof.jpg", contentType: "image/jpeg", data: data)
+            await send(file, for: proof)
+        case let .failure(fault):
+            phase = .rejected(fault.rawValue)
         }
-        // The size is checked before the bytes are read into memory.
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
-            phase = .rejected("proof.unreadable")
-            return
-        }
-        guard size <= EvidenceRequest.fileLimit else {
-            phase = .rejected("proof.tooLarge")
-            return
-        }
-        guard let data = try? Data(contentsOf: url), !data.isEmpty else {
-            phase = .rejected("proof.unreadable")
-            return
-        }
-        await send(DocumentFile(name: String(name.suffix(200)), contentType: type, data: data), for: proof)
+    }
+
+    func cameraRefused() {
+        phase = .rejected("proof.camera.denied")
     }
 
     func send(_ file: DocumentFile, for proof: ProofKind) async {

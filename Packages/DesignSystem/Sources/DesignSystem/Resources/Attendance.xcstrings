@@ -630,6 +630,23 @@
         }
       }
     },
+    "proof.camera.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسمح لتطبيق The Five باستخدام الكاميرا من الإعدادات، ثم حاول مجددًا."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow The Five to use the camera in Settings, then try again."
+          }
+        }
+      }
+    },
     "proof.check": {
       "extractionState": "manual",
       "localizations": {
@@ -647,19 +664,70 @@
         }
       }
     },
-    "proof.invalidType": {
+    "proof.from.camera": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اختر صورة JPEG أو PNG، أو فيديو MP4 أو WebM، حسب المطلوب."
+            "value": "التقط صورة"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a JPEG or PNG photo, or an MP4 or WebM video, as asked."
+            "value": "Take a photo"
+          }
+        }
+      }
+    },
+    "proof.from.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر من الملفات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Files"
+          }
+        }
+      }
+    },
+    "proof.from.photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر من الصور"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Photos"
+          }
+        }
+      }
+    },
+    "proof.from.record": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل مقطع فيديو"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a video"
           }
         }
       }
@@ -783,6 +851,40 @@
         }
       }
     },
+    "proof.photo.tooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما زالت هذه الصورة أكبر من أن تُرسل. اختر صورة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo is still too large to send. Choose another one."
+          }
+        }
+      }
+    },
+    "proof.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تجهيز الملف…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the file…"
+          }
+        }
+      }
+    },
     "proof.received": {
       "extractionState": "manual",
       "localizations": {
@@ -823,13 +925,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اختر صورة"
+            "value": "أرسل صورة"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a photo"
+            "value": "Send a photo"
           }
         }
       }
@@ -840,13 +942,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اختر مقطع فيديو"
+            "value": "أرسل مقطع فيديو"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a video"
+            "value": "Send a video"
           }
         }
       }
@@ -857,30 +959,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اختر صورة لمكان العمل"
+            "value": "أرسل صورة لمكان العمل"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a workplace photo"
-          }
-        }
-      }
-    },
-    "proof.tooLarge": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الملف أكبر من 20 ميغابايت."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The file is larger than 20 MB."
+            "value": "Send a workplace photo"
           }
         }
       }
@@ -915,6 +1000,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "This file could not be read."
+          }
+        }
+      }
+    },
+    "proof.video.convert": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تجهيز هذا الفيديو. جرّب مقطعًا آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video could not be prepared. Try another one."
+          }
+        }
+      }
+    },
+    "proof.video.long": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدة الفيديو أطول من 30 ثانية. سجّل مقطعًا أقصر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is longer than 30 seconds. Record a shorter one."
+          }
+        }
+      }
+    },
+    "proof.video.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدة الفيديو أقل من ثانية واحدة. سجّل مقطعًا أطول."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is shorter than 1 second. Record a longer one."
+          }
+        }
+      }
+    },
+    "proof.video.tooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما زال حجم هذا الفيديو أكبر من 20 ميغابايت. سجّل مقطعًا أقصر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video is still larger than 20 MB. Record a shorter one."
           }
         }
       }
