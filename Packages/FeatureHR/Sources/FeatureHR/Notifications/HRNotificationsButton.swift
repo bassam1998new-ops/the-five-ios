@@ -55,6 +55,8 @@ private struct NotificationsBell: View {
                 .padding(.horizontal, CGFloat.five.space4)
                 .background(Color.five.destructive, in: Capsule())
                 .fixedSize()
+                // A bar button does not grow with the text, so a larger badge would be cut off.
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .offset(x: CGFloat.five.space8, y: -CGFloat.five.space4)
                 .accessibilityHidden(true)
         }
