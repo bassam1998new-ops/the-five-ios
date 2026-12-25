@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**47 gaps: 3 before staging testing, 19 should have, 25 can wait.** 45 of them need server work first.
+**46 gaps: 3 before staging testing, 18 should have, 25 can wait.** 44 of them need server work first.
 
 ## How to keep this list true
 
@@ -31,7 +31,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | People and HR documents | Cannot remove the access of someone who already signs in | Owners | Needs server work | #29 |
 | Payroll | No bonuses, deductions, advances or loans | HR, finance, owners | Needs server work | #30 |
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
-| Tasks, projects, calendar, assets | Cannot add or remove people on a project | Managers, HR, owners | Needs server work | #31 |
 | Dina chat | Dina can answer but cannot act: no confirm step and no approvals | Managers, HR, owners, recruiters, finance | Needs server work | #32 |
 | Team attendance, shifts, places | Shifts and working days are in the app, but a shift cannot be edited | Managers, HR, owners | Needs server work | #60 |
 | Team attendance, shifts, places | The month and one person's month are in the app. No manual entry or review of check-in evidence | Managers, HR, owners | Needs server work | #60 |
