@@ -60,12 +60,20 @@ struct AppJourney {
     func reach(_ id: String) -> XCUIElement {
         var target = button(id).waitForExistence(timeout: 3) ? button(id) : element(id)
         var swipes = 0
-        while !(target.exists && target.isHittable), swipes < 8 {
+        while !(target.exists && target.isHittable) || isUnderTabBar(target), swipes < 8 {
             app.swipeUp(velocity: .slow)
             swipes += 1
             target = button(id).exists ? button(id) : element(id)
         }
         return target
+    }
+
+    /// A list runs on behind the tab bar. XCTest calls a row there hittable, but the tap changes the tab.
+    private func isUnderTabBar(_ target: XCUIElement) -> Bool {
+        let bar = app.tabBars.firstMatch
+        guard target.exists, bar.exists, bar.isHittable else { return false }
+        let point = CGPoint(x: target.frame.midX, y: target.frame.midY)
+        return bar.frame.contains(point) && !bar.buttons.matching(identifier: target.identifier).firstMatch.exists
     }
 
     /// The last tab is the person's own page in the employee space.
