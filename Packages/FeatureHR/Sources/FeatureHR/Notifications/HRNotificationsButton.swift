@@ -57,9 +57,10 @@ private struct NotificationsBell: View {
                 .background(Color.five.destructive, in: Capsule())
                 .fixedSize()
                 // The bar has a fixed height and cuts off what leaves it. The bell grows with the
-                // text, so at the largest sizes the badge stays level with the top of the bell.
+                // text, so above the usual size the badge stays level with the top of the bell.
+                // The bar caps its own text size, so an accessibility size never reaches this view.
                 .dynamicTypeSize(...DynamicTypeSize.large)
-                .offset(x: CGFloat.five.space8, y: typeSize.isAccessibilitySize ? 0 : -CGFloat.five.space4)
+                .offset(x: CGFloat.five.space8, y: typeSize > .large ? 0 : -CGFloat.five.space4)
                 .accessibilityHidden(true)
         }
     }
