@@ -59,9 +59,12 @@ public struct DocumentRegistration: Sendable, Equatable {
     public let storagePath: String
     public let contentType: String
     public let byteSize: Int
+    /// The day the document stops being valid, `yyyy-MM-dd`.
+    public let expiryDay: String?
 
     public init(
-        employeeID: UUID, title: String, kind: DocumentKind, storagePath: String, contentType: String, byteSize: Int
+        employeeID: UUID, title: String, kind: DocumentKind, storagePath: String, contentType: String, byteSize: Int,
+        expiryDay: String? = nil
     ) {
         self.employeeID = employeeID
         self.title = title
@@ -69,6 +72,7 @@ public struct DocumentRegistration: Sendable, Equatable {
         self.storagePath = storagePath
         self.contentType = contentType
         self.byteSize = byteSize
+        self.expiryDay = expiryDay
     }
 }
 
@@ -157,7 +161,7 @@ public extension LiveAPI {
                 body: .json(.init(
                     employeeId: document.employeeID.uuidString.lowercased(), title: document.title,
                     category: document.kind.wireValue, storagePath: document.storagePath,
-                    contentType: type, byteSize: document.byteSize
+                    contentType: type, byteSize: document.byteSize, expiresAt: document.expiryDay
                 ))
             ).ok.body.json.data
             return try AttendanceWire.id(data.id)

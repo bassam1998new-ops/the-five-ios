@@ -60,6 +60,14 @@ struct DocumentUploadSheet: View {
             TextField(copy("upload.name"), text: $model.title)
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("documents-upload-name")
+            Toggle(copy("upload.hasExpiry"), isOn: $model.hasExpiry)
+                .accessibilityIdentifier("documents-upload-has-expiry")
+            if model.hasExpiry {
+                WorkDatePicker(
+                    label: copy("upload.expiry"), date: $model.expiry, language: copy.language,
+                    identifier: "documents-upload-expiry"
+                )
+            }
             Button {
                 picks = true
             } label: {
@@ -75,7 +83,7 @@ struct DocumentUploadSheet: View {
                     .accessibilityIdentifier("documents-upload-for")
             }
         } footer: {
-            Text(copy("upload.hint"))
+            Text(sized("upload.hint"))
         }
         .disabled(model.isBusy || model.write.unconfirmedDraft != nil)
     }
@@ -83,7 +91,7 @@ struct DocumentUploadSheet: View {
     private var actions: some View {
         Section {
             if let rejection = model.rejection {
-                problemText(copy(rejection))
+                problemText(sized(rejection))
             }
             if let problem = model.uploadProblem {
                 problemText(problem.message ?? copy("upload.failed"))
@@ -105,6 +113,11 @@ struct DocumentUploadSheet: View {
                 .accessibilityIdentifier("documents-upload-submit")
             }
         }
+    }
+
+    /// The words about a file, with the largest size this upload may have.
+    private func sized(_ key: String) -> String {
+        copy(key).replacingOccurrences(of: "%@", with: "\(model.sizeLimitMegabytes)")
     }
 
     private func problemText(_ text: String) -> some View {

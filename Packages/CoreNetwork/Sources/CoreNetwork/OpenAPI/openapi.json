@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "0ce14ce1988fec0330afda72c124abaf3a1c0eedbcf463856c2303fc317e44ed"
+    "x-live-sha256": "46deb9a0c9c6ecf8098fce9a70607eb4bb6c8f8d0656e7fbe851f7e3459eeb92"
   },
   "paths": {
     "/health/live": {
@@ -22895,6 +22895,11 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 10485760
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
           }
         },
         "required": [

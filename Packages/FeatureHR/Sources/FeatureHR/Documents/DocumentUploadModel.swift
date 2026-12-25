@@ -8,6 +8,8 @@ import Observation
 @Observable
 final class DocumentUploadModel {
     static let limit = 10 * 1024 * 1024
+    /// The server takes less from a person adding to their own record.
+    static let ownLimit = 5 * 1024 * 1024
     static let kinds: [DocumentKind] = [.nationalID, .passport, .visa, .certificate, .other]
 
     let context: HRFeatureContext
@@ -16,6 +18,8 @@ final class DocumentUploadModel {
     let write: SafeWrite<DocumentRegistration, UUID>
     var title = ""
     var kind = DocumentKind.nationalID
+    var hasExpiry = false
+    var expiry = Date()
     private(set) var file: DocumentFile?
     /// A copy key for a file or name the app will not send.
     private(set) var rejection: String?
@@ -37,6 +41,14 @@ final class DocumentUploadModel {
     /// A contract is added by HR, not by the person it is with.
     var kinds: [DocumentKind] {
         employeeID == context.employeeID ? Self.kinds : DocumentKind.known
+    }
+
+    var sizeLimit: Int {
+        context.may(.uploadEmployeeDocuments) ? Self.limit : Self.ownLimit
+    }
+
+    var sizeLimitMegabytes: Int {
+        sizeLimit / (1024 * 1024)
     }
 
     var isBusy: Bool {
@@ -76,11 +88,11 @@ final class DocumentUploadModel {
             rejection = "upload.unreadable"
             return
         }
-        guard size <= Self.limit else {
+        guard size <= sizeLimit else {
             rejection = "upload.tooLarge"
             return
         }
-        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= Self.limit else {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= sizeLimit else {
             rejection = "upload.unreadable"
             return
         }
@@ -106,7 +118,8 @@ final class DocumentUploadModel {
         guard let path = await stored(file) else { return false }
         let document = DocumentRegistration(
             employeeID: employeeID, title: name, kind: kind, storagePath: path,
-            contentType: file.contentType, byteSize: file.data.count
+            contentType: file.contentType, byteSize: file.data.count,
+            expiryDay: hasExpiry ? WorkplaceTime.day(of: expiry) : nil
         )
         await write.send(document)
         if write.isSaved {
