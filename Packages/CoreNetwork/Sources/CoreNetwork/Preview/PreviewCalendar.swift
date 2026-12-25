@@ -31,6 +31,9 @@ enum PreviewCalendar {
         let to = ServerDate.instant(call.query["to"]) ?? .distantFuture
         let shown = rows.filter { row in
             guard row["archived"] != true else { return false }
+            if let status = call.query["status"], row["status"].text != status {
+                return false
+            }
             guard let start = instant(row["startsAt"]) else { return true }
             return start >= from && start < to
         }

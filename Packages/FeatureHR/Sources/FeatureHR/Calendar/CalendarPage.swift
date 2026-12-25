@@ -25,7 +25,7 @@ struct CalendarPage: View {
                         .accessibilityIdentifier("calendar-truncated")
                 }
                 if range.events.isEmpty {
-                    Text(copy("empty"))
+                    Text(copy(model.status == nil ? "empty" : "empty.filtered"))
                         .foregroundStyle(Color.five.inkSecondary)
                         .accessibilityIdentifier("calendar-empty")
                 }
@@ -36,7 +36,7 @@ struct CalendarPage: View {
                 }
             }
         }
-        .task(id: model.period) { await model.load() }
+        .task(id: model.question) { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { route in
             CalendarEventView(model: model, id: route.id, copy: copy)
@@ -52,6 +52,13 @@ struct CalendarPage: View {
                 ForEach(CalendarSpan.allCases, id: \.self) { Text(copy("span.\($0.rawValue)")).tag($0) }
             }
             .accessibilityIdentifier("calendar-span")
+            Picker(copy("status"), selection: $model.status) {
+                Text(copy("filter.all")).tag(CalendarEventStatus?.none)
+                ForEach(CalendarEventStatus.known, id: \.self) {
+                    Text(CalendarText.status($0, copy)).tag(CalendarEventStatus?.some($0))
+                }
+            }
+            .accessibilityIdentifier("calendar-status")
             PeriodStepper(
                 title: model.period.title(copy.language), previous: copy("previous"), next: copy("next"),
                 canNext: true, identifier: "calendar-period"
