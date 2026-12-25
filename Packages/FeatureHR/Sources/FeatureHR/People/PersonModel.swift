@@ -11,6 +11,7 @@ public final class PersonModel {
     public let id: UUID
     public let record = LiveLoad<PersonRecord>()
     public let write: SafeWrite<PersonChange, UUID>
+    public let access: PersonAccessModel
     public var draft = PersonDraft()
     public private(set) var original = PersonDraft()
     /// The copy key for the change the server confirmed last.
@@ -24,6 +25,7 @@ public final class PersonModel {
         self.context = context
         self.id = id
         self.onSaved = onSaved
+        access = PersonAccessModel(context: context, id: id)
         write = SafeWrite { change, key in
             await context.api.updatePerson(context.scope, key: key, id: id, change)
         }
@@ -80,6 +82,9 @@ public final class PersonModel {
 
     public func load() async {
         await context.noteEmployeeProblem(record.load { await context.api.person(context.scope, id: id) })
+        if record.value != nil {
+            await access.load()
+        }
     }
 
     /// Keeps the typed fields while their fate is unknown.

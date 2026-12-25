@@ -19,6 +19,9 @@ enum PreviewPeople {
         case ("GET", 0): return list(call, person, &state)
         case ("GET", 1): return detail(pieces[0], person, &state)
         case ("PATCH", 1): return update(call, pieces[0], person, &state)
+        case ("GET", 2) where pieces[1] == "sign-in": return PreviewPeopleAccess.signIn(pieces[0], person, &state)
+        case ("POST", 2) where pieces[1] == "invite":
+            return PreviewPeopleAccess.invite(call, pieces[0], person, &state)
         default: return nil
         }
     }
@@ -27,7 +30,7 @@ enum PreviewPeople {
         state.reachChanges[person]?[section] ?? person.reaches[section] ?? "none"
     }
 
-    private static func denied() -> PreviewReply {
+    static func denied() -> PreviewReply {
         .refusal(403, "forbidden", "You do not have access to this.")
     }
 
@@ -85,7 +88,7 @@ enum PreviewPeople {
         }
     }
 
-    private static func canEdit(_ person: PreviewPerson, _ state: PreviewState) -> Bool {
+    static func canEdit(_ person: PreviewPerson, _ state: PreviewState) -> Bool {
         reach("people", person, state) == "all"
     }
 
