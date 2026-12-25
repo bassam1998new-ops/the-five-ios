@@ -23,6 +23,8 @@ final class NotificationsModel {
     private(set) var filter = NotificationFilter.all
     /// The row whose "read" mark was not confirmed or was refused.
     private(set) var failedTarget: NotificationReadTarget?
+    /// The last tapped row led to a page this person may not see.
+    private(set) var isPageRefused = false
 
     private var writes: [NotificationReadTarget: SafeWrite<NotificationReadTarget, NotificationReadReceipt>] = [:]
     @ObservationIgnored private let api: LiveAPI
@@ -59,6 +61,18 @@ final class NotificationsModel {
         guard next != filter else { return }
         filter = next
         await load(fresh: true)
+    }
+
+    /// The page to open for a tapped row. A refusal is remembered, so the list can say so.
+    func open(
+        _ item: NotificationItem, features: Set<String>, allowed: (HRSpaceDestination) -> Bool
+    ) -> HRSpaceDestination? {
+        let target = NotificationRouting.target(for: item.targetSection, features: features, allowed: allowed)
+        isPageRefused = target == .refused
+        if case let .page(destination) = target {
+            return destination
+        }
+        return nil
     }
 
     func markRead(_ item: NotificationItem) async {
@@ -124,25 +138,64 @@ final class NotificationsModel {
     }
 }
 
-/// Website paths the app has a native page for. Anything else only marks the row read.
+/// Where a tapped notification leads.
+enum NotificationTarget: Equatable {
+    case page(HRSpaceDestination)
+    /// The app has the page, but this person may not see it.
+    case refused
+    /// The app has no page for this link, so the row is only marked read.
+    case nothing
+}
+
+/// Website paths the app has a native page for.
 enum NotificationRouting {
-    private static let routes: [(path: String, destinations: [HRSpaceDestination])] = [
-        ("/leave-mine", [.employee(.leave)]),
-        ("/leaves", [.management(.leaves)]),
-        ("/payslips-mine", [.employee(.payslips)]),
-        ("/attendance-mine", [.employee(.attendance)]),
-        ("/home/check-in", [.employee(.checkIn), .employee(.attendance)]),
+    private struct Route {
+        let path: String
+        let destinations: [HRSpaceDestination]
+        /// A server feature the page needs beyond the destination itself.
+        var feature: String?
+
+        init(_ path: String, _ destinations: [HRSpaceDestination], feature: String? = nil) {
+            self.path = path
+            self.destinations = destinations
+            self.feature = feature
+        }
+    }
+
+    /// The first match wins, so a longer path comes before its parent.
+    private static let routes: [Route] = [
+        Route("/leave-mine", [.employee(.leave)]),
+        Route("/leaves", [.management(.leaves)]),
+        Route("/requests", [.management(.requests)]),
+        Route("/payslips-mine", [.employee(.payslips)]),
+        Route("/payroll/run", [.management(.payrollRuns), .management(.payrollOverview)]),
+        Route("/payroll", [.management(.payrollOverview)]),
+        Route("/pipeline", [.management(.hiringPipeline)]),
+        Route("/candidates", [.management(.candidates)]),
+        Route("/roles", [.management(.roles)]),
+        Route("/hiring-links", [.management(.hiringLinks)]),
+        Route("/calendar", [.management(.calendar)]),
+        Route("/tasks", [.management(.tasks)]),
+        // Without a management space, help lives on the account page.
+        Route("/support", [.management(.support), .employee(.me)], feature: "support"),
+        Route("/people", [.management(.people)]),
+        Route("/attendance-mine", [.employee(.attendance)]),
+        Route("/home/check-in", [.employee(.checkIn), .employee(.attendance)]),
         // A decision on an attendance correction links here.
-        ("/home", [.employee(.attendance), .employee(.home), .management(.home)]),
-        ("/documents-mine", [.employee(.documents)]),
-        ("/me", [.employee(.me), .management(.profile)]),
+        Route("/home", [.employee(.attendance), .employee(.home), .management(.home)]),
+        Route("/documents-mine", [.employee(.documents)]),
+        Route("/documents", [.management(.documents), .employee(.documents)]),
+        Route("/me", [.employee(.me), .management(.profile)]),
     ]
 
-    static func destination(
-        for section: String?, allowed: (HRSpaceDestination) -> Bool
-    ) -> HRSpaceDestination? {
-        guard let path = section?.split(separator: "?", maxSplits: 1).first.map(String.init) else { return nil }
-        let match = routes.first { path == $0.path || path.hasPrefix($0.path + "/") }
-        return match?.destinations.first(where: allowed)
+    static func target(
+        for section: String?, features: Set<String>, allowed: (HRSpaceDestination) -> Bool
+    ) -> NotificationTarget {
+        guard let path = section?.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init),
+              let route = routes.first(where: { path == $0.path || path.hasPrefix($0.path + "/") })
+        else { return .nothing }
+        let isOn = route.feature.map(features.contains) ?? true
+        guard isOn, let destination = route.destinations.first(where: allowed) else { return .refused }
+        return .page(destination)
     }
 }

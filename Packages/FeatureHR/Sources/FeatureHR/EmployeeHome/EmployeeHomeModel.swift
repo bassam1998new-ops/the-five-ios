@@ -3,13 +3,15 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// Home reads the same things as the Leave and Payslips pages, each on its own.
+/// Home reads the same things as the Leave and Payslips pages, and today's punches, each on its own.
 @MainActor
 @Observable
 public final class EmployeeHomeModel {
     public let context: HRFeatureContext
     public let leave: LeaveModel
     public let payslips: PayslipsModel
+
+    private let attendance = LiveLoad<TodayAttendance?>()
 
     public init(context: HRFeatureContext, today: LeaveDay = .today()) {
         self.context = context
@@ -30,6 +32,15 @@ public final class EmployeeHomeModel {
 
     public var showsPayslips: Bool {
         isLinked && context.can(.employee(.payslips))
+    }
+
+    public var showsToday: Bool {
+        isLinked && context.features.isSuperset(of: ["home", "attendance"])
+    }
+
+    /// Nil until the server has something to show for today.
+    public var todayAttendance: TodayAttendance? {
+        showsToday ? attendance.value ?? nil : nil
     }
 
     /// The next approved leave that has not ended.
@@ -62,7 +73,15 @@ public final class EmployeeHomeModel {
     public func load() async {
         async let leave: Void = loadLeave()
         async let payslips: Void = loadPayslips()
-        _ = await (leave, payslips)
+        async let today: Void = loadToday()
+        _ = await (leave, payslips, today)
+    }
+
+    private func loadToday() async {
+        guard showsToday, let employeeID = context.employeeID else { return }
+        await context.noteEmployeeProblem(attendance.load { [context] in
+            await context.api.todayAttendance(context.scope, employeeID: employeeID)
+        })
     }
 
     private func loadLeave() async {

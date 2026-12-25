@@ -15,6 +15,8 @@ public final class PersonModel {
     public private(set) var original = PersonDraft()
     /// The copy key for the change the server confirmed last.
     public private(set) var savedKey: String?
+    /// Kept here, so an upload whose answer is unknown survives leaving the page.
+    private(set) var documentUpload: DocumentUploadModel?
     private var sent: PersonChange?
     @ObservationIgnored private let onSaved: @MainActor () async -> Void
 
@@ -59,6 +61,21 @@ public final class PersonModel {
     public var relatedPages: [HRSpaceDestination] {
         let pages: [ManagementSpaceDestination] = [.leaves, .attendance, .documents, .assets]
         return pages.map(HRSpaceDestination.management).filter(context.can)
+    }
+
+    var canUploadDocument: Bool {
+        context.may(.uploadEmployeeDocuments)
+    }
+
+    func beginDocumentUpload() {
+        guard canUploadDocument, documentUpload == nil else { return }
+        documentUpload = DocumentUploadModel(context: context, for: id)
+    }
+
+    func endDocumentUpload() {
+        if documentUpload?.write.unconfirmedDraft == nil {
+            documentUpload = nil
+        }
     }
 
     public func load() async {

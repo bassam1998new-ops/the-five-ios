@@ -82,10 +82,15 @@ public struct CalendarEventFields: Sendable, Equatable {
 }
 
 public extension LiveAPI {
-    func calendarEvents(_ scope: SessionScope, from: Date, to: Date) async -> Result<CalendarRange, APIProblem> {
+    /// A nil `status` asks for every status.
+    func calendarEvents(
+        _ scope: SessionScope, from: Date, to: Date, status: CalendarEventStatus? = nil
+    ) async -> Result<CalendarRange, APIProblem> {
         await read(scope) { client in
             let data = try await client.listCalendarEvents(
-                query: .init(from: CalendarWire.text(from), to: CalendarWire.text(to), limit: 100)
+                query: .init(
+                    from: CalendarWire.text(from), to: CalendarWire.text(to), status: status?.wireValue, limit: 100
+                )
             ).ok.body.json.data
             let events = try data.events.map { item in
                 try CalendarEvent(

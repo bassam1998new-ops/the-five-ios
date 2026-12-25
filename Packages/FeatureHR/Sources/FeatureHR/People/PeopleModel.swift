@@ -11,6 +11,8 @@ public final class PeopleModel {
     public let context: HRFeatureContext
     public let directory = LiveLoad<PeoplePage>()
     public var query = PeopleQuery()
+    /// Empty until read, and then the filter is offered.
+    private(set) var departments: [String] = []
     public private(set) var isLoadingMore = false
     public private(set) var moreProblem: APIProblem?
     let pageSize: Int
@@ -20,6 +22,24 @@ public final class PeopleModel {
     public init(context: HRFeatureContext, pageSize: Int = 50) {
         self.context = context
         self.pageSize = pageSize
+    }
+
+    /// The chosen department stays listed even when nobody is left in it.
+    var departmentChoices: [String] {
+        guard let chosen = query.department, !departments.contains(chosen) else { return departments }
+        return departments + [chosen]
+    }
+
+    /// A failed read keeps what was there; the list itself says what is wrong.
+    public func loadDepartments() async {
+        switch await context.api.departments(context.scope) {
+        case let .success(found): departments = found
+        case let .failure(problem):
+            if [.denied, .signedOut, .notAvailable].contains(problem.kind) {
+                departments = []
+            }
+            context.noteEmployeeProblem(problem)
+        }
     }
 
     public var isFiltered: Bool {
@@ -83,6 +103,7 @@ public final class PeopleModel {
             // Only a directory that has been read needs reading again.
             guard self?.directory.value != nil else { return }
             await self?.load()
+            await self?.loadDepartments()
         }
         people[id] = model
         return model

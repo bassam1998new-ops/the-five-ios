@@ -20,6 +20,8 @@ public struct HRFeatureContext {
     public let everywhere: Set<HRSpaceDestination>
     /// Server features that are on, by their name in `/v1/config`.
     public let features: Set<String>
+    /// Actions this person may take beyond opening a page.
+    public let capabilities: Set<HRCapability>
     public let language: FiveAppLanguage
     /// Opens a page, changing space when it belongs to the other one. Does nothing for a page the
     /// person may not open.
@@ -31,7 +33,7 @@ public struct HRFeatureContext {
     public init(
         scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
         destinations: Set<HRSpaceDestination>, everywhere: Set<HRSpaceDestination>? = nil,
-        features: Set<String>, language: FiveAppLanguage,
+        features: Set<String>, capabilities: Set<HRCapability> = [], language: FiveAppLanguage,
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions
     ) {
@@ -43,6 +45,7 @@ public struct HRFeatureContext {
         self.destinations = destinations
         self.everywhere = everywhere ?? destinations
         self.features = features
+        self.capabilities = capabilities
         self.language = language
         self.open = open
         self.report = report
@@ -55,6 +58,10 @@ public struct HRFeatureContext {
 
     public func can(_ destination: HRSpaceDestination) -> Bool {
         destinations.contains(destination)
+    }
+
+    public func may(_ capability: HRCapability) -> Bool {
+        capabilities.contains(capability)
     }
 }
 
