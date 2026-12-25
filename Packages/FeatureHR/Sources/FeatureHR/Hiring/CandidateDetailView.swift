@@ -9,6 +9,7 @@ struct CandidateDetailView: View {
     @State private var moving: StageMoveTarget?
     @State private var scheduling: InterviewFormModel?
     @State private var record: CandidateRecordModel
+    @State private var editing: CandidateEditModel?
 
     init(model: CandidatesModel, id: UUID, language: FiveAppLanguage) {
         self.model = model
@@ -36,6 +37,13 @@ struct CandidateDetailView: View {
             }
             if let detail {
                 about(detail.candidate)
+                CandidateManageSection(
+                    model: record, candidate: detail.candidate, rights: detail.rights, language: language
+                ) {
+                    editing = CandidateEditModel(
+                        candidates: model, candidate: detail.candidate, canEditPay: detail.rights.canEditPay
+                    )
+                }
                 contact(detail.candidate)
                 pay(detail.candidate)
                 applications(detail)
@@ -51,6 +59,9 @@ struct CandidateDetailView: View {
             await record.load()
         }
         .refreshable { await model.open(id, fresh: false) }
+        .sheet(item: $editing) { form in
+            CandidateEditView(form: form, language: language) { editing = nil }
+        }
         .sheet(item: $moving) { target in
             StageMoveSheet(model: model, target: target, language: language)
         }
@@ -143,7 +154,10 @@ struct CandidateDetailView: View {
             application.isArchived ? copy("candidate.isArchived") : nil,
         ])
         NavigationLink(copy("scorecards.title")) {
-            ScorecardsPage(model: model, application: application.id, language: language)
+            ScorecardsPage(
+                model: model, application: application.id,
+                canScore: application.canScore && !application.isArchived && !candidate.isArchived, language: language
+            )
         }
         .frame(minHeight: CGFloat.five.minTapTarget)
         .accessibilityIdentifier("candidate-scorecards")

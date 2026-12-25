@@ -4,6 +4,7 @@ import Foundation
 /// The record kept on a candidate: notes, scorecards and the roles they are on.
 enum PreviewHiringRecord {
     private static let noteTable = "hiring.notes"
+    private static let scorecardTable = "hiring.scorecards"
 
     static func notes(_ call: PreviewRequest, _ candidate: PreviewJSON, _ state: inout PreviewState) -> PreviewReply {
         var all = state.rows(noteTable, seed: seedNotes)
@@ -48,20 +49,74 @@ enum PreviewHiringRecord {
         return .success(["id": .string(id)])
     }
 
-    /// `GET /v1/hiring/applications/:id/scorecards`.
-    static func scorecards(_ id: String, _ state: inout PreviewState) -> PreviewReply {
-        let all = state.rows(PreviewHiring.applicationTable, seed: PreviewHiringSeed.applications)
-        guard all.contains(where: { $0["id"].text == id }) else { return PreviewHiring.notFound() }
-        guard id == PreviewClock.id(7201) else { return .success(["scorecards": []]) }
+    /// `GET` and `POST /v1/hiring/applications/:id/scorecards`.
+    static func scorecards(_ call: PreviewRequest, _ id: String, _ state: inout PreviewState) -> PreviewReply {
+        let applications = state.rows(PreviewHiring.applicationTable, seed: PreviewHiringSeed.applications)
+        guard applications.contains(where: { $0["id"].text == id }) else { return PreviewHiring.notFound() }
+        var all = state.rows(scorecardTable, seed: seedScorecards)
+        if call.method == "GET" {
+            let own = all.filter { $0["applicationId"].text == id }.map { row -> PreviewJSON in
+                guard case var .object(fields) = row else { return row }
+                fields["applicationId"] = nil
+                return .object(fields)
+            }
+            return .success(["scorecards": .array(own)])
+        }
+        guard call.body["templateId"] == template["id"] else {
+            return .refusal(409, "conflict", "The interview template is unavailable. Reload and try again.")
+        }
+        guard case let .array(marks) = call.body["ratings"], !marks.isEmpty else {
+            return PreviewHiring.invalid("Score at least one competency")
+        }
+        let ratings = marks.map { mark -> PreviewJSON in
+            var mark = mark
+            if let wording = template["competencies"].items.first(where: { $0["key"] == mark["competency"] }) {
+                mark["label"] = wording["label"]
+                mark["labelAr"] = wording["labelAr"]
+            }
+            return mark
+        }
+        let scores = marks.compactMap { mark -> Double? in
+            guard case let .number(score) = mark["score"] else { return nil }
+            return score
+        }
+        let cardID = PreviewClock.id(7710 + all.count)
+        all.append([
+            "id": .string(cardID), "applicationId": .string(id), "mine": true,
+            "overall": .number(scores.reduce(0, +) / Double(scores.count)),
+            "recommendation": call.body["recommendation"], "createdAt": .string(PreviewClock.now),
+            "ratings": .array(ratings),
+        ])
+        state.tables[scorecardTable] = all
+        return .created(["id": .string(cardID)])
+    }
+
+    /// `GET /v1/hiring/scorecard-templates`.
+    static func templates(_: inout PreviewState) -> PreviewReply {
+        .success(["templates": [template]])
+    }
+
+    private static var template: PreviewJSON {
+        [
+            "id": .string(PreviewClock.id(7801)), "name": "Sample interview",
+            "competencies": [
+                ["key": "communication", "label": "Communication", "labelAr": "التواصل"],
+                ["key": "experience", "label": "Experience", "labelAr": "الخبرة"],
+            ],
+        ]
+    }
+
+    private static func seedScorecards() -> [PreviewJSON] {
         let rating: PreviewJSON = [
             "competency": "communication", "score": 4, "note": "Clear and prepared.",
             "label": "Communication", "labelAr": "التواصل",
         ]
         let card: PreviewJSON = [
-            "id": .string(PreviewClock.id(7701)), "mine": false, "overall": 4, "recommendation": "yes",
-            "createdAt": .string(PreviewClock.instant(-2)), "ratings": [rating],
+            "id": .string(PreviewClock.id(7701)), "applicationId": .string(PreviewClock.id(7201)), "mine": false,
+            "overall": 4, "recommendation": "yes", "createdAt": .string(PreviewClock.instant(-2)),
+            "ratings": [rating],
         ]
-        return .success(["scorecards": [card]])
+        return [card]
     }
 
     private static func seedNotes() -> [PreviewJSON] {

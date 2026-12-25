@@ -26,15 +26,16 @@ public extension LiveAPI {
         }
     }
 
-    /// `search` matches the person's name only. The server sends nobody who is archived.
+    /// `search` matches the person's name only. `archived` asks for the archived people instead, which
+    /// the server answers only to someone who may see them.
     func hiringCandidates(
         _ scope: SessionScope, roleID: UUID? = nil, stage: HiringStage? = nil, search: String = "",
-        limit: Int? = nil, offset: Int = 0
+        archived: Bool = false, limit: Int? = nil, offset: Int = 0
     ) async -> Result<HiringCandidateList, APIProblem> {
         await read(scope) { client in
             let query = Operations.listHiringCandidates.Input.Query(
                 roleId: roleID?.uuidString.lowercased(), stage: stage?.wireValue,
-                q: search.isEmpty ? nil : search,
+                q: search.isEmpty ? nil : search, archived: archived ? "true" : nil,
                 limit: limit.map(String.init), offset: offset > 0 ? String(offset) : nil
             )
             let data = try await client.listHiringCandidates(query: query).ok.body.json.data
@@ -52,7 +53,10 @@ public extension LiveAPI {
             // Another person's record is never shown, whatever came back.
             guard candidate.id == id else { throw APIProblem(.unreachable) }
             return try HiringCandidateDetail(
-                candidate: candidate, applications: data.applications.map { try HiringApplication($0) }
+                candidate: candidate, applications: data.applications.map { try HiringApplication($0) },
+                rights: HiringCandidateRights(
+                    canEdit: data.canEdit, canArchive: data.canArchive, canEditPay: data.canEditPay
+                )
             )
         }
     }

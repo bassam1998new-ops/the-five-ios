@@ -106,11 +106,28 @@ public struct HiringApplication: Equatable, Sendable, Identifiable {
     public let enteredStageAt: Date
     public let createdAt: Date
     public let isArchived: Bool
+    /// The server's answer. Nothing is offered without it.
+    public let canScore: Bool
+}
+
+/// What the server says this person may do with one candidate. Nothing is offered without it.
+public struct HiringCandidateRights: Equatable, Sendable {
+    public let canEdit: Bool
+    /// Also restoring one.
+    public let canArchive: Bool
+    public let canEditPay: Bool
+
+    public init(canEdit: Bool = false, canArchive: Bool = false, canEditPay: Bool = false) {
+        self.canEdit = canEdit
+        self.canArchive = canArchive
+        self.canEditPay = canEditPay
+    }
 }
 
 public struct HiringCandidateDetail: Equatable, Sendable {
     public let candidate: HiringCandidate
     public let applications: [HiringApplication]
+    public let rights: HiringCandidateRights
 }
 
 public struct HiringStageMove: Equatable, Sendable {
@@ -163,7 +180,10 @@ public struct HiringInterview: Equatable, Sendable, Identifiable {
         case phone, video, onsite, technical, panel
         case other(String)
 
-        public static let known: [Kind] = [.phone, .video, .onsite, .technical, .panel]
+        /// The kinds a new interview may have.
+        public static let bookable: [Kind] = [.phone, .video, .onsite]
+        /// Also the kinds older interviews carry, which the server no longer books.
+        static let known: [Kind] = bookable + [.technical, .panel]
 
         init(_ wire: String) {
             self = Self.known.first { $0.wireValue == wire } ?? .other(wire)

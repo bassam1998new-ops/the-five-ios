@@ -7,6 +7,10 @@ enum HiringWire {
         return amount
     }
 
+    static func number(_ value: Decimal) -> Double {
+        NSDecimalNumber(decimal: value).doubleValue
+    }
+
     static func text(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == false ? trimmed : nil
@@ -131,7 +135,8 @@ extension HiringApplication {
             id: AttendanceWire.id(row.id), roleID: AttendanceWire.id(row.roleId), stage: HiringStage(row.stageKey),
             matchScore: HiringWire.amount(row.matchScore), sourceChannel: HiringWire.text(row.sourceChannel),
             enteredStageAt: AttendanceWire.instant(row.enteredStageAt),
-            createdAt: AttendanceWire.instant(row.createdAt), isArchived: row.archivedAt != nil
+            createdAt: AttendanceWire.instant(row.createdAt), isArchived: row.archivedAt != nil,
+            canScore: row.canScore
         )
     }
 }

@@ -28,6 +28,7 @@ struct CandidatesPage: View {
         .searchable(text: $model.query, prompt: copy("candidates.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.questionChanged() }
+        .task { await model.askForArchived() }
         .navigationDestination(item: $selected) { id in
             CandidateDetailView(model: model, id: id, language: language)
         }
@@ -40,12 +41,14 @@ struct CandidatesPage: View {
     private var filters: some View {
         Section {
             InterviewsLink(model: model, copy: copy) { showsInterviews = true }
-            Picker(copy("candidates.show"), selection: $model.showsArchived) {
-                Text(copy("candidates.active")).tag(false)
-                Text(copy("candidates.archived")).tag(true)
+            if model.seesArchived {
+                Picker(copy("candidates.show"), selection: $model.showsArchived) {
+                    Text(copy("candidates.active")).tag(false)
+                    Text(copy("candidates.archived")).tag(true)
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("candidate-archived-filter")
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("candidate-archived-filter")
             Picker(copy("candidates.stage"), selection: $model.stageFilter) {
                 Text(copy("filter.allStages")).tag(HiringStage?.none)
                 ForEach(HiringStage.known, id: \.self) { stage in
@@ -71,10 +74,15 @@ struct CandidatesPage: View {
         }
     }
 
+    private func emptyKey(_ list: HiringCandidateList) -> String {
+        guard list.candidates.isEmpty, !model.isFiltered else { return "list.noMatch" }
+        return model.showsArchived ? "candidates.noneArchived" : "candidates.empty"
+    }
+
     @ViewBuilder
     private func rows(_ list: HiringCandidateList) -> some View {
         if model.rows.isEmpty {
-            HiringNote(copy(list.candidates.isEmpty && !model.isFiltered ? "candidates.empty" : "list.noMatch"))
+            HiringNote(copy(emptyKey(list)))
                 .accessibilityIdentifier("candidates-empty")
         }
         ForEach(model.rows) { candidate in

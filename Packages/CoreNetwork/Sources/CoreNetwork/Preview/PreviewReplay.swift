@@ -97,6 +97,8 @@ struct PreviewReplays: Sendable {
     private static let whole: Set<String> = [
         "postLeaveTeamRequests", "postLeaveRequestsIdUnapprove", "postAccessrequestsIdDecision",
         "postHiringCandidatesIdNotes", "postHiringRolesIdApplications",
+        "patchHiringCandidatesId", "postHiringCandidatesIdArchive", "postHiringCandidatesIdRestore",
+        "postHiringApplicationsIdScorecards",
     ]
 
     /// One entry for every other operation the contract gives a key, holding only the fields the server's
