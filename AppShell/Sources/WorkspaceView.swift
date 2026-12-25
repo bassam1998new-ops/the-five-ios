@@ -101,7 +101,8 @@ struct SpaceView: View {
                 setLanguage: { model.language = $0 }, signOut: { model.signOut() },
                 appearance: model.appearance, setAppearance: { model.appearance = $0 },
                 screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) }
-            )
+            ),
+            checkin: model.checkinDevice
         )
     }
 

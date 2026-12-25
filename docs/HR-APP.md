@@ -63,7 +63,7 @@ been used with a real account. What the website does that the app does not is in
 | Tasks, projects, calendar, assets | Written | Built |
 | Company, billing (read only), support, what's new | Written | Built |
 | Dina: chat, memory, files, automations | Written | Built. Chats are not saved by the server yet |
-| Check-in with location, code or face | Being connected to the website's check-in | Not built |
+| Check-in with location, office code and face check | Built into the server's check-in engine | Screens built; face check kit and permissions not yet |
 
 ## Not proved by the tests
 
