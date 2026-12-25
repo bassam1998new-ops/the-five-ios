@@ -17,3 +17,7 @@ app-en-task-form
 app-ar-dina-answer
 app-en-screen-lock
 app-en-appearance-dark
+app-en-my-requests
+app-en-record-leave-receipt
+app-ar-my-requests
+app-ar-record-leave-receipt
