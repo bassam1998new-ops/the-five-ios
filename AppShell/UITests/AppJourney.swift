@@ -5,7 +5,7 @@ import XCTest
 struct AppJourney {
     static let everyFeature = [
         "home", "access_requests", "attendance", "checkin", "payslip_pdf", "payroll", "payroll_calculate",
-        "payroll_reopen", "correction_proof",
+        "payroll_reopen", "correction_proof", "leave_team",
         "people",
         "documents",
         "dina",
@@ -96,6 +96,17 @@ struct AppJourney {
         }
         expect(matches.firstMatch, label, file: file, line: line)
         matches.element(boundBy: matches.count - 1).tap()
+    }
+
+    /// A page opens with its search field tucked away. Pulling the list down shows it.
+    func search(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = app.searchFields.firstMatch
+        if !field.waitForExistence(timeout: 3) {
+            app.swipeDown(velocity: .slow)
+        }
+        expect(field, "search", file: file, line: line)
+        field.tap()
+        field.typeText(text)
     }
 
     func type(_ text: String, into id: String, file: StaticString = #filePath, line: UInt = #line) {
