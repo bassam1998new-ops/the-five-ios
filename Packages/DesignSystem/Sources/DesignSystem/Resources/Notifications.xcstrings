@@ -307,6 +307,23 @@
         }
       }
     },
+    "page.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكنك فتح هذه الصفحة. قد تكون متوقفة أو خارج صلاحياتك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t open that page. It may be switched off or not part of your access."
+          }
+        }
+      }
+    },
     "readFailed": {
       "extractionState": "manual",
       "localizations": {
