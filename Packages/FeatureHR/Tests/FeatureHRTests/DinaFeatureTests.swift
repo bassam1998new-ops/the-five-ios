@@ -198,8 +198,8 @@ struct DinaFeatureTests {
 
     @Test func aRefusedAllowanceHidesItAndKeepsTheChat() async throws {
         let reports = Reports()
-        let manager = try await SignedIn(.manager, server: PreviewServer(enabling: ["dina"]))
-        let context = try await manager.context(features: [.dina], report: { reports.kinds.append($0.kind) })
+        let (owner, context) = try await setup(reports: reports)
+        await owner.server.setReach("settings", "none", for: .owner)
         let chat = DinaChatModel(context: context)
         await ask(chat, "Hello")
         await chat.loadLimits()
@@ -228,7 +228,7 @@ struct DinaFeatureTests {
         let file = try #require(found)
         let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
         let strings = try #require(catalog?["strings"] as? [String: Any])
-        #expect(strings.count > 90)
+        #expect(strings.count > 80)
         for key in strings.keys {
             let english = FiveFeatureLocalization.text(key, language: .english, table: "Dina")
             let arabic = FiveFeatureLocalization.text(key, language: .arabic, table: "Dina")

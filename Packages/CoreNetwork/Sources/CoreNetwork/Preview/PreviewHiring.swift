@@ -111,9 +111,14 @@ enum PreviewHiring {
             let own = applications.filter { $0["candidateId"].text == id }.map { row -> PreviewJSON in
                 guard case var .object(fields) = row else { return row }
                 fields["candidateId"] = nil
+                fields["canScore"] = true
                 return .object(fields)
             }
-            return .success(["candidate": shown(candidate), "applications": .array(own)])
+            let canChange = allowed("candidates", "POST", person, state)
+            return .success([
+                "candidate": shown(candidate), "applications": .array(own),
+                "canEdit": .bool(canChange), "canArchive": .bool(canChange), "canEditPay": .bool(!hidesPay),
+            ])
         }
         if rest.count == 2, rest[1] == "notes" {
             return PreviewHiringRecord.notes(call, candidate, &state)

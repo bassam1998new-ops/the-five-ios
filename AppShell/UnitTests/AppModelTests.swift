@@ -74,8 +74,8 @@ struct AppModelTests {
         for (person, listed) in [(PreviewPerson.owner, true), (.employee, false)] {
             let model = try app(PreviewServer(enabling: ["release_notes"]), person: person)
             await model.activate()
-            #expect(await wait { model.workspace != nil })
-            #expect(model.workspace?.features.contains(.releaseNotes) == listed)
+            let lists = { model.workspace?.features.contains(.releaseNotes) == true }
+            #expect(await wait { model.workspace != nil && lists() == listed })
         }
     }
 
