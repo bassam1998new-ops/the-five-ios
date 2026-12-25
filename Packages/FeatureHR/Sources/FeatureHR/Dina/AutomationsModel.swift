@@ -3,10 +3,9 @@ import Foundation
 import Observation
 
 /// What the person confirmed, with the name they saw when they did.
-struct AutomationChange: Equatable, Sendable, Identifiable {
+struct AutomationPause: Equatable, Sendable, Identifiable {
     let id: UUID
     let name: String
-    let action: DinaAutomationAction
 }
 
 @MainActor
@@ -14,16 +13,14 @@ struct AutomationChange: Equatable, Sendable, Identifiable {
 final class AutomationsModel {
     let context: HRFeatureContext
     let automations = LiveLoad<DinaAutomations>()
-    private(set) var change: SafeWrite<AutomationChange, DinaAutomationReceipt>
+    private(set) var change: SafeWrite<AutomationPause, UUID>
     private(set) var done: String?
 
     init(context: HRFeatureContext) {
         self.context = context
         change = SafeWrite { _, _ in .failure(APIProblem(.unreachable)) }
         change = SafeWrite { [weak self, context] change, key in
-            let result = await context.api.actOnDinaAutomation(
-                context.scope, key: key, id: change.id, action: change.action
-            )
+            let result = await context.api.pauseDinaAutomation(context.scope, key: key, id: change.id)
             await self?.settle(change, result)
             return result
         }
@@ -33,16 +30,9 @@ final class AutomationsModel {
         DinaCopy(language: context.language)
     }
 
-    /// Nothing is offered unless the server said this person may manage, or while a change is open.
-    func actions(for automation: DinaAutomation) -> [DinaAutomationAction] {
-        guard automations.value?.canManage == true, !change.isSending, change.unconfirmedDraft == nil else {
-            return []
-        }
-        return switch automation.state {
-        case .active: [.pause, .runNow]
-        case .paused: [.resume]
-        case .other: []
-        }
+    /// Only what the server offers, and nothing while a change is open.
+    func canPause(_ automation: DinaAutomation) -> Bool {
+        automation.canPause && !change.isSending && change.unconfirmedDraft == nil
     }
 
     func load() async {
@@ -52,13 +42,13 @@ final class AutomationsModel {
         }
     }
 
-    func perform(_ confirmed: AutomationChange) async {
+    func pause(_ confirmed: AutomationPause) async {
         done = nil
         change.clear()
         await change.send(confirmed)
     }
 
-    private func settle(_ sent: AutomationChange, _ result: Result<DinaAutomationReceipt, APIProblem>) async {
+    private func settle(_ sent: AutomationPause, _ result: Result<UUID, APIProblem>) async {
         if case let .failure(problem) = result, problem.kind != .savedEarlier {
             note(problem)
             if [.notFound, .denied, .conflict].contains(problem.kind) {
@@ -66,7 +56,7 @@ final class AutomationsModel {
             }
             return
         }
-        done = copy.filled("automations.\(sent.action.rawValue).done", sent.name)
+        done = copy.filled("automations.pause.done", sent.name)
         await load()
     }
 

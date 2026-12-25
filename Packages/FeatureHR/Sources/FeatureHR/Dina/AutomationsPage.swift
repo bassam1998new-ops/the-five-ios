@@ -4,7 +4,7 @@ import SwiftUI
 
 struct AutomationsPage: View {
     @State private var model: AutomationsModel
-    @State private var confirming: AutomationChange?
+    @State private var confirming: AutomationPause?
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: AutomationsModel(context: context))
@@ -36,17 +36,21 @@ struct AutomationsPage: View {
                     ForEach(all.items) { row($0) }
                 }
             } footer: {
-                Text(copy("automations.zone"))
+                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                    Text(copy("automations.turnOnElsewhere"))
+                        .accessibilityIdentifier("automations-turn-on-elsewhere")
+                    Text(copy("automations.zone"))
+                }
             }
         }
         .task { await model.load() }
         .refreshable { await model.load() }
         .confirmationDialog(
-            confirming.map { copy.filled("automations.\($0.action.rawValue).title", $0.name) } ?? "",
+            confirming.map { copy.filled("automations.pause.title", $0.name) } ?? "",
             isPresented: isConfirming, titleVisibility: .visible, presenting: confirming
         ) { change in
-            Button(copy("automations.\(change.action.rawValue)")) {
-                Task { await model.perform(change) }
+            Button(copy("automations.pause")) {
+                Task { await model.pause(change) }
             }
             .accessibilityIdentifier("automations-confirm")
             Button(copy("cancel"), role: .cancel) {}
@@ -86,13 +90,13 @@ struct AutomationsPage: View {
             }
             .foregroundStyle(Color.five.inkSecondary)
             .accessibilityElement(children: .combine)
-            ForEach(model.actions(for: automation), id: \.self) { action in
-                Button(copy("automations.\(action.rawValue)")) {
-                    confirming = AutomationChange(id: automation.id, name: automation.name, action: action)
+            if model.canPause(automation) {
+                Button(copy("automations.pause")) {
+                    confirming = AutomationPause(id: automation.id, name: automation.name)
                 }
                 .buttonStyle(.borderless)
                 .frame(minHeight: CGFloat.five.minTapTarget)
-                .accessibilityIdentifier("automations-\(action.rawValue.replacingOccurrences(of: "_", with: "-"))")
+                .accessibilityIdentifier("automations-pause")
             }
         }
         .font(Font.five.secondary)

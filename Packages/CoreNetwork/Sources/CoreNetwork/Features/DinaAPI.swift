@@ -52,21 +52,13 @@ public struct DinaAutomation: Sendable, Equatable, Identifiable {
     public let lastRunAt: Date?
     public let lastRunStatus: String?
     public let nextRunAt: Date?
+    /// The server's answer to whether this person may pause this one now.
+    public let canPause: Bool
 }
 
 public struct DinaAutomations: Sendable, Equatable {
     public let items: [DinaAutomation]
     public let canManage: Bool
-}
-
-public enum DinaAutomationAction: String, Sendable, Equatable {
-    case pause, resume
-    case runNow = "run_now"
-}
-
-public struct DinaAutomationReceipt: Sendable, Equatable {
-    public let id: UUID
-    public let action: DinaAutomationAction
 }
 
 public struct DinaFile: Sendable, Equatable, Identifiable {
@@ -177,25 +169,22 @@ public extension LiveAPI {
                 return try DinaAutomation(
                     id: employeeUUID(item.id), name: item.name, state: state, trigger: item.triggerKind,
                     lastRunAt: item.lastRunAt.map(employeeInstant), lastRunStatus: item.lastRunStatus,
-                    nextRunAt: item.nextRunAt.map(employeeInstant)
+                    nextRunAt: item.nextRunAt.map(employeeInstant), canPause: item.canPause
                 )
             }
             return DinaAutomations(items: items, canManage: data.canManage)
         }
     }
 
-    func actOnDinaAutomation(
-        _ scope: SessionScope, key: UUID, id: UUID, action: DinaAutomationAction
-    ) async -> Result<DinaAutomationReceipt, APIProblem> {
+    /// Turning an automation on or running it is done on the website, so pausing is the one change here.
+    func pauseDinaAutomation(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<UUID, APIProblem> {
         await write(scope, key: key) { client, header in
-            guard let wire = Components.Schemas.DinaAutomationActionRequest.actionPayload(rawValue: action.rawValue)
-            else { throw APIProblem(.invalid) }
             let data = try await client.actOnDinaAutomation(
                 path: .init(id: DinaWire.text(id)), headers: .init(Idempotency_hyphen_Key: header),
-                body: .json(.init(action: wire))
+                body: .json(.init(action: .pause))
             ).ok.body.json.data
-            guard data.action.rawValue == action.rawValue else { throw APIProblem(.unreachable) }
-            return try DinaAutomationReceipt(id: DinaWire.same(data.id, id), action: action)
+            guard data.action == .pause else { throw APIProblem(.unreachable) }
+            return try DinaWire.same(data.id, id)
         }
     }
 

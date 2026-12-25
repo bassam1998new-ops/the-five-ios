@@ -154,7 +154,12 @@ enum PreviewDina {
             ]
         }
         guard call.method == "POST" else {
-            return .success(["automations": .array(rows), "canManage": .bool(canManage)])
+            let listed = rows.map { row in
+                var row = row
+                row["canPause"] = .bool(canManage && row["state"] == "active")
+                return row
+            }
+            return .success(["automations": .array(listed), "canManage": .bool(canManage)])
         }
         guard canManage else { return .refusal(403, "forbidden", "Automation management authority is required.") }
         guard call.key != nil, let action = call.body["action"].text, ["pause", "resume", "run_now"].contains(action)
@@ -162,15 +167,12 @@ enum PreviewDina {
         guard let index = rows.firstIndex(where: { $0["id"].text == rest.first }) else {
             return .refusal(404, "not_found", "Automation not found.")
         }
-        if action == "run_now" {
-            state.tables["dina.runsAsked", default: []].append(rows[index]["id"])
-        } else {
-            rows[index]["state"] = .string(action == "pause" ? "paused" : "active")
-            state.tables["dina.automations"] = rows
+        guard action == "pause" else {
+            return .refusal(409, "conflict", "Turn on and run automations on the website.")
         }
-        return .success([
-            "id": rows[index]["id"], "action": .string(action), "state": rows[index]["state"], "runId": nil,
-        ])
+        rows[index]["state"] = "paused"
+        state.tables["dina.automations"] = rows
+        return .success(["id": rows[index]["id"], "action": .string(action), "state": "paused", "runId": nil])
     }
 
     private static func files(_ rest: [String], _ state: inout PreviewState) -> PreviewReply {
