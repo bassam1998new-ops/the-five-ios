@@ -5,6 +5,7 @@ import SwiftUI
 struct PlacesPage: View {
     @State private var model: PlacesModel
     @State private var showsForm = false
+    @State private var opened: PlaceSetup?
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: PlacesModel(context: context))
@@ -44,24 +45,27 @@ struct PlacesPage: View {
             AddPlaceSheet(model: model, copy: copy) { showsForm = false }
                 .environment(\.layoutDirection, copy.language.layoutDirection)
         }
+        .navigationDestination(item: $opened) { place in
+            PlaceDetailPage(list: model, place: place) { opened = nil }
+        }
     }
 
-    private func row(_ place: WorkPlace) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(place.name)
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-            Text(copy(place.active ? "places.active" : "places.inactive"))
-            Text(copy("places.meters").replacingOccurrences(
-                of: "%@", with: copy.number(Int(place.radiusMeters.rounded()))
-            ))
-            Text(FiveLocalization.isolateLTR("\(place.latitude), \(place.longitude)"))
-                .accessibilityLabel("\(copy("places.location")): \(place.latitude), \(place.longitude)")
+    private func row(_ place: PlaceSetup) -> some View {
+        Button {
+            opened = place
+        } label: {
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                Text(place.name)
+                    .font(Font.five.headline)
+                    .foregroundStyle(Color.five.ink)
+                Text(copy(place.pins.isEmpty ? "places.noPin" : "places.pinned"))
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
-        .font(Font.five.secondary)
-        .foregroundStyle(Color.five.inkSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("places-row")
     }
 }

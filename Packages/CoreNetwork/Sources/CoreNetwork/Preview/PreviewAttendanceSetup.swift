@@ -14,12 +14,18 @@ enum PreviewAttendanceSetup {
         }
         switch area {
         case "team": return team(call, Array(pieces.dropFirst()))
+        case "places": return place(call, Array(pieces.dropFirst()), &state)
         default: return nil
         }
     }
 
     private static func isOffered(_ area: String, _ pieces: [String]) -> Bool {
-        area == "team" && pieces.count > 1
+        switch area {
+        case "team": pieces.count > 1
+        // The plain list and adding a place are older routes with their own file.
+        case "places": pieces.count > 1
+        default: false
+        }
     }
 
     static func reachesEveryone(_ person: PreviewPerson, _ state: PreviewState) -> Bool {
@@ -100,6 +106,77 @@ enum PreviewAttendanceSetup {
             "month": .string(month), "person": ["employeeId": .string(id), "name": .string(person.name)],
             "summary": ["hours": "15h 35m"], "days": .array(days),
         ])
+    }
+
+    // MARK: Places
+
+    static func seedPlaces() -> [PreviewJSON] {
+        [
+            [
+                "id": .string(PreviewClock.id(8001)), "name": "Sample Office", "lat": 30.05, "lng": 31.23,
+                "radiusMeters": 150, "active": true,
+            ],
+            ["id": .string(PreviewClock.id(8002)), "name": "Warehouse", "active": true],
+        ]
+    }
+
+    private static func place(
+        _ call: PreviewRequest, _ pieces: [String], _ state: inout PreviewState
+    ) -> PreviewReply? {
+        var rows = state.rows("places", seed: seedPlaces)
+        if call.method == "GET", pieces == ["setup"] {
+            return .success(["places": .array(rows.map(setup))])
+        }
+        guard let id = pieces.first, let index = rows.firstIndex(where: { $0["id"].text == id }) else {
+            return .refusal(404, "not_found", "This was not found.")
+        }
+        var row = rows[index]
+        let reply: PreviewReply
+        switch (call.method, pieces.dropFirst().first) {
+        case ("PATCH", nil):
+            guard let name = call.body["name"].text, (1 ... 80).contains(name.count) else {
+                return .refusal(400, "validation_error", "The request is not valid.")
+            }
+            if rows.contains(where: { $0["id"].text != id && $0["name"].text == name }) {
+                return .refusal(409, "conflict", "A workplace location with this name already exists.")
+            }
+            row["name"] = .string(name)
+            rows[index] = row
+            reply = .success(["placeId": .string(id)])
+        case ("POST", "pin"):
+            guard let lat = call.body["lat"].double, let lng = call.body["lng"].double,
+                  let radius = call.body["radiusM"].double, (20 ... 1000).contains(radius)
+            else { return .refusal(400, "validation_error", "The request is not valid.") }
+            row["lat"] = .number(lat)
+            row["lng"] = .number(lng)
+            row["radiusMeters"] = .number(radius)
+            rows[index] = row
+            reply = .success(["saved": true])
+        case ("DELETE", nil):
+            // The office has attendance against it.
+            if id == PreviewClock.id(8001) {
+                return .refusal(409, "conflict", "This place is still in use, so it cannot be deleted.")
+            }
+            rows.remove(at: index)
+            reply = .success(["deleted": true])
+        default: return nil
+        }
+        state.tables["places"] = rows
+        return reply
+    }
+
+    private static func setup(_ row: PreviewJSON) -> PreviewJSON {
+        var pins: [PreviewJSON] = []
+        if row["lat"] != .null {
+            pins.append([
+                "id": row["id"], "name": row["name"], "lat": row["lat"], "lng": row["lng"],
+                "radiusM": row["radiusMeters"],
+            ])
+        }
+        return [
+            "id": row["id"], "name": row["name"], "checkpoints": .array(pins),
+            "spot": ["photos": 0, "ready": false],
+        ]
     }
 }
 #endif

@@ -60,7 +60,7 @@ struct PlaceDraft: Equatable {
 @Observable
 final class PlacesModel {
     let context: HRFeatureContext
-    let places = LiveLoad<[WorkPlace]>()
+    let places = LiveLoad<[PlaceSetup]>()
     let write: SafeWrite<NewWorkPlace, WorkPlace>
     var draft = PlaceDraft()
     private(set) var showsInvalid = false
@@ -73,7 +73,7 @@ final class PlacesModel {
     }
 
     func load() async {
-        await note(places.load { [context] in await context.api.workPlaces(context.scope) })
+        await note(places.load { [context] in await context.api.placeSetup(context.scope) })
     }
 
     func save() async {

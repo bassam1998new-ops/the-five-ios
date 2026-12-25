@@ -49,6 +49,14 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.expect(journey.element("team-person-day-row"))
     }
 
+    @MainActor func testDeletingAPlaceInUseSaysWhy() {
+        let journey = open("en", tab: Self.moreTab, page: "workplaces")
+        journey.tap("places-row")
+        journey.tap("place-delete")
+        journey.confirm("Delete place")
+        journey.expect(journey.element("place-refused"))
+    }
+
     @MainActor
     private func open(_ language: String, tab: Int, page: String) -> AppJourney {
         let journey = AppJourney(self, language, person: "owner", features: AppJourney.everyFeature)

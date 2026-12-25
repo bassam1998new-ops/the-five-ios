@@ -152,4 +152,59 @@ struct AttendanceAdminTests {
         await model.load()
         #expect(model.places.value?.filter { $0.name == "Sample Branch" }.count == 1)
     }
+
+    private func open(_ name: String, server: PreviewServer) async throws -> PlaceChangeModel {
+        let owner = try await SignedIn(.owner, server: server)
+        let list = try await PlacesModel(context: owner.context(features: ["checkin"]))
+        await list.load()
+        return try PlaceChangeModel(list: list, place: #require(list.places.value?.first { $0.name == name }))
+    }
+
+    @Test func aPlaceInUseIsNotDeletedAndSaysWhy() async throws {
+        let model = try await open("Sample Office", server: PreviewServer(enabling: ["checkin"]))
+        await model.delete()
+        guard case let .refused(problem) = model.phase else { Issue.record("not refused"); return }
+        #expect(problem.message == "This place is still in use, so it cannot be deleted.")
+        #expect(!model.deleted)
+        #expect(model.place != nil)
+    }
+
+    @Test func afterALostAnswerThePlacesAreReadAndNothingIsSentTwice() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
+        let model = try await open("Warehouse", server: server)
+        model.pin.set(latitude: 30.1, longitude: 31.3)
+        await server.failNext("/pin", .answerLost)
+        await model.savePin()
+        #expect(model.phase == .saved)
+        #expect(model.place?.pins.first?.latitude == 30.1)
+
+        // The change and the read that would settle it are both lost: nothing more may be sent.
+        model.name = "Depot"
+        await server.failNext("/places/", .answerLost)
+        await server.failNext("/places/setup", .offline)
+        await model.rename()
+        #expect(model.phase == .unconfirmed(.rename("Depot")))
+        await model.delete()
+        await model.check()
+        #expect(model.phase == .saved)
+        let requests = await server.requests
+        #expect(requests.filter { $0.hasPrefix("PATCH") }.count == 1)
+        #expect(!requests.contains { $0.hasPrefix("DELETE") })
+
+        await server.failNext("/places/", .offline)
+        await model.delete()
+        #expect(model.phase == .notSaved)
+        await model.delete()
+        #expect(model.deleted)
+    }
+
+    @Test func aPinOutsideTheLimitsIsNotSent() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
+        let model = try await open("Warehouse", server: server)
+        model.pin.radius = "5"
+        #expect(model.pin.invalidFields == [.latitude, .longitude, .radius])
+        await model.savePin()
+        #expect(model.showsInvalid)
+        #expect(await server.requests.allSatisfy { !$0.hasSuffix("/pin") })
+    }
 }

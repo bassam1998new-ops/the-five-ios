@@ -142,11 +142,7 @@ enum PreviewAttendance {
         guard PreviewAttendanceSetup.reachesEveryone(person, state) else {
             return .refusal(403, "forbidden", "You do not have access to this.")
         }
-        let office: PreviewJSON = [
-            "id": .string(PreviewClock.id(8001)), "name": "Sample Office", "lat": 30.05, "lng": 31.23,
-            "radiusMeters": 150, "active": true,
-        ]
-        let rows = state.rows("places") { [office] }
+        let rows = state.rows("places", seed: PreviewAttendanceSetup.seedPlaces)
         guard call.method == "POST" else { return .success(["places": .array(rows)]) }
         let body = call.body
         guard let name = body["name"].text, (1 ... 160).contains(name.count),
