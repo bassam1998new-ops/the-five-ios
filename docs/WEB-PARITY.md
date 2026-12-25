@@ -37,7 +37,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Me and profile | No transport, accommodation or "change my details" request | Employees, HR | Needs server work | #26 |
 | Management home and approvals | The inbox holds only leave and attendance corrections. No other requests | Managers, HR, finance | Needs server work | #28 |
 | Management home and approvals | HR cannot create leave for someone or undo an approval | HR, owners | Needs server work | #28 |
-| Management home and approvals | No team balances, leave history by person or "who is away" | Managers, HR | Needs server work | #28 |
+| Management home and approvals | No team balances or leave history by person. "Who is away" is in the app | Managers, HR | Needs server work | #28 |
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
 | People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
 | People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |
@@ -46,9 +46,9 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
 | Tasks, projects, calendar, assets | Cannot add or remove people on a project | Managers, HR, owners | Needs server work | #31 |
 | Dina chat | Dina can answer but cannot act: no confirm step and no approvals | Managers, HR, owners, recruiters, finance | Needs server work | #32 |
-| Team attendance, shifts, places | No shifts or working days | Managers, HR, owners | Needs server work | #60 |
-| Team attendance, shifts, places | Attendance shows one day only. No month view, view by person, manual entry or evidence review | Managers, HR, owners | Needs server work | #60 |
-| Team attendance, shifts, places | Places can be added and listed only. No edit, switch off or map | HR, owners | Needs server work | #60 |
+| Team attendance, shifts, places | Shifts and working days are in the app, but a shift cannot be edited | Managers, HR, owners | Needs server work | #60 |
+| Team attendance, shifts, places | The month and one person's month are in the app. No manual entry or evidence review | Managers, HR, owners | Needs server work | #60 |
+| Team attendance, shifts, places | Places can be added, edited, deleted and set on a map. They cannot be switched off | HR, owners | Needs server work | #60 |
 | Finance, reports, audit | Reports show counts only. No charts, hiring funnel or export | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Company settings and access | Access requests can be sent and listed, not approved or declined | Owners, HR | Needs server work | #62 |
