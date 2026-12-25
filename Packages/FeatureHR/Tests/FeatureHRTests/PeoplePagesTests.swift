@@ -126,6 +126,12 @@ struct PeopleDirectoryTests {
         #expect(after.birthDate == "1990-05-17")
         #expect(after.managerID == before.managerID && after.startDate == before.startDate)
         #expect(after.email == before.email && after.code == before.code)
+        model.beginEdit()
+        let next = try #require(model.form)
+        next.draft.startDate = nil
+        await next.save()
+        #expect(model.record.value?.startDate == nil)
+        #expect(model.record.value?.birthDate == "1990-05-17")
     }
 
     @Test func addingIsOfferedOnlyWhenTheServerSaysSo() async throws {

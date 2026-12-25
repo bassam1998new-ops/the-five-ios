@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "61d0d1e5ebdbaeb6783d9d2d513804588b5a74a92f43b4891b159d9fbded4745"
+    "x-live-sha256": "0398ef658298dd31fe7ae32b382d3346e65085a8cf66baa4ba0e2475f4602aa8"
   },
   "paths": {
     "/health/live": {
@@ -31037,12 +31037,16 @@
               },
               "canAdd": {
                 "type": "boolean"
+              },
+              "canInvite": {
+                "type": "boolean"
               }
             },
             "required": [
               "departments",
               "branches",
-              "canAdd"
+              "canAdd",
+              "canInvite"
             ]
           },
           "meta": {
@@ -35568,14 +35572,16 @@
               "string",
               "null"
             ],
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "default": null
           },
           "birthDate": {
             "type": [
               "string",
               "null"
             ],
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "default": null
           },
           "managerId": {
             "type": [
@@ -35583,14 +35589,12 @@
               "null"
             ],
             "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "default": null
           }
         },
         "required": [
-          "name",
-          "startDate",
-          "birthDate",
-          "managerId"
+          "name"
         ]
       },
       "PatchPeopleIdDetailsResponse": {

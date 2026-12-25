@@ -65,7 +65,7 @@ public extension LiveAPI {
         }
     }
 
-    /// Saves the whole record. An empty text clears its field.
+    /// Saves the whole record. An empty text clears its field; a date or manager left out means none.
     func updatePersonDetails(
         _ scope: SessionScope, key: UUID, id: UUID, _ person: PersonDetails
     ) async -> Result<UUID, APIProblem> {

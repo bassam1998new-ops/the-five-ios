@@ -17,6 +17,7 @@ enum PreviewPeopleRecords {
         return .success([
             "departments": distinct("department"), "branches": distinct("branch"),
             "canAdd": .bool(PreviewPeople.canEdit(person, state)),
+            "canInvite": .bool(PreviewPeople.canEdit(person, state)),
         ])
     }
 
