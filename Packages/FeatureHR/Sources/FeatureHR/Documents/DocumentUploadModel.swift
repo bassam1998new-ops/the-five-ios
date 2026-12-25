@@ -55,51 +55,20 @@ final class DocumentUploadModel {
         isUploading || write.isSending
     }
 
-    static func contentType(forName name: String) -> String? {
-        switch (name as NSString).pathExtension.lowercased() {
-        case "pdf": "application/pdf"
-        case "jpg", "jpeg": "image/jpeg"
-        case "png": "image/png"
-        case "webp": "image/webp"
-        default: nil
-        }
-    }
-
     func choose(_ url: URL) {
-        #if canImport(Darwin)
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer {
-            if scoped {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-        #endif
         file = nil
         storedPath = nil
         uploadProblem = nil
         write.clear()
-        let name = url.lastPathComponent
-        guard let type = Self.contentType(forName: name) else {
-            rejection = "upload.invalidType"
-            return
-        }
-        // The size is checked before the bytes are read into memory.
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
-            rejection = "upload.unreadable"
-            return
-        }
-        guard size <= sizeLimit else {
-            rejection = "upload.tooLarge"
-            return
-        }
-        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= sizeLimit else {
-            rejection = "upload.unreadable"
-            return
-        }
-        rejection = nil
-        file = DocumentFile(name: String(name.suffix(200)), contentType: type, data: data)
-        if title.isEmpty {
-            title = String((name as NSString).deletingPathExtension.prefix(200))
+        switch PickedFile.read(url, limit: sizeLimit) {
+        case let .success(picked):
+            rejection = nil
+            file = picked
+            if title.isEmpty {
+                title = String((url.lastPathComponent as NSString).deletingPathExtension.prefix(200))
+            }
+        case let .failure(problem):
+            rejection = problem.copyKey
         }
     }
 

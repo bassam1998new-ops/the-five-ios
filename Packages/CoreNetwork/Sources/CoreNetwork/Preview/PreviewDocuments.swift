@@ -68,12 +68,16 @@ enum PreviewDocuments {
     private static func sign(
         _ call: PreviewRequest, _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply {
-        let limit = reach("documents", person, state) == "all" ? 10_485_760 : 5_242_880
+        // A request's proof goes in the person's own folder, under the key the request will be sent with.
+        let proofKey = call.body["purpose"] == "request_proof" ? call.body["requestKey"].text : nil
+        let isWide = proofKey == nil && reach("documents", person, state) == "all"
+        let limit = isWide ? 10_485_760 : 5_242_880
         guard let size = call.body["byteSize"].double, size > 0, size <= Double(limit),
-              call.body["purpose"].text == "document"
+              call.body["purpose"] == "document" || proofKey != nil
         else { return .refusal(400, "validation_error", "Invalid request body.") }
         state.signIns += 1
-        let path = "documents/upload-\(state.signIns)"
+        let path = proofKey.map { "\(person.employeeID ?? "")/proof_\($0)_\(state.signIns)" }
+            ?? "documents/upload-\(state.signIns)"
         return .success([
             "uploadUrl": .string(storageHost + path + "?token=sample"), "storagePath": .string(path),
             "bucket": "sample", "method": "PUT", "expiresInSeconds": 300, "maxBytes": .number(Double(limit)),

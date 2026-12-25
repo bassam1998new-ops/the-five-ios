@@ -1,9 +1,6 @@
 import CoreNetwork
 import DesignSystem
 import SwiftUI
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#endif
 
 struct DocumentUploadSheet: View {
     @Bindable var model: DocumentUploadModel
@@ -34,11 +31,7 @@ struct DocumentUploadSheet: View {
             }
         }
         .interactiveDismissDisabled(model.isBusy)
-        .fileImporter(isPresented: $picks, allowedContentTypes: [.pdf, .jpeg, .png, .webP]) { result in
-            if case let .success(url) = result {
-                model.choose(url)
-            }
-        }
+        .filePicker(isPresented: $picks, chosen: model.choose)
     }
 
     private var receipt: some View {

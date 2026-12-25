@@ -137,16 +137,7 @@ public extension LiveAPI {
 
     /// Puts the bytes in storage and returns where they are. Nothing is on the record until it is registered.
     func uploadDocumentFile(_ scope: SessionScope, _ file: DocumentFile) async -> Result<String, APIProblem> {
-        await writeOnce(scope) { client, key in
-            let data = try await client.signUpload(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
-                purpose: .document, filename: file.name, contentType: file.contentType, byteSize: file.data.count
-            ))).ok.body.json.data
-            guard let url = URL(string: data.uploadUrl), file.data.count <= data.maxBytes else {
-                throw APIProblem(.unreachable)
-            }
-            _ = try await storage(.put, url, body: file.data, contentType: file.contentType)
-            return data.storagePath
-        }
+        await upload(scope, file, purpose: .document)
     }
 
     func registerDocument(
@@ -183,6 +174,24 @@ enum DocumentsWire {
 extension LiveAPI {
     private static var fileLimit: Int {
         20 * 1024 * 1024
+    }
+
+    /// Asks for an upload address for this purpose and puts the file there.
+    func upload(
+        _ scope: SessionScope, _ file: DocumentFile,
+        purpose: Components.Schemas.UploadSignRequest.purposePayload, requestKey: UUID? = nil
+    ) async -> Result<String, APIProblem> {
+        await writeOnce(scope) { client, key in
+            let data = try await client.signUpload(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                purpose: purpose, filename: file.name, contentType: file.contentType, byteSize: file.data.count,
+                requestKey: requestKey?.uuidString.lowercased()
+            ))).ok.body.json.data
+            guard let url = URL(string: data.uploadUrl), file.data.count <= data.maxBytes else {
+                throw APIProblem(.unreachable)
+            }
+            _ = try await storage(.put, url, body: file.data, contentType: file.contentType)
+            return data.storagePath
+        }
     }
 
     /// Reads or writes the bytes behind a signed address. No account token goes to the storage host.

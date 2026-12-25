@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**56 gaps: 6 before staging testing, 25 should have, 25 can wait.** 54 of them need server work first.
+**55 gaps: 6 before staging testing, 24 should have, 25 can wait.** 53 of them need server work first.
 
 ## How to keep this list true
 
@@ -30,7 +30,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
-| Me and profile | No transport, accommodation or "change my details" request | Employees, HR | Needs server work | #26 |
 | Management home and approvals | The inbox holds only leave and attendance corrections. No other requests | Managers, HR, finance | Needs server work | #28 |
 | Management home and approvals | HR cannot create leave for someone or undo an approval | HR, owners | Needs server work | #28 |
 | Management home and approvals | No team balances or leave history by person. "Who is away" is in the app | Managers, HR | Needs server work | #28 |

@@ -24,6 +24,11 @@ struct WorkCopy {
         FiveLocale.formatInteger(value, locale: language.locale)
     }
 
+    func plural(_ key: String, _ count: Int) -> String {
+        let category = FiveLocalization.pluralCategory(count: count, language: language)
+        return self("\(key).\(category)", number(count))
+    }
+
     func day(_ key: String) -> String {
         FiveLocalization.dateOnly(key, language: language) ?? key
     }

@@ -14,6 +14,7 @@ public enum HRFeaturePages {
         case .management(.requests): ApprovalsPage(source: .inbox, context: context)
         case .management(.leaves): ApprovalsPage(source: .teamLeave, context: context)
         case .employee(.attendance): MyAttendancePage(context: context)
+        case .employee(.requests): MyRequestsPage(context: context)
         case .employee(.documents): DocumentsPage(context: context, audience: .mine)
         case .management(.documents): DocumentsPage(context: context, audience: .everyone)
         case .management(.attendance): TeamAttendancePage(context: context)
