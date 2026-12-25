@@ -9,6 +9,7 @@ public enum HRServerFeature: String, CaseIterable, Sendable {
     case calendar
     case checkin
     case company
+    case correctionProof = "correction_proof"
     case dina
     case documents
     case finance
@@ -16,6 +17,8 @@ public enum HRServerFeature: String, CaseIterable, Sendable {
     case home
     case leave
     case payroll
+    case payrollCalculate = "payroll_calculate"
+    case payrollReopen = "payroll_reopen"
     case payslipPDF = "payslip_pdf"
     case payslips
     case people

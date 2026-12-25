@@ -23,6 +23,7 @@ enum PreviewPayroll {
         case ("GET", 3, "runs") where pieces[2] == "export": return export(pieces[1], &state)
         case ("POST", 3, "runs") where pieces[2] == "actions": return act(call, pieces[1], person, &state)
         case ("POST", 3, "runs") where pieces[2] == "calculate": return calculate(call, pieces[1], &state)
+        case ("POST", 3, "runs") where pieces[2] == "reopen": return reopen(call, pieces[1], &state)
         default: return nil
         }
     }

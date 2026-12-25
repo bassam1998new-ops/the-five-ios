@@ -10,8 +10,12 @@ final class AccountJourneyUITests: XCTestCase {
         let journey = openAccount(extra: ["--preview-unlock"])
         let toggle = journey.reach("screen-lock-toggle")
         journey.expect(toggle)
-        // The switch sits at the trailing end of its row.
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        // The row holds the real switch; a tap on the row's middle does nothing.
+        let control = toggle.switches.firstMatch
+        journey.expect(control)
+        control.tap()
+        let isOn = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: control)
+        wait(for: [isOn], timeout: 15)
         journey.tap("screen-lock-delay-0")
         XCUIDevice.shared.press(.home)
         journey.app.activate()

@@ -4,7 +4,11 @@ import XCTest
 @MainActor
 struct AppJourney {
     static let everyFeature = [
-        "home", "access_requests", "attendance", "checkin", "payslip_pdf", "payroll", "people", "documents", "dina",
+        "home", "access_requests", "attendance", "checkin", "payslip_pdf", "payroll", "payroll_calculate",
+        "payroll_reopen", "correction_proof",
+        "people",
+        "documents",
+        "dina",
         "hiring", "tasks", "calendar", "projects", "assets", "support", "release_notes", "search", "company",
         "finance", "reports", "audit", "billing", "uploads",
     ]
@@ -111,7 +115,7 @@ struct AppJourney {
         XCTAssertFalse(element("live-problem").exists, "\(page) shows a problem", file: file, line: line)
     }
 
-    /// Names listed in scripts/app_checkpoints.txt are delivered for review.
+    /// Names listed in scripts/app_checkpoints/ are delivered for review.
     func capture(_ name: String) {
         let shot = app.screenshot().pngRepresentation
         let attachment = XCTAttachment(data: shot, uniformTypeIdentifier: "public.png")

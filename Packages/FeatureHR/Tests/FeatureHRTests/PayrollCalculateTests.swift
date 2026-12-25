@@ -24,7 +24,7 @@ struct PayrollCalculateTests {
         let (page, model) = try await open(703)
         #expect(model.mayCalculate)
         await model.calculate()
-        #expect(model.calculation.isSaved)
+        #expect(model.change.isSaved)
         #expect(model.detail.value?.calculationVersion == 2)
 
         // Calculated again elsewhere after the person agreed: the step stops before it is sent.
@@ -47,12 +47,12 @@ struct PayrollCalculateTests {
         let (page, model) = try await open(703)
         await page.server.failNext("/calculate", .answerLost)
         await model.calculate()
-        #expect(model.calculation.unconfirmedDraft != nil)
+        #expect(model.change.unconfirmedDraft != nil)
         #expect(model.actions.isEmpty && !model.mayCalculate)
 
-        await model.checkCalculation()
-        #expect(model.calculation.unconfirmedDraft == nil)
-        #expect(model.isCalculationFound)
+        await model.checkChange()
+        #expect(model.change.unconfirmedDraft == nil)
+        #expect(model.isChangeFound)
         #expect(await calculations(page.server) == 1)
     }
 
@@ -60,12 +60,12 @@ struct PayrollCalculateTests {
         let (page, model) = try await open(703)
         await page.server.failNext("/calculate", .refused(status: 503, code: "service_unavailable"))
         await model.calculate()
-        await model.checkCalculation()
-        #expect(model.isCalculationUnchanged)
+        await model.checkChange()
+        #expect(model.isChangeMissing)
         #expect(await calculations(page.server) == 1)
 
-        await model.calculateAgain()
-        #expect(model.calculation.isSaved)
+        await model.sendChangeAgain()
+        #expect(model.change.isSaved)
         let keys = await page.server.writeKeys
         #expect(keys.count == 2 && Set(keys).count == 1)
     }

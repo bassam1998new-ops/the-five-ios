@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**61 gaps: 6 before staging testing, 30 should have, 25 can wait.** 58 of them need server work first.
+**59 gaps: 6 before staging testing, 28 should have, 25 can wait.** 57 of them need server work first.
 
 ## How to keep this list true
 
@@ -31,7 +31,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
 | Payslips and my documents | Cannot report a problem with a pay line | Employees | Needs server work | #25 |
-| Payslips and my documents | No payslip PDF. Switched off on the server for now | Employees | Switched off | #25 |
 | Payslips and my documents | Cannot set an expiry date when uploading a document | Employees, HR | Needs server work | #25 |
 | Me and profile | Cannot edit preferred name, home address or the emergency contact's relationship | Employees | Needs server work | #26 |
 | Me and profile | No transport, accommodation or "change my details" request | Employees, HR | Needs server work | #26 |
@@ -41,13 +40,12 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
 | People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
 | People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |
-| Payroll | Cannot reopen a reviewed or approved run | HR, finance, owners | Needs server work | #30 |
 | Payroll | No bonuses, deductions, advances or loans | HR, finance, owners | Needs server work | #30 |
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
 | Tasks, projects, calendar, assets | Cannot add or remove people on a project | Managers, HR, owners | Needs server work | #31 |
 | Dina chat | Dina can answer but cannot act: no confirm step and no approvals | Managers, HR, owners, recruiters, finance | Needs server work | #32 |
 | Team attendance, shifts, places | Shifts and working days are in the app, but a shift cannot be edited | Managers, HR, owners | Needs server work | #60 |
-| Team attendance, shifts, places | The month and one person's month are in the app. No manual entry or evidence review | Managers, HR, owners | Needs server work | #60 |
+| Team attendance, shifts, places | The month and one person's month are in the app. No manual entry or review of check-in evidence | Managers, HR, owners | Needs server work | #60 |
 | Team attendance, shifts, places | Places can be added, edited, deleted and set on a map. They cannot be switched off | HR, owners | Needs server work | #60 |
 | Finance, reports, audit | Reports show counts only. No charts, hiring funnel or export | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |

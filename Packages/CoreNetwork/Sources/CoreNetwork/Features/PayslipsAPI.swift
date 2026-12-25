@@ -1,5 +1,6 @@
 import CoreAuth
 import Foundation
+import OpenAPIRuntime
 
 public struct PayslipSummary: Sendable, Equatable, Hashable, Identifiable {
     public let id: UUID
@@ -55,21 +56,6 @@ public struct PayslipDetail: Sendable, Equatable {
     public let totalDeductions: Decimal
 }
 
-/// How a signed file link is fetched. It carries its own access, so no session token goes with it.
-public typealias PayslipFileFetch = @Sendable (URL) async throws -> Data
-
-public enum PayslipFile {
-    static let sizeLimit = 10 * 1024 * 1024
-
-    public static let download: PayslipFileFetch = { url in
-        let session = URLSession(configuration: LiveTransport.configuration)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw APIProblem(.unreachable) }
-        return data
-    }
-}
-
 public extension LiveAPI {
     func myPayslips(_ scope: SessionScope) async -> Result<[PayslipSummary], APIProblem> {
         await read(scope) { client in
@@ -104,21 +90,12 @@ public extension LiveAPI {
         }
     }
 
-    /// The PDF bytes. Only offered when the server turns the feature on.
-    func myPayslipPDF(
-        _ scope: SessionScope, id: UUID, fetch: PayslipFileFetch = PayslipFile.download
-    ) async -> Result<Data, APIProblem> {
+    /// The bytes of the caller's own payslip as a PDF. Only offered when the server turns the feature on.
+    /// They are private: nothing on the way keeps a copy.
+    func myPayslipPDF(_ scope: SessionScope, id: UUID) async -> Result<Data, APIProblem> {
         await read(scope) { client in
-            let link = try await client.getMyPayslipPdf(path: .init(id: id.uuidString.lowercased()))
-                .ok.body.json.data.signedUrl
-            guard let url = URL(string: link), url.scheme == "https", url.host != nil else {
-                throw APIProblem(.unreachable)
-            }
-            let data = try await fetch(url)
-            guard data.starts(with: Data("%PDF".utf8)), data.count <= PayslipFile.sizeLimit else {
-                throw APIProblem(.unreachable)
-            }
-            return data
+            let body = try await client.getMyPayslipPdf(path: .init(id: id.uuidString.lowercased())).ok.body.pdf
+            return try await Data(collecting: body, upTo: 10 * 1024 * 1024)
         }
     }
 }

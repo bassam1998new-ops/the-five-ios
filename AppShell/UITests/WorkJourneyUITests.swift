@@ -44,6 +44,19 @@ final class WorkJourneyUITests: XCTestCase {
         journey.expect(journey.element("approvals-decided"))
     }
 
+    @MainActor func testOpenThePayslipPDF() {
+        let journey = AppJourney(self, "en", person: "employee", features: AppJourney.everyFeature)
+        let bar = journey.app.tabBars.firstMatch
+        journey.expect(bar)
+        bar.buttons.element(boundBy: 2).tap()
+        journey.tap("payslip-row")
+        journey.tap("payslip-pdf")
+        // The system viewer titles the page with the file's name.
+        let title = NSPredicate(format: "identifier BEGINSWITH 'payslip-2' OR label BEGINSWITH 'payslip-2'")
+        journey.expect(journey.app.descendants(matching: .any).matching(title).firstMatch)
+        journey.capture("payslip-pdf")
+    }
+
     @MainActor func testDeleteAccountNeedsTheWordAndGivesAReceipt() {
         let journey = AppJourney(self, "en", person: "employee")
         journey.openLastTab()

@@ -96,17 +96,17 @@ struct EmployeeAPITests {
         #expect(answer == .failure(APIProblem(.unreachable)))
     }
 
-    @Test func thePDFIsOfferedOnlyWhenOnAndMustBeAPDF() async throws {
+    @Test func thePDFIsOfferedOnlyWhenOnAndMustBeTheCallersPDF() async throws {
         let off = try await SignedIn(.employee)
         let id = try #require(try await off.api.myPayslips(off.scope).get().first?.id)
-        let refused = await off.api.myPayslipPDF(off.scope, id: id) { _ in Data() }
-        #expect(refused.problem?.kind == .notAvailable)
+        #expect(await off.api.myPayslipPDF(off.scope, id: id).problem?.kind == .notAvailable)
 
         let on = try await SignedIn(.employee, server: PreviewServer(enabling: ["payslip_pdf"]))
-        let page = await on.api.myPayslipPDF(on.scope, id: id) { _ in Data("<html>".utf8) }
-        #expect(page == .failure(APIProblem(.unreachable)))
-        let file = await on.api.myPayslipPDF(on.scope, id: id) { _ in Data("%PDF-1.7".utf8) }
-        #expect(try file.get() == Data("%PDF-1.7".utf8))
+        let file = try await on.api.myPayslipPDF(on.scope, id: id).get()
+        #expect(file.starts(with: Data("%PDF".utf8)))
+
+        let other = try await SignedIn(.lead, server: on.server)
+        #expect(await other.api.myPayslipPDF(other.scope, id: id).problem?.kind == .notFound)
     }
 }
 

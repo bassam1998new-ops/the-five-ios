@@ -45,11 +45,17 @@ final class ApprovalsModel {
     /// The decision last sent for a row, for its progress label.
     private(set) var sent: [ApprovalItem.ID: ApprovalVerdict] = [:]
 
+    /// The server offers the photos and videos sent for a correction.
+    @ObservationIgnored let opensProof: Bool
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
-    @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
+    @ObservationIgnored let report: @MainActor (APIProblem) -> Void
 
-    init(source: Source, api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void) {
+    init(
+        source: Source, api: LiveAPI, scope: SessionScope, opensProof: Bool = false,
+        report: @escaping @MainActor (APIProblem) -> Void
+    ) {
+        self.opensProof = opensProof
         self.source = source
         self.api = api
         self.scope = scope
@@ -57,7 +63,10 @@ final class ApprovalsModel {
     }
 
     convenience init(source: Source, context: HRFeatureContext) {
-        self.init(source: source, api: context.api, scope: context.scope, report: context.report)
+        self.init(
+            source: source, api: context.api, scope: context.scope,
+            opensProof: context.has(.correctionProof), report: context.report
+        )
     }
 
     static func noteLimit(_ kind: ApprovalItem.Kind) -> Int {

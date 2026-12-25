@@ -55,7 +55,8 @@ final class EmployeePage {
         made = HRFeatureContext(
             scope: scope, api: connection.api(authorization: session), space: .employee,
             organizationName: authority.organizationName, employeeID: authority.employeeID,
-            destinations: grant?.destinations ?? [], features: [.leave, .payslips], language: .english,
+            destinations: grant?.destinations ?? [], features: [.leave, .payslips, .payrollCalculate],
+            language: .english,
             open: { [weak self] in self?.opened.append($0) }, report: { _ in },
             account: HRAccountActions(setLanguage: { _ in }, signOut: {})
         )

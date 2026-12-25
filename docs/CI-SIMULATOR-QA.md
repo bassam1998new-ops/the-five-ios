@@ -1,19 +1,19 @@
 # Free simulator checks and the release hold
 
 The public repository uses GitHub's standard free Mac runners. No Apple credentials, paid runners or signing are used.
-Three jobs run in parallel for each PR to `main` and each push to `main`:
+Four jobs run in parallel for each PR to `main` and each push to `main`:
 
 | Job | What it proves |
 | --- | --- |
 | Lint, test, and build | Hygiene scan, module boundaries, contract integrity, SwiftLint, SwiftFormat and every package test. |
-| Simulator launch and UI smoke | The app is installed on a booted iPhone simulator. Unit and UI tests run against the in-process preview server, through the real generated client. |
+| Simulator UI tests (pages, journeys) | Two machines share the UI tests: the tour of every page, and everything else. The app is installed on a booted iPhone simulator. Unit and UI tests run against the in-process preview server, through the real generated client. |
 | Unsigned release build | The Release configuration compiles for a device, carries its privacy manifest and contains no preview server. |
 
 Rules:
 
 - Every `@Test` and `func test…` in `AppShell/UnitTests` and `AppShell/UITests` must run and pass. A lower count, a skip or an expected failure fails the job.
 - Every string catalog in the design system must be installed with the same English and Arabic keys.
-- `scripts/app_checkpoints.txt` names the screenshots each run must deliver. A missing or duplicated picture fails the job. Pictures hold invented data only and are kept for one day.
+- `scripts/app_checkpoints/` names the screenshots each half must deliver. A missing or duplicated picture fails the job. Pictures hold invented data only and are kept for one day.
 - Never include private backend details, real HR records, credentials or signing material in public CI.
 
 What it does not prove: a live server, a real account, push, camera or location hardware, signing, TestFlight or a physical iPhone. The oldest supported system, iOS 17, needs its own run when the runner image has no iOS 17 simulator.

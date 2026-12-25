@@ -46,7 +46,7 @@ extension PreviewPayroll {
         guard let key = call.key else { return .refusal(400, "validation_error", "A request key is required.") }
         var all = runs(&state)
         guard let index = all.firstIndex(where: { $0["id"].text == id }) else { return missing() }
-        if state.tables["payrollCalculations", default: []].contains(.string(key)) {
+        if state.tables["payrollChanges", default: []].contains(.string(key)) {
             return detail(id, &state)
         }
         guard all[index]["status"] == "draft", all[index]["archived"] != .bool(true) else {
@@ -59,7 +59,31 @@ extension PreviewPayroll {
         }
         all[index]["calculationVersion"] = .number((all[index]["calculationVersion"].double ?? 0) + 1)
         state.tables["payrollRuns"] = all
-        state.tables["payrollCalculations", default: []].append(.string(key))
+        state.tables["payrollChanges", default: []].append(.string(key))
+        return detail(id, &state)
+    }
+
+    /// Puts a reviewed or approved run back to draft. A repeated key only reads the run.
+    static func reopen(_ call: PreviewRequest, _ id: String, _ state: inout PreviewState) -> PreviewReply {
+        guard state.features.contains("payroll_reopen") else {
+            return .refusal(501, "not_available", "This is not available in the app yet.")
+        }
+        guard let key = call.key else { return .refusal(400, "validation_error", "A request key is required.") }
+        var all = runs(&state)
+        guard let index = all.firstIndex(where: { $0["id"].text == id }) else { return missing() }
+        if state.tables["payrollChanges", default: []].contains(.string(key)) {
+            return detail(id, &state)
+        }
+        guard ["reviewed", "approved"].contains(all[index]["status"].text), all[index]["archived"] != .bool(true) else {
+            let message = "Only a reviewed or approved run can go back to draft."
+            return .refusal(409, "conflict", message)
+        }
+        all[index]["status"] = "draft"
+        for field in ["reviewedBy", "reviewedAt", "approvedBy", "approvedAt"] {
+            all[index][field] = .null
+        }
+        state.tables["payrollRuns"] = all
+        state.tables["payrollChanges", default: []].append(.string(key))
         return detail(id, &state)
     }
 

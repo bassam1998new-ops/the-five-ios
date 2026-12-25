@@ -24,6 +24,17 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.expect(journey.element("payroll-step-done"))
     }
 
+    @MainActor func testPutAReviewedRunBackToDraft() {
+        let journey = open("en", tab: Self.payrollTab, page: "payrollRuns")
+        let reviewed = journey.app.buttons.matching(identifier: "payroll-run-row").element(boundBy: 1)
+        journey.expect(reviewed)
+        reviewed.tap()
+        journey.settle("payroll run")
+        journey.tap("payroll-reopen")
+        journey.confirm("Back to draft")
+        journey.expect(journey.element("payroll-change-done"))
+    }
+
     @MainActor func testAddTask() {
         let journey = open("en", tab: Self.moreTab, page: "tasks")
         journey.tap("tasks-add")

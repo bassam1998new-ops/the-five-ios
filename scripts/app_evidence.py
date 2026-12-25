@@ -1,6 +1,7 @@
 """Only export explicitly named, synthetic, native XCTest checkpoints, never the full result bundle."""
 import hashlib
 import json
+import os
 import plistlib
 import re
 import shutil
@@ -15,8 +16,14 @@ else:
     from simulator_evidence import verify_summary
 
 
-CHECKPOINTS = Path(__file__).with_name("app_checkpoints.txt")
-EXPECTED = tuple(CHECKPOINTS.read_text(encoding="utf-8").split())
+def expected_names(part):
+    """The screenshots one half of the UI tests must deliver, or all of them without a part."""
+    folder = Path(__file__).with_name("app_checkpoints")
+    files = [folder / f"{part}.txt"] if part else sorted(folder.glob("*.txt"))
+    return tuple(name for file in files for name in file.read_text(encoding="utf-8").split())
+
+
+EXPECTED = expected_names(os.environ.get("QA_PART"))
 MAX_IMAGES = 120
 MAX_BYTES = 80 * 1024 ** 2
 

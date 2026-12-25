@@ -9,9 +9,21 @@ struct ApprovalDetailView: View {
     @State private var confirmingApproval = false
     @State private var rejecting = false
     @State private var asking = false
+    @State private var proof: ProofReviewModel
+
+    init(model: ApprovalsModel, id: ApprovalItem.ID, language: FiveAppLanguage) {
+        self.model = model
+        self.id = id
+        self.language = language
+        _proof = State(initialValue: model.proofReview(id.id))
+    }
 
     private var copy: ApprovalsCopy {
         ApprovalsCopy(language: language)
+    }
+
+    private var requested: EvidenceRequest? {
+        model.item(id).flatMap { model.proofToOpen($0) }
     }
 
     var body: some View {
@@ -20,6 +32,11 @@ struct ApprovalDetailView: View {
             if let item = model.item(id) {
                 facts(item)
                 ApprovalExchange(item: item, language: language)
+                if let requested {
+                    ProofReviewSection(
+                        model: proof, wasSent: requested.received.contains { $0 != .location }, language: language
+                    )
+                }
                 decision(item)
             } else {
                 Text(copy("detail.gone"))
@@ -30,6 +47,19 @@ struct ApprovalDetailView: View {
         }
         .accessibilityIdentifier("approval-detail")
         .navigationTitle(copy("detail.title"))
+        .sheet(item: Binding(get: { proof.shown }, set: {
+            if $0 == nil {
+                proof.close()
+            }
+        })) { shown in
+            ProofViewerSheet(content: shown.content, language: language) { proof.close() }
+        }
+        .task(id: requested) {
+            if requested != nil {
+                await proof.load()
+            }
+        }
+        .onDisappear { proof.close() }
         .sheet(isPresented: $rejecting) {
             ApprovalRejectSheet(kind: id.kind, language: language) { reason in
                 Task { await model.decide(id, .reject, note: reason) }

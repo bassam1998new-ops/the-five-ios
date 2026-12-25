@@ -240,8 +240,12 @@ jobs:
         run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_app_evidence.py
 
   simulator_qa:
-    name: Simulator launch and UI smoke
+    name: Simulator UI tests (${{ matrix.part }})
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [pages, journeys]
     # Cold simulator boot and the pinned OpenAPI toolchain can take longer than the tests.
     timeout-minutes: 75
     steps:
@@ -283,13 +287,14 @@ jobs:
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+          QA_PART: ${{ matrix.part }}
         run: bash scripts/ci-simulator-qa.sh
 
       - name: Deliver only named preview screenshots
         if: always() && !github.event.repository.private
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-app-previews
+          name: native-app-previews-${{ matrix.part }}
           path: ${{ runner.temp }}/app-previews
           if-no-files-found: ignore
           retention-days: 1

@@ -16,6 +16,20 @@ summary() {
         printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
     fi
 }
+# The UI tests run in two halves, side by side on two machines. Without a part everything runs.
+part="${QA_PART:-}"
+tour="AppShell/UITests/PageTourUITests.swift"
+case "$part" in
+    "") selected=(); test_files=(AppShell/UnitTests AppShell/UITests) ;;
+    pages) selected=(-only-testing:AppShellUITests/PageTourUITests); test_files=("$tour") ;;
+    journeys)
+        selected=(-skip-testing:AppShellUITests/PageTourUITests)
+        test_files=()
+        while IFS= read -r file; do test_files+=("$file"); done \
+            < <(find AppShell/UnitTests AppShell/UITests -name '*.swift' ! -path "$tour")
+        ;;
+    *) echo "Unknown QA_PART: $part" >&2; exit 1 ;;
+esac
 stage="select simulator"
 trap 'status=$?; if [[ "$status" -ne 0 ]]; then summary "Simulator QA failed at: $stage (exit $status)."; fi' EXIT
 summary "### Unsigned, synthetic AppShell simulator QA"
@@ -83,10 +97,11 @@ summary "Simulator boot, app installation and process launch passed."
 stage="run unit and UI tests"
 result="$qa_root/Smoke.xcresult"
 # Every test function in the app's own targets must run; a lost file cannot pass quietly.
-minimum_tests="$(grep -rhE '@Test|func test[A-Z]' AppShell/UnitTests AppShell/UITests | wc -l | tr -d ' ')"
+minimum_tests="$(grep -rhE '@Test|func test[A-Z]' "${test_files[@]}" | wc -l | tr -d ' ')"
 set +e
 xcodebuild "${common[@]}" \
     -parallel-testing-enabled NO \
+    ${selected[@]+"${selected[@]}"} \
     -resultBundlePath "$result" \
     test-without-building
 native_exit=$?

@@ -12,8 +12,8 @@ public final class PayslipsModel {
     public private(set) var isOpeningPDF = false
     public var pdfURL: URL?
     @ObservationIgnored private var detailID: UUID?
-    /// One fixed place, so a file left behind by a closed page is found and removed later.
-    private let pdfFolder = FileManager.default.temporaryDirectory.appendingPathComponent("payslip-preview")
+    /// Moves on when the file is removed, so an answer for a page already left is not written.
+    @ObservationIgnored private var pdfTicket = 0
 
     public init(context: HRFeatureContext) {
         self.context = context
@@ -38,15 +38,18 @@ public final class PayslipsModel {
         )
     }
 
-    public func openPDF(_ id: UUID, fetch: @escaping PayslipFileFetch = PayslipFile.download) async {
-        guard canOpenPDF, !isOpeningPDF else { return }
+    public func openPDF(_ id: UUID) async {
+        guard !isOpeningPDF, let summary = detail.value?.summary, summary.id == id else { return }
+        removePDF()
+        let ticket = pdfTicket
         isOpeningPDF = true
-        pdfProblem = nil
         defer { isOpeningPDF = false }
-        switch await context.api.myPayslipPDF(context.scope, id: id, fetch: fetch) {
+        let result = await context.api.myPayslipPDF(context.scope, id: id)
+        guard ticket == pdfTicket else { return }
+        switch result {
         case let .success(data):
             do {
-                pdfURL = try store(data)
+                pdfURL = try PayslipFileCopy.write(data, period: summary.period)
             } catch {
                 pdfProblem = APIProblem(.unreachable)
             }
@@ -58,19 +61,9 @@ public final class PayslipsModel {
 
     /// The file exists only while it is being looked at.
     public func removePDF() {
+        pdfTicket += 1
         pdfURL = nil
-        try? FileManager.default.removeItem(at: pdfFolder)
-    }
-
-    private func store(_ data: Data) throws -> URL {
-        removePDF()
-        try FileManager.default.createDirectory(at: pdfFolder, withIntermediateDirectories: true)
-        let file = pdfFolder.appendingPathComponent("payslip.pdf")
-        #if os(iOS)
-        try data.write(to: file, options: [.atomic, .completeFileProtection])
-        #else
-        try data.write(to: file, options: .atomic)
-        #endif
-        return file
+        pdfProblem = nil
+        PayslipFileCopy.remove()
     }
 }
