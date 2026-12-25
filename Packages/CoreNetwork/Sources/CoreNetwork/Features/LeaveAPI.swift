@@ -124,10 +124,14 @@ public extension LiveAPI {
         }
     }
 
-    /// Newest first as the server sends them. There is no paging.
-    func leaveRequests(_ scope: SessionScope, of owner: LeaveScope) async -> Result<[LeaveRequest], APIProblem> {
+    /// Newest first as the server sends them. There is no paging. A nil status means all.
+    func leaveRequests(
+        _ scope: SessionScope, of owner: LeaveScope, status: LeaveStatus? = nil
+    ) async -> Result<[LeaveRequest], APIProblem> {
         await read(scope) { client in
-            let query = Operations.listLeaveRequests.Input.Query(scope: owner.rawValue, status: "all")
+            let query = Operations.listLeaveRequests.Input.Query(
+                scope: owner.rawValue, status: status?.rawValue ?? "all"
+            )
             return try await client.listLeaveRequests(query: query).ok.body.json.data.items.map { row in
                 guard let status = LeaveStatus(rawValue: row.status.rawValue) else { throw APIProblem(.unreachable) }
                 return try LeaveRequest(

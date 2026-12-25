@@ -134,6 +134,7 @@ struct HiringPipelineTests {
         await model.loadStages()
         #expect(model.hasStages)
         model.stageFilter = .screen
+        await model.reload()
         #expect(model.rows.map(\.name) == ["Nour Example"])
     }
 

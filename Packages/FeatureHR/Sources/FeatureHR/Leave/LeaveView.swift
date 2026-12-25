@@ -79,8 +79,9 @@ public struct LeaveView: View {
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("leave-filter")
+            .task(id: model.filter) { await model.loadMatching() }
             LiveStateView(
-                model.requests, language: model.context.language, retry: { await model.loadRequests() },
+                model.listed, language: model.context.language, retry: { await model.loadRequests() },
                 content: { _ in requestRows }
             )
         }

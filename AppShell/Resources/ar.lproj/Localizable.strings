@@ -1,0 +1,12 @@
+/* The sentences a push message names by `loc-key`. They carry no names or amounts. */
+"push_leave_requested" = "يوجد طلب إجازة في انتظارك.";
+"push_leave_withdrawn" = "تم سحب طلب إجازة.";
+"push_leave_approved" = "تمت الموافقة على طلب إجازتك.";
+"push_leave_rejected" = "لم تتم الموافقة على طلب إجازتك.";
+"push_attendance_approved" = "تمت الموافقة على تصحيح حضورك.";
+"push_attendance_rejected" = "لم تتم الموافقة على تصحيح حضورك.";
+"push_hiring" = "يوجد تحديث في التوظيف.";
+"push_payroll" = "تم تحديث مسير رواتب.";
+"push_leave" = "يوجد تحديث بشأن الإجازات.";
+"push_attendance" = "يوجد تحديث بشأن الحضور.";
+"push_approval" = "يوجد تحديث بشأن الموافقات.";

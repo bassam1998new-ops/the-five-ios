@@ -2,9 +2,17 @@ import CoreAuth
 import Foundation
 
 public extension LiveAPI {
-    func hiringRoles(_ scope: SessionScope) async -> Result<HiringRoleList, APIProblem> {
+    /// `search` matches the role's title only. A nil status means every role.
+    func hiringRoles(
+        _ scope: SessionScope, status: HiringRole.Status? = nil, search: String = "",
+        limit: Int? = nil, offset: Int = 0
+    ) async -> Result<HiringRoleList, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listHiringRoles().ok.body.json.data
+            let query = Operations.listHiringRoles.Input.Query(
+                status: status?.rawValue, q: search.isEmpty ? nil : search,
+                limit: limit.map(String.init), offset: offset > 0 ? String(offset) : nil
+            )
+            let data = try await client.listHiringRoles(query: query).ok.body.json.data
             return try HiringRoleList(roles: data.roles.map { try HiringRole($0) }, total: data.total)
         }
     }
@@ -18,9 +26,18 @@ public extension LiveAPI {
         }
     }
 
-    func hiringCandidates(_ scope: SessionScope) async -> Result<HiringCandidateList, APIProblem> {
+    /// `search` matches the person's name only. The server sends nobody who is archived.
+    func hiringCandidates(
+        _ scope: SessionScope, roleID: UUID? = nil, stage: HiringStage? = nil, search: String = "",
+        limit: Int? = nil, offset: Int = 0
+    ) async -> Result<HiringCandidateList, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listHiringCandidates().ok.body.json.data
+            let query = Operations.listHiringCandidates.Input.Query(
+                roleId: roleID?.uuidString.lowercased(), stage: stage?.wireValue,
+                q: search.isEmpty ? nil : search,
+                limit: limit.map(String.init), offset: offset > 0 ? String(offset) : nil
+            )
+            let data = try await client.listHiringCandidates(query: query).ok.body.json.data
             return try HiringCandidateList(
                 candidates: data.candidates.map { try HiringCandidate($0) }, total: data.total
             )
@@ -40,18 +57,33 @@ public extension LiveAPI {
         }
     }
 
-    func hiringInterviews(_ scope: SessionScope) async -> Result<HiringInterviewList, APIProblem> {
+    /// Earliest first, as the server sends them.
+    func hiringInterviews(
+        _ scope: SessionScope, status: HiringInterview.Status? = nil, applicationID: UUID? = nil,
+        limit: Int? = nil, offset: Int = 0
+    ) async -> Result<HiringInterviewList, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listHiringInterviews().ok.body.json.data
+            let query = Operations.listHiringInterviews.Input.Query(
+                status: status?.wireValue, applicationId: applicationID?.uuidString.lowercased(),
+                limit: limit.map(String.init), offset: offset > 0 ? String(offset) : nil
+            )
+            let data = try await client.listHiringInterviews(query: query).ok.body.json.data
             return try HiringInterviewList(
                 interviews: data.interviews.map { try HiringInterview($0) }, total: data.total
             )
         }
     }
 
-    func hiringLinks(_ scope: SessionScope) async -> Result<HiringLinkList, APIProblem> {
+    /// `status` is the server's word, such as `active` or `paused`.
+    func hiringLinks(
+        _ scope: SessionScope, roleID: UUID? = nil, status: String? = nil, limit: Int? = nil, offset: Int = 0
+    ) async -> Result<HiringLinkList, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listHiringLinks().ok.body.json.data
+            let query = Operations.listHiringLinks.Input.Query(
+                roleId: roleID?.uuidString.lowercased(), status: status,
+                limit: limit.map(String.init), offset: offset > 0 ? String(offset) : nil
+            )
+            let data = try await client.listHiringLinks(query: query).ok.body.json.data
             return try HiringLinkList(links: data.links.map { try HiringLink($0) }, total: data.total)
         }
     }

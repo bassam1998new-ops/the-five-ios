@@ -11,7 +11,8 @@ final class InterviewsModel {
         case changedElsewhere(String?)
     }
 
-    let list = LiveLoad<HiringInterviewList>()
+    /// Read in full: the server sends the oldest first, so a first page alone would hide what is coming.
+    let pages = HiringPages<HiringNoQuestion, HiringInterviewList>()
     var showsPast = false
     private(set) var writes: [UUID: RepeatableWrite] = [:]
     private(set) var notice: Notice?
@@ -30,15 +31,35 @@ final class InterviewsModel {
         report = context.report
     }
 
+    var list: LiveLoad<HiringInterviewList> {
+        pages.load
+    }
+
+    private var everything: Int {
+        HiringPages<HiringNoQuestion, HiringInterviewList>.everything
+    }
+
     func reload() async {
-        if let problem = await list.load({ [api, scope] in await api.hiringInterviews(scope) }) {
+        if let problem = await pages.reload(HiringNoQuestion(), atLeast: everything, read: read) {
             await tell(problem)
         }
     }
 
     /// Learns whether this person may open interviews. A refusal here is not news to them.
     func probe() async {
-        await list.load { [api, scope] in await api.hiringInterviews(scope) }
+        _ = await pages.reload(HiringNoQuestion(), atLeast: everything, read: read)
+    }
+
+    func loadMore() async {
+        if let problem = await pages.loadMore(read: read) {
+            await tell(problem)
+        }
+    }
+
+    private func read(
+        _: HiringNoQuestion, limit: Int, offset: Int
+    ) async -> Result<HiringInterviewList, APIProblem> {
+        await api.hiringInterviews(scope, limit: limit, offset: offset)
     }
 
     func upcoming(now: Date = Date()) -> [HiringInterview] {
@@ -105,7 +126,7 @@ final class InterviewsModel {
 
     /// Reads the interviews again and shows what they say now. There is no read of one interview.
     func check(_ id: UUID, _ change: HiringInterviewChange) async -> Result<Bool, APIProblem> {
-        switch await api.hiringInterviews(scope) {
+        switch await pages.collect(HiringNoQuestion(), everything, read) {
         case let .success(value):
             list.replace(value)
             guard let interview = interview(id) else { return .failure(APIProblem(.notFound)) }
@@ -134,6 +155,6 @@ final class InterviewsModel {
         writes = [:]
         forms = [:]
         notice = nil
-        await list.refuse(problem)
+        await pages.refuse(problem)
     }
 }

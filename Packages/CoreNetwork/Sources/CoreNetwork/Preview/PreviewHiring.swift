@@ -56,8 +56,30 @@ enum PreviewHiring {
         .refusal(400, "validation_error", message)
     }
 
-    static func list(_ name: String, _ rows: [PreviewJSON]) -> PreviewReply {
-        .success([name: .array(rows), "total": .number(Double(rows.count))])
+    /// One page, cut as the server cuts it: 50 rows unless asked, never more than 100.
+    static func list(_ name: String, _ rows: [PreviewJSON], _ call: PreviewRequest) -> PreviewReply {
+        let limit = min(max(call.query["limit"].flatMap { Int($0) } ?? 50, 1), 100)
+        let offset = max(call.query["offset"].flatMap { Int($0) } ?? 0, 0)
+        let page = Array(rows.dropFirst(offset).prefix(limit))
+        return .success([name: .array(page), "total": .number(Double(rows.count))])
+    }
+
+    static func matches(_ text: PreviewJSON, _ search: String?) -> Bool {
+        guard let search, !search.isEmpty else { return true }
+        return text.text?.localizedCaseInsensitiveContains(search) == true
+    }
+
+    private static func found(
+        _ call: PreviewRequest, _ rows: [PreviewJSON], _ state: inout PreviewState
+    ) -> [PreviewJSON] {
+        let named = rows.filter { matches($0["name"], call.query["q"]) }
+        let role = call.query["roleId"]
+        let stage = call.query["stage"]
+        guard role != nil || stage != nil else { return named }
+        let wanted = state.rows(applicationTable, seed: PreviewHiringSeed.applications).filter {
+            (role == nil || $0["roleId"].text == role) && (stage == nil || $0["stageKey"].text == stage)
+        }
+        return named.filter { row in wanted.contains { $0["candidateId"] == row["id"] } }
     }
 
     private static func candidates(
@@ -74,7 +96,7 @@ enum PreviewHiring {
         }
         let rows = state.rows(candidateTable, seed: PreviewHiringSeed.candidates)
         if call.method == "GET", rest.isEmpty {
-            return list("candidates", rows.map(shown))
+            return list("candidates", found(call, rows, &state).map(shown), call)
         }
         guard let id = rest.first, let candidate = rows.first(where: { $0["id"].text == id }) else {
             return notFound()
