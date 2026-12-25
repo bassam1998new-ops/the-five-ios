@@ -460,108 +460,6 @@
         }
       }
     },
-    "automations.resume": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "استئناف"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resume"
-          }
-        }
-      }
-    },
-    "automations.resume.done": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عادت «%@» للعمل."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%@” is active again."
-          }
-        }
-      }
-    },
-    "automations.resume.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "استئناف «%@»؟"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resume “%@”?"
-          }
-        }
-      }
-    },
-    "automations.run_now": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "شغّل الآن"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run now"
-          }
-        }
-      }
-    },
-    "automations.run_now.done": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طُلب تشغيل «%@»."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A run of “%@” was requested."
-          }
-        }
-      }
-    },
-    "automations.run_now.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تشغيل «%@» الآن؟"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run “%@” now?"
-          }
-        }
-      }
-    },
     "automations.trigger.event": {
       "extractionState": "manual",
       "localizations": {
@@ -609,6 +507,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runs on a schedule"
+          }
+        }
+      }
+    },
+    "automations.turnOnElsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتم تشغيل الأتمتة من الموقع الإلكتروني."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automations are turned on from the website."
           }
         }
       }

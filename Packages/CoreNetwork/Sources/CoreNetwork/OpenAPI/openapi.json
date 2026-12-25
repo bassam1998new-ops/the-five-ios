@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "0398ef658298dd31fe7ae32b382d3346e65085a8cf66baa4ba0e2475f4602aa8"
+    "x-live-sha256": "47eb4dc1be030a49062aebbbadecfd3843861b916213c976f9cd3f27b748a304"
   },
   "paths": {
     "/health/live": {
@@ -17772,16 +17772,6 @@
               }
             }
           },
-          "422": {
-            "description": "A check did not pass; error.code says which.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "426": {
             "description": "The app must be updated.",
             "content": {
@@ -17794,16 +17784,6 @@
           },
           "429": {
             "description": "Too many requests.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not available in the app yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27890,7 +27870,14 @@
               "application/pdf",
               "image/jpeg",
               "image/png",
-              "image/webp"
+              "image/webp",
+              "image/gif",
+              "image/heic",
+              "image/heif",
+              "application/msword",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              "application/vnd.ms-excel",
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             ]
           },
           "byteSize": {
@@ -29646,6 +29633,9 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "canPause": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -29659,7 +29649,8 @@
                     "nextRunAt",
                     "ownerUserId",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "canPause"
                   ]
                 }
               },
@@ -44197,6 +44188,11 @@
             "maximum": 10485760
           },
           "requestKey": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "employeeId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"

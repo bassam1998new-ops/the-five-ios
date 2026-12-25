@@ -4,10 +4,18 @@ import HTTPTypes
 import OpenAPIRuntime
 
 public enum DocumentKind: Sendable, Equatable, Hashable {
-    case contract, nationalID, passport, visa, certificate, other
+    case contract, nationalID, passport, visa, workPermit, certificate, other
     case unknown(String)
 
-    public static let known: [DocumentKind] = [.contract, .nationalID, .passport, .visa, .certificate, .other]
+    public static let known: [DocumentKind] = [
+        .contract,
+        .nationalID,
+        .passport,
+        .visa,
+        .workPermit,
+        .certificate,
+        .other,
+    ]
 
     init(_ text: String) {
         self = Self.known.first { $0.wireValue == text } ?? .unknown(text)
@@ -19,6 +27,7 @@ public enum DocumentKind: Sendable, Equatable, Hashable {
         case .nationalID: "national_id"
         case .passport: "passport"
         case .visa: "visa"
+        case .workPermit: "work_permit"
         case .certificate: "certificate"
         case .other: "other"
         case let .unknown(text): text
@@ -136,8 +145,11 @@ public extension LiveAPI {
     }
 
     /// Puts the bytes in storage and returns where they are. Nothing is on the record until it is registered.
-    func uploadDocumentFile(_ scope: SessionScope, _ file: DocumentFile) async -> Result<String, APIProblem> {
-        await upload(scope, file, purpose: .document)
+    /// Who manages documents names the person the file is for; adding to one's own record names nobody.
+    func uploadDocumentFile(
+        _ scope: SessionScope, _ file: DocumentFile, managedFor person: UUID?
+    ) async -> Result<String, APIProblem> {
+        await upload(scope, file, purpose: .document, employeeID: person)
     }
 
     func registerDocument(
@@ -179,12 +191,12 @@ extension LiveAPI {
     /// Asks for an upload address for this purpose and puts the file there.
     func upload(
         _ scope: SessionScope, _ file: DocumentFile,
-        purpose: Components.Schemas.UploadSignRequest.purposePayload, requestKey: UUID? = nil
+        purpose: Components.Schemas.UploadSignRequest.purposePayload, requestKey: UUID? = nil, employeeID: UUID? = nil
     ) async -> Result<String, APIProblem> {
         await writeOnce(scope) { client, key in
             let data = try await client.signUpload(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 purpose: purpose, filename: file.name, contentType: file.contentType, byteSize: file.data.count,
-                requestKey: requestKey?.uuidString.lowercased()
+                requestKey: requestKey?.uuidString.lowercased(), employeeId: employeeID?.uuidString.lowercased()
             ))).ok.body.json.data
             guard let url = URL(string: data.uploadUrl), file.data.count <= data.maxBytes else {
                 throw APIProblem(.unreachable)

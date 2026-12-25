@@ -66,6 +66,8 @@ final class AppModel {
     @ObservationIgnored private let preferences: AppPreferences
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var features: Set<HRServerFeature> = []
+    /// The sign-in the server had product updates for. Without any, their page is not listed.
+    @ObservationIgnored private var updatesScope: SessionScope?
     @ObservationIgnored private var dismissedUpdate = false
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private let passwordLinks: any AuthWorkflowServing
@@ -255,6 +257,7 @@ final class AppModel {
             return
         }
         accessUnverified = false
+        let features = updatesScope == scope ? features : features.subtracting([.releaseNotes])
         workspace = Workspace(
             scope: scope, organizationName: record.organizationName, employeeID: record.employeeID,
             features: features,
@@ -271,6 +274,16 @@ final class AppModel {
                 hrSpaceGrants: HRWorkspaceAccess.grants(authority: record, features: features)
             )
         )
+        await lookForUpdates(scope)
+    }
+
+    /// Asked after the workspace is shown, so nothing waits for it. A failed answer is asked again next time.
+    private func lookForUpdates(_ scope: SessionScope) async {
+        guard features.contains(.releaseNotes), updatesScope != scope,
+              case let .success(notes) = await api.releaseNotes(scope, arabic: language == .arabic), !notes.isEmpty
+        else { return }
+        updatesScope = scope
+        await rebuild()
     }
 
     private func expireIfNeeded() {

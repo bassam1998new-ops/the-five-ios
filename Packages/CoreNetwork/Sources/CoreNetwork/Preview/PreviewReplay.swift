@@ -97,8 +97,6 @@ struct PreviewReplays: Sendable {
     private static let whole: Set<String> = [
         "postLeaveTeamRequests", "postLeaveRequestsIdUnapprove", "postAccessrequestsIdDecision",
         "postHiringCandidatesIdNotes", "postHiringRolesIdApplications",
-        "patchHiringCandidatesId", "postHiringCandidatesIdArchive", "postHiringCandidatesIdRestore",
-        "postHiringApplicationsIdScorecards",
         "postPeople", "patchPeopleIdDetails", "postPeopleIdSigninReset", "postPeopleIdSigninRemove",
         "postProjectsIdMembers", "deleteProjectsIdMembersMemberId",
     ]
@@ -135,6 +133,10 @@ struct PreviewReplays: Sendable {
         "cancelDinaRun": [:],
         "createDinaMemory": id,
         "actOnDinaAutomation": ["id": .data("id"), "state": .data("state")],
+        "patchHiringCandidatesId": id,
+        "postHiringCandidatesIdArchive": id,
+        "postHiringCandidatesIdRestore": id,
+        "postHiringApplicationsIdScorecards": id,
         "createHiringRole": hiring("hiring_role"),
         "updateHiringRole": hiring("hiring_role"),
         "archiveHiringRole": hiring("hiring_role", status: "archived"),

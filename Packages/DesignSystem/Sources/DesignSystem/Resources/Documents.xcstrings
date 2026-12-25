@@ -545,6 +545,23 @@
         }
       }
     },
+    "type.work_permit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصريح عمل"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work permit"
+          }
+        }
+      }
+    },
     "upload.busy": {
       "extractionState": "manual",
       "localizations": {
@@ -715,6 +732,23 @@
         }
       }
     },
+    "upload.hint.register": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف PDF أو صورة أو Word أو Excel بحجم لا يزيد عن %@ ميجابايت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, image, Word or Excel, up to %@ MB"
+          }
+        }
+      }
+    },
     "upload.invalidName": {
       "extractionState": "manual",
       "localizations": {
@@ -745,6 +779,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a PDF, JPEG, PNG or WebP file."
+          }
+        }
+      }
+    },
+    "upload.invalidType.register": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر ملف PDF أو صورة أو Word أو Excel."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a PDF, image, Word or Excel file."
           }
         }
       }

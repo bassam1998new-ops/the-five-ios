@@ -71,7 +71,7 @@ private extension HiringInterview {
         HiringInterview(
             id: UUID(), applicationID: nil, kind: .video, status: .scheduled, title: nil, roleTitle: nil,
             candidateName: nil, candidateEmail: nil, locationOrLink: place, startsAt: nil, endsAt: nil,
-            isArchived: false
+            isArchived: false, canRecordOutcome: false, canReschedule: false, canCancel: false
         )
     }
 }
