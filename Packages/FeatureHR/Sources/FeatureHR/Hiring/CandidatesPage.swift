@@ -17,26 +17,17 @@ struct CandidatesPage: View {
         HiringCopy(language: language)
     }
 
-    private var needsStages: Bool {
-        model.stageFilter != nil || model.roleFilter != nil
-    }
-
     var body: some View {
         List {
             StageMoveNotices(model: model, language: language)
-            if model.list.value != nil {
+            if model.pages.hasLoaded {
                 filters
             }
             results
         }
         .searchable(text: $model.query, prompt: copy("candidates.search"))
-        .refreshable { await reload() }
-        .task { await reload() }
-        .onChange(of: needsStages) {
-            if needsStages, !model.hasStages {
-                Task { await model.loadStages() }
-            }
-        }
+        .refreshable { await model.reload() }
+        .task(id: model.question) { await model.questionChanged() }
         .navigationDestination(item: $selected) { id in
             CandidateDetailView(model: model, id: id, language: language)
         }
@@ -44,13 +35,6 @@ struct CandidatesPage: View {
             InterviewsView(model: model.interviews, language: language)
         }
         .accessibilityIdentifier("hiring-candidates")
-    }
-
-    private func reload() async {
-        await model.reload()
-        if needsStages {
-            await model.loadStages()
-        }
     }
 
     private var filters: some View {
@@ -77,16 +61,12 @@ struct CandidatesPage: View {
     private var results: some View {
         Section {
             if model.list.value == nil || model.list.problem != nil {
-                LiveStateView(model.list, language: language, retry: { await reload() }, content: { _ in
+                LiveStateView(model.list, language: language, retry: { await model.reload() }, content: { _ in
                     EmptyView()
                 })
             }
             if let list = model.list.value {
-                if needsStages, !model.hasStages {
-                    StageLoading(model: model, language: language)
-                } else {
-                    rows(list)
-                }
+                rows(list)
             }
         }
     }
@@ -94,7 +74,7 @@ struct CandidatesPage: View {
     @ViewBuilder
     private func rows(_ list: HiringCandidateList) -> some View {
         if model.rows.isEmpty {
-            HiringNote(copy(list.candidates.isEmpty ? "candidates.empty" : "list.noMatch"))
+            HiringNote(copy(list.candidates.isEmpty && !model.isFiltered ? "candidates.empty" : "list.noMatch"))
                 .accessibilityIdentifier("candidates-empty")
         }
         ForEach(model.rows) { candidate in
@@ -106,11 +86,7 @@ struct CandidatesPage: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("candidate-row")
         }
-        if needsStages ? model.stagesArePartial : list.total > list.candidates.count {
-            let shown = needsStages
-                ? min(list.candidates.count, CandidatesModel.indexLimit) : list.candidates.count
-            HiringNote(copy.format("list.partial", copy.number(shown), copy.number(list.total)))
-        }
+        HiringMore(pages: model.pages, language: language) { await model.loadMore() }
     }
 }
 

@@ -19,14 +19,14 @@ struct RolesPage: View {
 
     var body: some View {
         List {
-            if model.list.value != nil {
+            if model.pages.hasLoaded {
                 controls
             }
             results
         }
         .searchable(text: $model.query, prompt: copy("roles.search"))
         .refreshable { await model.reload() }
-        .task { await model.reload() }
+        .task(id: model.question) { await model.questionChanged() }
         .navigationDestination(item: $selected) { id in
             RoleDetailView(model: model, id: id, language: language)
         }
@@ -66,19 +66,15 @@ struct RolesPage: View {
                     EmptyView()
                 })
             }
-            if let list = model.list.value {
+            if model.list.value != nil {
                 if model.rows.isEmpty {
-                    HiringNote(copy(list.roles.isEmpty ? "roles.empty" : "list.noMatch"))
+                    HiringNote(copy(model.isFiltered ? "list.noMatch" : "roles.empty"))
                         .accessibilityIdentifier("roles-empty")
                 }
                 ForEach(model.rows) { role in
                     row(role)
                 }
-                if list.total > list.roles.count {
-                    HiringNote(copy.format(
-                        "list.partial", copy.number(list.roles.count), copy.number(list.total)
-                    ))
-                }
+                HiringMore(pages: model.pages, language: language) { await model.loadMore() }
             }
         }
     }

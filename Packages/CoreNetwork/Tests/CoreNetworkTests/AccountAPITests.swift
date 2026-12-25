@@ -80,6 +80,19 @@ struct AccountAPITests {
         #expect(try await owner.api.ownProfile(owner.scope).get().name == "Omar Sample")
     }
 
+    @Test func everyTypeTheServerSendsIsRecognised() {
+        let types: [String: PushPayload.Kind] = [
+            "leave_requested": .leaveRequested, "leave_withdrawn": .leaveWithdrawn,
+            "leave_approved": .leaveApproved, "leave_rejected": .leaveRejected,
+            "attendance_approved": .attendanceApproved, "attendance_rejected": .attendanceRejected,
+            "hiring": .hiring, "payroll": .payroll, "leave": .leave, "attendance": .attendance,
+            "approval": .approval, "permissions_updated": .permissionsUpdated,
+        ]
+        for (type, kind) in types {
+            #expect(PushPayload(userInfo: ["id": "1", "type": type])?.kind == kind, "\(type)")
+        }
+    }
+
     @Test func thePushPayloadIsReadAndAnUnknownKindIsKept() {
         #expect(PushPayload(userInfo: ["id": "1", "type": "permissions_updated"])?.kind == .permissionsUpdated)
         #expect(PushPayload(userInfo: ["id": "1", "type": "brand_new"])?.kind == .other("brand_new"))

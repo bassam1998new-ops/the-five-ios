@@ -10,6 +10,8 @@ public final class LeaveModel {
     public let balances = LiveLoad<LeaveBalances>()
     public let types = LiveLoad<[LeaveType]>()
     public let requests = LiveLoad<[LeaveRequest]>()
+    /// What the server holds under the chosen status. `requests` stays whole for the pages that need it.
+    public let matching = LiveLoad<[LeaveRequest]>()
     public let form: LeaveFormModel
     public let thisYear: Int
     public private(set) var year: Int
@@ -21,6 +23,7 @@ public final class LeaveModel {
     @ObservationIgnored private var cancels: [UUID: SafeWrite<UUID, UUID>] = [:]
     /// Confirmed withdrawals, so the page stays right when the next read fails.
     private var withdrawn: Set<UUID> = []
+    private var matched: LeaveStatus?
 
     public init(context: HRFeatureContext, today: LeaveDay = .today()) {
         self.context = context
@@ -34,20 +37,29 @@ public final class LeaveModel {
     }
 
     public var allRequests: [LeaveRequest] {
-        (requests.value ?? []).map { request in
+        current(requests.value)
+    }
+
+    /// The read the list on screen comes from.
+    public var listed: LiveLoad<[LeaveRequest]> {
+        filter == nil ? requests : matching
+    }
+
+    public var shownRequests: [LeaveRequest] {
+        current(listed.value).filter { filter == nil || $0.status == filter }
+    }
+
+    public func request(_ id: UUID) -> LeaveRequest? {
+        allRequests.first { $0.id == id } ?? current(matching.value).first { $0.id == id }
+    }
+
+    private func current(_ rows: [LeaveRequest]?) -> [LeaveRequest] {
+        (rows ?? []).map { request in
             guard withdrawn.contains(request.id) else { return request }
             var copy = request
             copy.status = .cancelled
             return copy
         }
-    }
-
-    public var shownRequests: [LeaveRequest] {
-        allRequests.filter { filter == nil || $0.status == filter }
-    }
-
-    public func request(_ id: UUID) -> LeaveRequest? {
-        allRequests.first { $0.id == id }
     }
 
     public func load() async {
@@ -71,6 +83,17 @@ public final class LeaveModel {
     public func loadRequests() async {
         await context.noteEmployeeProblem(
             requests.load { await context.api.leaveRequests(context.scope, of: .me) }
+        )
+        await loadMatching()
+    }
+
+    /// Asks the server for the chosen status. Nothing is asked while every status is shown.
+    public func loadMatching() async {
+        guard let status = filter else { return }
+        let fresh = matched != status
+        matched = status
+        await context.noteEmployeeProblem(
+            matching.load(fresh: fresh) { await context.api.leaveRequests(context.scope, of: .me, status: status) }
         )
     }
 

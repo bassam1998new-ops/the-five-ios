@@ -66,9 +66,7 @@ struct HiringLinksPage: View {
                     ])
                     .accessibilityIdentifier("link-row")
                 }
-                if list.total > list.links.count {
-                    HiringNote(copy.format("list.partial", copy.number(list.links.count), copy.number(list.total)))
-                }
+                HiringMore(pages: model.pages, language: language) { await model.loadMore() }
             }
         } footer: {
             if model.list.value != nil {

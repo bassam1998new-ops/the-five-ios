@@ -21,7 +21,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | App settings | Two pages are switched on in the staging settings while the server still refuses them (check-in, payslip PDF). The settings answer must report them as off | Everyone | Needs server work | #18 |
 | Server and contract | The app has no hosted server to talk to yet, so nothing has been tested with real sign-in | Everyone | Needs server work | #4 |
 | Notifications | Push is not connected to the phone | Everyone | Ready | #19 |
-| Check-in | No check-in screen: location, office code and face check | Employees | Needs server work | #22 |
+| Check-in | Check-in is built (location, office code, face check), but the server must admit employees first, and it needs a try on a real phone | Employees | Needs server work | #22 |
 | Management home and approvals | Team numbers for the week and for absence must cover the team, and must not show zero when nothing was counted | Managers, HR, owners | Needs server work | #28 |
 | Payroll | A run can be created but not calculated in the app | HR, finance, owners | Needs server work | #30 |
 | Finance, reports, audit | Finance totals must be split by currency and period, and count only paid payroll | Finance, owners, HR | Needs server work | #61 |

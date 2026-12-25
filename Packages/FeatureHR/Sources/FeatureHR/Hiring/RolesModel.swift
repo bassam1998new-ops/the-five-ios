@@ -14,7 +14,12 @@ final class RolesModel {
         case all, open, placed, archived
     }
 
-    let list = LiveLoad<HiringRoleList>()
+    struct Question: HiringQuestion {
+        var status: HiringRole.Status?
+        var search: String
+    }
+
+    let pages: HiringPages<Question, HiringRoleList>
     let detail = LiveLoad<HiringRoleDetail>()
     var query = ""
     var filter = Filter.all
@@ -28,26 +33,55 @@ final class RolesModel {
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, pageSize: Int = 50) {
+        pages = HiringPages(pageSize: pageSize)
         self.context = context
         api = context.api
         scope = context.scope
         report = context.report
     }
 
+    var list: LiveLoad<HiringRoleList> {
+        pages.load
+    }
+
     var rows: [HiringRole] {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (list.value?.roles ?? []).filter { role in
-            (filter == .all || role.status.rawValue == filter.rawValue)
-                && (text.isEmpty || [role.title, role.department, role.city]
-                    .contains { $0?.localizedStandardContains(text) == true })
-        }
+        list.value?.roles ?? []
+    }
+
+    var isFiltered: Bool {
+        question.status != nil || !question.search.isEmpty
+    }
+
+    /// The status and title search the server is asked for.
+    var question: Question {
+        Question(
+            status: HiringRole.Status(rawValue: filter.rawValue),
+            search: query.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+    }
+
+    func questionChanged(debounce: Duration = .milliseconds(350)) async {
+        guard await pages.settle(question, debounce: debounce) else { return }
+        await reload()
     }
 
     func reload() async {
-        if let problem = await list.load({ [api, scope] in await api.hiringRoles(scope) }) {
+        if let problem = await pages.reload(question, read: read) {
             await tell(problem)
         }
+    }
+
+    func loadMore() async {
+        if let problem = await pages.loadMore(read: read) {
+            await tell(problem)
+        }
+    }
+
+    private func read(_ question: Question, limit: Int, offset: Int) async -> Result<HiringRoleList, APIProblem> {
+        await api.hiringRoles(
+            scope, status: question.status, search: question.search, limit: limit, offset: offset
+        )
     }
 
     func open(_ id: UUID, fresh: Bool = true) async {
@@ -135,7 +169,7 @@ final class RolesModel {
         actions = [:]
         forms = [:]
         lastDone = nil
-        await list.refuse(problem)
+        await pages.refuse(problem)
         await detail.refuse(problem)
     }
 }

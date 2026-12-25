@@ -9,8 +9,8 @@ final class HiringLinksModel {
     /// The channel names the server stores.
     static let channels = ["Careers page", "LinkedIn", "Facebook", "WhatsApp", "Referral", "Other"]
 
-    let list = LiveLoad<HiringLinkList>()
-    let roles = LiveLoad<HiringRoleList>()
+    let pages: HiringPages<HiringNoQuestion, HiringLinkList>
+    let rolePages = HiringPages<HiringNoQuestion, HiringRoleList>()
     var query = ""
     private(set) var created: HiringLink?
 
@@ -29,11 +29,20 @@ final class HiringLinksModel {
     @ObservationIgnored private let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, pageSize: Int = 50) {
+        pages = HiringPages(pageSize: pageSize)
         self.context = context
         api = context.api
         scope = context.scope
         report = context.report
+    }
+
+    var list: LiveLoad<HiringLinkList> {
+        pages.load
+    }
+
+    var roles: LiveLoad<HiringRoleList> {
+        rolePages.load
     }
 
     var rows: [HiringLink] {
@@ -58,12 +67,25 @@ final class HiringLinksModel {
     }
 
     func reload() async {
-        if let problem = await list.load({ [api, scope] in await api.hiringLinks(scope) }) {
+        if let problem = await pages.reload(HiringNoQuestion(), read: read) {
             await tell(problem)
         }
         if list.value != nil {
-            await roles.load { [api, scope] in await api.hiringRoles(scope) }
+            let all = HiringPages<HiringNoQuestion, HiringRoleList>.everything
+            _ = await rolePages.reload(HiringNoQuestion(), atLeast: all) { [api, scope] in
+                await api.hiringRoles(scope, limit: $1, offset: $2)
+            }
         }
+    }
+
+    func loadMore() async {
+        if let problem = await pages.loadMore(read: read) {
+            await tell(problem)
+        }
+    }
+
+    private func read(_: HiringNoQuestion, limit: Int, offset: Int) async -> Result<HiringLinkList, APIProblem> {
+        await api.hiringLinks(scope, limit: limit, offset: offset)
     }
 
     func startNew() {
@@ -131,7 +153,7 @@ final class HiringLinksModel {
     private func forget(_ problem: APIProblem) async {
         guard problem.removesAccess else { return }
         created = nil
-        await list.refuse(problem)
-        await roles.refuse(problem)
+        await pages.refuse(problem)
+        await rolePages.refuse(problem)
     }
 }

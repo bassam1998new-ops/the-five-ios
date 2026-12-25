@@ -185,6 +185,17 @@ public struct HiringInterview: Equatable, Sendable, Identifiable {
         case proposed, scheduled, completed, cancelled, noShow
         case other(String)
 
+        public var wireValue: String {
+            switch self {
+            case .proposed: "proposed"
+            case .scheduled: "scheduled"
+            case .completed: "completed"
+            case .cancelled: "cancelled"
+            case .noShow: "no_show"
+            case let .other(wire): wire
+            }
+        }
+
         init(_ wire: String) {
             switch wire {
             case "proposed": self = .proposed
@@ -284,5 +295,54 @@ public struct HiringLinkDraft: Equatable, Sendable {
         self.labelArabic = labelArabic
         self.channel = channel
         self.isDefault = isDefault
+    }
+}
+
+/// A hiring list the server sends a page at a time.
+public protocol HiringList: Equatable, Sendable {
+    associatedtype Row: Identifiable, Equatable, Sendable
+    var rows: [Row] { get }
+    /// What the server holds under the same question.
+    var total: Int { get }
+    init(rows: [Row], total: Int)
+}
+
+extension HiringRoleList: HiringList {
+    public var rows: [HiringRole] {
+        roles
+    }
+
+    public init(rows: [HiringRole], total: Int) {
+        self.init(roles: rows, total: total)
+    }
+}
+
+extension HiringCandidateList: HiringList {
+    public var rows: [HiringCandidate] {
+        candidates
+    }
+
+    public init(rows: [HiringCandidate], total: Int) {
+        self.init(candidates: rows, total: total)
+    }
+}
+
+extension HiringInterviewList: HiringList {
+    public var rows: [HiringInterview] {
+        interviews
+    }
+
+    public init(rows: [HiringInterview], total: Int) {
+        self.init(interviews: rows, total: total)
+    }
+}
+
+extension HiringLinkList: HiringList {
+    public var rows: [HiringLink] {
+        links
+    }
+
+    public init(rows: [HiringLink], total: Int) {
+        self.init(links: rows, total: total)
     }
 }

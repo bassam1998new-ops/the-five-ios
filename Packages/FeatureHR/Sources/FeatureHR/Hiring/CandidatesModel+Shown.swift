@@ -4,23 +4,7 @@ import Foundation
 /// What the list and the board show of what was read.
 extension CandidatesModel {
     var rows: [HiringCandidate] {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (list.value?.candidates ?? []).filter { candidate in
-            candidate.isArchived == showsArchived && matches(candidate, text) && matchesFilters(candidate)
-        }
-    }
-
-    private func matches(_ candidate: HiringCandidate, _ text: String) -> Bool {
-        let values = [candidate.name, candidate.title, candidate.company, candidate.city, candidate.email]
-        return text.isEmpty || (values + candidate.skills).contains { $0?.localizedStandardContains(text) == true }
-    }
-
-    private func matchesFilters(_ candidate: HiringCandidate) -> Bool {
-        guard stageFilter != nil || roleFilter != nil else { return true }
-        return (applications[candidate.id] ?? []).contains { application in
-            !application.isArchived && (stageFilter == nil || application.stage == stageFilter)
-                && (roleFilter == nil || application.roleID == roleFilter)
-        }
+        (list.value?.candidates ?? []).filter { $0.isArchived == showsArchived }
     }
 
     private var board: [Entry] {

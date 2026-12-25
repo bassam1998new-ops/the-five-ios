@@ -33,10 +33,16 @@ final class CandidatesModel {
     /// Stages come only with one candidate at a time, so this many are read at most.
     static let indexLimit = 200
 
-    let list = LiveLoad<HiringCandidateList>()
+    struct Question: HiringQuestion {
+        var roleID: UUID?
+        var stage: HiringStage?
+        var search: String
+    }
+
+    let pages: HiringPages<Question, HiringCandidateList>
     let detail = LiveLoad<HiringCandidateDetail>()
     /// Only for role names. A person without it still sees candidates.
-    let roles = LiveLoad<HiringRoleList>()
+    let rolePages = HiringPages<HiringNoQuestion, HiringRoleList>()
     let interviews: InterviewsModel
     var query = ""
     var showsArchived = false
@@ -56,7 +62,8 @@ final class CandidatesModel {
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
     @ObservationIgnored private var indexTicket = UUID()
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, pageSize: Int = 50) {
+        pages = HiringPages(pageSize: pageSize)
         api = context.api
         scope = context.scope
         report = context.report
@@ -64,17 +71,6 @@ final class CandidatesModel {
     }
 
     // MARK: Reading
-
-    func reload() async {
-        let problem = await list.load { [api, scope] in await api.hiringCandidates(scope) }
-        if let problem {
-            await tell(problem)
-        }
-        if list.value != nil {
-            await roles.load { [api, scope] in await api.hiringRoles(scope) }
-            await interviews.probe()
-        }
-    }
 
     func open(_ id: UUID, fresh: Bool = true) async {
         let fresh = fresh || detail.value?.candidate.id != id
@@ -268,7 +264,7 @@ final class CandidatesModel {
 
     // MARK: Access
 
-    private func tell(_ problem: APIProblem) async {
+    func tell(_ problem: APIProblem) async {
         if problem.concernsSession {
             report(problem)
         }
@@ -285,9 +281,9 @@ final class CandidatesModel {
         applications = [:]
         notice = nil
         query = ""
-        await list.refuse(problem)
+        await pages.refuse(problem)
         await detail.refuse(problem)
-        await roles.refuse(problem)
+        await rolePages.refuse(problem)
         await interviews.forget(problem)
     }
 }

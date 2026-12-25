@@ -28,13 +28,41 @@ public struct PushTokenRegistration: Sendable, Equatable {
 /// The data part of a push message.
 public struct PushPayload: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
+        case leaveRequested
+        case leaveWithdrawn
+        case leaveApproved
+        case leaveRejected
+        case attendanceApproved
+        case attendanceRejected
+        case hiring
+        case payroll
         case leave
         case attendance
-        case payroll
-        case hiring
         case approval
         case permissionsUpdated
         case other(String)
+
+        /// The contract's list of types is older than what the server sends, so the newer ones are read by name.
+        init(_ type: String) {
+            self = switch Components.Schemas.PushDataPayload._typePayload(rawValue: type) {
+            case .leave: .leave
+            case .attendance: .attendance
+            case .payroll: .payroll
+            case .hiring: .hiring
+            case .approval: .approval
+            case .permissions_updated: .permissionsUpdated
+            case nil:
+                switch type {
+                case "leave_requested": .leaveRequested
+                case "leave_withdrawn": .leaveWithdrawn
+                case "leave_approved": .leaveApproved
+                case "leave_rejected": .leaveRejected
+                case "attendance_approved": .attendanceApproved
+                case "attendance_rejected": .attendanceRejected
+                default: .other(type)
+                }
+            }
+        }
     }
 
     public let id: String
@@ -44,16 +72,7 @@ public struct PushPayload: Sendable, Equatable {
         guard let id = (userInfo["id"] as? String).nonBlank, let type = (userInfo["type"] as? String).nonBlank
         else { return nil }
         self.id = id
-        let known = Components.Schemas.PushDataPayload._typePayload(rawValue: type)
-        kind = switch known {
-        case .leave: .leave
-        case .attendance: .attendance
-        case .payroll: .payroll
-        case .hiring: .hiring
-        case .approval: .approval
-        case .permissions_updated: .permissionsUpdated
-        case nil: .other(type)
-        }
+        kind = Kind(type)
     }
 }
 
