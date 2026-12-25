@@ -6,6 +6,7 @@ import SwiftUI
 struct PayrollStepSection: View {
     let model: PayrollRunModel
     let copy: PayrollCopy
+    @State private var confirmingReopen = false
 
     var body: some View {
         if hasContent {
@@ -26,6 +27,9 @@ struct PayrollStepSection: View {
                     .frame(minHeight: CGFloat.five.minTapTarget)
                     .accessibilityIdentifier("payroll-action-\(action.rawValue)")
                 }
+                if model.mayReopen {
+                    reopenButton
+                }
                 // The run does not say whether its files are saved, so this is said every time.
                 if model.actions.contains(.markPaid) {
                     EmployeeNote(text: copy("mark_paid.files"))
@@ -35,55 +39,35 @@ struct PayrollStepSection: View {
                     ProgressView()
                 }
                 stopped
-                calculated
+                PayrollChangeNotice(model: model, copy: copy)
                 outcome
             }
         }
     }
 
     private var hasContent: Bool {
-        if case .idle = model.write.phase, case .idle = model.calculation.phase, !model.isCalculationFound {
+        if case .idle = model.write.phase, case .idle = model.change.phase, !model.isChangeFound {
             return !model.actions.isEmpty || model.stop != nil || model.isBusy
         }
         return true
     }
 
-    @ViewBuilder
-    private var calculated: some View {
-        switch model.calculation.phase {
-        case .idle, .sending:
-            if model.isCalculationFound {
-                done
-            }
-        case .confirmed, .savedEarlier:
-            done
-        case let .refused(problem):
-            refused(problem)
-        case .unconfirmed:
-            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                EmployeeNote(text: copy(model.isCalculationUnchanged ? "calculate.unchanged" : "calculate.unconfirmed"))
-                    .accessibilityIdentifier("payroll-calculate-unconfirmed")
-                Button(copy(model.isCalculationUnchanged ? "calculate.again" : "calculate.check")) {
-                    Task {
-                        if model.isCalculationUnchanged {
-                            await model.calculateAgain()
-                        } else {
-                            await model.checkCalculation()
-                        }
-                    }
+    private var reopenButton: some View {
+        Button(copy("action.reopen")) { confirmingReopen = true }
+            .disabled(model.isBusy)
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityIdentifier("payroll-reopen")
+            .confirmationDialog(
+                copy.format("reopen.title", model.detail.value.map { copy.month($0.period) } ?? ""),
+                isPresented: $confirmingReopen, titleVisibility: .visible
+            ) {
+                Button(copy("action.reopen")) {
+                    Task { await model.reopen() }
                 }
-                .disabled(model.isBusy)
-                .frame(minHeight: CGFloat.five.minTapTarget)
-                .accessibilityIdentifier("payroll-calculate-check")
+                Button(copy("cancel"), role: .cancel) {}
+            } message: {
+                Text(copy("reopen.body"))
             }
-        }
-    }
-
-    private var done: some View {
-        Text(copy("calculate.done"))
-            .font(Font.five.headline)
-            .foregroundStyle(Color.five.ink)
-            .accessibilityIdentifier("payroll-calculated")
     }
 
     @ViewBuilder
@@ -115,24 +99,10 @@ struct PayrollStepSection: View {
                 .foregroundStyle(Color.five.ink)
                 .accessibilityIdentifier("payroll-step-done")
         case let .refused(problem):
-            refused(problem)
+            PayrollRefusal(problem: problem, copy: copy)
         case .unconfirmed:
             unconfirmed
         }
-    }
-
-    /// The server's sentence is not translated, so the app's own line comes first.
-    private func refused(_ problem: APIProblem) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Label(copy("notice.refused"), systemImage: "exclamationmark.triangle")
-                .font(Font.five.headline)
-            Text(problem.message ?? LiveCopy.title(problem, language: copy.language))
-                .font(Font.five.secondary)
-        }
-        .foregroundStyle(Color.five.destructive)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("write-refused")
     }
 
     private var unconfirmed: some View {

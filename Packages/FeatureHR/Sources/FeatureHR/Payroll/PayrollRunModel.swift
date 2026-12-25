@@ -22,10 +22,10 @@ final class PayrollRunModel {
     var asking: PayrollAction?
     private(set) var stop: Stop?
     private(set) var isChecking = false
-    /// A check found the run as it was before the lost calculation.
-    private(set) var isCalculationUnchanged = false
-    /// A check found new figures.
-    private(set) var isCalculationFound = false
+    /// A check found the run as it was before the lost change.
+    private(set) var isChangeMissing = false
+    /// A check found the lost change made.
+    private(set) var isChangeFound = false
     var exportURL: URL?
     private(set) var exportProblem: APIProblem?
     private(set) var isExporting = false
@@ -43,23 +43,34 @@ final class PayrollRunModel {
         session.action(on: id)
     }
 
-    var calculation: PayrollSession.CalculationWrite {
-        session.calculation(on: id)
+    var change: PayrollSession.ChangeWrite {
+        session.change(on: id)
+    }
+
+    var changeKind: PayrollRunChange.Kind {
+        session.changeKinds[id] ?? .calculate
     }
 
     var isBusy: Bool {
-        isChecking || write.isSending || calculation.isSending
+        isChecking || write.isSending || change.isSending
     }
 
-    /// Only a draft is calculated, and not while anything else on it waits for its answer.
+    /// Nothing new is offered while an earlier step or change still waits for its answer.
+    private var isSettled: Bool {
+        write.unconfirmedDraft == nil && change.unconfirmedDraft == nil
+    }
+
     var mayCalculate: Bool {
-        detail.value?.status == .draft && write.unconfirmedDraft == nil && calculation.unconfirmedDraft == nil
+        detail.value?.status == .draft && isSettled
     }
 
-    /// Nothing new is offered while an earlier step still waits for its answer.
+    var mayReopen: Bool {
+        context.features.contains("payroll_reopen") && [.reviewed, .approved].contains(detail.value?.status)
+            && isSettled
+    }
+
     var actions: [PayrollAction] {
-        guard let run = detail.value, write.unconfirmedDraft == nil, calculation.unconfirmedDraft == nil
-        else { return [] }
+        guard let run = detail.value, isSettled else { return [] }
         return PayrollAction.allowed(for: run.status)
     }
 
@@ -86,7 +97,7 @@ final class PayrollRunModel {
         guard let run = detail.value, !isBusy, actions.contains(action) else { return }
         stop = nil
         asked = Self.fingerprint(run)
-        calculation.clear()
+        change.clear()
         write.clear()
         asking = action
     }
@@ -141,22 +152,36 @@ final class PayrollRunModel {
         }
     }
 
-    // MARK: Calculate
+    // MARK: Calculate and reopen
 
     func calculate() async {
-        guard let run = detail.value, mayCalculate, !isBusy else { return }
+        if mayCalculate {
+            await start(.calculate)
+        }
+    }
+
+    func reopen() async {
+        if mayReopen {
+            await start(.reopen)
+        }
+    }
+
+    private func start(_ kind: PayrollRunChange.Kind) async {
+        guard let run = detail.value, !isBusy else { return }
         stop = nil
-        isCalculationUnchanged = false
-        isCalculationFound = false
+        isChangeMissing = false
+        isChangeFound = false
         write.clear()
-        calculation.retire()
-        await calculation.send(PayrollCalculation(runID: id, calculation: run.calculationVersion))
-        await settleCalculation()
+        change.retire()
+        await change.send(PayrollRunChange(
+            kind: kind, runID: id, status: run.status, calculation: run.calculationVersion
+        ))
+        await settleChange()
     }
 
     /// After a lost answer the run is opened and looked at. Nothing is sent.
-    func checkCalculation() async {
-        guard let draft = calculation.unconfirmedDraft, !isBusy else { return }
+    func checkChange() async {
+        guard let draft = change.unconfirmedDraft, !isBusy else { return }
         isChecking = true
         defer { isChecking = false }
         stop = nil
@@ -166,28 +191,28 @@ final class PayrollRunModel {
             await note(problem)
         case let .success(run):
             detail.replace(run)
-            if run.status != .draft {
-                calculation.retire()
+            if draft.isDone(in: run) {
+                change.retire()
+                isChangeFound = true
+            } else if run.status != draft.status {
+                change.retire()
                 stop = .changed
-            } else if run.calculationVersion != draft.calculation {
-                calculation.retire()
-                isCalculationFound = true
             } else {
-                isCalculationUnchanged = true
+                isChangeMissing = true
             }
         }
     }
 
-    /// The person saw unchanged figures and asks again. The same key keeps it to one calculation.
-    func calculateAgain() async {
-        guard isCalculationUnchanged, calculation.unconfirmedDraft != nil, !isBusy else { return }
-        isCalculationUnchanged = false
-        await calculation.retry()
-        await settleCalculation()
+    /// The person saw an unchanged run and asks again. The same key keeps it to one change.
+    func sendChangeAgain() async {
+        guard isChangeMissing, change.unconfirmedDraft != nil, !isBusy else { return }
+        isChangeMissing = false
+        await change.retry()
+        await settleChange()
     }
 
-    private func settleCalculation() async {
-        let problem = calculation.problem
+    private func settleChange() async {
+        let problem = change.problem
         // A lost answer also reads the run, so what was saved shows. The check is still the person's.
         await load()
         context.noteEmployeeProblem(problem)

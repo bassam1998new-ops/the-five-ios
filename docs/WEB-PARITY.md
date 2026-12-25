@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**60 gaps: 6 before staging testing, 29 should have, 25 can wait.** 58 of them need server work first.
+**59 gaps: 6 before staging testing, 28 should have, 25 can wait.** 57 of them need server work first.
 
 ## How to keep this list true
 
@@ -40,7 +40,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
 | People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
 | People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |
-| Payroll | Cannot reopen a reviewed or approved run | HR, finance, owners | Needs server work | #30 |
 | Payroll | No bonuses, deductions, advances or loans | HR, finance, owners | Needs server work | #30 |
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
 | Tasks, projects, calendar, assets | Cannot add or remove people on a project | Managers, HR, owners | Needs server work | #31 |

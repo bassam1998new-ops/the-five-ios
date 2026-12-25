@@ -2550,6 +2550,142 @@
           }
         }
       }
+    },
+    "action.reopen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة إلى المسودة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to draft"
+          }
+        }
+      }
+    },
+    "reopen.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة مسير %@ إلى المسودة؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put the %@ run back to draft?"
+          }
+        }
+      }
+    },
+    "reopen.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُزال المراجعة وأي اعتماد، فيجب مراجعة المسير واعتماده من جديد. ولا يمكن للموظفين رؤية قسائمه حتى ذلك الحين. وتبقى الأرقام كما هي إلى أن تحسبه مجددًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The review and any approval are removed, so the run must be reviewed and approved again. Employees cannot see its payslips until then. The figures stay as they are until you calculate again."
+          }
+        }
+      }
+    },
+    "reopen.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عاد إلى المسودة. يجب مراجعته من جديد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to draft. It must be reviewed again."
+          }
+        }
+      }
+    },
+    "reopen.unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يصل رد. راجع المسير قبل المحاولة مجددًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer came back. Check the run before trying again."
+          }
+        }
+      }
+    },
+    "reopen.unchanged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد المسير إلى المسودة بعد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The run has not gone back to draft yet."
+          }
+        }
+      }
+    },
+    "reopen.check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحقق من المسير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the run"
+          }
+        }
+      }
+    },
+    "reopen.again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاول مرة أخرى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

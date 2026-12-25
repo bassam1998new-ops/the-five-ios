@@ -10,10 +10,25 @@ struct PayrollStep: Equatable, Sendable {
     let calculation: Int?
 }
 
-/// One wish to calculate a run whose figures are at `calculation`.
-struct PayrollCalculation: Equatable, Sendable {
+/// Work the website does on a whole run: calculating a draft, or putting a run back to draft.
+struct PayrollRunChange: Equatable, Sendable {
+    enum Kind: String, Sendable {
+        case calculate
+        case reopen
+    }
+
+    let kind: Kind
     let runID: UUID
+    /// The run as it was when the person asked.
+    let status: PayrollStatus
     let calculation: Int?
+
+    func isDone(in run: PayrollRunDetail) -> Bool {
+        switch kind {
+        case .calculate: run.status == .draft && run.calculationVersion != calculation
+        case .reopen: run.status == .draft
+        }
+    }
 }
 
 struct PayrollNewRun: Equatable, Sendable {
@@ -26,7 +41,7 @@ struct PayrollNewRun: Equatable, Sendable {
 @MainActor
 final class PayrollSession {
     typealias ActionWrite = SafeWrite<PayrollStep, PayrollActionReceipt>
-    typealias CalculationWrite = SafeWrite<PayrollCalculation, Bool>
+    typealias ChangeWrite = SafeWrite<PayrollRunChange, Bool>
 
     /// One per signed-in scope. Another account or workspace never sees these.
     private static var sessions: [SessionScope: PayrollSession] = [:]
@@ -43,7 +58,9 @@ final class PayrollSession {
     private let api: LiveAPI
     private let scope: SessionScope
     private var actions: [UUID: ActionWrite] = [:]
-    private var calculations: [UUID: CalculationWrite] = [:]
+    private var changes: [UUID: ChangeWrite] = [:]
+    /// What was last sent for a run. Its answer does not say.
+    private(set) var changeKinds: [UUID: PayrollRunChange.Kind] = [:]
     let create: SafeWrite<PayrollNewRun, PayrollRunReceipt>
     let settings: SafeWrite<PayrollSettingsChange, Bool>
 
@@ -69,14 +86,19 @@ final class PayrollSession {
         return write
     }
 
-    func calculation(on runID: UUID) -> CalculationWrite {
-        if let write = calculations[runID] {
+    func change(on runID: UUID) -> ChangeWrite {
+        if let write = changes[runID] {
             return write
         }
-        let write = CalculationWrite { [api, scope] draft, key in
-            await api.calculatePayrollRun(scope, key: key, id: draft.runID).map { _ in true }
+        let write = ChangeWrite { [weak self, api, scope] draft, key in
+            self?.changeKinds[draft.runID] = draft.kind
+            let result = switch draft.kind {
+            case .calculate: await api.calculatePayrollRun(scope, key: key, id: draft.runID)
+            case .reopen: await api.reopenPayrollRun(scope, key: key, id: draft.runID)
+            }
+            return result.map { _ in true }
         }
-        calculations[runID] = write
+        changes[runID] = write
         return write
     }
 
@@ -84,8 +106,9 @@ final class PayrollSession {
     func retire() {
         actions.values.forEach { $0.retire() }
         actions = [:]
-        calculations.values.forEach { $0.retire() }
-        calculations = [:]
+        changes.values.forEach { $0.retire() }
+        changes = [:]
+        changeKinds = [:]
         create.retire()
         settings.retire()
     }
