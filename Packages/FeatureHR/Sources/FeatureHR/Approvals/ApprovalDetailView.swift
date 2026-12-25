@@ -9,6 +9,7 @@ struct ApprovalDetailView: View {
     @State private var confirmingApproval = false
     @State private var rejecting = false
     @State private var asking = false
+    @State private var withdrawing = false
     @State private var proof: ProofReviewModel
 
     init(model: ApprovalsModel, id: ApprovalItem.ID, language: FiveAppLanguage) {
@@ -38,6 +39,7 @@ struct ApprovalDetailView: View {
                     )
                 }
                 decision(item)
+                withdrawalRow(item)
             } else {
                 Text(copy("detail.gone"))
                     .font(Font.five.body)
@@ -63,6 +65,18 @@ struct ApprovalDetailView: View {
         .sheet(isPresented: $rejecting) {
             ApprovalRejectSheet(kind: id.kind, language: language) { reason in
                 Task { await model.decide(id, .reject, note: reason) }
+            }
+        }
+        .sheet(isPresented: $withdrawing) {
+            if case let .leave(request) = model.item(id) {
+                UndoApprovalSheet(
+                    write: model.withdrawal, language: language,
+                    send: { await model.withdraw(request.id, note: $0) }, checked: { await model.reload() },
+                    summary: {
+                        Text(withdrawalSummary(request))
+                            .font(Font.five.body)
+                    }
+                )
             }
         }
         .sheet(isPresented: $asking) {
@@ -135,6 +149,24 @@ struct ApprovalDetailView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+
+    private func withdrawalSummary(_ request: TeamLeaveRequest) -> String {
+        "\(copy.name(.leave(request))) · \(copy.day(request.startDate)) – \(copy.day(request.endDate))"
+    }
+
+    @ViewBuilder
+    private func withdrawalRow(_ item: ApprovalItem) -> some View {
+        if case let .leave(request) = item, request.canUndo, model.withdrawal.isOpen(to: request.id) {
+            Section {
+                Button(LeaveCopy(language: language).text("undo.button"), role: .destructive) {
+                    model.withdrawal.clear()
+                    withdrawing = true
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("approval-undo")
+            }
+        }
     }
 
     @ViewBuilder

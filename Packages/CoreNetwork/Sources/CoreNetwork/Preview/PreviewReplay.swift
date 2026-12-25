@@ -43,10 +43,10 @@ struct PreviewReplays: Sendable {
     }
 
     private static func success(_ reply: PreviewReply) -> PreviewReply? {
-        if case .success = reply {
-            return reply
+        switch reply {
+        case .success, .created: reply
+        default: nil
         }
-        return nil
     }
 
     /// Nil when the server keeps nothing, so the same key runs again.
@@ -96,6 +96,7 @@ struct PreviewReplays: Sendable {
     /// The server remembers a success whole and frees the key after a refusal.
     private static let whole: Set<String> = [
         "postLeaveTeamRequests", "postLeaveRequestsIdUnapprove", "postAccessrequestsIdDecision",
+        "postHiringCandidatesIdNotes", "postHiringRolesIdApplications",
     ]
 
     /// One entry for every other operation the contract gives a key, holding only the fields the server's

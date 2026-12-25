@@ -13,7 +13,7 @@ enum PreviewTeamLeave {
             return .refusal(403, "forbidden", "You do not have access to team leave.")
         }
         switch (call.method, pieces) {
-        case ("GET", ["balances"]): return balances(call, &state)
+        case ("GET", ["balances"]): return balances(call, person, &state)
         case ("GET", ["workdays"]): return PreviewLeave.preview(call, state)
         case ("GET", _) where pieces.first == "employees" && pieces.last == "requests" && pieces.count == 3:
             return history(call, pieces[1], &state)
@@ -39,21 +39,29 @@ enum PreviewTeamLeave {
         guard (1 ... 1000).contains(note.utf16.count) else {
             return .refusal(400, "validation_error", "Write why the approval is withdrawn.")
         }
-        var all = PreviewLeave.rows(&state)
-        guard let index = all.firstIndex(where: { $0["id"].text?.lowercased() == id }) else {
-            return .refusal(404, "not_found", "This leave request was not found.")
+        // The request is in the person's own sample rows or in the team list's.
+        for table in ["leave", PreviewApprovals.leaveTable] {
+            var all = table == "leave" ? PreviewLeave.rows(&state) : PreviewApprovals.leaveRows(&state)
+            guard let index = all.firstIndex(where: { $0["id"].text?.lowercased() == id.lowercased() }) else {
+                continue
+            }
+            guard all[index]["status"] == "approved" else {
+                return .refusal(409, "conflict", "This approval was already withdrawn or changed.")
+            }
+            guard canUndo(all[index]) else {
+                return .refusal(409, "conflict", "This leave has already passed.")
+            }
+            all[index]["status"] = "rejected"
+            all[index]["decisionNote"] = .string(note)
+            all[index]["decidedAt"] = .string(PreviewClock.now)
+            state.tables[table] = all
+            return .success(["id": .string(id), "status": "rejected"])
         }
-        guard all[index]["status"] == "approved" else {
-            return .refusal(409, "conflict", "This approval was already withdrawn or changed.")
-        }
-        guard (all[index]["endDate"].text ?? "") >= PreviewClock.day(0) else {
-            return .refusal(409, "conflict", "This leave has already passed.")
-        }
-        all[index]["status"] = "rejected"
-        all[index]["decisionNote"] = .string(note)
-        all[index]["decidedAt"] = .string(PreviewClock.now)
-        state.tables["leave"] = all
-        return .success(["id": .string(id), "status": "rejected"])
+        return .refusal(404, "not_found", "This leave request was not found.")
+    }
+
+    static func canUndo(_ row: PreviewJSON) -> Bool {
+        row["status"] == "approved" && (row["endDate"].text ?? "") >= PreviewClock.day(0)
     }
 
     private static func reach(_ section: String, _ person: PreviewPerson, _ state: PreviewState) -> String {
@@ -66,12 +74,16 @@ enum PreviewTeamLeave {
         PreviewLeave.rows(&state).filter { $0["owner"].text == employeeID }
     }
 
-    private static func balances(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply {
+    private static func balances(
+        _ call: PreviewRequest, _ person: PreviewPerson, _ state: inout PreviewState
+    ) -> PreviewReply {
+        let records = reach("people", person, state) != "none"
         let year = call.query["year"] ?? String(PreviewClock.day(0).prefix(4))
         let employees: [PreviewJSON] = colleagues.compactMap { colleague in
             guard let id = colleague.employeeID else { return nil }
             return [
                 "employeeId": .string(id), "employeeName": .string(colleague.name),
+                "canRecord": .bool(records),
                 "balances": .array(PreviewLeave.balanceRows(year, rows(of: id, &state))),
             ]
         }
@@ -84,11 +96,10 @@ enum PreviewTeamLeave {
     private static func history(_ call: PreviewRequest, _ id: String, _ state: inout PreviewState) -> PreviewReply {
         let offset = Int(call.query["offset"] ?? "0") ?? 0
         let theirs = rows(of: id, &state).sorted { ($0["createdAt"].text ?? "") > ($1["createdAt"].text ?? "") }
-        let today = PreviewClock.day(0)
         let items: [PreviewJSON] = theirs.dropFirst(offset).prefix(historyPage).map { row in
             var item = PreviewLeave.item(row)
             item["employeeId"] = .string(id)
-            item["canUndo"] = .bool(row["status"] == "approved" && (row["endDate"].text ?? "") >= today)
+            item["canUndo"] = .bool(canUndo(row))
             return item
         }
         return .success(["items": .array(items), "hasMore": .bool(offset + historyPage < theirs.count)])

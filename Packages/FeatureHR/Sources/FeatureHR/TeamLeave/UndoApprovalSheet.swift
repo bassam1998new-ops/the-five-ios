@@ -3,25 +3,29 @@ import DesignSystem
 import SwiftUI
 
 /// Says what withdrawing an approval does, and asks for the note the colleague will read.
-struct UndoApprovalSheet: View {
-    let model: EmployeeLeaveModel
-    let item: PastLeave
+struct UndoApprovalSheet<Summary: View>: View {
+    let write: SafeWrite<LeaveUndo, UUID>
+    let language: FiveAppLanguage
+    let send: (String) async -> Void
+    /// Run when a repeated send confirms what the first one did.
+    let checked: () async -> Void
+    @ViewBuilder let summary: Summary
     @State private var note = ""
     @Environment(\.dismiss) private var dismiss
 
     private var copy: LeaveCopy {
-        LeaveCopy(language: model.context.language)
+        LeaveCopy(language: language)
     }
 
     private var isLocked: Bool {
-        model.write.isSending || model.write.unconfirmedDraft != nil
+        write.isSending || write.unconfirmedDraft != nil
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    LeaveRequestSummary(request: item.request, copy: copy)
+                    summary
                     Label(copy.text("undo.warning"), systemImage: "exclamationmark.triangle")
                         .font(Font.five.secondary)
                         .foregroundStyle(Color.five.destructive)
@@ -46,26 +50,26 @@ struct UndoApprovalSheet: View {
                 }
             }
         }
-        .environment(\.layoutDirection, model.context.language.layoutDirection)
-        .onChange(of: note) { model.write.clear() }
+        .environment(\.layoutDirection, language.layoutDirection)
+        .onChange(of: note) { write.clear() }
     }
 
     private var sendSection: some View {
         Section {
-            LiveWriteNotice(model.write, language: copy.language) { _ in
+            LiveWriteNotice(write, language: language) { _ in
                 Task {
-                    await model.load()
+                    await checked()
                     dismiss()
                 }
             }
-            if model.write.unconfirmedDraft == nil {
+            if write.unconfirmedDraft == nil {
                 FiveButton(
-                    copy.text(model.write.isSending ? "request.busy" : "undo.button"), role: .destructive,
+                    copy.text(write.isSending ? "request.busy" : "undo.button"), role: .destructive,
                     isDisabled: isDisabled
                 ) {
                     Task {
-                        await model.undo(item.id, note: note)
-                        if model.write.isSaved {
+                        await send(note)
+                        if write.isSaved {
                             dismiss()
                         }
                     }
@@ -77,6 +81,6 @@ struct UndoApprovalSheet: View {
 
     private var isDisabled: Bool {
         note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || note.count > LeaveUndo.noteLimit
-            || model.write.isSending || model.write.isSaved
+            || write.isSending || write.isSaved
     }
 }

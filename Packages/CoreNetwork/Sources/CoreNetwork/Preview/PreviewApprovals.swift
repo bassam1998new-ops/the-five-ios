@@ -3,7 +3,7 @@ import Foundation
 
 /// Team leave, the approvals inbox and the home figures, with the server's refusals.
 enum PreviewApprovals {
-    private static let leaveTable = "approvals.leave"
+    static let leaveTable = "approvals.leave"
     static let correctionTable = "approvals.corrections"
 
     @Sendable
@@ -53,7 +53,7 @@ enum PreviewApprovals {
         }
     }
 
-    private static func leaveRows(_ state: inout PreviewState) -> [PreviewJSON] {
+    static func leaveRows(_ state: inout PreviewState) -> [PreviewJSON] {
         state.rows(leaveTable, seed: PreviewApprovalsSeed.leave)
     }
 
@@ -70,6 +70,7 @@ enum PreviewApprovals {
             fields["status"] = nil
         } else {
             fields["canDecide"] = .bool(row["status"] == "pending")
+            fields["canUndo"] = .bool(PreviewTeamLeave.canUndo(row))
         }
         return .object(fields)
     }

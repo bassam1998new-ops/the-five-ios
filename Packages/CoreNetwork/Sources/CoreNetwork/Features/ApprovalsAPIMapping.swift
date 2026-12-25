@@ -63,6 +63,7 @@ extension TeamLeaveRequest {
             id: row.id, employeeName: row.employeeName, leaveTypeName: row.leaveTypeName,
             startDate: row.startDate, endDate: row.endDate, workdays: row.workdays, status: row.status.rawValue,
             reason: row.reason, decisionNote: row.decisionNote, createdAt: row.createdAt, canDecide: row.canDecide,
+            canUndo: row.canUndo,
             messages: row.messages.map {
                 try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt)
             }
@@ -74,6 +75,7 @@ extension TeamLeaveRequest {
             id: row.id, employeeName: row.employeeName, leaveTypeName: row.leaveTypeName,
             startDate: row.startDate, endDate: row.endDate, workdays: row.workdays, status: row.status.rawValue,
             reason: row.reason, decisionNote: row.decisionNote, createdAt: row.createdAt, canDecide: row.canDecide,
+            canUndo: row.canUndo,
             messages: row.messages.map {
                 try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt)
             }
@@ -83,7 +85,7 @@ extension TeamLeaveRequest {
     private init(
         id: String, employeeName: String?, leaveTypeName: String?, startDate: String, endDate: String,
         workdays: Double, status: String, reason: String?, decisionNote: String?, createdAt: String, canDecide: Bool,
-        messages: [LeaveMessage]
+        canUndo: Bool, messages: [LeaveMessage]
     ) throws {
         guard let status = Status(rawValue: status) else { throw APIProblem(.unreachable) }
         let start = try ApprovalValue.day(startDate)
@@ -101,6 +103,7 @@ extension TeamLeaveRequest {
             decisionNote: ApprovalValue.optional(decisionNote),
             createdAt: ApprovalValue.instant(createdAt),
             canDecide: canDecide && status == .pending,
+            canUndo: canUndo && status == .approved,
             messages: messages
         )
     }

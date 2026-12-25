@@ -76,13 +76,13 @@ struct RecordLeaveSheet: View {
     @ViewBuilder
     private var person: some View {
         @Bindable var draft = model.draft
-        if let team = model.people.value {
-            if team.people.isEmpty {
+        if model.people.value != nil {
+            if model.people.value?.recordable.isEmpty == true {
                 EmployeeNote(text: copy.text("record.noPeople"))
             } else {
                 Picker(copy.text("record.person"), selection: $draft.employeeID) {
                     Text(copy.text("record.choosePerson")).tag(UUID?.none)
-                    ForEach(team.people) { Text($0.name).tag(UUID?.some($0.id)) }
+                    ForEach(model.people.value?.recordable ?? []) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
                 .accessibilityIdentifier("record-leave-person")
             }

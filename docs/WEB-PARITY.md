@@ -52,9 +52,9 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Company settings and access | Access requests can be approved or declined in the app, without a note, once the server switches on `access_decisions` | Owners, HR | Ready | #62 |
 | Support | A support request cannot be opened, answered or given a file | Everyone | Needs server work | #63 |
 | Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
-| Hiring | No candidate notes, edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | Candidate notes and adding a candidate to a role are in the app. No candidate edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No offers or contracts | Recruiters, HR, owners | Needs server work | #64 |
-| Hiring | No scorecards or interview results | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | Scorecards can be read in the app. None can be written, and there are no interview results | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | Cannot publish a role to the careers page | Recruiters, HR, owners | Needs server work | #64 |
 | AI interviews | AI interviews are missing: setup, sending, live view, review and transcript | Recruiters, HR, owners | Needs server work | #67 |
 
