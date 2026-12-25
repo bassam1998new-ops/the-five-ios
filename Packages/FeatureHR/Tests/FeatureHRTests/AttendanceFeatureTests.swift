@@ -271,3 +271,28 @@ struct AttendanceAdminTests {
         #expect(await server.writeKeys.isEmpty)
     }
 }
+
+@MainActor
+@Suite("Who is away")
+struct AwayTests {
+    @Test func onlyApprovedLeaveThatCoversTheDayIsListed() async throws {
+        let owner = try await SignedIn(.owner)
+        let model = try await AwayModel(context: owner.context())
+        await model.load()
+        #expect(model.away.map(\.employeeName) == ["Salma Example"])
+        model.move(1)
+        #expect(model.away.count == 1, "the last day of the leave still counts")
+        model.move(1)
+        #expect(model.away.isEmpty)
+    }
+
+    @Test func someoneWithoutTeamLeaveIsRefused() async throws {
+        let employee = try await SignedIn(.employee)
+        let context = try await employee.context()
+        #expect(!context.can(.management(.leaves)))
+        let model = AwayModel(context: context)
+        await model.load()
+        #expect(model.leave.problem?.kind == .denied)
+        #expect(model.away.isEmpty)
+    }
+}

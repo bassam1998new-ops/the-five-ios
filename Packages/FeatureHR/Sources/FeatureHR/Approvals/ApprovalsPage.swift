@@ -5,11 +5,14 @@ import SwiftUI
 /// The requests inbox and the team leave list.
 struct ApprovalsPage: View {
     private let language: FiveAppLanguage
+    private let context: HRFeatureContext
+    @State private var showsAway = false
     @State private var model: ApprovalsModel
     @State private var selected: ApprovalItem.ID?
 
     init(source: ApprovalsModel.Source, context: HRFeatureContext) {
         language = context.language
+        self.context = context
         _model = State(initialValue: ApprovalsModel(source: source, context: context))
     }
 
@@ -25,6 +28,7 @@ struct ApprovalsPage: View {
         List {
             ApprovalNotices(model: model, language: language)
             unconfirmed
+            away
             filters
             results
         }
@@ -40,7 +44,26 @@ struct ApprovalsPage: View {
         .navigationDestination(item: $selected) { id in
             ApprovalDetailView(model: model, id: id, language: language)
         }
+        .navigationDestination(isPresented: $showsAway) {
+            AwayPage(context: context)
+        }
         .accessibilityIdentifier(isTeam ? "team-leave" : "requests-inbox")
+    }
+
+    /// Offered on team leave only, and not to someone the server has just refused.
+    @ViewBuilder
+    private var away: some View {
+        if isTeam, model.load.problem?.kind != .denied {
+            Section {
+                Button {
+                    showsAway = true
+                } label: {
+                    Label(copy("away.title"), systemImage: "person.badge.clock")
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                }
+                .accessibilityIdentifier("team-leave-away")
+            }
+        }
     }
 
     @ViewBuilder

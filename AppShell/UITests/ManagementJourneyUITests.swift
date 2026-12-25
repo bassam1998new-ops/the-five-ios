@@ -2,6 +2,7 @@ import XCTest
 
 /// The main management jobs behind server features: approve pay, add a task, ask Dina.
 final class ManagementJourneyUITests: XCTestCase {
+    private static let peopleTab = 1
     private static let payrollTab = 3
     private static let moreTab = 4
 
@@ -43,14 +44,14 @@ final class ManagementJourneyUITests: XCTestCase {
     }
 
     @MainActor func testEveryonesAttendanceOpensAPersonsMonth() {
-        let journey = open("en", tab: Self.moreTab, page: "attendance")
+        let journey = open("en", tab: Self.peopleTab, page: "attendance")
         journey.tap("team-attendance-row")
         journey.expect(journey.element("team-person-month-title"))
         journey.expect(journey.element("team-person-day-row"))
     }
 
     @MainActor func testDeletingAPlaceInUseSaysWhy() {
-        let journey = open("en", tab: Self.moreTab, page: "workplaces")
+        let journey = open("en", tab: Self.peopleTab, page: "workplaces")
         journey.tap("places-row")
         journey.tap("place-delete")
         journey.confirm("Delete place")
@@ -58,7 +59,7 @@ final class ManagementJourneyUITests: XCTestCase {
     }
 
     @MainActor func testChangingTheWorkingWeekIsPreviewedFirst() {
-        let journey = open("en", tab: Self.moreTab, page: "attendance")
+        let journey = open("en", tab: Self.peopleTab, page: "attendance")
         journey.tap("team-week")
         journey.tap("week-sat")
         journey.app.buttons["Working"].firstMatch.tap()
@@ -68,13 +69,19 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.expect(journey.element("schedule-saved"))
     }
 
+    @MainActor func testWhoIsAwayOpensFromTeamLeave() {
+        let journey = open("en", tab: Self.peopleTab, page: "leaves", route: "shell.leave")
+        journey.tap("team-leave-away")
+        journey.expect(journey.element("away-row"))
+    }
+
     @MainActor
-    private func open(_ language: String, tab: Int, page: String) -> AppJourney {
+    private func open(_ language: String, tab: Int, page: String, route: String? = nil) -> AppJourney {
         let journey = AppJourney(self, language, person: "owner", features: AppJourney.everyFeature)
         let bar = journey.app.tabBars.firstMatch
         journey.expect(bar)
         bar.buttons.element(boundBy: tab).tap()
-        journey.tap("hr-space-page-space.route.\(page)")
+        journey.tap("hr-space-page-\(route ?? "space.route.\(page)")")
         journey.settle(page)
         return journey
     }
