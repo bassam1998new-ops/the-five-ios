@@ -26,12 +26,14 @@ final class ReportsModel {
     }
 }
 
-/// How many records each report covers. The server has no report contents to open yet.
+/// The website's charts, then how many records each report covers.
 struct ReportsPage: View {
     @State private var model: ReportsModel
+    @State private var charts: ReportChartsModel
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: ReportsModel(context: context))
+        _charts = State(initialValue: ReportChartsModel(context: context))
     }
 
     private var language: FiveAppLanguage {
@@ -45,14 +47,22 @@ struct ReportsPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: CGFloat.five.space16) {
+                if charts.isOffered {
+                    ReportChartsSection(model: charts)
+                }
                 LiveStateView(model.reports, language: language, retry: { await model.load() }, content: { list($0) })
             }
             .padding(CGFloat.five.screenMargin)
         }
         .background(Color.five.canvas)
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .task { await load() }
+        .refreshable { await load() }
         .accessibilityIdentifier("reports-page")
+    }
+
+    private func load() async {
+        await model.load()
+        await charts.load()
     }
 
     @ViewBuilder

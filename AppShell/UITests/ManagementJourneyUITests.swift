@@ -54,6 +54,26 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.capture("dina-answer")
     }
 
+    @MainActor func testReportChartsEN() {
+        reportCharts("en")
+    }
+
+    @MainActor func testReportChartsAR() {
+        reportCharts("ar")
+    }
+
+    @MainActor
+    private func reportCharts(_ language: String) {
+        let journey = open(language, tab: Self.moreTab, page: "reports")
+        journey.expect(journey.element("report-attendance"))
+        journey.capture("report-charts")
+        journey.app.navigationBars.buttons.firstMatch.tap()
+        journey.tap("hr-space-page-space.route.finance")
+        journey.settle("finance")
+        journey.reach("report-payroll-EGP")
+        journey.capture("report-payroll")
+    }
+
     @MainActor func testEveryonesAttendanceOpensAPersonsMonth() {
         let journey = open("en", tab: Self.peopleTab, page: "attendance")
         journey.tap("team-attendance-row")

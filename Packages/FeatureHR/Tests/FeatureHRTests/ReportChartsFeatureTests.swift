@@ -1,0 +1,64 @@
+import CoreNetwork
+@testable import DesignSystem
+@testable import FeatureHR
+import Testing
+
+@MainActor
+@Suite("Report charts")
+struct ReportChartsFeatureTests {
+    private let copy = ReportChartsCopy(language: .english)
+
+    private func model(
+        _ person: PreviewPerson,
+        _ features: Set<HRServerFeature> = [.reportCharts]
+    ) async throws -> (SignedIn, ReportChartsModel) {
+        let signedIn = try await SignedIn(person, server: PreviewServer(enabling: features))
+        return try await (signedIn, ReportChartsModel(context: signedIn.context(features: features)))
+    }
+
+    @Test func theOwnerGetsEveryReport() async throws {
+        let (_, model) = try await model(.owner)
+        await model.load()
+        let charts = try #require(model.charts.value)
+        #expect(charts.attendance != nil && charts.paidPayroll != nil)
+        #expect(charts.hiringFunnel != nil && charts.openRoles?.recruiters != nil)
+    }
+
+    @Test func nothingIsAskedWhileTheServerHasNoCharts() async throws {
+        let (_, model) = try await model(.owner, [.reports])
+        await model.load()
+        #expect(!model.isOffered && model.charts.value == nil && model.charts.problem == nil)
+    }
+
+    @Test func aMonthWithoutPayIsNotDrawnAsZero() async throws {
+        let (_, model) = try await model(.owner)
+        await model.load()
+        let payroll = try #require(model.charts.value?.paidPayroll)
+        let pounds = try #require(payroll.series.first)
+        let chart = copy.payroll(pounds, periods: payroll.periods)
+        #expect(chart.entries.count == 12)
+        let march = try #require(chart.entries.first { $0.id == "2026-03" })
+        #expect(march.values.allSatisfy { $0.amount == nil })
+        #expect(chart.reading(march) == "Net paid: Nothing paid · Employer cost: Nothing paid")
+        #expect(payroll.series.map(\.currency) == ["EGP", "USD"])
+    }
+
+    @Test func anUnknownScheduleHasNoBarAndSaysSo() async throws {
+        let (_, model) = try await model(.owner)
+        await model.load()
+        let chart = try copy.attendance(#require(model.charts.value?.attendance))
+        let day = try #require(chart.entries.first { $0.id == "2026-12-04" })
+        #expect(day.values.map(\.amount) == [9, 1, nil])
+        #expect(chart.reading(day) == "Present: 9 · Late: 1 · Expected: Not known · No check-out: 0 · On leave: 1")
+    }
+
+    @Test func arabicKeepsWesternDigits() async throws {
+        let (_, model) = try await model(.owner)
+        await model.load()
+        let arabic = ReportChartsCopy(language: .arabic)
+        let chart = try arabic.attendance(#require(model.charts.value?.attendance))
+        let day = try #require(chart.entries.first)
+        #expect(day.axis == "1")
+        #expect(chart.reading(day).contains("9"))
+    }
+}
