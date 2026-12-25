@@ -17,7 +17,11 @@ enum PreviewPeople {
         guard let pieces = call.pieces(after: "/v1/people"), let person = call.person else { return nil }
         switch (call.method, pieces.count) {
         case ("GET", 0): return list(call, person, &state)
+        case ("POST", 0): return PreviewPeopleRecords.add(call, person, &state)
+        case ("GET", 1) where pieces[0] == "options": return PreviewPeopleRecords.options(person, &state)
         case ("GET", 1): return detail(pieces[0], person, &state)
+        case ("PATCH", 2) where pieces[1] == "details":
+            return PreviewPeopleRecords.save(call, pieces[0], person, &state)
         case ("PATCH", 1): return update(call, pieces[0], person, &state)
         case ("GET", 2) where pieces[1] == "sign-in": return PreviewPeopleAccess.signIn(pieces[0], person, &state)
         case ("POST", 2) where pieces[1] == "invite":
@@ -70,6 +74,7 @@ enum PreviewPeople {
         let slug = seed.name.lowercased().replacingOccurrences(of: " ", with: ".")
         return [
             "id": .string(seed.id), "personId": .string(seed.id), "name": .string(seed.name),
+            "birthDate": .null, "nationalId": .null,
             "email": .string("\(slug)@example.invalid"), "phone": "+20 100 000 0000", "title": .string(seed.title),
             "department": .string(seed.department), "branch": "Cairo", "code": .string("E-" + seed.id.suffix(3)),
             "status": .string(seed.status), "startDate": .string(PreviewClock.day(-400)),
@@ -130,7 +135,10 @@ enum PreviewPeople {
         }
         guard own || seen?.contains(row) == true else { return denied() }
         var item = row
-        item["canEdit"] = .bool(canEdit(person, state))
+        let editable = canEdit(person, state)
+        item["canEdit"] = .bool(editable)
+        item["birthDate"] = editable ? row["birthDate"] : .null
+        item["nationalId"] = editable ? row["nationalId"] : .null
         return .success(item)
     }
 
@@ -145,33 +153,17 @@ enum PreviewPeople {
         guard let index = all.firstIndex(where: { $0["id"].text == id }) else {
             return .refusal(404, "not_found", "This person was not found.")
         }
-        if let refusal = refusal(call.body, id) {
-            return refusal
-        }
         var row = all[index]
-        for (field, column) in [("phone", "phone"), ("jobTitle", "title"), ("department", "department")] {
-            if let text = call.body[field].text {
-                row[column] = text.isEmpty ? .null : .string(text)
-            }
-        }
         if let status = call.body["status"].text {
+            guard status != "offboarded" || id != PreviewPerson.owner.employeeID else {
+                return .refusal(403, "forbidden", "The owner account is protected.")
+            }
             row["status"] = .string(status)
             row["endDate"] = status == "offboarded" ? .string(PreviewClock.day(0)) : .null
         }
         all[index] = row
         state.tables["people"] = all
         return .success(["id": .string(id), "updated": true])
-    }
-
-    private static func refusal(_ body: PreviewJSON, _ id: String) -> PreviewReply? {
-        let limits = [("phone", 40), ("jobTitle", 120), ("department", 120)]
-        if limits.contains(where: { (body[$0.0].text?.utf16.count ?? 0) > $0.1 }) {
-            return .refusal(400, "validation_error", "The request is not valid.")
-        }
-        if body["status"].text == "offboarded", id == PreviewPerson.owner.employeeID {
-            return .refusal(403, "forbidden", "The owner account is protected.")
-        }
-        return nil
     }
 }
 #endif

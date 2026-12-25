@@ -290,6 +290,57 @@
         }
       }
     },
+    "add.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت إضافة الشخص."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person was added."
+          }
+        }
+      }
+    },
+    "add.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "add.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة شخص"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a person"
+          }
+        }
+      }
+    },
     "confirm.active.body": {
       "extractionState": "manual",
       "localizations": {
@@ -494,23 +545,6 @@
         }
       }
     },
-    "edit.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اترك الحقل فارغًا لمسحه."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave a field empty to clear it."
-          }
-        }
-      }
-    },
     "edit.keep": {
       "extractionState": "manual",
       "localizations": {
@@ -579,70 +613,70 @@
         }
       }
     },
-    "error.phone": {
+    "form.birthDate": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أدخل رقم هاتف صالحًا."
+            "value": "تاريخ الميلاد"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a valid phone number."
+            "value": "Birth date"
           }
         }
       }
     },
-    "error.phoneChars": {
+    "form.name": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يمكن أن يحتوي الهاتف على أرقام والرموز + - ( ) . والمسافات فقط."
+            "value": "الاسم الكامل"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phone can contain only digits and + - ( ) . spaces."
+            "value": "Full name"
           }
         }
       }
     },
-    "error.phoneLong": {
+    "form.nationalID": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "استخدم 40 حرفًا أو أقل."
+            "value": "الرقم القومي"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use 40 characters or fewer."
+            "value": "National ID"
           }
         }
       }
     },
-    "error.textLong": {
+    "form.noManager": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "استخدم 120 حرفًا أو أقل."
+            "value": "بدون مدير"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use 120 characters or fewer."
+            "value": "No manager"
           }
         }
       }

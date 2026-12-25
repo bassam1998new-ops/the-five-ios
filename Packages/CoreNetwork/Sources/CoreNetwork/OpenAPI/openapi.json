@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "251d8408d3c701c808fb8c256ad756853b7b6ebd454565788ccf500c3420bc8a"
+    "x-live-sha256": "61d0d1e5ebdbaeb6783d9d2d513804588b5a74a92f43b4891b159d9fbded4745"
   },
   "paths": {
     "/health/live": {
@@ -19244,16 +19244,6 @@
               }
             }
           },
-          "422": {
-            "description": "A check did not pass; error.code says which.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "426": {
             "description": "The app must be updated.",
             "content": {
@@ -19266,16 +19256,6 @@
           },
           "429": {
             "description": "Too many requests.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not available in the app yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19396,16 +19376,6 @@
               }
             }
           },
-          "422": {
-            "description": "A check did not pass; error.code says which.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "426": {
             "description": "The app must be updated.",
             "content": {
@@ -19418,16 +19388,6 @@
           },
           "429": {
             "description": "Too many requests.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not available in the app yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31074,11 +31034,15 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "canAdd": {
+                "type": "boolean"
               }
             },
             "required": [
               "departments",
-              "branches"
+              "branches",
+              "canAdd"
             ]
           },
           "meta": {
@@ -36258,6 +36222,18 @@
               },
               "canEdit": {
                 "type": "boolean"
+              },
+              "birthDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nationalId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -36275,7 +36251,9 @@
               "endDate",
               "managerId",
               "managerName",
-              "canEdit"
+              "canEdit",
+              "birthDate",
+              "nationalId"
             ]
           },
           "meta": {

@@ -33,7 +33,9 @@ struct PersonView: View {
         .onDisappear { model.access.forget() }
         .refreshable { await model.load() }
         .sheet(isPresented: $isEditing) {
-            PersonEditSheet(model: model)
+            if let form = model.form {
+                PersonFormSheet(model: form)
+            }
         }
         .navigationDestination(item: $manager) { id in
             PersonView(model: related(id), related: related, linksToPages: linksToPages)

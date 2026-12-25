@@ -10,15 +10,15 @@ public final class PersonModel {
     public let context: HRFeatureContext
     public let id: UUID
     public let record = LiveLoad<PersonRecord>()
-    public let write: SafeWrite<PersonChange, UUID>
     public let access: PersonAccessModel
-    public var draft = PersonDraft()
-    public private(set) var original = PersonDraft()
+    public let write: SafeWrite<PersonStatus, UUID>
     /// The copy key for the change the server confirmed last.
     public private(set) var savedKey: String?
+    /// Kept here, so an edit whose answer is unknown survives leaving the page.
+    private(set) var form: PersonFormModel?
     /// Kept here, so an upload whose answer is unknown survives leaving the page.
     private(set) var documentUpload: DocumentUploadModel?
-    private var sent: PersonChange?
+    private var sent: PersonStatus?
     @ObservationIgnored private let onSaved: @MainActor () async -> Void
 
     public init(context: HRFeatureContext, id: UUID, onSaved: @escaping @MainActor () async -> Void = {}) {
@@ -26,8 +26,8 @@ public final class PersonModel {
         self.id = id
         self.onSaved = onSaved
         access = PersonAccessModel(context: context, id: id)
-        write = SafeWrite { change, key in
-            await context.api.updatePerson(context.scope, key: key, id: id, change)
+        write = SafeWrite { status, key in
+            await context.api.setPersonStatus(context.scope, key: key, id: id, status)
         }
     }
 
@@ -38,15 +38,6 @@ public final class PersonModel {
 
     public var isLocked: Bool {
         write.isSending || write.unconfirmedDraft != nil
-    }
-
-    public var isDirty: Bool {
-        draft != original
-    }
-
-    public var change: PersonChange? {
-        guard PersonDraft.Field.allCases.allSatisfy({ draft.error($0, from: original) == nil }) else { return nil }
-        return draft.change(from: original)
     }
 
     public var statusChoices: [PersonStatus] {
@@ -87,35 +78,19 @@ public final class PersonModel {
         }
     }
 
-    /// Keeps the typed fields while their fate is unknown.
+    /// An edit still waiting for its answer is kept, with what was typed.
     public func beginEdit() {
-        guard !isLocked, let person = record.value else { return }
+        guard canEdit, !isLocked, let person = record.value, form?.isLocked != true else { return }
         write.clear()
         savedKey = nil
-        original = PersonDraft(person)
-        draft = original
-    }
-
-    public func discardEdit() {
-        guard !isLocked else { return }
-        write.clear()
-        draft = original
-    }
-
-    public func save() async {
-        guard canEdit || write.unconfirmedDraft != nil, let next = write.unconfirmedDraft ?? change else { return }
-        await send(next)
+        form = PersonFormModel(context: context, person: person) { [weak self] in await self?.detailsSaved() }
     }
 
     public func setStatus(_ status: PersonStatus) async {
         guard !isLocked, statusChoices.contains(status) else { return }
-        await send(PersonChange(status: status))
-    }
-
-    private func send(_ change: PersonChange) async {
         savedKey = nil
-        sent = change
-        await write.send(change)
+        sent = status
+        await write.send(status)
         if write.isSaved {
             await confirmed()
         } else if case let .refused(problem) = write.phase {
@@ -128,8 +103,13 @@ public final class PersonModel {
 
     /// After the server's receipt, including one reached by checking again.
     public func confirmed() async {
-        savedKey = sent?.status.map { "saved.\(PeopleCopy.key($0))" } ?? "saved.details"
-        original = draft
+        savedKey = sent.map { "saved.\(PeopleCopy.key($0))" }
+        await load()
+        await onSaved()
+    }
+
+    private func detailsSaved() async {
+        savedKey = "saved.details"
         await load()
         await onSaved()
     }
