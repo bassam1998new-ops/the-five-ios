@@ -47,7 +47,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Finance, reports, audit | Reports show counts only. No charts, hiring funnel or export | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Company settings and access | Access requests can be sent and listed, not approved or declined | Owners, HR | Needs server work | #62 |
-| Support | A support request cannot be opened, answered or given a file | Everyone | Needs server work | #63 |
+| Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
 | Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No candidate notes, edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No offers or contracts | Recruiters, HR, owners | Needs server work | #64 |

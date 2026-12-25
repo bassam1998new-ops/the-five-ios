@@ -9,9 +9,20 @@ final class SupportModel {
     let tickets = LiveLoad<SupportTicketPage>()
     private(set) var isLoadingMore = false
     private(set) var moreProblem: APIProblem?
+    /// Kept by case, so a reply still waiting to be checked survives leaving its page.
+    @ObservationIgnored private var threads: [UUID: SupportThreadModel] = [:]
 
     init(context: HRFeatureContext) {
         self.context = context
+    }
+
+    func threadModel(for ticket: SupportTicket) -> SupportThreadModel {
+        if let model = threads[ticket.id] {
+            return model
+        }
+        let model = SupportThreadModel(context: context, ticket: ticket) { [weak self] in await self?.load() }
+        threads[ticket.id] = model
+        return model
     }
 
     func load() async {
@@ -50,7 +61,6 @@ final class SupportFormModel: Identifiable {
     var body = ""
     var kind = SupportKind.bug
     var severity = SupportSeverity.normal
-    private(set) var errorKey: String?
     private let reload: @MainActor () async -> Void
 
     init(context: HRFeatureContext, reload: @escaping @MainActor () async -> Void) {
@@ -58,20 +68,16 @@ final class SupportFormModel: Identifiable {
         self.reload = reload
     }
 
-    var request: SupportRequest? {
-        let subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (3 ... 200).contains(subject.utf16.count), (5 ... 4000).contains(body.utf16.count) else { return nil }
-        return SupportRequest(subject: subject, body: body, kind: kind, severity: severity)
+    /// The server says what is too short or too long.
+    var request: SupportRequest {
+        SupportRequest(
+            subject: subject.trimmingCharacters(in: .whitespacesAndNewlines),
+            body: body.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind, severity: severity
+        )
     }
 
     func save() async -> Bool {
-        guard let request else {
-            let count = subject.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
-            errorKey = (3 ... 200).contains(count) ? "error.body" : "error.subject"
-            return false
-        }
-        errorKey = nil
+        let request = request
         let saved: UUID? = await write.run(context, reload: reload) { [context] in
             await context.api.createSupportTicket(context.scope, request)
         }

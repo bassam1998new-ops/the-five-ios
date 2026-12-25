@@ -137,6 +137,7 @@ struct PreviewReplays: Sendable {
         "createAsset": id,
         "updateAsset": idStatus,
         "createSupportTicket": id,
+        "postSupportTicketsIdReplies": id,
         "postPayslipsMeIdProblem": ["requestId": .data("requestId")],
     ]
 

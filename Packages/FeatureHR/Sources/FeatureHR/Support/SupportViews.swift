@@ -2,33 +2,6 @@ import CoreNetwork
 import DesignSystem
 import SwiftUI
 
-struct SupportTicketView: View {
-    let ticket: SupportTicket
-    let copy: WorkCopy
-
-    var body: some View {
-        List {
-            Section {
-                Text(ticket.subject)
-                    .font(Font.five.headline)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("support-ticket-subject")
-                LabeledContent(copy("status"), value: SupportText.status(ticket.status, copy))
-                LabeledContent(copy("kind"), value: SupportText.kind(ticket.kind, copy))
-                LabeledContent(copy("severity"), value: SupportText.severity(ticket.severity, copy))
-                Text(copy("sent", copy.day(of: ticket.createdAt)))
-                    .foregroundStyle(Color.five.inkSecondary)
-            }
-            Section(copy("body")) {
-                Text(ticket.body)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .navigationTitle(copy("title"))
-    }
-}
-
 struct SupportFormSheet: View {
     @Bindable var model: SupportFormModel
     let copy: WorkCopy
@@ -56,11 +29,6 @@ struct SupportFormSheet: View {
                 )
             } footer: {
                 Text(copy("privacy"))
-            }
-            if let key = model.errorKey {
-                Text(copy(key))
-                    .foregroundStyle(Color.five.destructive)
-                    .accessibilityIdentifier("support-form-error")
             }
         }
     }
