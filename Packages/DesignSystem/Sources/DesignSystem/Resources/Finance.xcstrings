@@ -52,36 +52,53 @@
         }
       }
     },
-    "invoices.count" : {
+    "month.empty" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل الفواتير"
+            "value" : "لا توجد رواتب مدفوعة في هذا الشهر."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All invoices"
+            "value" : "No paid payroll for this month."
           }
         }
       }
     },
-    "invoices.title" : {
+    "month.shown" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الفواتير"
+            "value" : "الشهر المعروض"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invoices"
+            "value" : "Month shown"
+          }
+        }
+      }
+    },
+    "month.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشهر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month"
           }
         }
       }
@@ -120,36 +137,19 @@
         }
       }
     },
-    "runs.all" : {
+    "payslips.count" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل الدورات"
+            "value" : "قسائم الرواتب"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All runs"
-          }
-        }
-      }
-    },
-    "runs.finalized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الدورات النهائية"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finalized runs"
+            "value" : "Payslips"
           }
         }
       }
@@ -184,23 +184,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing paid yet"
-          }
-        }
-      }
-    },
-    "runs.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "دورات الرواتب"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payroll runs"
           }
         }
       }

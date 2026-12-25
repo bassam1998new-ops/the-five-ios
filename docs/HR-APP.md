@@ -37,9 +37,10 @@ How the HR part of the app works, what it can do, and what still depends on the 
 
 ## Where the contract comes from
 
-`scripts/compose-openapi.py` joins two exports: the live one, which wins for every operation the server really answers, and
-the typed draft for operations that still answer `501 not_available`. Each operation carries `x-live`. The app asks the server
-which features are on, so a page behind a 501 stays hidden in a real build.
+`scripts/compose-openapi.py` takes the server's export and keeps the names the app already uses, with the committed typed
+shape for operations that still answer `501 not_available`. Each operation carries `x-live`. The app asks the server which
+features are on, so a page behind a 501 stays hidden in a real build. See
+[OPENAPI.md](../Packages/CoreNetwork/OPENAPI.md).
 
 ## What each area needs
 

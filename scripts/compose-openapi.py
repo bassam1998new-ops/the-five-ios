@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Compose the one contract CoreNetwork generates from.
 
-The live export is authoritative for every operation it serves. Operations it
-marks `x-not-available` keep the typed shape of the draft export, plus the
-`501 not_available` answer the live server returns today. The result is
-deterministic and records the digest of both inputs in `info`.
+The served export is authoritative for every operation it serves. The contract
+committed last time supplies the names the app already uses, and the typed shape
+of any operation the server marks `x-not-available` (plus its `501` answer).
 
-Usage: compose-openapi.py --live live.json --draft draft.json --out composed.json
+Usage: compose-openapi.py --live live.json --previous openapi.json --out composed.json
 """
 
 import argparse
@@ -19,14 +18,6 @@ METHODS = ("get", "put", "post", "delete", "patch")
 REF = "#/components/schemas/"
 # Not part of any request: the data inside a push message the app receives.
 MESSAGE_SCHEMAS = ("PushDataPayload", "PushNotificationType")
-# The server refuses every other draft change without a key, but the draft export does not say so.
-UNKEYED = ("authSignUp", "deleteDinaConversation", "deleteDinaMemory", "streamDina")
-KEY = {
-    "name": "Idempotency-Key",
-    "in": "header",
-    "required": True,
-    "schema": {"type": "string", "format": "uuid"},
-}
 
 
 def operations(document):
@@ -70,22 +61,28 @@ def reference_name(content):
 
 
 class Composer:
-    def __init__(self, live, draft):
+    def __init__(self, live, previous):
         self.live = soften(copy.deepcopy(live))
-        self.draft = soften(copy.deepcopy(draft))
+        self.previous = soften(copy.deepcopy(previous))
         self.schemas = {}
-        self.owned = set()
 
-    def add_draft_references(self, node):
+    def add_references(self, node, document):
         for item in walk(node):
             reference = item.get("$ref", "")
-            name = reference[len(REF):] if reference.startswith(REF) else None
-            if name and name not in self.schemas:
-                self.schemas[name] = self.draft["components"]["schemas"][name]
-                self.add_draft_references(self.schemas[name])
+            if not reference.startswith(REF):
+                continue
+            name = reference[len(REF):]
+            if name == "ErrorEnvelope":
+                continue  # there is one error shape, built in `error_envelope`
+            schema = document["components"]["schemas"][name]
+            if name not in self.schemas:
+                self.schemas[name] = schema
+                self.add_references(schema, document)
+            elif self.schemas[name] != schema:
+                raise SystemExit(f"Two different shapes are both called {name}")
 
     def hoist(self, content, wanted, fallback):
-        """Name an inline live schema, reusing the draft name when it is free."""
+        """Name an inline live schema, keeping the name the app already uses when it is free."""
         media = (content or {}).get("application/json")
         if not media or "$ref" in media.get("schema", {}):
             return
@@ -99,8 +96,8 @@ class Composer:
         raise SystemExit(f"No free component name for {fallback}")
 
     def live_operation(self, path, method, operation):
-        draft = self.draft["paths"].get(path, {}).get(method, {})
-        identifier = draft.get("operationId") or derived_operation_id(path, method)
+        previous = self.previous["paths"].get(path, {}).get(method, {})
+        identifier = previous.get("operationId") or operation.get("operationId") or derived_operation_id(path, method)
         operation["operationId"] = identifier
         operation["x-live"] = True
         title = identifier[:1].upper() + identifier[1:]
@@ -111,22 +108,26 @@ class Composer:
         if not operation["parameters"]:
             del operation["parameters"]
         if "requestBody" in operation:
-            wanted = reference_name(draft.get("requestBody", {}).get("content"))
+            wanted = reference_name(previous.get("requestBody", {}).get("content"))
             self.hoist(operation["requestBody"].get("content"), wanted, title + "Body")
         for status, response in operation["responses"].items():
             if status.startswith("2"):
-                wanted = reference_name(draft.get("responses", {}).get(status, {}).get("content"))
+                wanted = reference_name(previous.get("responses", {}).get(status, {}).get("content"))
                 self.hoist(response.get("content"), wanted, title + "Response")
         return operation
 
-    def compose(self):
-        self.schemas["ErrorEnvelope"] = self.live["components"]["schemas"]["ErrorEnvelope"]
-        code = self.schemas["ErrorEnvelope"]["properties"]["error"]["properties"]["code"]
+    def error_envelope(self):
+        envelope = copy.deepcopy(self.live["components"]["schemas"]["ErrorEnvelope"])
+        code = envelope["properties"]["error"]["properties"]["code"]
         # A new server code must stay readable by an installed app.
         code["x-known-values"] = code.pop("enum")
+        return envelope
+
+    def compose(self):
+        self.schemas["ErrorEnvelope"] = self.error_envelope()
         for name in MESSAGE_SCHEMAS:
-            if name in self.draft["components"]["schemas"]:
-                self.add_draft_references({"$ref": REF + name})
+            if name in self.previous["components"]["schemas"]:
+                self.add_references({"$ref": REF + name}, self.previous)
         paths = {}
         pending = []
         for path, method, operation in operations(self.live):
@@ -135,20 +136,14 @@ class Composer:
             else:
                 paths.setdefault(path, {})[method] = self.live_operation(path, method, operation)
         for path, method, unavailable in pending:
-            typed = self.draft["paths"].get(path, {}).get(method)
+            typed = self.previous["paths"].get(path, {}).get(method)
             if typed is None:
-                raise SystemExit(f"Draft export has no typed shape for {method} {path}")
+                raise SystemExit(f"The committed contract has no typed shape for {method} {path}")
             typed["x-live"] = False
-            parameters = typed.setdefault("parameters", [])
-            declared = any(item.get("name") == KEY["name"] for item in parameters)
-            if method != "get" and not declared and typed["operationId"] not in UNKEYED:
-                parameters.append(copy.deepcopy(KEY))
-            if not parameters:
-                del typed["parameters"]
             for status in ("429", "501"):
                 if status in unavailable["responses"]:
                     typed["responses"][status] = unavailable["responses"][status]
-            self.add_draft_references(typed)
+            self.add_references(typed, self.previous)
             paths.setdefault(path, {})[method] = typed
         components = dict(self.live["components"])
         components["schemas"] = {name: self.schemas[name] for name in sorted(self.schemas)}
@@ -162,13 +157,13 @@ class Composer:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("live", "draft", "out"):
+    for name in ("live", "previous", "out"):
         parser.add_argument("--" + name, required=True, type=Path)
     arguments = parser.parse_args()
-    inputs = {name: getattr(arguments, name).read_bytes() for name in ("live", "draft")}
-    document = Composer(*(json.loads(inputs[name]) for name in ("live", "draft"))).compose()
-    for name, data in inputs.items():
-        document["info"][f"x-{name}-sha256"] = hashlib.sha256(data).hexdigest()
+    inputs = {name: getattr(arguments, name).read_bytes() for name in ("live", "previous")}
+    documents = {name: json.loads(data) for name, data in inputs.items()}
+    document = Composer(**documents).compose()
+    document["info"]["x-live-sha256"] = hashlib.sha256(inputs["live"]).hexdigest()
     arguments.out.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
 
 

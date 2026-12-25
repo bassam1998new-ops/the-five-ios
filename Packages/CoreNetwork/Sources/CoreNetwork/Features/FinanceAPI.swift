@@ -1,52 +1,55 @@
 import CoreAuth
 import Foundation
 
-/// The finance totals the server adds up. Amounts are kept exact.
+/// Paid payroll of one month, as the server adds it up. Amounts are kept exact.
 public struct FinanceSummary: Sendable, Equatable {
-    public let currency: String
-    public let payrollRuns: Int
-    public let finalizedRuns: Int
-    public let gross: Decimal
-    public let deductions: Decimal
-    public let net: Decimal
-    public let employerCost: Decimal
-    /// Only a count: the server adds invoice amounts across currencies, so those sums mean nothing.
-    public let invoices: Int
+    /// One currency. Currencies are never added together.
+    public struct Total: Sendable, Equatable, Identifiable {
+        public let currency: String
+        public let payslips: Int
+        public let gross: Decimal
+        public let deductions: Decimal
+        public let net: Decimal
+        public let employerCost: Decimal
+
+        public var id: String {
+            currency
+        }
+    }
+
+    /// `yyyy-MM`.
+    public let period: String
+    public let totals: [Total]
     /// `yyyy-MM`. Nil while nothing has been paid.
     public let latestPaidPeriod: String?
 }
 
 public extension LiveAPI {
-    func financeSummary(_ scope: SessionScope) async -> Result<FinanceSummary, APIProblem> {
+    /// Nil asks for the current month.
+    func financeSummary(_ scope: SessionScope, period: String? = nil) async -> Result<FinanceSummary, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getFinanceSummary().ok.body.json.data
-            let currency = data.currency
-            guard currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else {
-                throw APIProblem(.unreachable)
+            let data = try await client.getFinanceSummary(query: .init(period: period)).ok.body.json.data
+            guard ServerDate.isMonth(data.period),
+                  data.latestPaidPeriod.map(ServerDate.isMonth) ?? true
+            else { throw APIProblem(.unreachable) }
+            let totals = try data.totals.map { row in
+                guard row.currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil, row.payslips >= 0
+                else { throw APIProblem(.unreachable) }
+                // Payroll totals are hundredths in every currency.
+                func pay(_ minor: Int) throws -> Decimal {
+                    guard minor >= 0 else { throw APIProblem(.unreachable) }
+                    return payrollAmount(minor)
+                }
+                return try FinanceSummary.Total(
+                    currency: row.currency,
+                    payslips: row.payslips,
+                    gross: pay(row.grossTotalMinor),
+                    deductions: pay(row.deductionsTotalMinor),
+                    net: pay(row.netTotalMinor),
+                    employerCost: pay(row.employerCostTotalMinor)
+                )
             }
-            // Payroll totals are hundredths in every currency.
-            func pay(_ minor: Int) throws -> Decimal {
-                try payrollAmount(financeCount(minor))
-            }
-            if let period = data.latestPaidPeriod, !ServerDate.isMonth(period) {
-                throw APIProblem(.unreachable)
-            }
-            return try FinanceSummary(
-                currency: currency,
-                payrollRuns: financeCount(data.payrollRunsCount),
-                finalizedRuns: financeCount(data.finalizedRunsCount),
-                gross: pay(data.grossTotalMinor),
-                deductions: pay(data.deductionsTotalMinor),
-                net: pay(data.netTotalMinor),
-                employerCost: pay(data.employerCostTotalMinor),
-                invoices: financeCount(data.invoicesCount),
-                latestPaidPeriod: data.latestPaidPeriod
-            )
+            return FinanceSummary(period: data.period, totals: totals, latestPaidPeriod: data.latestPaidPeriod)
         }
     }
-}
-
-private func financeCount(_ value: Int) throws -> Int {
-    guard value >= 0 else { throw APIProblem(.unreachable) }
-    return value
 }

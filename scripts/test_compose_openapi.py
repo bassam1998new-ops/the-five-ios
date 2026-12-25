@@ -25,7 +25,7 @@ def inputs():
             "/v1/tasks": {"get": {"x-not-available": True, "responses": {"501": body({"type": "object"})}}},
         },
     }
-    draft = {
+    previous = {
         "components": {"schemas": {
             "TaskList": {"type": "object", "properties": {"kind": {"$ref": "#/components/schemas/Kind"}}},
             "Kind": {"type": "string", "const": "task"}, "Unused": {"type": "string"},
@@ -36,7 +36,7 @@ def inputs():
             "responses": {"200": body({"$ref": "#/components/schemas/TaskList"})},
         }}},
     }
-    return live, draft
+    return live, previous
 
 
 class ComposeTests(unittest.TestCase):
@@ -66,10 +66,22 @@ class ComposeTests(unittest.TestCase):
         self.assertNotIn("enum", code)
 
     def test_missing_typed_shape_stops_the_build(self):
-        live, draft = inputs()
-        draft["paths"] = {}
+        live, previous = inputs()
+        previous["paths"] = {}
         with self.assertRaises(SystemExit):
-            compose.Composer(live, draft).compose()
+            compose.Composer(live, previous).compose()
+
+    def test_names_the_app_already_uses_are_kept(self):
+        live, previous = inputs()
+        previous["paths"]["/v1/leave/{id}"] = {"post": {"operationId": "answerLeave", "responses": {}}}
+        document = compose.Composer(live, previous).compose()
+        self.assertEqual(document["paths"]["/v1/leave/{id}"]["post"]["operationId"], "answerLeave")
+
+    def test_composing_again_from_the_result_changes_nothing(self):
+        live, _ = inputs()
+        again = compose.Composer(live, self.document).compose()
+        self.assertEqual(again["paths"], self.document["paths"])
+        self.assertEqual(again["components"], self.document["components"])
 
 
 if __name__ == "__main__":

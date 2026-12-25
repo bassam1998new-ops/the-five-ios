@@ -13,8 +13,15 @@ final class FinanceModel {
         self.context = context
     }
 
+    /// This month, or the last paid one while this month has no pay yet.
     func load() async {
-        await context.noteEmployeeProblem(summary.load { await context.api.financeSummary(context.scope) })
+        await context.noteEmployeeProblem(summary.load { [context] in
+            let now = await context.api.financeSummary(context.scope)
+            guard case let .success(month) = now, month.totals.isEmpty,
+                  let paid = month.latestPaidPeriod, paid != month.period
+            else { return now }
+            return await context.api.financeSummary(context.scope, period: paid)
+        })
     }
 }
 
@@ -56,29 +63,31 @@ struct FinancePage: View {
 
     @ViewBuilder
     private func totals(_ summary: FinanceSummary) -> some View {
-        EmployeeCard(title: copy("payroll.title")) {
-            row("net", summary.net, summary)
-            row("gross", summary.gross, summary)
-            row("deductions", summary.deductions, summary)
-            row("employerCost", summary.employerCost, summary)
-        }
-        EmployeeCard(title: copy("runs.title")) {
-            FinanceFact(label: copy("runs.all"), value: "\(summary.payrollRuns)")
-            FinanceFact(label: copy("runs.finalized"), value: "\(summary.finalizedRuns)")
+        EmployeeCard(title: copy("month.title")) {
+            FinanceFact(label: copy("month.shown"), value: amounts.month(summary.period))
             FinanceFact(
                 label: copy("runs.latestPaid"),
                 value: summary.latestPaidPeriod.map(amounts.month) ?? copy("runs.nonePaid")
             )
         }
-        if summary.invoices > 0 {
-            EmployeeCard(title: copy("invoices.title")) {
-                FinanceFact(label: copy("invoices.count"), value: "\(summary.invoices)")
+        if summary.totals.isEmpty {
+            Text(copy("month.empty"))
+                .font(Font.five.body)
+                .foregroundStyle(Color.five.inkSecondary)
+        }
+        ForEach(summary.totals) { total in
+            EmployeeCard(title: "\(copy("payroll.title")) (\(total.currency))") {
+                row("net", total.net, total.currency)
+                row("gross", total.gross, total.currency)
+                row("deductions", total.deductions, total.currency)
+                row("employerCost", total.employerCost, total.currency)
+                FinanceFact(label: copy("payslips.count"), value: "\(total.payslips)")
             }
         }
     }
 
-    private func row(_ key: String, _ amount: Decimal, _ summary: FinanceSummary) -> some View {
-        AmountRow(label: copy(key), amount: amount, currency: summary.currency, copy: amounts)
+    private func row(_ key: String, _ amount: Decimal, _ currency: String) -> some View {
+        AmountRow(label: copy(key), amount: amount, currency: currency, copy: amounts)
     }
 }
 

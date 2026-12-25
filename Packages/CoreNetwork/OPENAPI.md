@@ -36,14 +36,15 @@ import those types.
 
 ## Where the contract comes from
 
-The server has two exports: the **live** one, which describes what it answers today, and the
-**draft** one, which also types the modules it still answers with `501 not_available`.
-`scripts/compose-openapi.py` joins them: live operations win, and every operation carries
-`x-live: true` or `false`. A screen for an operation that is not live must stay behind its
-`/v1/config` feature flag.
+The server's export describes what it answers today. `scripts/compose-openapi.py` names its operations and types with the
+ones the committed contract already uses, and keeps the committed typed shape for anything the server still marks
+`x-not-available`. Every operation carries `x-live: true` or `false`; a screen for an operation that is not live must stay
+behind its `/v1/config` feature flag.
 
 ```bash
-python3 scripts/compose-openapi.py --live live.json --draft draft.json --out composed.json
+python3 scripts/compose-openapi.py --live live.json \
+  --previous Packages/CoreNetwork/Sources/CoreNetwork/OpenAPI/openapi.json \
+  --out composed.json
 ./scripts/sync-openapi.sh --source composed.json
 ```
 

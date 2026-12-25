@@ -154,7 +154,7 @@ enum PreviewApprovals {
         ]
         return [
             "todayAttendance": person == .employee && features.contains("attendance") ? punched : nil,
-            "weekSummary": ["daysPresent": 4, "daysLate": 1, "daysAbsent": 0, "totalMinutes": 1925],
+            "weekSummary": ["daysPresent": 4, "daysLate": 1],
             "pendingApprovalsCount": 3, "unreadNotificationsCount": 2,
             "recentActivity": [activity],
             "viewer": [
