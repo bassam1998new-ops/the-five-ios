@@ -203,6 +203,17 @@ struct DinaFeatureTests {
         #expect(model.actions(for: paused).isEmpty, "the server says this person may not manage")
     }
 
+    @Test func aRefusedAllowanceHidesItAndKeepsTheChat() async throws {
+        let reports = Reports()
+        let manager = try await SignedIn(.manager, server: PreviewServer(enabling: ["dina"]))
+        let context = try await manager.context(features: [.dina], report: { reports.kinds.append($0.kind) })
+        let chat = DinaChatModel(context: context)
+        await ask(chat, "Hello")
+        await chat.loadLimits()
+        #expect(chat.limits == nil && chat.entries.count == 2 && chat.entries.last?.state == .complete)
+        #expect(reports.kinds.isEmpty)
+    }
+
     @Test func answerTextCanOnlyLinkToSecurePages() {
         let unsafe = "![seen](https://tracker.example.invalid/p.png) [run](javascript:alert(1)) "
             + "[old](http://example.invalid) [![x](http://a.invalid/x)](file:///etc) [ok](https://example.invalid)"

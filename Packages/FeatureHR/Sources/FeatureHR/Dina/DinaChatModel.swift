@@ -98,7 +98,10 @@ final class DinaChatModel {
         case let .failure(problem):
             // A count that may be out of date is not shown.
             limits = nil
-            note(problem)
+            // Only the owner and HR may see usage, so a refusal just leaves it out.
+            if problem.kind != .denied {
+                note(problem)
+            }
         }
     }
 

@@ -21,7 +21,12 @@ enum PreviewDina {
         case "stream": return stream(call, &state)
         case "runs": return cancel(call, rest, &state)
         case "conversations": return conversations(call, rest, &state)
-        case "limits": return .success(limits(state))
+        case "limits":
+            // Usage is for who runs the company's settings.
+            guard (state.reachChanges[person]?["settings"] ?? person.reaches["settings"]) == "all" else {
+                return .refusal(403, "forbidden", "Only the owner and HR can see Dina usage.")
+            }
+            return .success(limits(state))
         case "memories": return memories(call, rest, &state)
         case "automations": return automations(call, rest, reach == "all", &state)
         case "artifacts": return files(rest, &state)
