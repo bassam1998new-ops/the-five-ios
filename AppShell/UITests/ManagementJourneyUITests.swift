@@ -42,6 +42,13 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.capture("dina-answer")
     }
 
+    @MainActor func testEveryonesAttendanceOpensAPersonsMonth() {
+        let journey = open("en", tab: Self.moreTab, page: "attendance")
+        journey.tap("team-attendance-row")
+        journey.expect(journey.element("team-person-month-title"))
+        journey.expect(journey.element("team-person-day-row"))
+    }
+
     @MainActor
     private func open(_ language: String, tab: Int, page: String) -> AppJourney {
         let journey = AppJourney(self, language, person: "owner", features: AppJourney.everyFeature)

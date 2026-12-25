@@ -62,6 +62,10 @@ struct AttendanceCopy {
         }
     }
 
+    func state(_ state: TeamDayState) -> String {
+        self("team.state.\(state.rawValue)")
+    }
+
     func kind(_ kind: PunchKind?) -> String {
         switch kind {
         case .checkIn: self("kind.in")

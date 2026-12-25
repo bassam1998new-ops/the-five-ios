@@ -25,6 +25,13 @@ public enum WorkplaceTime {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
+    /// The `yyyy-MM` key `months` away.
+    public static func month(_ month: String, adding months: Int) -> String? {
+        noon(of: month + "-15")
+            .flatMap { calendar.date(byAdding: .month, value: months, to: $0) }
+            .map { String(day(of: $0).prefix(7)) }
+    }
+
     public static func day(_ day: String, adding days: Int) -> String? {
         noon(of: day).flatMap { calendar.date(byAdding: .day, value: days, to: $0) }.map(self.day(of:))
     }

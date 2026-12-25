@@ -80,36 +80,58 @@ struct MyAttendanceTests {
 @MainActor
 @Suite("Team attendance and places")
 struct AttendanceAdminTests {
-    @Test func theTeamDayIsSearchedFilteredAndRefusedWithoutReach() async throws {
-        let server = PreviewServer(enabling: ["attendance"])
+    @Test func theDayShowsTheRealNumbersAndAPersonsMonth() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await TeamAttendanceModel(context: owner.context(features: ["attendance"]))
+        let model = try await TeamAttendanceModel(context: owner.context(features: ["checkin"]))
         await model.load()
-        #expect(model.members.count == 3)
-        model.filter = .notStarted
-        #expect(model.members.map(\.name) == ["Nour Sample"])
+        #expect(model.sheet.value?.numbers?.onLeave == 1)
+        #expect(model.rows.map(\.state) == [.present, .late, .onLeave])
+        #expect(model.rows.first?.firstIn == "09:00" || model.rows.first?.firstIn == "10:00")
+        model.filter = .onLeave
+        #expect(model.rows.map(\.name) == ["Nour Sample"])
         model.filter = nil
         model.search = "karim"
-        #expect(model.members.map(\.state) == [.late])
+        #expect(model.rows.map(\.state) == [.late])
         await model.move(1)
         #expect(!model.canGoForward)
-        await model.move(-1)
-        #expect(model.team.value?.day == model.day)
 
-        let employee = try await SignedIn(.employee, server: server)
-        var reported: [APIProblem.Kind] = []
-        let refused = try await TeamAttendanceModel(
-            context: employee.context(report: { reported.append($0.kind) })
+        model.tab = .people
+        model.search = ""
+        await model.load()
+        let person = try #require(model.people.first)
+        let month = try await PersonMonthModel(
+            context: owner.context(features: ["checkin"]), person: person, month: model.thisMonth
         )
-        await refused.load()
-        #expect(refused.team.value == nil)
+        await month.load()
+        #expect(month.month.value?.workedMinutes == 935)
+        #expect(month.month.value?.days.map(\.state) == [.present, .late, .absent])
+        await month.move(1)
+        #expect(month.shownMonth == model.thisMonth)
+        await month.move(-1)
+        #expect(month.month.value?.month == month.shownMonth)
+    }
+
+    @Test func aTeamLeadIsNotOfferedEveryonesAttendanceAndARefusalIsNotAFailure() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
+        let lead = try await SignedIn(.lead, server: server)
+        let context = try await lead.context(features: ["checkin"])
+        #expect(!context.can(.management(.attendance)))
+        #expect(!context.can(.management(.workplaces)))
+        var reported: [APIProblem.Kind] = []
+        let model = try await TeamAttendanceModel(
+            context: lead.context(features: ["checkin"], report: { reported.append($0.kind) })
+        )
+        await model.load()
+        #expect(model.sheet.value == nil)
+        #expect(model.sheet.problem?.kind == .denied)
         #expect(reported == [.denied])
     }
 
     @Test func aPlaceIsValidatedAndSavedOnce() async throws {
-        let server = PreviewServer(enabling: ["attendance"])
+        let server = PreviewServer(enabling: ["checkin"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await PlacesModel(context: owner.context(features: ["attendance"]))
+        let model = try await PlacesModel(context: owner.context(features: ["checkin"]))
         await model.load()
         model.draft.name = "Sample Branch"
         model.draft.latitude = "91"

@@ -1,8 +1,8 @@
 #if DEBUG
 import Foundation
 
-/// Corrections answer as the real server does. The month, team and places need the `attendance`
-/// feature, because the real server does not offer them yet.
+/// Corrections answer as the real server does. The month needs the `attendance`
+/// feature, because the real server does not offer it yet; the places need `checkin`.
 enum PreviewAttendance {
     @Sendable
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
@@ -10,13 +10,13 @@ enum PreviewAttendance {
         if isOwnCorrection(call) {
             return corrections(call, person, &state)
         }
-        guard state.features.contains("attendance") else { return nil }
-        switch (call.method, pieces.first) {
-        case ("GET", "me"): return own(call, person, day: pieces.count > 1)
-        case ("GET", "team"): return team(call, person, state)
-        case ("GET", "places"), ("POST", "places"): return places(call, person, &state)
-        default: return nil
+        // The places answer with check-in; the person's own month with attendance.
+        if pieces.first == "places" {
+            return state.features.contains("checkin") && ["GET", "POST"].contains(call.method) && pieces.count == 1
+                ? places(call, person, &state) : nil
         }
+        guard state.features.contains("attendance") else { return nil }
+        return call.method == "GET" && pieces.first == "me" ? own(call, person, day: pieces.count > 1) : nil
     }
 
     // MARK: Corrections
@@ -134,46 +134,12 @@ enum PreviewAttendance {
         ]
     }
 
-    // MARK: Team and places
-
-    private static func reach(_ person: PreviewPerson, _ state: PreviewState) -> String {
-        state.reachChanges[person]?["fingerprint"] ?? person.reaches["fingerprint"] ?? "none"
-    }
-
-    private static func team(
-        _ call: PreviewRequest, _ person: PreviewPerson, _ state: PreviewState
-    ) -> PreviewReply {
-        guard ["all", "team"].contains(reach(person, state)) else {
-            return .refusal(403, "forbidden", "You do not have access to this.")
-        }
-        let day = call.query["date"] ?? PreviewClock.day(0)
-        guard ServerDate.isDay(day), day <= PreviewClock.day(0) else {
-            return .refusal(400, "validation_error", "Choose a day.")
-        }
-        let present = record(day, status: "present")
-        let members: [PreviewJSON] = [
-            member(201, "Mona Sample", "present", present),
-            member(202, "Karim Sample", "late", present),
-            member(203, "Nour Sample", "not_started", .null),
-        ]
-        return .success([
-            "date": .string(day), "items": .array(members),
-            "summary": ["total": 3, "present": 1, "late": 1, "absent": 0, "leave": 0, "notStarted": 1],
-        ])
-    }
-
-    private static func member(_ number: Int, _ name: String, _ status: String, _ day: PreviewJSON) -> PreviewJSON {
-        [
-            "employeeId": .string(PreviewClock.id(number)), "name": .string(name), "status": .string(status),
-            "checkInAt": day["checkInAt"], "checkOutAt": nil, "placeName": day["placeName"],
-        ]
-    }
+    // MARK: Places
 
     private static func places(
         _ call: PreviewRequest, _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply {
-        let reach = reach(person, state)
-        guard ["all", "team"].contains(reach) else {
+        guard PreviewAttendanceSetup.reachesEveryone(person, state) else {
             return .refusal(403, "forbidden", "You do not have access to this.")
         }
         let office: PreviewJSON = [
@@ -182,7 +148,6 @@ enum PreviewAttendance {
         ]
         let rows = state.rows("places") { [office] }
         guard call.method == "POST" else { return .success(["places": .array(rows)]) }
-        guard reach == "all" else { return .refusal(403, "forbidden", "You do not have access to this.") }
         let body = call.body
         guard let name = body["name"].text, (1 ... 160).contains(name.count),
               let lat = body["lat"].double, (-90 ... 90).contains(lat),
