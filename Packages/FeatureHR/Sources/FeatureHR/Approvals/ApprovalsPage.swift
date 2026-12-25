@@ -8,6 +8,7 @@ struct ApprovalsPage: View {
     private let context: HRFeatureContext
     @State private var showsAway = false
     @State private var recordsLeave = false
+    @State private var showsBalances = false
     @State private var model: ApprovalsModel
     @State private var selected: ApprovalItem.ID?
 
@@ -52,6 +53,9 @@ struct ApprovalsPage: View {
         .navigationDestination(isPresented: $showsAway) {
             AwayPage(context: context)
         }
+        .navigationDestination(isPresented: $showsBalances) {
+            TeamBalancesPage(context: context)
+        }
         .sheet(isPresented: $recordsLeave) {
             RecordLeaveSheet(context: context) { await model.reload() }
         }
@@ -78,6 +82,13 @@ struct ApprovalsPage: View {
                             .frame(minHeight: CGFloat.five.minTapTarget)
                     }
                     .accessibilityIdentifier("team-leave-record")
+                    Button {
+                        showsBalances = true
+                    } label: {
+                        Label(LeaveCopy(language: language).text("team.balances"), systemImage: "chart.bar")
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .accessibilityIdentifier("team-leave-balances")
                 }
             }
         }

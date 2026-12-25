@@ -74,6 +74,26 @@ struct TeamLeaveTests {
         #expect(model.people.problem?.kind == .denied)
     }
 
+    @Test func aColleaguesHistoryComesAPageAtATime() async throws {
+        let (recorder, signedIn) = try await recording()
+        try await choose(recorder, daysFromNow: 100)
+        await recorder.send()
+        let person = try #require(recorder.draft.employeeID)
+        let model = try await EmployeeLeaveModel(context: signedIn.context(), person: person)
+        await model.load()
+        #expect(model.balances.value?.items.isEmpty == false)
+        let first = try #require(model.history.value)
+        #expect(first.hasMore)
+        await signedIn.server.failNext("/employees/", .offline)
+        await model.loadMore()
+        #expect(model.moreProblem?.kind == .unreachable)
+        await model.loadMore()
+        let all = try #require(model.history.value)
+        #expect(!all.hasMore)
+        #expect(all.items.count == 5)
+        #expect(Set(all.items.map(\.id)).count == 5)
+    }
+
     @Test func everyLeaveKeyHasEnglishAndArabic() {
         let english = FiveFeatureLocalization.keys(language: .english, table: "Leave")
         #expect(!english.isEmpty)

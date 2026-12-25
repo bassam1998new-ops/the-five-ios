@@ -40,7 +40,50 @@ public struct RecordedLeave: Sendable, Equatable {
     public let payrollMonths: [String]
 }
 
+/// One request in a colleague's history.
+public struct PastLeave: Sendable, Equatable, Identifiable {
+    public let request: LeaveRequest
+    /// The server's answer for this row: its approval can still be taken back.
+    public let canUndo: Bool
+
+    public var id: UUID {
+        request.id
+    }
+}
+
+public struct LeaveHistory: Sendable, Equatable {
+    public let items: [PastLeave]
+    public let hasMore: Bool
+
+    /// The next page under this one. A row that moved between pages is kept once.
+    public func adding(_ page: LeaveHistory) -> LeaveHistory {
+        let shown = Set(items.map(\.id))
+        return LeaveHistory(items: items + page.items.filter { !shown.contains($0.id) }, hasMore: page.hasMore)
+    }
+}
+
+extension Components.Schemas.GetLeaveTeamEmployeesIdRequestsResponse.dataPayload.itemsPayloadPayload: LeaveRow {
+    func thread() throws -> [LeaveMessage] {
+        try messages.map { try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt) }
+    }
+}
+
 public extension LiveAPI {
+    /// Newest first, a page at a time. Empty when the person may not read this colleague's leave.
+    func employeeLeaveHistory(
+        _ scope: SessionScope, employee: UUID, offset: Int
+    ) async -> Result<LeaveHistory, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getLeaveTeamEmployeesIdRequests(
+                path: .init(id: employee.uuidString.lowercased()), query: .init(offset: String(offset))
+            ).ok.body.json.data
+            return try LeaveHistory(
+                items: data.items.map { try PastLeave(request: LeaveRequest($0), canUndo: $0.canUndo) },
+                hasMore: data.hasMore
+            )
+        }
+    }
+
     /// The people whose leave the server lets this person record or cover.
     func teamLeaveBalances(_ scope: SessionScope, year: Int) async -> Result<TeamLeaveBalances, APIProblem> {
         await read(scope) { client in

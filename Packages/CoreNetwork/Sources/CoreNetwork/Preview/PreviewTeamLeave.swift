@@ -12,6 +12,8 @@ enum PreviewTeamLeave {
         switch (call.method, pieces) {
         case ("GET", ["balances"]): return balances(call, &state)
         case ("GET", ["workdays"]): return PreviewLeave.preview(call, state)
+        case ("GET", _) where pieces.first == "employees" && pieces.last == "requests" && pieces.count == 3:
+            return history(call, pieces[1], &state)
         case ("POST", ["requests"]): return record(call, person, &state)
         default: return nil
         }
@@ -37,6 +39,22 @@ enum PreviewTeamLeave {
             ]
         }
         return .success(["year": .number(Double(Int(year) ?? 0)), "employees": .array(employees)])
+    }
+
+    /// Smaller than the server's page, so paging can be seen with the sample rows.
+    static let historyPage = 3
+
+    private static func history(_ call: PreviewRequest, _ id: String, _ state: inout PreviewState) -> PreviewReply {
+        let offset = Int(call.query["offset"] ?? "0") ?? 0
+        let theirs = rows(of: id, &state).sorted { ($0["createdAt"].text ?? "") > ($1["createdAt"].text ?? "") }
+        let today = PreviewClock.day(0)
+        let items: [PreviewJSON] = theirs.dropFirst(offset).prefix(historyPage).map { row in
+            var item = PreviewLeave.item(row)
+            item["employeeId"] = .string(id)
+            item["canUndo"] = .bool(row["status"] == "approved" && (row["endDate"].text ?? "") >= today)
+            return item
+        }
+        return .success(["items": .array(items), "hasMore": .bool(offset + historyPage < theirs.count)])
     }
 
     /// Only the owner and people who run People records may write leave down for somebody.

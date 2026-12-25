@@ -100,6 +100,46 @@ public struct LeaveReceipt: Sendable, Equatable {
     public let workdays: Decimal
 }
 
+/// The fields every list of leave requests sends for one row.
+protocol LeaveRow {
+    associatedtype Status: RawRepresentable where Status.RawValue == String
+    var id: String { get }
+    var employeeId: String? { get }
+    var employeeName: String? { get }
+    var leaveTypeId: String { get }
+    var leaveTypeName: String? { get }
+    var startDate: String { get }
+    var endDate: String { get }
+    var workdays: Double { get }
+    var status: Status { get }
+    var reason: String? { get }
+    var decisionNote: String? { get }
+    var decidedAt: String? { get }
+    var createdAt: String { get }
+    var canDecide: Bool { get }
+    func thread() throws -> [LeaveMessage]
+}
+
+extension Components.Schemas.LeaveRequestsResponse.dataPayload.itemsPayloadPayload: LeaveRow {
+    func thread() throws -> [LeaveMessage] {
+        try messages.map { try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt) }
+    }
+}
+
+extension LeaveRequest {
+    init(_ row: some LeaveRow) throws {
+        guard let status = LeaveStatus(rawValue: row.status.rawValue) else { throw APIProblem(.unreachable) }
+        try self.init(
+            id: employeeUUID(row.id), employeeID: row.employeeId.map(employeeUUID),
+            employeeName: row.employeeName, typeID: employeeUUID(row.leaveTypeId),
+            typeName: row.leaveTypeName, startDate: employeeDay(row.startDate),
+            endDate: employeeDay(row.endDate), workdays: employeeAmount(row.workdays), status: status,
+            reason: row.reason, decisionNote: row.decisionNote, decidedAt: row.decidedAt.map(employeeInstant),
+            createdAt: employeeInstant(row.createdAt), canDecide: row.canDecide, messages: row.thread()
+        )
+    }
+}
+
 public extension LiveAPI {
     func leaveTypes(_ scope: SessionScope) async -> Result<[LeaveType], APIProblem> {
         await read(scope) { client in
@@ -134,20 +174,7 @@ public extension LiveAPI {
             let query = Operations.listLeaveRequests.Input.Query(
                 scope: owner.rawValue, status: status?.rawValue ?? "all"
             )
-            return try await client.listLeaveRequests(query: query).ok.body.json.data.items.map { row in
-                guard let status = LeaveStatus(rawValue: row.status.rawValue) else { throw APIProblem(.unreachable) }
-                return try LeaveRequest(
-                    id: employeeUUID(row.id), employeeID: row.employeeId.map(employeeUUID),
-                    employeeName: row.employeeName, typeID: employeeUUID(row.leaveTypeId),
-                    typeName: row.leaveTypeName, startDate: employeeDay(row.startDate),
-                    endDate: employeeDay(row.endDate), workdays: employeeAmount(row.workdays), status: status,
-                    reason: row.reason, decisionNote: row.decisionNote, decidedAt: row.decidedAt.map(employeeInstant),
-                    createdAt: employeeInstant(row.createdAt), canDecide: row.canDecide,
-                    messages: row.messages.map {
-                        try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt)
-                    }
-                )
-            }
+            return try await client.listLeaveRequests(query: query).ok.body.json.data.items.map { try LeaveRequest($0) }
         }
     }
 
