@@ -15,6 +15,8 @@ enum PreviewAttendanceSetup {
         switch area {
         case "team": return team(call, Array(pieces.dropFirst()))
         case "places": return place(call, Array(pieces.dropFirst()), &state)
+        case "shifts": return PreviewSchedules.shift(call, Array(pieces.dropFirst()), &state)
+        case "working-days": return PreviewSchedules.week(call, Array(pieces.dropFirst()), &state)
         default: return nil
         }
     }
@@ -24,6 +26,7 @@ enum PreviewAttendanceSetup {
         case "team": pieces.count > 1
         // The plain list and adding a place are older routes with their own file.
         case "places": pieces.count > 1
+        case "shifts", "working-days": true
         default: false
         }
     }

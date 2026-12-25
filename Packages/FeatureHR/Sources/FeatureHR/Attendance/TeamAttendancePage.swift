@@ -5,6 +5,11 @@ import SwiftUI
 struct TeamAttendancePage: View {
     @State private var model: TeamAttendanceModel
     @State private var opened: TeamPerson?
+    @State private var schedule: Schedule?
+
+    private enum Schedule: Hashable {
+        case shifts, week
+    }
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: TeamAttendanceModel(context: context))
@@ -24,6 +29,10 @@ struct TeamAttendancePage: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("team-attendance-view")
             }
+            Section {
+                link("shifts.title", symbol: "clock.arrow.2.circlepath", .shifts, id: "team-shifts")
+                link("week.title", symbol: "calendar", .week, id: "team-week")
+            }
             switch model.tab {
             case .day: TeamDaySections(model: model, copy: copy) { opened = $0 }
             case .people: TeamPeopleSection(model: model, copy: copy) { opened = $0 }
@@ -35,6 +44,22 @@ struct TeamAttendancePage: View {
         .navigationDestination(item: $opened) { person in
             PersonMonthPage(context: model.context, person: person, month: model.thisMonth)
         }
+        .navigationDestination(item: $schedule) { page in
+            switch page {
+            case .shifts: ShiftsPage(model: model.shifts)
+            case .week: WorkingDaysPage(model: model.week)
+            }
+        }
+    }
+
+    private func link(_ title: String, symbol: String, _ page: Schedule, id: String) -> some View {
+        Button {
+            schedule = page
+        } label: {
+            Label(copy(title), systemImage: symbol)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+        }
+        .accessibilityIdentifier(id)
     }
 }
 

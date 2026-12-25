@@ -207,4 +207,67 @@ struct AttendanceAdminTests {
         #expect(model.showsInvalid)
         #expect(await server.requests.allSatisfy { !$0.hasSuffix("/pin") })
     }
+
+    @Test func aShiftIsPreviewedAndAppliedWithOneKey() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
+        let owner = try await SignedIn(.owner, server: server)
+        let model = try await ShiftsModel(context: owner.context(features: ["checkin"]))
+        await model.load()
+        let shift = try #require(model.shifts.value?.first)
+        await model.open(shift.id)
+        #expect(model.selected == nil)
+        for person in try #require(model.people.value) {
+            model.toggle(person.id)
+        }
+        let change = try #require(model.selected)
+        await model.change.makePreview(change)
+        let preview = try #require(model.change.preview)
+        #expect(preview.targetCount == 3 && preview.customCount == 1)
+        #expect(model.change.confirmation == nil, "replacing a personal schedule must be accepted")
+        model.change.replacesCustom = true
+        await server.failNext("/assignment", .answerLost)
+        await model.change.confirm()
+        #expect(model.change.waitsForAnswer)
+        await model.change.makePreview(change)
+        #expect(model.change.write.unconfirmedDraft != nil, "nothing new while one is unanswered")
+        await model.change.write.retry()
+        #expect(model.change.write.isSaved)
+        let keys = await server.writeKeys
+        #expect(keys.count == 2 && keys[0] == keys[1])
+        await model.saved()
+        #expect(model.shifts.value?.first?.assigned == 3)
+    }
+
+    @Test func theWorkingWeekIsPreviewedForEveryoneBeforeItChanges() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
+        let owner = try await SignedIn(.owner, server: server)
+        let model = try await WorkingDaysModel(context: owner.context(features: ["checkin"]))
+        await model.load()
+        #expect(model.week.count == 7 && model.edited == nil)
+        model.set(.sat, to: .working)
+        try await model.change.makePreview(#require(model.edited))
+        let preview = try #require(model.change.preview)
+        #expect(preview.targetCount == 30 && preview.people.count == 25)
+        #expect(await server.writeKeys.isEmpty)
+        await model.change.confirm()
+        #expect(model.change.write.isSaved)
+        await model.saved()
+        #expect(model.days.value?.week[.sat] == .working)
+        #expect(model.edited == nil)
+    }
+
+    @Test func aChangeThatCannotBeAppliedSaysWhyAndSendsNothing() async throws {
+        let server = PreviewServer(enabling: ["checkin"])
+        let owner = try await SignedIn(.owner, server: server)
+        let model = try await WorkingDaysModel(context: owner.context(features: ["checkin"]))
+        await model.load()
+        for day in WeekDay.allCases {
+            model.set(day, to: .inherits)
+        }
+        try await model.change.makePreview(#require(model.edited))
+        #expect(model.change.preview?.reason == "no_changes")
+        #expect(model.change.confirmation == nil)
+        await model.change.confirm()
+        #expect(await server.writeKeys.isEmpty)
+    }
 }

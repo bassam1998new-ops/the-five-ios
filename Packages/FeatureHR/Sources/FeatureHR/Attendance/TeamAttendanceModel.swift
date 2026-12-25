@@ -15,6 +15,9 @@ final class TeamAttendanceModel {
     let context: HRFeatureContext
     let sheet = LiveLoad<TeamDaySheet>()
     let roster = LiveLoad<[TeamPerson]>()
+    /// Kept here, so a change still waiting for its answer survives leaving its page.
+    let shifts: ShiftsModel
+    let week: WorkingDaysModel
     private(set) var day: String
     var tab = Tab.day
     var search = ""
@@ -26,6 +29,8 @@ final class TeamAttendanceModel {
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.now = now
+        shifts = ShiftsModel(context: context)
+        week = WorkingDaysModel(context: context)
         day = WorkplaceTime.day(of: now())
     }
 

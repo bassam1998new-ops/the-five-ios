@@ -57,6 +57,17 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.expect(journey.element("place-refused"))
     }
 
+    @MainActor func testChangingTheWorkingWeekIsPreviewedFirst() {
+        let journey = open("en", tab: Self.moreTab, page: "attendance")
+        journey.tap("team-week")
+        journey.tap("week-sat")
+        journey.app.buttons["Working"].firstMatch.tap()
+        journey.tap("week-preview")
+        journey.expect(journey.element("schedule-target-count"))
+        journey.tap("schedule-confirm")
+        journey.expect(journey.element("schedule-saved"))
+    }
+
     @MainActor
     private func open(_ language: String, tab: Int, page: String) -> AppJourney {
         let journey = AppJourney(self, language, person: "owner", features: AppJourney.everyFeature)
