@@ -19,6 +19,7 @@ public struct HRNotificationsButton: View {
 private struct NotificationsBell: View {
     let context: HRFeatureContext
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: NotificationsModel
     @State private var isOpen = false
 
@@ -55,9 +56,10 @@ private struct NotificationsBell: View {
                 .padding(.horizontal, CGFloat.five.space4)
                 .background(Color.five.destructive, in: Capsule())
                 .fixedSize()
-                // A bar button does not grow with the text, so a larger badge would be cut off.
+                // The bar has a fixed height and cuts off what leaves it. The bell grows with the
+                // text, so at the largest sizes the badge stays level with the top of the bell.
                 .dynamicTypeSize(...DynamicTypeSize.large)
-                .offset(x: CGFloat.five.space8, y: -CGFloat.five.space4)
+                .offset(x: CGFloat.five.space8, y: typeSize.isAccessibilitySize ? 0 : -CGFloat.five.space4)
                 .accessibilityHidden(true)
         }
     }
