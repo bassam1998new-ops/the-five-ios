@@ -67,7 +67,7 @@ struct ProofViewerSheet: View {
 }
 
 #if os(iOS)
-/// Draws the photo once it is fully decoded. A damaged file can still open, and would show an empty page.
+/// Draws the photo once it is decoded, and says so when it cannot be.
 private struct ProofPhoto<Unreadable: View>: View {
     let data: Data
     let label: String
@@ -90,7 +90,7 @@ private struct ProofPhoto<Unreadable: View>: View {
             }
         }
         .task(id: data) {
-            image = await UIImage(data: data)?.byPreparingForDisplay()
+            image = await Task.detached { [data] in ProofPicture.decode(data).map { UIImage(cgImage: $0) } }.value
             isDecoded = true
         }
     }

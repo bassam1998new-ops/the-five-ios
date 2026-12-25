@@ -77,10 +77,7 @@ final class PeopleJourneyUITests: XCTestCase {
     @MainActor
     private func openKarim(_ language: String) -> AppJourney {
         let journey = directory(language)
-        let search = journey.app.searchFields.firstMatch
-        journey.expect(search)
-        search.tap()
-        search.typeText("Karim")
+        journey.search("Karim")
         journey.tap("people-row")
         return journey
     }
