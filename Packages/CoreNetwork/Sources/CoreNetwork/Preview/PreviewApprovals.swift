@@ -18,6 +18,9 @@ enum PreviewApprovals {
         if call.method == "GET", call.path == "/v1/home", state.features.contains("home") {
             return .success(home(person, state))
         }
+        if call.method == "POST", let reply = question(call, person, &state) {
+            return reply
+        }
         let pieces = call.pieces(after: "/v1/approvals") ?? []
         guard call.method == "POST", pieces.count == 3, pieces[2] == "decision" else { return nil }
         let table = pieces[0] == "leave" ? leaveTable : correctionTable
@@ -141,6 +144,43 @@ enum PreviewApprovals {
             data["payrollRevisionPeriods"] = decision == "approve" ? .array(row["periods"].items) : []
         }
         return .success(data)
+    }
+
+    /// HR's question on a waiting leave request or correction.
+    private static func question(
+        _ call: PreviewRequest, _ person: PreviewPerson, _ state: inout PreviewState
+    ) -> PreviewReply? {
+        let leave = call.pieces(after: "/v1/leave/requests")
+        guard let pieces = leave ?? call.pieces(after: "/v1/attendance/corrections"),
+              pieces.count == 2, pieces[1] == "question"
+        else { return nil }
+        let isLeave = leave != nil
+        let table = isLeave ? leaveTable : correctionTable
+        var rows = isLeave ? leaveRows(&state) : correctionRows(&state)
+        guard let index = rows.firstIndex(where: { $0["id"].text == pieces[0] }), visible(rows[index], person, state)
+        else { return .refusal(404, "not_found", "This request was not found.") }
+        guard rows[index]["status"] == "pending" else {
+            return .refusal(409, "conflict", "This request was already decided.")
+        }
+        if isLeave {
+            let text = call.body["message"].text ?? ""
+            guard (1 ... LeaveMessage.limit).contains(text.utf16.count) else {
+                return .refusal(400, "validation_error", "The request is not valid.")
+            }
+            let message = PreviewApprovalsSeed.message("question", text, 0)
+            rows[index]["messages"] = .array(rows[index]["messages"].items + [message])
+            rows[index]["status"] = "more_info"
+        } else {
+            let note = call.body["note"].text ?? ""
+            let proof = call.body["proof"].items.compactMap(\.text)
+            guard EvidenceRequest.noteLength.contains(note.utf16.count), !proof.isEmpty else {
+                return .refusal(400, "validation_error", "Write 10 to 500 characters and choose what to ask for.")
+            }
+            rows[index]["question"] = .string(note)
+            rows[index]["evidenceRequest"] = PreviewAttendance.request(note, proof)
+        }
+        state.tables[table] = rows
+        return .success(["id": .string(pieces[0]), "status": isLeave ? "more_info" : "open"])
     }
 
     /// Only the sample employee has punched today: by the sample record, or by checking in here.

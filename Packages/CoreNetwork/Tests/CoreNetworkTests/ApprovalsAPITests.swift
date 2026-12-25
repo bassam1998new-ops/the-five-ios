@@ -114,7 +114,7 @@ struct ApprovalsAPITests {
         let json = """
         {"ok":true,"meta":{"requestId":"1","serverTime":"2026-01-01T00:00:00Z"},"data":{"items":[{\(fields),
         "employeeId":null,"employeeName":null,"leaveTypeId":"x","leaveTypeName":null,"workdays":1,
-        "status":"pending","reason":null,"decisionNote":null,"decidedAt":null,"canDecide":true}]}}
+        "status":"pending","reason":null,"decisionNote":null,"decidedAt":null,"canDecide":true,"messages":[]}]}}
         """
         let api = LiveAPI(
             serverURL: user.api.serverURL, network: user.api.network, authorization: user.api.authorization,

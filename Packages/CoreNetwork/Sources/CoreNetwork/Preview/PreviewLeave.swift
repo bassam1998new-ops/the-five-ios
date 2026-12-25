@@ -39,6 +39,7 @@ enum PreviewLeave {
         case ("GET", "requests", 1): return list(call, person, &state)
         case ("POST", "requests", 1): return create(call, person, &state)
         case ("POST", "requests", 3) where pieces[2] == "cancel": return cancel(pieces[1], person, &state)
+        case ("POST", "requests", 3) where pieces[2] == "reply": return reply(call, pieces[1], person, &state)
         default: return nil
         }
     }
@@ -62,6 +63,9 @@ enum PreviewLeave {
                 rows.append(row(number + 1, owner, annual, Span(start: -40, end: -38, days: 3), "approved"))
                 let past = Span(start: -70, end: -70, days: 1)
                 rows.append(row(number + 2, owner, sick, past, "rejected", note: "Sample decision note."))
+                var asked = row(number + 3, owner, unpaid, Span(start: 45, end: 45, days: 1), "more_info")
+                asked["messages"] = [PreviewApprovalsSeed.message("question", "Is this for a family visit?", -1)]
+                rows.append(asked)
                 number += 10
             }
             return rows
@@ -78,7 +82,7 @@ enum PreviewLeave {
             "workdays": .number(span.days), "status": .string(status), "reason": "Sample reason.",
             "decisionNote": note.map(PreviewJSON.string) ?? .null,
             "decidedAt": status == "pending" ? nil : .string(PreviewClock.instant(span.start - 10)),
-            "createdAt": .string(PreviewClock.instant(min(span.start, 0) - 12)),
+            "createdAt": .string(PreviewClock.instant(min(span.start, 0) - 12)), "messages": [],
         ]
     }
 
@@ -199,7 +203,7 @@ enum PreviewLeave {
         all.insert([
             "id": .string(PreviewClock.id(number)), "owner": .string(owner), "leaveTypeId": body["leaveTypeId"],
             "startDate": body["startDate"], "endDate": body["endDate"], "workdays": body["workdays"],
-            "status": "pending", "reason": body["reason"], "decisionNote": nil, "decidedAt": nil,
+            "status": "pending", "reason": body["reason"], "decisionNote": nil, "decidedAt": nil, "messages": [],
             "createdAt": .string(PreviewClock.now),
         ], at: 0)
         state.tables["leave"] = all
@@ -267,6 +271,30 @@ enum PreviewLeave {
         all[index]["decidedAt"] = .string(PreviewClock.now)
         state.tables["leave"] = all
         return .success(["id": .string(id), "status": "cancelled"])
+    }
+}
+
+extension PreviewLeave {
+    /// The employee's answer: the same request waits for a decision again.
+    private static func reply(
+        _ call: PreviewRequest, _ id: String, _ person: PreviewPerson, _ state: inout PreviewState
+    ) -> PreviewReply {
+        var all = rows(&state)
+        guard let index = all.firstIndex(where: {
+            $0["id"].text?.lowercased() == id && $0["owner"].text == person.employeeID
+        }) else { return .refusal(404, "not_found", "This leave request was not found.") }
+        guard all[index]["status"] == "more_info" else {
+            return .refusal(409, "conflict", "This request is not waiting for an answer.")
+        }
+        let text = call.body["message"].text ?? ""
+        guard (1 ... LeaveMessage.limit).contains(text.utf16.count) else {
+            return .refusal(400, "validation_error", "The request is not valid.")
+        }
+        let message = PreviewApprovalsSeed.message("reply", text, 0)
+        all[index]["messages"] = .array(all[index]["messages"].items + [message])
+        all[index]["status"] = "pending"
+        state.tables["leave"] = all
+        return .success(["id": .string(id), "status": "pending"])
     }
 }
 #endif

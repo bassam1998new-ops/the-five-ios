@@ -73,7 +73,11 @@ struct PreviewReplays: Sendable {
     }
 
     /// Keyed, but the key names the attempt itself: its own handler answers a repeat.
-    private static let ownReplay: Set<String> = ["createCheckinAttempt"]
+    private static let ownReplay: Set<String> = [
+        "createCheckinAttempt",
+        // Safe to run again: the handler sees that the location already arrived.
+        "postAttendanceCorrectionsIdLocation",
+    ]
 
     /// One entry for every other operation the contract gives a key, holding only the fields the server's
     /// allow-list lets through. An empty entry means it keeps just the status code.
@@ -90,6 +94,9 @@ struct PreviewReplays: Sendable {
         "decideAttendanceCorrection": idStatus,
         "createAttendancePlace": ["id": .data("id"), "status": .text("active")],
         "createLeaveRequest": idStatus("pending"),
+        "postLeaveRequestsIdQuestion": idStatus("more_info"),
+        "postLeaveRequestsIdReply": idStatus,
+        "postAttendanceCorrectionsIdQuestion": idStatus("open"),
         "cancelLeaveRequest": idStatus("cancelled"),
         "decideLeaveRequest": idStatus,
         "createHrPayrollRun": idStatus("draft"),

@@ -62,7 +62,10 @@ extension TeamLeaveRequest {
         try self.init(
             id: row.id, employeeName: row.employeeName, leaveTypeName: row.leaveTypeName,
             startDate: row.startDate, endDate: row.endDate, workdays: row.workdays, status: row.status.rawValue,
-            reason: row.reason, decisionNote: row.decisionNote, createdAt: row.createdAt, canDecide: row.canDecide
+            reason: row.reason, decisionNote: row.decisionNote, createdAt: row.createdAt, canDecide: row.canDecide,
+            messages: row.messages.map {
+                try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt)
+            }
         )
     }
 
@@ -70,13 +73,17 @@ extension TeamLeaveRequest {
         try self.init(
             id: row.id, employeeName: row.employeeName, leaveTypeName: row.leaveTypeName,
             startDate: row.startDate, endDate: row.endDate, workdays: row.workdays, status: row.status.rawValue,
-            reason: row.reason, decisionNote: row.decisionNote, createdAt: row.createdAt, canDecide: row.canDecide
+            reason: row.reason, decisionNote: row.decisionNote, createdAt: row.createdAt, canDecide: row.canDecide,
+            messages: row.messages.map {
+                try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt)
+            }
         )
     }
 
     private init(
         id: String, employeeName: String?, leaveTypeName: String?, startDate: String, endDate: String,
-        workdays: Double, status: String, reason: String?, decisionNote: String?, createdAt: String, canDecide: Bool
+        workdays: Double, status: String, reason: String?, decisionNote: String?, createdAt: String, canDecide: Bool,
+        messages: [LeaveMessage]
     ) throws {
         guard let status = Status(rawValue: status) else { throw APIProblem(.unreachable) }
         let start = try ApprovalValue.day(startDate)
@@ -93,7 +100,8 @@ extension TeamLeaveRequest {
             reason: ApprovalValue.optional(reason),
             decisionNote: ApprovalValue.optional(decisionNote),
             createdAt: ApprovalValue.instant(createdAt),
-            canDecide: canDecide && status == .pending
+            canDecide: canDecide && status == .pending,
+            messages: messages
         )
     }
 }
@@ -113,6 +121,12 @@ extension WaitingCorrection {
             time: ApprovalValue.time(row.time),
             reason: row.reason,
             question: ApprovalValue.optional(row.question),
+            evidence: row.evidenceRequest.map {
+                try EvidenceRequest(
+                    status: $0.status.rawValue, note: $0.note, proof: $0.proof.map(\.rawValue),
+                    received: $0.received.map(\.rawValue), askedAt: $0.askedAt, answeredAt: $0.answeredAt
+                )
+            },
             needsWitness: row.needsWitness,
             createdAt: ApprovalValue.instant(row.createdAt)
         )

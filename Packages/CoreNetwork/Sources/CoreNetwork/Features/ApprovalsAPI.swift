@@ -23,6 +23,8 @@ public struct TeamLeaveRequest: Equatable, Sendable, Identifiable {
     public let decisionNote: String?
     public let createdAt: Date
     public var canDecide: Bool
+    /// HR's questions and the employee's replies, oldest first.
+    public let messages: [LeaveMessage]
 }
 
 /// A request to fix an attendance record that is waiting for HR.
@@ -39,8 +41,10 @@ public struct WaitingCorrection: Equatable, Sendable, Identifiable {
     /// `HH:MM` on the workplace clock (Cairo).
     public let time: String
     public let reason: String
-    /// What HR has already asked the employee.
+    /// What HR asked and still waits for.
     public let question: String?
+    /// HR's latest request for proof, and what arrived for it.
+    public let evidence: EvidenceRequest?
     /// The employee has to show their code to HR in person, so this cannot be approved here.
     public let needsWitness: Bool
     public let createdAt: Date

@@ -181,7 +181,8 @@ extension LiveAPI {
         20 * 1024 * 1024
     }
 
-    private func storage(
+    /// Reads or writes the bytes behind a signed address. No account token goes to the storage host.
+    func storage(
         _ method: HTTPRequest.Method, _ url: URL, body: Data?, contentType: String?
     ) async throws -> Data {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: true), parts.scheme == "https",

@@ -53,8 +53,10 @@ public struct AttendanceCorrection: Sendable, Equatable, Identifiable {
     public let time: String
     public let status: Status
     public let reason: String
-    /// What HR asked and still waits for. It is answered on the website.
+    /// What HR asked and still waits for.
     public let question: String?
+    /// HR's latest request for proof, and what arrived for it.
+    public let evidence: EvidenceRequest?
     public let decisionNote: String?
     public let createdAt: Date
 }
@@ -164,6 +166,12 @@ public extension LiveAPI {
                 return try AttendanceCorrection(
                     id: AttendanceWire.id(item.id), kind: kind, day: AttendanceWire.day(item.date),
                     time: item.time, status: status, reason: item.reason, question: item.question,
+                    evidence: item.evidenceRequest.map {
+                        try EvidenceRequest(
+                            status: $0.status.rawValue, note: $0.note, proof: $0.proof.map(\.rawValue),
+                            received: $0.received.map(\.rawValue), askedAt: $0.askedAt, answeredAt: $0.answeredAt
+                        )
+                    },
                     decisionNote: item.decisionNote, createdAt: AttendanceWire.instant(item.createdAt)
                 )
             }

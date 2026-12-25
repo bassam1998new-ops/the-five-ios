@@ -4,7 +4,7 @@ import Foundation
 /// Documents, uploads and storage links. They need the `documents` and `uploads` features, because
 /// the real server does not offer them yet.
 enum PreviewDocuments {
-    private static let storageHost = "https://storage.example.invalid/preview-storage/"
+    static let storageHost = "https://storage.example.invalid/preview-storage/"
 
     @Sendable
     static func storage(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {

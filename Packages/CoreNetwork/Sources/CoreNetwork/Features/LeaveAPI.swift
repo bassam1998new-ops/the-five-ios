@@ -63,6 +63,8 @@ public struct LeaveRequest: Sendable, Equatable, Hashable, Identifiable {
     public let createdAt: Date
     /// The server's answer for this one row. Never derived from a permission.
     public var canDecide: Bool
+    /// HR's questions and the employee's replies, oldest first.
+    public let messages: [LeaveMessage]
 }
 
 /// The server's count of working days for a range, and the schedule version it was counted from.
@@ -136,7 +138,10 @@ public extension LiveAPI {
                     typeName: row.leaveTypeName, startDate: employeeDay(row.startDate),
                     endDate: employeeDay(row.endDate), workdays: employeeAmount(row.workdays), status: status,
                     reason: row.reason, decisionNote: row.decisionNote, decidedAt: row.decidedAt.map(employeeInstant),
-                    createdAt: employeeInstant(row.createdAt), canDecide: row.canDecide
+                    createdAt: employeeInstant(row.createdAt), canDecide: row.canDecide,
+                    messages: row.messages.map {
+                        try LeaveMessage(kind: $0.kind.rawValue, text: $0.text, sentAt: $0.createdAt)
+                    }
                 )
             }
         }
