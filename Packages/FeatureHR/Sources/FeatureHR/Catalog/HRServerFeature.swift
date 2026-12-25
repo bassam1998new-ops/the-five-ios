@@ -26,6 +26,7 @@ public enum HRServerFeature: String, CaseIterable, Sendable {
     case people
     case projects
     case releaseNotes = "release_notes"
+    case reportCharts = "report_charts"
     case reports
     case search
     case support

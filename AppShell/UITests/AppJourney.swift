@@ -10,7 +10,7 @@ struct AppJourney {
         "documents",
         "dina",
         "hiring", "tasks", "calendar", "projects", "assets", "support", "release_notes", "search", "company",
-        "finance", "reports", "audit", "billing", "uploads",
+        "finance", "reports", "report_charts", "audit", "billing", "uploads",
     ]
 
     let app = XCUIApplication()

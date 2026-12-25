@@ -35,7 +35,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Team attendance, shifts, places | Shifts and working days are in the app, but a shift cannot be edited | Managers, HR, owners | Needs server work | #60 |
 | Team attendance, shifts, places | The month and one person's month are in the app. No manual entry or review of check-in evidence | Managers, HR, owners | Needs server work | #60 |
 | Team attendance, shifts, places | Places can be added, edited, deleted and set on a map. They cannot be switched off | HR, owners | Needs server work | #60 |
-| Finance, reports, audit | Reports show counts only. No charts, hiring funnel or export | Managers, HR, owners, finance | Needs server work | #61 |
+| Finance, reports, audit | Charts cannot be exported, and the attendance chart shows only this month | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
 | Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
