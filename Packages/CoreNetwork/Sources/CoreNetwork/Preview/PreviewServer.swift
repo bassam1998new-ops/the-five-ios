@@ -25,7 +25,7 @@ public actor PreviewServer: ClientTransport {
         PreviewNotifications.handle,
         // Before leave, which refuses the team list this one answers.
         PreviewApprovals.handle,
-        PreviewLeave.handle,
+        PreviewTeamLeave.handle, PreviewLeave.handle,
         PreviewPayslips.handle,
         // Before the older attendance answers, which share the path.
         PreviewAttendanceSetup.handle,

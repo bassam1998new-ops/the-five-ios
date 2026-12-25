@@ -7,6 +7,7 @@ struct ApprovalsPage: View {
     private let language: FiveAppLanguage
     private let context: HRFeatureContext
     @State private var showsAway = false
+    @State private var recordsLeave = false
     @State private var model: ApprovalsModel
     @State private var selected: ApprovalItem.ID?
 
@@ -51,6 +52,9 @@ struct ApprovalsPage: View {
         .navigationDestination(isPresented: $showsAway) {
             AwayPage(context: context)
         }
+        .sheet(isPresented: $recordsLeave) {
+            RecordLeaveSheet(context: context) { await model.reload() }
+        }
         .accessibilityIdentifier(isTeam ? "team-leave" : "requests-inbox")
     }
 
@@ -66,6 +70,15 @@ struct ApprovalsPage: View {
                         .frame(minHeight: CGFloat.five.minTapTarget)
                 }
                 .accessibilityIdentifier("team-leave-away")
+                if context.has(.leaveTeam) {
+                    Button {
+                        recordsLeave = true
+                    } label: {
+                        Label(LeaveCopy(language: language).text("record.button"), systemImage: "plus")
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .accessibilityIdentifier("team-leave-record")
+                }
             }
         }
     }

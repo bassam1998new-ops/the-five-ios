@@ -2,10 +2,11 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// The draft of one leave request. It lives as long as its page, so closing the sheet keeps it.
+/// The dates, type and note of a leave request being written, with the server's count of working
+/// days and the balance of the person it is for.
 @MainActor
 @Observable
-public final class LeaveFormModel {
+public class LeaveDraft {
     public enum Quote: Equatable, Sendable {
         case counting
         case ready(LeaveWorkdays)
@@ -18,6 +19,17 @@ public final class LeaveFormModel {
         case outsideWindow
     }
 
+    /// What one person may ask for themself. HR records past and future leave without these.
+    public struct Limits: Equatable, Sendable {
+        let daysBack: Int
+        let monthsAhead: Int
+        let longest: Int
+    }
+
+    /// The first argument is the colleague, or nil for one's own leave.
+    typealias Count = @MainActor (UUID?, LeaveDay, LeaveDay) async -> Result<LeaveWorkdays, APIProblem>
+    typealias Balances = @MainActor (UUID?, Int) async -> Result<LeaveBalances, APIProblem>
+
     public static let reasonLimit = 1000
 
     private struct Counted {
@@ -28,6 +40,8 @@ public final class LeaveFormModel {
 
     public let context: HRFeatureContext
     public let today: LeaveDay
+    /// Whose leave this is when it is not one's own.
+    public var employeeID: UUID?
     public var typeID: UUID?
     public var start: LeaveDay {
         didSet {
@@ -39,52 +53,40 @@ public final class LeaveFormModel {
 
     public var end: LeaveDay
     public var reason = ""
-    /// The server refused because the schedule changed; the new count must be confirmed again.
-    public private(set) var scheduleChanged = false
     public let balances = LiveLoad<LeaveBalances>()
-    public let write: SafeWrite<LeaveSubmission, LeaveReceipt>
     private var quoted: Counted?
     @ObservationIgnored private var ticket = UUID()
+    @ObservationIgnored private let limits: Limits?
+    @ObservationIgnored private let count: Count
+    @ObservationIgnored private let balanceReader: Balances
 
-    public init(context: HRFeatureContext, today: LeaveDay) {
+    init(
+        context: HRFeatureContext, today: LeaveDay, limits: Limits?, count: @escaping Count,
+        balances: @escaping Balances
+    ) {
         self.context = context
         self.today = today
+        self.limits = limits
+        self.count = count
+        balanceReader = balances
         start = today.nextLikelyWorkday
         end = today.nextLikelyWorkday
-        write = SafeWrite { submission, key in
-            await context.api.createLeaveRequest(context.scope, key: key, submission)
-        }
-    }
-
-    public var receipt: LeaveReceipt? {
-        if case let .confirmed(receipt) = write.phase {
-            return receipt
-        }
-        return nil
-    }
-
-    /// The server has the request. After a check there may be no receipt.
-    public var isSent: Bool {
-        write.isSaved
-    }
-
-    /// Nothing may be edited while a send is running or its fate is unknown.
-    public var isLocked: Bool {
-        write.isSending || write.unconfirmedDraft != nil
     }
 
     public var startRange: ClosedRange<Date> {
-        today.adding(days: -30).date ... today.adding(months: 12).date
+        guard let limits else { return .distantPast ... .distantFuture }
+        return today.adding(days: -limits.daysBack).date ... today.adding(months: limits.monthsAhead).date
     }
 
     public var dateProblem: DateProblem? {
         if end < start {
             return .endBeforeStart
         }
-        if start < today.adding(days: -30) || start > today.adding(months: 12) {
+        guard let limits else { return nil }
+        if start < today.adding(days: -limits.daysBack) || start > today.adding(months: limits.monthsAhead) {
             return .outsideWindow
         }
-        return start.span(to: end) > 90 ? .tooLong : nil
+        return start.span(to: end) > limits.longest ? .tooLong : nil
     }
 
     /// Only the count for the dates on screen. An answer for earlier dates is never used.
@@ -111,17 +113,6 @@ public final class LeaveFormModel {
         return Decimal(workdays.workdays) > balance.remaining
     }
 
-    public var submission: LeaveSubmission? {
-        guard let typeID, dateProblem == nil, let workdays, workdays.workdays > 0, !isOverBalance,
-              reason.count <= Self.reasonLimit
-        else { return nil }
-        let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-        return LeaveSubmission(
-            typeID: typeID, startDate: start.key, endDate: end.key, reason: note.isEmpty ? nil : note,
-            workdays: workdays.workdays, revision: workdays.revision
-        )
-    }
-
     public func chooseDefaultType(_ types: [LeaveType]) {
         if !types.contains(where: { $0.id == typeID }) {
             typeID = types.first?.id
@@ -132,7 +123,7 @@ public final class LeaveFormModel {
         let year = start.year
         let stale = balances.value.map { $0.year != year } ?? false
         await context.noteEmployeeProblem(
-            balances.load(fresh: stale) { await context.api.leaveBalances(context.scope, year: year) }
+            balances.load(fresh: stale) { await balanceReader(employeeID, year) }
         )
     }
 
@@ -147,7 +138,7 @@ public final class LeaveFormModel {
             try? await Task.sleep(for: debounce)
         }
         guard !Task.isCancelled, ticket == current else { return }
-        let result = await context.api.leaveWorkdays(context.scope, start: range.start.key, end: range.end.key)
+        let result = await count(employeeID, range.start, range.end)
         guard !Task.isCancelled, ticket == current else { return }
         switch result {
         case let .success(value):
@@ -156,6 +147,69 @@ public final class LeaveFormModel {
             context.noteEmployeeProblem(problem)
             quoted?.quote = .failed(problem)
         }
+    }
+
+    /// Asks again for the count and the balance, for when the server says they moved.
+    func recount() async {
+        quoted = nil
+        await loadQuote(debounce: .zero)
+        await loadBalances()
+    }
+
+    /// Forgets the dates and the note.
+    func restart() {
+        reason = ""
+        start = today.nextLikelyWorkday
+        end = start
+        quoted = nil
+    }
+}
+
+/// The draft of one's own leave request. It lives as long as its page, so closing the sheet keeps it.
+@MainActor
+@Observable
+public final class LeaveFormModel: LeaveDraft {
+    /// The server refused because the schedule changed; the new count must be confirmed again.
+    public private(set) var scheduleChanged = false
+    public let write: SafeWrite<LeaveSubmission, LeaveReceipt>
+
+    public init(context: HRFeatureContext, today: LeaveDay) {
+        write = SafeWrite { submission, key in
+            await context.api.createLeaveRequest(context.scope, key: key, submission)
+        }
+        super.init(
+            context: context, today: today, limits: Limits(daysBack: 30, monthsAhead: 12, longest: 90),
+            count: { await context.api.leaveWorkdays(context.scope, start: $1.key, end: $2.key) },
+            balances: { await context.api.leaveBalances(context.scope, year: $1) }
+        )
+    }
+
+    public var receipt: LeaveReceipt? {
+        if case let .confirmed(receipt) = write.phase {
+            return receipt
+        }
+        return nil
+    }
+
+    /// The server has the request. After a check there may be no receipt.
+    public var isSent: Bool {
+        write.isSaved
+    }
+
+    /// Nothing may be edited while a send is running or its fate is unknown.
+    public var isLocked: Bool {
+        write.isSending || write.unconfirmedDraft != nil
+    }
+
+    public var submission: LeaveSubmission? {
+        guard let typeID, dateProblem == nil, let workdays, workdays.workdays > 0, !isOverBalance,
+              reason.count <= Self.reasonLimit
+        else { return nil }
+        let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return LeaveSubmission(
+            typeID: typeID, startDate: start.key, endDate: end.key, reason: note.isEmpty ? nil : note,
+            workdays: workdays.workdays, revision: workdays.revision
+        )
     }
 
     public func send() async {
@@ -172,9 +226,7 @@ public final class LeaveFormModel {
         guard case let .refused(problem) = write.phase else { return }
         context.noteEmployeeProblem(problem)
         guard problem.kind == .conflict else { return }
-        quoted = nil
-        await loadQuote(debounce: .zero)
-        await loadBalances()
+        await recount()
         if let workdays, workdays.revision != submission.revision || workdays.workdays != submission.workdays {
             scheduleChanged = true
         }
@@ -189,9 +241,6 @@ public final class LeaveFormModel {
     public func reset() {
         guard isSent else { return }
         write.clear()
-        reason = ""
-        start = today.nextLikelyWorkday
-        end = start
-        quoted = nil
+        restart()
     }
 }

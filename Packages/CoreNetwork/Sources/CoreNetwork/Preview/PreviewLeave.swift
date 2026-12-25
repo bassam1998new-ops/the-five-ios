@@ -86,7 +86,7 @@ enum PreviewLeave {
         ]
     }
 
-    private static func item(_ row: PreviewJSON) -> PreviewJSON {
+    static func item(_ row: PreviewJSON) -> PreviewJSON {
         var item = row
         item["employeeId"] = .null
         item["employeeName"] = .null
@@ -132,8 +132,13 @@ enum PreviewLeave {
         guard let number = Int(year), year.count == 4, year.hasPrefix("20") else {
             return .refusal(400, "validation_error", "The request is not valid.")
         }
-        let rows = mine(person, &state)
-        let balances: [PreviewJSON] = types.filter(\.paid).map { type in
+        let balances = balanceRows(year, mine(person, &state))
+        return .success(["year": .number(Double(number)), "balances": .array(balances)])
+    }
+
+    /// What one person has left of each paid type, from their rows.
+    static func balanceRows(_ year: String, _ rows: [PreviewJSON]) -> [PreviewJSON] {
+        types.filter(\.paid).map { type in
             let (used, pending) = remaining(type, year, rows)
             return [
                 "leaveTypeId": .string(type.id), "leaveTypeName": .string(type.name),
@@ -141,7 +146,6 @@ enum PreviewLeave {
                 "remaining": .number(type.days - used - pending),
             ]
         }
-        return .success(["year": .number(Double(number)), "balances": .array(balances)])
     }
 
     // MARK: Workdays
@@ -175,7 +179,7 @@ enum PreviewLeave {
         "sample-\(state.tables["leaveSchedule"]?.count ?? 0)"
     }
 
-    private static func preview(_ call: PreviewRequest, _ state: PreviewState) -> PreviewReply {
+    static func preview(_ call: PreviewRequest, _ state: PreviewState) -> PreviewReply {
         guard let start = date(call.query["startDate"]), let end = date(call.query["endDate"]), end >= start else {
             return .refusal(400, "validation_error", "Choose a start and an end date.")
         }
@@ -195,7 +199,7 @@ enum PreviewLeave {
             return .refusal(403, "forbidden", "You do not have access to this.")
         }
         let body = call.body
-        if let refusal = refusal(body, person, &state) {
+        if let refusal = refusal(body, mine(person, &state), state, who: "you have") {
             return refusal
         }
         var all = rows(&state)
@@ -210,8 +214,10 @@ enum PreviewLeave {
         return .success(["id": .string(PreviewClock.id(number)), "status": "pending", "workdays": body["workdays"]])
     }
 
-    private static func refusal(
-        _ body: PreviewJSON, _ person: PreviewPerson, _ state: inout PreviewState
+    /// The refusals for a new request, against the rows of the person it is for. A reason for going
+    /// over the balance lifts that one refusal.
+    static func refusal(
+        _ body: PreviewJSON, _ rows: [PreviewJSON], _ state: PreviewState, who: String
     ) -> PreviewReply? {
         func invalid(_ message: String) -> PreviewReply {
             .refusal(400, "validation_error", message)
@@ -238,7 +244,6 @@ enum PreviewLeave {
         if days == 0 {
             return invalid("Choose valid dates with at least one working day in your schedule.")
         }
-        let rows = mine(person, &state)
         let overlaps = rows.contains { row in
             guard ["pending", "more_info", "approved"].contains(row["status"].text ?? ""),
                   let from = date(row["startDate"].text), let to = date(row["endDate"].text)
@@ -249,9 +254,9 @@ enum PreviewLeave {
             return conflict("There is already leave on these dates.")
         }
         let (used, pending) = remaining(type, String((body["startDate"].text ?? "").prefix(4)), rows)
-        if type.paid, days > type.days - used - pending {
+        if type.paid, days > type.days - used - pending, body["overrideBalance"] != true {
             return conflict(
-                "This is more than you have left of this type this year, counting requests still waiting."
+                "This is more than \(who) left of this type this year, counting requests still waiting."
             )
         }
         return nil

@@ -16,6 +16,7 @@ public enum HRServerFeature: String, CaseIterable, Sendable {
     case hiring
     case home
     case leave
+    case leaveTeam = "leave_team"
     case payroll
     case payrollCalculate = "payroll_calculate"
     case payrollReopen = "payroll_reopen"

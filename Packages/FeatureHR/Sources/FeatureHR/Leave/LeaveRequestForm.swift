@@ -40,17 +40,25 @@ struct LeaveRequestForm: View {
         .onDisappear { form.reset() }
     }
 
+    private var problems: [String: String] {
+        form.write.problem?.fields ?? [:]
+    }
+
     private var draft: some View {
         Form {
             Section {
-                typeRow
-                datePickers
+                LeaveTypeRow(draft: form, types: model.types, problems: problems) { await model.loadTypes() }
+                LeaveDateFields(draft: form, problems: problems)
             }
             .disabled(form.isLocked)
             Section(copy.text("request.workdays")) {
                 LeaveQuoteRows(form: form, copy: copy) { quoteAttempt += 1 }
             }
-            noteSection
+            Section {
+                LeaveNoteField(draft: form, problems: problems, isLocked: form.isLocked)
+            } footer: {
+                Text(copy.text("request.footer"))
+            }
             sendSection
         }
         .task(id: "\(form.start.key) \(form.end.key) \(quoteAttempt)") { await form.loadQuote() }
@@ -61,79 +69,10 @@ struct LeaveRequestForm: View {
         .onChange(of: LeaveDraftStamp(form)) { _, _ in form.clearRefusal() }
     }
 
-    @ViewBuilder
-    private var typeRow: some View {
-        if model.types.value?.isEmpty == true {
-            EmployeeNote(text: copy.text("types.none"))
-        } else if model.types.value == nil, let problem = model.types.problem {
-            LiveProblemView(problem: problem, language: model.context.language) { await model.loadTypes() }
-        } else {
-            typePicker
-        }
-    }
-
-    private var typePicker: some View {
-        @Bindable var form = model.form
-        return VStack(alignment: .leading) {
-            Picker(copy.text("request.type"), selection: $form.typeID) {
-                ForEach(model.types.value ?? []) { type in
-                    Text(typeLabel(type)).tag(UUID?.some(type.id))
-                }
-            }
-            .accessibilityIdentifier("leave-type")
-            fieldError("leaveTypeId")
-        }
-    }
-
-    private func typeLabel(_ type: LeaveType) -> String {
-        guard let value = form.balances.value, let balance = value.items.first(where: { $0.typeID == type.id })
-        else { return type.name }
-        return copy.text("request.typeLeft", type.name, copy.days(balance.remaining))
-    }
-
-    private var datePickers: some View {
-        Group {
-            DatePicker(
-                copy.text("request.from"), selection: day(\.start), in: form.startRange, displayedComponents: .date
-            )
-            .accessibilityIdentifier("leave-from")
-            fieldError("startDate")
-            DatePicker(
-                copy.text("request.to"), selection: day(\.end), in: form.start.date..., displayedComponents: .date
-            )
-            .accessibilityIdentifier("leave-to")
-            fieldError("endDate")
-        }
-        .environment(\.calendar, LeaveDay.calendar)
-        .environment(\.timeZone, .gmt)
-        .environment(\.locale, FiveLocale.westernDigits(for: model.context.language.locale))
-    }
-
-    private func day(_ path: ReferenceWritableKeyPath<LeaveFormModel, LeaveDay>) -> Binding<Date> {
-        let form = form
-        return Binding(get: { form[keyPath: path].date }, set: { form[keyPath: path] = LeaveDay($0) })
-    }
-
-    private var noteSection: some View {
-        @Bindable var form = model.form
-        return Section {
-            TextField(copy.text("request.note"), text: $form.reason, axis: .vertical)
-                .lineLimit(3...)
-                .disabled(form.isLocked)
-                .accessibilityIdentifier("leave-note")
-            if form.reason.count > LeaveFormModel.reasonLimit {
-                warning(copy.text("request.noteTooLong"))
-            }
-            fieldError("reason")
-        } footer: {
-            Text(copy.text("request.footer"))
-        }
-    }
-
     private var sendSection: some View {
         Section {
             if form.scheduleChanged {
-                warning(copy.text("request.scheduleChanged"))
+                LeaveWarning(message: copy.text("request.scheduleChanged"))
                     .accessibilityIdentifier("leave-schedule-changed")
             }
             LiveWriteNotice(form.write, language: model.context.language) { _ in
@@ -180,20 +119,6 @@ struct LeaveRequestForm: View {
         let type = model.types.value?.first { $0.id == form.typeID }?.name ?? ""
         let days = form.workdays.map { copy.days(Decimal($0.workdays)) } ?? ""
         return "\(type) · \(copy.range(form.start.key, form.end.key)) · \(days)"
-    }
-
-    @ViewBuilder
-    private func fieldError(_ field: String) -> some View {
-        if let message = form.write.problem?.fields[field] {
-            warning(message)
-        }
-    }
-
-    private func warning(_ message: String) -> some View {
-        Text(message)
-            .font(Font.five.secondary)
-            .foregroundStyle(Color.five.destructive)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func open(_ id: UUID) {

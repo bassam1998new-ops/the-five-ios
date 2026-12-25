@@ -22,7 +22,9 @@ struct PreviewReplays: Sendable {
     /// The answer, and whether it is a repeat of a stored one.
     mutating func reply(to call: PreviewRequest, _ answer: () -> PreviewReply) -> (PreviewReply, Bool) {
         // The server knows the person before it looks at the key.
-        guard let fields = Self.stored[call.operationID], let person = call.person else { return (answer(), false) }
+        let isWhole = Self.whole.contains(call.operationID)
+        guard let fields = Self.stored[call.operationID] ?? (isWhole ? [:] : nil), let person = call.person
+        else { return (answer(), false) }
         guard let key = call.key, UUID(uuidString: key) != nil else {
             return (.refusal(400, "validation_error", "A valid UUID Idempotency-Key header is required."), false)
         }
@@ -35,8 +37,16 @@ struct PreviewReplays: Sendable {
             return (earlier.reply, true)
         }
         let result = answer()
-        saved[identity] = Self.kept(result, fields).map { Saved(body: call.body, reply: $0) }
+        let remembered = isWhole ? Self.success(result) : Self.kept(result, fields)
+        saved[identity] = remembered.map { Saved(body: call.body, reply: $0) }
         return (result, false)
+    }
+
+    private static func success(_ reply: PreviewReply) -> PreviewReply? {
+        if case .success = reply {
+            return reply
+        }
+        return nil
     }
 
     /// Nil when the server keeps nothing, so the same key runs again.
@@ -81,6 +91,11 @@ struct PreviewReplays: Sendable {
         "postPayrollRunsIdReopen",
         // Safe to run again: the handler sees that the location already arrived.
         "postAttendanceCorrectionsIdLocation",
+    ]
+
+    /// The server remembers a success whole and frees the key after a refusal.
+    private static let whole: Set<String> = [
+        "postLeaveTeamRequests", "postLeaveRequestsIdUnapprove", "postAccessrequestsIdDecision",
     ]
 
     /// One entry for every other operation the contract gives a key, holding only the fields the server's
@@ -141,7 +156,7 @@ struct PreviewReplays: Sendable {
 
     /// The keyed operations, so a test can hold them against the contract.
     static var operations: Set<String> {
-        ownReplay.union(stored.keys)
+        ownReplay.union(whole).union(stored.keys)
     }
 }
 #endif

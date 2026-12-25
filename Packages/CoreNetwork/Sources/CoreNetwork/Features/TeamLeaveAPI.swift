@@ -1,0 +1,101 @@
+import CoreAuth
+import Foundation
+
+/// One colleague and what is left of each paid leave type.
+public struct TeamMemberBalances: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let name: String
+    public let balances: [LeaveBalance]
+}
+
+public struct TeamLeaveBalances: Sendable, Equatable {
+    public let year: Int
+    public let people: [TeamMemberBalances]
+
+    /// One person's balances in the shape one's own come in.
+    public func balances(of employee: UUID?) -> LeaveBalances {
+        LeaveBalances(year: year, items: people.first { $0.id == employee }?.balances ?? [])
+    }
+}
+
+/// Leave that HR writes down for somebody else. It waits for approval like any request.
+public struct TeamLeaveRecord: Sendable, Equatable {
+    public let employeeID: UUID
+    public let leave: LeaveSubmission
+    /// The reason for recording more than is left. Nil keeps to the balance.
+    public let overrideNote: String?
+
+    public init(employeeID: UUID, leave: LeaveSubmission, overrideNote: String?) {
+        self.employeeID = employeeID
+        self.leave = leave
+        self.overrideNote = overrideNote
+    }
+}
+
+public struct RecordedLeave: Sendable, Equatable {
+    public let id: UUID
+    public let status: LeaveStatus
+    public let workdays: Decimal
+    /// Paid months, as `yyyy-MM`, that need a payroll revision.
+    public let payrollMonths: [String]
+}
+
+public extension LiveAPI {
+    /// The people whose leave the server lets this person record or cover.
+    func teamLeaveBalances(_ scope: SessionScope, year: Int) async -> Result<TeamLeaveBalances, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getLeaveTeamBalances(query: .init(year: String(year))).ok.body.json.data
+            guard data.year == year else { throw APIProblem(.unreachable) }
+            return try TeamLeaveBalances(year: data.year, people: data.employees.map { person in
+                try TeamMemberBalances(
+                    id: employeeUUID(person.employeeId), name: person.employeeName,
+                    balances: person.balances.map { row in
+                        try LeaveBalance(
+                            typeID: employeeUUID(row.leaveTypeId), typeName: employeeText(row.leaveTypeName),
+                            allowance: employeeAmount(row.allowance), used: employeeAmount(row.used),
+                            pending: employeeAmount(row.pending), remaining: employeeAmount(row.remaining)
+                        )
+                    }
+                )
+            })
+        }
+    }
+
+    func teamLeaveWorkdays(
+        _ scope: SessionScope, employee: UUID, start: String, end: String
+    ) async -> Result<LeaveWorkdays, APIProblem> {
+        await read(scope) { client in
+            let query = Operations.getLeaveTeamWorkdays.Input.Query(
+                employeeId: employee.uuidString.lowercased(), startDate: start, endDate: end
+            )
+            let data = try await client.getLeaveTeamWorkdays(query: query).ok.body.json.data
+            guard data.startDate == start, data.endDate == end else { throw APIProblem(.unreachable) }
+            return try LeaveWorkdays(
+                startDate: data.startDate, endDate: data.endDate, workdays: data.workdays,
+                revision: employeeText(data.revision), standardWeekendDays: data.standardWeekendDays
+            )
+        }
+    }
+
+    func recordLeave(
+        _ scope: SessionScope, key: UUID, _ record: TeamLeaveRecord
+    ) async -> Result<RecordedLeave, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let data = try await client.postLeaveTeamRequests(
+                headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(
+                    employeeId: record.employeeID.uuidString.lowercased(),
+                    leaveTypeId: record.leave.typeID.uuidString.lowercased(), startDate: record.leave.startDate,
+                    endDate: record.leave.endDate, reason: record.leave.reason,
+                    workdays: Double(record.leave.workdays), revision: record.leave.revision,
+                    overrideBalance: record.overrideNote == nil ? nil : true, overrideNote: record.overrideNote
+                ))
+            ).ok.body.json.data
+            guard let status = LeaveStatus(rawValue: data.status.rawValue) else { throw APIProblem(.unreachable) }
+            return try RecordedLeave(
+                id: employeeUUID(data.id), status: status, workdays: employeeAmount(data.workdays),
+                payrollMonths: data.payrollRevisionPeriods
+            )
+        }
+    }
+}

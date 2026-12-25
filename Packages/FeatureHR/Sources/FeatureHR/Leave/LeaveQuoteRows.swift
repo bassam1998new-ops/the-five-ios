@@ -4,8 +4,10 @@ import SwiftUI
 
 /// The server's working-day count for the chosen dates, next to what is left.
 struct LeaveQuoteRows: View {
-    let form: LeaveFormModel
+    let form: LeaveDraft
     let copy: LeaveCopy
+    /// The words for asking for more than is left.
+    var overKey = "quote.over"
     let retry: () -> Void
 
     var body: some View {
@@ -44,7 +46,7 @@ struct LeaveQuoteRows: View {
             EmployeeNote(text: copy.text("quote.standardWeekend"))
         }
         if form.isOverBalance {
-            warning(copy.text("quote.over"))
+            warning(copy.text(overKey))
                 .accessibilityIdentifier("leave-over-balance")
         }
     }
@@ -55,7 +57,7 @@ struct LeaveQuoteRows: View {
         return copy.text("quote.available", days, copy.days(balance.remaining))
     }
 
-    private func key(_ problem: LeaveFormModel.DateProblem) -> String {
+    private func key(_ problem: LeaveDraft.DateProblem) -> String {
         switch problem {
         case .endBeforeStart: "dates.order"
         case .tooLong: "dates.tooLong"
