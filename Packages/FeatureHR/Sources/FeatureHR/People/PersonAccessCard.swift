@@ -21,6 +21,7 @@ struct PersonAccessCard: View {
                 }
                 OnceWriteNotice(write: model.write, language: model.context.language)
                 outcome
+                PersonAccessChanges(model: model, name: person.name)
             }
         }
     }
@@ -41,7 +42,20 @@ struct PersonAccessCard: View {
                 Task { await model.send(.link) }
             }
             .accessibilityIdentifier("person-invite-link")
+            if status == .invited {
+                newLink
+            }
         }
+    }
+
+    private var newLink: some View {
+        PersonConfirmButton(
+            title: copy.text("access.newLink"), message: copy.text("access.newLink.body"),
+            back: copy.text("confirm.back"), role: .secondary, isDisabled: model.write.isSending
+        ) {
+            await model.send(.newLink)
+        }
+        .accessibilityIdentifier("person-invite-new-link")
     }
 
     @ViewBuilder

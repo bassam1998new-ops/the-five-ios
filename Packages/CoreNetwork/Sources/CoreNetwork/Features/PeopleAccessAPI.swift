@@ -12,12 +12,22 @@ public struct PersonSignIn: Sendable, Equatable {
 
     public let status: Status
     public let canInvite: Bool
+    public let canResetSignIn: Bool
+    public let canRemoveAccess: Bool
+}
+
+/// A change to a sign-in that already exists or is on its way.
+public enum PersonAccessChange: String, Sendable, CaseIterable {
+    case resetSignIn
+    case removeAccess
 }
 
 public enum InviteDelivery: String, Sendable, CaseIterable {
     /// The server makes the link and the caller hands it over.
     case link
     case email
+    /// A new link; the one sent before stops working.
+    case newLink
 }
 
 public enum PersonInvite: Sendable, Equatable {
@@ -35,7 +45,10 @@ public extension LiveAPI {
             guard try employeeUUID(data.employeeId) == id,
                   let status = PersonSignIn.Status(rawValue: data.status.rawValue)
             else { throw APIProblem(.unreachable) }
-            return PersonSignIn(status: status, canInvite: data.can.invite)
+            return PersonSignIn(
+                status: status, canInvite: data.can.invite, canResetSignIn: data.can.resetSignIn,
+                canRemoveAccess: data.can.removeAccess
+            )
         }
     }
 
@@ -46,9 +59,11 @@ public extension LiveAPI {
         await writeOnce(scope) { client, _ in
             let data = try await client.postPeopleIdInvite(
                 path: .init(id: id.uuidString.lowercased()),
-                body: .json(.init(send: delivery == .email ? .email : .link))
+                body: .json(.init(
+                    send: delivery == .email ? .email : .link, replace: delivery == .newLink ? true : nil
+                ))
             ).ok.body.json.data
-            if delivery == .link {
+            if delivery != .email {
                 guard let link = data.link.flatMap(URL.init(string:)) else { throw APIProblem(.unreachable) }
                 return .link(link)
             }
@@ -57,6 +72,25 @@ public extension LiveAPI {
             case .not_sent: .emailNotSent
             case .unknown, nil: .emailUnknown
             }
+        }
+    }
+
+    func changePersonAccess(
+        _ scope: SessionScope, key: UUID, id: UUID, _ change: PersonAccessChange
+    ) async -> Result<PersonAccessChange, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let path = id.uuidString.lowercased()
+            switch change {
+            case .resetSignIn:
+                _ = try await client.postPeopleIdSigninReset(
+                    path: .init(id: path), headers: .init(Idempotency_hyphen_Key: header)
+                ).ok.body.json
+            case .removeAccess:
+                _ = try await client.postPeopleIdSigninRemove(
+                    path: .init(id: path), headers: .init(Idempotency_hyphen_Key: header)
+                ).ok.body.json
+            }
+            return change
         }
     }
 }

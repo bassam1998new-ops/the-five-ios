@@ -58,4 +58,29 @@ struct PersonAccessTests {
         #expect(model.signIn.value == nil)
         #expect(page.reported.isEmpty)
     }
+
+    @Test func aPendingInvitationCanBeReplacedAndCancelled() async throws {
+        let (model, _) = try await model(newcomer)
+        await model.send(.link)
+        let first = model.invite
+        await model.send(.newLink)
+        #expect(model.invite != nil && model.invite != first)
+        #expect(model.canCancelInvitation)
+        await model.perform(.removeAccess)
+        #expect(model.changed == .removeAccess)
+        #expect(model.signIn.value?.status == .revoked)
+        #expect(model.invite == nil && !model.canCancelInvitation)
+    }
+
+    @Test func aLinkedLoginCanBeResetAndALostAnswerIsCheckedWithTheSameKey() async throws {
+        let (model, page) = try await model("00000000-0000-4000-8000-000000000201")
+        #expect(!model.canCancelInvitation, "a linked login is removed on the website")
+        await page.server.failNext("/sign-in/reset", .answerLost)
+        await model.perform(.resetSignIn)
+        #expect(model.changed == nil && model.change.unconfirmedDraft == .resetSignIn)
+        await model.change.retry()
+        #expect(model.change.isSaved)
+        let keys = await page.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
+    }
 }

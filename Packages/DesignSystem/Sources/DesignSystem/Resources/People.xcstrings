@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "access.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء الدعوة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel the invitation"
+          }
+        }
+      }
+    },
+    "access.cancel.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن يتمكن %@ من الانضمام بها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ will not be able to join with it."
+          }
+        }
+      }
+    },
+    "access.done.removeAccess": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إلغاء الدعوة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation was cancelled."
+          }
+        }
+      }
+    },
+    "access.done.resetSignIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إرسال بريد إعادة تعيين كلمة المرور."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The password reset email was sent."
+          }
+        }
+      }
+    },
     "access.link": {
       "extractionState": "manual",
       "localizations": {
@@ -31,6 +99,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "This link lets one person join. Give it only to them."
+          }
+        }
+      }
+    },
+    "access.newLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنشاء رابط جديد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a new link"
+          }
+        }
+      }
+    },
+    "access.newLink.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيتوقف الرابط المرسل من قبل عن العمل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link sent before will stop working."
           }
         }
       }
@@ -82,6 +184,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Send the invitation again"
+          }
+        }
+      }
+    },
+    "access.reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال إعادة تعيين كلمة المرور"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a password reset"
+          }
+        }
+      }
+    },
+    "access.reset.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيصل %@ بريد لاختيار كلمة مرور جديدة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ will get an email to choose a new password."
           }
         }
       }

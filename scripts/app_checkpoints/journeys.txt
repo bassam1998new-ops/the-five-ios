@@ -36,3 +36,5 @@ app-en-person-add-receipt
 app-en-person-edit-form
 app-ar-person-add-receipt
 app-ar-person-edit-form
+app-en-person-invite-cancelled
+app-ar-person-invite-cancelled
