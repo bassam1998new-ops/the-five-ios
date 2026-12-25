@@ -23,6 +23,8 @@ final class ApprovalsModel {
     enum Notice: Equatable {
         case decided(ApprovalItem.ID, ApprovalVerdict)
         case asked(ApprovalItem.ID)
+        /// The approval was taken back.
+        case withdrawn(ApprovalItem.ID)
         /// Someone else got there first, or the request was withdrawn.
         case gone(ApprovalItem.ID, String?)
     }
@@ -133,7 +135,15 @@ final class ApprovalsModel {
     }
 
     func withdraw(_ id: UUID, note: String) async {
-        await withdrawal.withdraw(id, note: note, report: tell) { await reload() }
+        await withdrawal.withdraw(id, note: note, report: tell) { await readAfterWithdrawal(id) }
+    }
+
+    /// Reads the list again, and says so when the approval is gone because it was taken back.
+    func readAfterWithdrawal(_ id: UUID) async {
+        if withdrawal.isSaved {
+            notice = .withdrawn(ApprovalItem.ID(kind: .leave, id: id))
+        }
+        await reload()
     }
 
     func hold(_ item: ApprovalItem) {

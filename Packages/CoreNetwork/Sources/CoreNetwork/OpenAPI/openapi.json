@@ -32055,6 +32055,10 @@
                   "fullName",
                   "employeeId"
                 ]
+              },
+              "weekNotCounted": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -39975,8 +39979,6 @@
                   "total",
                   "present",
                   "late",
-                  "absent",
-                  "leave",
                   "notStarted"
                 ]
               }

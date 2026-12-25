@@ -1242,6 +1242,23 @@
         }
       }
     },
+    "home.notCounted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُحتسب بعد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not counted yet"
+          }
+        }
+      }
+    },
     "home.pending": {
       "extractionState": "manual",
       "localizations": {
@@ -2173,6 +2190,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "No leave requests to show."
+          }
+        }
+      }
+    },
+    "withdrawn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم سحب الموافقة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The approval was withdrawn."
           }
         }
       }

@@ -43,6 +43,10 @@ struct ApprovalsPage: View {
             if case let .asked(id) = model.notice, model.item(id) != nil {
                 return
             }
+            // A withdrawn approval is said on the page it was withdrawn from.
+            if case .withdrawn = model.notice {
+                return
+            }
             if model.notice != nil {
                 selected = nil
             }

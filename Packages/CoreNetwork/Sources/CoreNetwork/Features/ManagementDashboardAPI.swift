@@ -9,7 +9,9 @@ public struct ManagementDashboard: Equatable, Sendable {
         public let occurredAt: Date
     }
 
-    /// Nil when this viewer may not see attendance.
+    /// The viewer may see the week, but the server has no honest number for it.
+    public let weekNotCounted: Bool
+    /// Nil when this viewer may not see attendance, or the week is not counted.
     public let daysPresent: Int?
     public let daysLate: Int?
     /// Nil when this viewer decides nothing.
@@ -35,6 +37,7 @@ public extension LiveAPI {
                 return ManagementDashboard.Activity(id: row.id, title: row.title, occurredAt: date)
             }
             return ManagementDashboard(
+                weekNotCounted: data.weekNotCounted == true,
                 daysPresent: week?.daysPresent, daysLate: week?.daysLate,
                 pendingApprovals: data.pendingApprovalsCount,
                 unreadNotifications: data.unreadNotificationsCount, activity: activity

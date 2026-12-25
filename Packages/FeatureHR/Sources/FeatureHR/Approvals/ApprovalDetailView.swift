@@ -40,7 +40,7 @@ struct ApprovalDetailView: View {
                 }
                 decision(item)
                 withdrawalRow(item)
-            } else {
+            } else if model.notice != .withdrawn(id) {
                 Text(copy("detail.gone"))
                     .font(Font.five.body)
                     .foregroundStyle(Color.five.inkSecondary)
@@ -71,7 +71,7 @@ struct ApprovalDetailView: View {
             if case let .leave(request) = model.item(id) {
                 UndoApprovalSheet(
                     write: model.withdrawal, language: language,
-                    send: { await model.withdraw(request.id, note: $0) }, checked: { await model.reload() },
+                    send: { await model.withdraw(request.id, note: $0) }, checked: { await model.readAfterWithdrawal(request.id) },
                     summary: {
                         Text(withdrawalSummary(request))
                             .font(Font.five.body)
