@@ -4,8 +4,17 @@ import Foundation
 /// Interviews and hiring links.
 enum PreviewHiringSchedule {
     static func interviews(
-        _ call: PreviewRequest, _ rest: [String], _ state: inout PreviewState
+        _ call: PreviewRequest, _ rest: [String], _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply? {
+        let records = PreviewHiring.may("pipeline", person, state)
+        let shown = { (row: PreviewJSON) -> PreviewJSON in
+            var row = row
+            let isOpen = row["status"] == "proposed" || row["status"] == "scheduled"
+            row["canRecordOutcome"] = .bool(records && row["status"] == "scheduled")
+            row["canReschedule"] = .bool(isOpen)
+            row["canCancel"] = .bool(isOpen)
+            return row
+        }
         let rows = state.rows(PreviewHiring.interviewTable, seed: PreviewHiringSeed.interviews)
         if rest.isEmpty {
             switch call.method {
@@ -15,8 +24,8 @@ enum PreviewHiringSchedule {
                         && (call.query["applicationId"] == nil
                             || $0["applicationId"].text == call.query["applicationId"])
                 }
-                return PreviewHiring.list("interviews", found, call)
-            case "POST": return schedule(call.body, rows, &state)
+                return PreviewHiring.list("interviews", found.map(shown), call)
+            case "POST": return schedule(call.body, rows, shown, &state)
             default: return nil
             }
         }
@@ -28,15 +37,19 @@ enum PreviewHiringSchedule {
         guard row["status"] == "proposed" || row["status"] == "scheduled" else {
             return .refusal(409, "conflict", "This interview is already closed.")
         }
+        if ["completed", "no_show"].contains(changes["status"]?.text), shown(row)["canRecordOutcome"] != true {
+            return .refusal(403, "forbidden", "You do not have access to this.")
+        }
         for (key, value) in changes {
             row[key] = value == "" ? .null : value
         }
         state.tables[PreviewHiring.interviewTable]?[index] = row
-        return .success(row)
+        return .success(shown(row))
     }
 
     private static func schedule(
-        _ body: PreviewJSON, _ rows: [PreviewJSON], _ state: inout PreviewState
+        _ body: PreviewJSON, _ rows: [PreviewJSON], _ shown: (PreviewJSON) -> PreviewJSON,
+        _ state: inout PreviewState
     ) -> PreviewReply {
         guard case let .object(fields) = body else { return PreviewHiring.invalid() }
         var row: PreviewJSON = [
@@ -49,7 +62,7 @@ enum PreviewHiringSchedule {
             row[key] = value
         }
         state.tables[PreviewHiring.interviewTable] = rows + [row]
-        return .created(row)
+        return .created(shown(row))
     }
 
     static func links(_ call: PreviewRequest, _ rest: [String], _ state: inout PreviewState) -> PreviewReply? {

@@ -46,6 +46,8 @@ final class ApprovalsModel {
     private var held: [ApprovalItem.ID: ApprovalItem] = [:]
     /// The decision last sent for a row, for its progress label.
     private(set) var sent: [ApprovalItem.ID: ApprovalVerdict] = [:]
+    /// The receipt or proof of a transport or accommodation request.
+    let requestProof: RemoteFilePreview
     /// Taking back an approval from the team list.
     let withdrawal: SafeWrite<LeaveUndo, UUID>
 
@@ -65,6 +67,7 @@ final class ApprovalsModel {
         self.scope = scope
         self.report = report
         withdrawal = .leaveWithdrawal(api: api, scope: scope)
+        requestProof = RemoteFilePreview(api: api, scope: scope, report: report)
     }
 
     convenience init(source: Source, context: HRFeatureContext) {
@@ -75,7 +78,11 @@ final class ApprovalsModel {
     }
 
     static func noteLimit(_ kind: ApprovalItem.Kind) -> Int {
-        kind == .leave ? 1000 : 500
+        switch kind {
+        case .leave, .service: 1000
+        case .attendance: 500
+        case .details: 300
+        }
     }
 
     var unconfirmed: [ApprovalItem] {
@@ -191,6 +198,10 @@ final class ApprovalsModel {
                 await api.decideLeave(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
             case .attendance:
                 await api.decideCorrection(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+            case .details:
+                await api.decideDetails(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+            case .service:
+                await api.decideService(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
             }
             // Handled here so that a first send and a later status check behave the same.
             await self?.settle(id, draft.verdict, result)

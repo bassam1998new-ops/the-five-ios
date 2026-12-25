@@ -28,7 +28,12 @@ enum HRLinks {
     private static let routes: [Route] = [
         Route("/leave-mine", [.employee(.leave)]),
         Route("/leaves", [.management(.leaves)]),
-        Route("/requests", [.management(.requests)]),
+        // A payslip question has no page for the person answering it yet.
+        Route("/requests/payroll", []),
+        // A decision on your own transport or accommodation request links here too.
+        Route("/requests", [.management(.requests), .employee(.requests)]),
+        // A request to change someone's details links to the website's people page.
+        Route("/people?tab=requests", [.management(.requests), .management(.people)]),
         Route("/payslips-mine", [.employee(.payslips)]),
         Route("/payroll/run", [.management(.payrollRuns), .management(.payrollOverview)]),
         Route("/payroll", [.management(.payrollOverview)]),
@@ -53,8 +58,13 @@ enum HRLinks {
     static func target(
         for section: String?, features: Set<HRServerFeature>, allowed: (HRSpaceDestination) -> Bool
     ) -> HRLinkTarget {
-        guard let path = section?.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init),
-              let route = routes.first(where: { path == $0.path || path.hasPrefix($0.path + "/") })
+        guard let section,
+              let path = section.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init),
+              let route = routes.first(where: { route in
+                  path == route.path || path.hasPrefix(route.path + "/")
+                      || route.path.contains("?") && section.hasPrefix(route.path)
+              }),
+              !route.destinations.isEmpty
         else { return .nothing }
         let isOn = route.feature.map(features.contains) ?? true
         guard isOn, let destination = route.destinations.first(where: allowed) else { return .refused }

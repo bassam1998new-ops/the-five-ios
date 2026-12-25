@@ -123,6 +123,26 @@ struct AppJourney {
         XCTAssertFalse(element("live-problem").exists, "\(page) shows a problem", file: file, line: line)
     }
 
+    /// A picture can be on the page and still draw nothing, so its colours are counted.
+    func expectPicture(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let picture = element(id)
+        expect(picture, id, file: file, line: line)
+        XCTAssertGreaterThan(colours(picture), 2, "\(id) is blank", file: file, line: line)
+    }
+
+    private func colours(_ picture: XCUIElement) -> Int {
+        let side = 16
+        var pixels = [UInt32](repeating: 0, count: side * side)
+        guard let image = picture.screenshot().image.cgImage,
+              let context = CGContext(
+                  data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              )
+        else { return 0 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return Set(pixels).count
+    }
+
     /// Names listed in scripts/app_checkpoints/ are delivered for review.
     func capture(_ name: String) {
         let shot = app.screenshot().pngRepresentation

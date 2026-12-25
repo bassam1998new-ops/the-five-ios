@@ -84,6 +84,7 @@ struct AutomationsPage: View {
                     Text(copy.filled("automations.nextRun", copy.instant(next)))
                 }
             }
+            .foregroundStyle(Color.five.inkSecondary)
             .accessibilityElement(children: .combine)
             ForEach(model.actions(for: automation), id: \.self) { action in
                 Button(copy("automations.\(action.rawValue)")) {
@@ -95,7 +96,6 @@ struct AutomationsPage: View {
             }
         }
         .font(Font.five.secondary)
-        .foregroundStyle(Color.five.inkSecondary)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

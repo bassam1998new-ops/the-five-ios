@@ -10,6 +10,7 @@ final class MyRequestsModel {
     let details = LiveLoad<[DetailsRequest]>()
     let services = LiveLoad<[ServiceRequest]>()
     let cancel = OnceWrite()
+    let proof: RemoteFilePreview
     let detailsForm: DetailsRequestModel
     let serviceForm: ServiceRequestModel
 
@@ -17,6 +18,7 @@ final class MyRequestsModel {
         self.context = context
         detailsForm = DetailsRequestModel(context: context)
         serviceForm = ServiceRequestModel(context: context)
+        proof = RemoteFilePreview(api: context.api, scope: context.scope, report: context.report)
     }
 
     func load() async {

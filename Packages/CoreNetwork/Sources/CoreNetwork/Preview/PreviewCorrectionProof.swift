@@ -35,10 +35,12 @@ extension PreviewApprovals {
         return file.isVideo ? .file(sampleVideo, "video/mp4") : .file(samplePhoto, "image/png")
     }
 
-    /// One grey pixel.
+    /// A drawn door with its card reader.
     private static let samplePhoto = Data(base64Encoded: """
-    iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJwAAAABJRU5ErkJggg==
-    """) ?? Data()
+    iVBORw0KGgoAAAANSUhEUgAAADAAAABABAMAAACuDul1AAAAD1BMVEXW3ut4hqBKXIDyxGAoMEJQE5EbAAAAYElEQVR42mNgGB6A
+    kYGBgYHBBUnkzwEGBgYGBiZcOlgg1D24AJMMA34doxKDS4IFi5gLA8MeEo16jykhiEMHI4MATJpIO/4zfMBh+XvyPLhnNDEMwpQo
+    iFEeCSJTw9fnAI+zCWMaj9pfAAAAAElFTkSuQmCC
+    """, options: .ignoreUnknownCharacters) ?? Data()
 
     /// Only the head of an MP4. It is enough to be taken for one, not to play.
     private static let sampleVideo = Data([0, 0, 0, 24]) + Data("ftypisom".utf8)

@@ -126,6 +126,8 @@ struct ApprovalsPage: View {
                     Text(filterTitle("filter.all", nil)).tag(ApprovalItem.Kind?.none)
                     Text(filterTitle("filter.attendance", .attendance)).tag(ApprovalItem.Kind?.some(.attendance))
                     Text(filterTitle("filter.leave", .leave)).tag(ApprovalItem.Kind?.some(.leave))
+                    Text(filterTitle("filter.details", .details)).tag(ApprovalItem.Kind?.some(.details))
+                    Text(filterTitle("filter.service", .service)).tag(ApprovalItem.Kind?.some(.service))
                 }
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("approvals-type-filter")

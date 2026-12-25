@@ -5,6 +5,7 @@ import SwiftUI
 public struct PeopleView: View {
     @State private var model: PeopleModel
     @State private var opened: UUID?
+    @State private var isAdding = false
 
     public init(context: HRFeatureContext) {
         _model = State(initialValue: PeopleModel(context: context))
@@ -16,6 +17,7 @@ public struct PeopleView: View {
 
     public var body: some View {
         List {
+            addSection
             filterSection
             resultSection
             accessSection
@@ -23,12 +25,35 @@ public struct PeopleView: View {
         .searchable(text: $model.query.search, prompt: copy.text("list.search"))
         .task(id: model.query) { await model.queryChanged() }
         .task { await model.loadDepartments() }
+        .task { await model.loadOptions() }
+        .sheet(isPresented: $isAdding) {
+            if let form = model.adding {
+                PersonFormSheet(model: form)
+            }
+        }
         .refreshable {
             await model.load()
             await model.loadDepartments()
+            await model.loadOptions()
         }
         .navigationDestination(item: $opened) { id in
             PersonView(model: model.person(id), related: model.person)
+        }
+    }
+
+    @ViewBuilder
+    private var addSection: some View {
+        if model.canAdd {
+            Section {
+                Button {
+                    model.beginAdding()
+                    isAdding = true
+                } label: {
+                    Label(copy.text("add.title"), systemImage: "person.badge.plus")
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                }
+                .accessibilityIdentifier("person-add")
+            }
         }
     }
 

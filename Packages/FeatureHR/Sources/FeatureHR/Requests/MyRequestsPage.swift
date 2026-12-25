@@ -1,5 +1,6 @@
 import CoreNetwork
 import DesignSystem
+import QuickLook
 import SwiftUI
 
 struct MyRequestsPage: View {
@@ -56,13 +57,15 @@ struct MyRequestsPage: View {
                         empty("requests-service-empty")
                     }
                     ForEach(items) { item in
-                        ServiceRequestRow(item: item, copy: copy, isBusy: model.cancel.isSending) {
+                        let busy = model.cancel.isSending
+                        ServiceRequestRow(item: item, copy: copy, isBusy: busy, preview: model.proof) {
                             await model.cancel(item)
                         }
                     }
                 }
             }
         }
+        .quickLookPreview(Bindable(model.proof).url)
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(item: $open) { form in

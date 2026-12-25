@@ -19,7 +19,14 @@ enum PreviewProjects {
         case ("GET", 1), ("PATCH", 1):
             guard let index = rows.firstIndex(where: { $0["id"].text == pieces[0] && $0["archived"] != true })
             else { return PreviewWork.missing }
-            return call.method == "GET" ? .success(detail(rows[index])) : update(call, index, &state)
+            return call.method == "GET" ? .success(detail(rows[index], &state)) : update(call, index, &state)
+        case ("POST", 2), ("DELETE", 3):
+            guard pieces[1] == "members",
+                  rows.contains(where: { $0["id"].text == pieces[0] && $0["archived"] != true })
+            else { return PreviewWork.missing }
+            return pieces.count == 2
+                ? PreviewProjectMembers.add(call, pieces[0], &state)
+                : PreviewProjectMembers.remove(pieces[2], pieces[0], &state)
         default: return nil
         }
     }
@@ -31,7 +38,7 @@ enum PreviewProjects {
         PreviewWork.apply(call.body, ["name", "status", "startDate", "dueDate"], to: &row)
         row["updatedAt"] = PreviewWork.stamp(&state)
         state.tables["projects", default: []].append(row)
-        return .created(detail(row))
+        return .created(detail(row, &state))
     }
 
     private static func update(_ call: PreviewRequest, _ index: Int, _ state: inout PreviewState) -> PreviewReply {
@@ -42,18 +49,13 @@ enum PreviewProjects {
         PreviewWork.apply(call.body, ["name", "status", "startDate", "dueDate", "archived"], to: &row)
         row["updatedAt"] = PreviewWork.stamp(&state)
         state.tables["projects"]?[index] = row
-        return .success(detail(row))
+        return .success(detail(row, &state))
     }
 
-    private static func detail(_ row: PreviewJSON) -> PreviewJSON {
+    private static func detail(_ row: PreviewJSON, _ state: inout PreviewState) -> PreviewJSON {
         var full = row
-        let members: [PreviewJSON] = row["id"].text == PreviewClock.id(7201) ? [
-            [
-                "id": .string(PreviewClock.id(7301)), "employeeId": .string(PreviewClock.id(201)),
-                "role": "Sample coordinator", "startDate": .string(PreviewClock.day(-20)), "endDate": nil,
-            ],
-        ] : []
-        full["members"] = .array(members)
+        full["members"] = .array(PreviewProjectMembers.list(row["id"].text, &state))
+        full["canChangeMembers"] = true
         full["canManage"] = true
         return full
     }

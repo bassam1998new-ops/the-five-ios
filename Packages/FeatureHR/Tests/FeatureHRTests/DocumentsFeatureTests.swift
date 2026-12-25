@@ -49,10 +49,10 @@ struct DocumentsFeatureTests {
         let model = try await DocumentsModel(context: employee.context(features: features), audience: .mine)
         await model.load()
         try await model.open(#require(model.rows.first))
-        let url = try #require(model.previewURL)
+        let url = try #require(model.preview.url)
         #expect(url.pathExtension == "pdf")
         #expect(try Data(contentsOf: url).starts(with: Data("%PDF".utf8)))
-        model.previewURL = nil
+        model.preview.url = nil
         #expect(!FileManager.default.fileExists(atPath: url.path))
 
         let someoneElses = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000009103"))

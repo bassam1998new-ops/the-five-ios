@@ -26,7 +26,7 @@ enum PreviewHiring {
         case "scorecard-templates": return PreviewHiringRecord.templates(&state)
         case "roles": return PreviewHiringRoles.handle(call, rest, &state)
         case "candidates": return candidates(call, rest, person, &state)
-        case "interviews": return PreviewHiringSchedule.interviews(call, rest, &state)
+        case "interviews": return PreviewHiringSchedule.interviews(call, rest, person, &state)
         case "links": return PreviewHiringSchedule.links(call, rest, &state)
         default: return nil
         }

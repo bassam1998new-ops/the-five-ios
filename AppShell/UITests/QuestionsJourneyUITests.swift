@@ -19,6 +19,7 @@ final class QuestionsJourneyUITests: XCTestCase {
         journey.type("Who covers your work?", into: "approval-ask-text")
         journey.tap("approval-ask-send")
         journey.expect(journey.element("approvals-asked"))
+        journey.expect(journey.element("approval-waits-for-answer"))
         journey.capture("leave-asked")
     }
 
@@ -27,7 +28,7 @@ final class QuestionsJourneyUITests: XCTestCase {
         journey.tap("management-open-requests")
         journey.tap("approval-row-req-3c4d5e")
         journey.tap("approval-proof-image")
-        journey.expect(journey.element("approval-proof-photo-shown"))
+        journey.expectPicture("approval-proof-photo-shown")
         journey.capture("proof-photo")
         journey.tap("approval-proof-close")
     }

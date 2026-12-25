@@ -245,6 +245,10 @@ public struct HiringInterview: Equatable, Sendable, Identifiable {
     public let startsAt: Date?
     public let endsAt: Date?
     public let isArchived: Bool
+    /// The server's answers. Nothing is offered without them.
+    public let canRecordOutcome: Bool
+    public let canReschedule: Bool
+    public let canCancel: Bool
 
     /// Only a secure web address is ever opened.
     public var meetingLink: URL? {

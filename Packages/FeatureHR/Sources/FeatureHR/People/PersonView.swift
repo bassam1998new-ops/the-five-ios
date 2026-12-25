@@ -30,9 +30,12 @@ struct PersonView: View {
         .background(Color.five.canvas)
         .navigationTitle(copy.text("person.title"))
         .task { await model.load() }
+        .onDisappear { model.access.forget() }
         .refreshable { await model.load() }
         .sheet(isPresented: $isEditing) {
-            PersonEditSheet(model: model)
+            if let form = model.form {
+                PersonFormSheet(model: form)
+            }
         }
         .navigationDestination(item: $manager) { id in
             PersonView(model: related(id), related: related, linksToPages: linksToPages)
@@ -48,6 +51,7 @@ struct PersonView: View {
         work(person)
         contact(person)
         actions(person)
+        PersonAccessCard(model: model.access, person: person)
         if model.canUploadDocument {
             PersonDocumentUpload(model: model, person: person)
         }

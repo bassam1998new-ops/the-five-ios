@@ -22,7 +22,7 @@ extension ApprovalsModel {
 
     /// Whoever may decide a request may ask about it. Does nothing while something on it is open.
     func ask(_ id: ApprovalItem.ID, note: String, proof: [ProofKind] = []) async {
-        guard let item = item(id), item.canDecide, Self.isReady(id.kind, note: note, proof: proof),
+        guard id.kind.canAsk, let item = item(id), item.canDecide, Self.isReady(id.kind, note: note, proof: proof),
               !isOpen(id)
         else { return }
         let write = asks[id] ?? makeAsk(id)
@@ -47,11 +47,13 @@ extension ApprovalsModel {
         return Ask.readingFirst(
             landed: { draft in await Self.landed(draft, on: id, api: api, scope: scope) },
             send: { [weak self] draft, key in
-                let result = switch id.kind {
+                let result: Result<UUID, APIProblem> = switch id.kind {
                 case .leave:
                     await api.askAboutLeave(scope, key: key, id: id.id, message: draft.note)
                 case .attendance:
                     await api.askForProof(scope, key: key, id: id.id, note: draft.note, proof: draft.proof)
+                case .details, .service:
+                    .failure(APIProblem(.invalid))
                 }
                 if case let .failure(problem) = result, problem.kind != .savedEarlier {
                     await self?.askFailed(id, problem)
@@ -84,6 +86,8 @@ extension ApprovalsModel {
                 }
                 return found ? id.id : nil
             }
+        case .details, .service:
+            .success(nil)
         }
     }
 }

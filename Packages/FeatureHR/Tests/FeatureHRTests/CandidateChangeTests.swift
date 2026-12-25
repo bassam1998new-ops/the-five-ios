@@ -95,6 +95,18 @@ struct CandidateChangeTests {
         #expect(opened.candidates.list.value != nil)
     }
 
+    @Test func anOutcomeIsOnlyOfferedWhenTheServerAllowsIt() async throws {
+        for (reach, allowed) in [("all", true), ("team", false)] {
+            let opened = try await opened { server in
+                await server.setReach("pipeline", reach, for: .owner)
+            }
+            let list = await opened.candidates.api.hiringInterviews(opened.candidates.scope)
+            let interview = try #require(try list.get().interviews.first { $0.status == .scheduled })
+            #expect(interview.canRecordOutcome == allowed)
+            #expect(interview.canReschedule && interview.canCancel)
+        }
+    }
+
     @Test func aScorecardIsFilledFromTheTemplateAndSentOnce() async throws {
         let opened = try await opened()
         let application = try #require(opened.detail.applications.first)

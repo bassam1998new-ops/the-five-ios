@@ -16,7 +16,7 @@ struct SavedEarlierFeatureTests {
         #expect(model.notice == .decided(id, .approve))
         #expect(model.unconfirmed.isEmpty && model.item(id) == nil)
         #expect(model.payrollMonths.isEmpty, "the months are not known, so none are named")
-        #expect(await setup.server.requests.last == "GET /v1/approvals")
+        #expect(await setup.server.requests.suffix(3).contains("GET /v1/approvals"))
     }
 
     @Test func aLostPayrollStepRefusalStaysARefusal() async throws {

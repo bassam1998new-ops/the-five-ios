@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 
 /// One request in a list: what it is, where it stands, the answer and, while the server allows, cancel.
-struct RequestRow: View {
+struct RequestRow<Attachment: View>: View {
     let title: String
     let lines: [String]
     let badge: FiveStatusKind
@@ -13,6 +13,7 @@ struct RequestRow: View {
     let copy: WorkCopy
     let identifier: String
     let cancel: () async -> Void
+    @ViewBuilder let attachment: () -> Attachment
     @State private var confirms = false
 
     var body: some View {
@@ -34,6 +35,7 @@ struct RequestRow: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
+            attachment()
             if canCancel {
                 Button(copy("cancel"), role: .destructive) { confirms = true }
                     .buttonStyle(.borderless)

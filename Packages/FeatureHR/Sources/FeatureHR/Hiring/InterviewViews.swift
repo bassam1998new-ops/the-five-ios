@@ -183,7 +183,7 @@ struct InterviewDetailView: View {
     @ViewBuilder
     private func actions(_ interview: HiringInterview) -> some View {
         let write = model.writes[id]
-        if interview.status.isOpen || write != nil {
+        if interview.canReschedule || interview.canRecordOutcome || interview.canCancel || write != nil {
             Section {
                 if let write {
                     RepeatableWriteNotice(write: write, language: language)
@@ -191,20 +191,24 @@ struct InterviewDetailView: View {
                 if write?.isSending == true {
                     ProgressView(copy("action.saving"))
                         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-                } else if write?.isLocked != true, interview.status.isOpen {
-                    FiveButton(copy("interview.action.reschedule"), role: .secondary) {
-                        form = model.form(rescheduling: interview)
+                } else if write?.isLocked != true {
+                    if interview.canReschedule {
+                        FiveButton(copy("interview.action.reschedule"), role: .secondary) {
+                            form = model.form(rescheduling: interview)
+                        }
+                        .accessibilityIdentifier("interview-reschedule")
                     }
-                    .accessibilityIdentifier("interview-reschedule")
                     // An outcome is recorded once the interview has begun.
-                    if interview.startsAt.map({ $0 <= Date() }) == true {
+                    if interview.canRecordOutcome, interview.startsAt.map({ $0 <= Date() }) == true {
                         FiveButton(copy("interview.action.completed")) { confirming = .completed }
                             .accessibilityIdentifier("interview-completed")
                         FiveButton(copy("interview.action.noShow"), role: .secondary) { confirming = .noShow }
                             .accessibilityIdentifier("interview-no-show")
                     }
-                    FiveButton(copy("interview.action.cancel"), role: .destructive) { confirming = .cancel }
-                        .accessibilityIdentifier("interview-cancel")
+                    if interview.canCancel {
+                        FiveButton(copy("interview.action.cancel"), role: .destructive) { confirming = .cancel }
+                            .accessibilityIdentifier("interview-cancel")
+                    }
                 }
             }
         }

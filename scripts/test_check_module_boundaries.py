@@ -191,7 +191,8 @@ class SourceBoundaryTests(unittest.TestCase):
         write(root / "Packages/CoreContracts/Sources/CoreContracts/Routes.swift", "import Foundation\n")
         write(
             root / "AppShell/AppShell.xcodeproj/project.pbxproj",
-            CLEAN_PBXPROJ,
+            CLEAN_PBXPROJ
+            + "\t/* AppShellModel.swift in Sources */,\n\t/* AppShellTests.swift in Sources */,\n",
         )
         return tmp
 
@@ -361,6 +362,18 @@ class PbxprojTests(unittest.TestCase):
         problems = checker.pbxproj_violations(text)
         self.assertTrue(any(item.startswith("pbxproj: Helper ") and "FeatureHR" in item for item in problems))
         self.assertFalse(any(item.startswith("pbxproj: AppShell ") for item in problems))
+
+
+class LeftOutFileTests(unittest.TestCase):
+    def test_a_swift_file_missing_from_the_project_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "AppShell" / "UITests"
+            tests.mkdir(parents=True)
+            (tests / "Listed.swift").write_text("")
+            (tests / "Forgotten.swift").write_text("")
+            problems = checker.left_out_files(root, "ABC /* Listed.swift in Sources */,")
+        self.assertEqual(problems, ["pbxproj: AppShell/UITests/Forgotten.swift is not in the project"])
 
 
 class ManifestDescriptionTests(unittest.TestCase):

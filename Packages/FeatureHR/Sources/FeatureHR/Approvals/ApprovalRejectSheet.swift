@@ -25,7 +25,7 @@ struct ApprovalRejectSheet: View {
     }
 
     private var writesOwnReason: Bool {
-        kind == .leave || preset == .other
+        kind != .attendance || preset == .other
     }
 
     private var reason: String {
@@ -53,7 +53,7 @@ struct ApprovalRejectSheet: View {
                     field
                 }
                 Section {
-                    Text(copy(kind == .leave ? "reject.required.leave" : "reject.required.attendance"))
+                    Text(copy("reject.required.\(kind.rawValue)"))
                     if kind == .attendance, reason.isEmpty {
                         Text(copy("reject.choose"))
                     }
