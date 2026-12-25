@@ -11,6 +11,7 @@
 Standard runner compute is [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Use job summaries by default. Save small, synthetic-only screenshots with short retention only within the available free storage allowance. Do not enable a larger runner, paid service or Apple signing to run a simulator check.
 
 ## Pull Request DoD
+- [ ] If it closes a gap with the website: the row is removed from [WEB-PARITY.md](WEB-PARITY.md) and the box is ticked in the linked issue.
 - [ ] Targets `main` through a reviewed ready PR (never a direct push). A main merge does not authorize signing, hosted verification, or release.
 - [ ] Zero hardcoded role-name checks — gated via `CoreEntitlements` capabilities.
 - [ ] Zero hand-written `/v1` API paths or DTOs — uses generated OpenAPI client.

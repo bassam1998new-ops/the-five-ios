@@ -43,23 +43,26 @@ which features are on, so a page behind a 501 stays hidden in a real build.
 
 ## What each area needs
 
-| Area | Server today | In the app |
+The server version that joins the live and draft routes answers every area below. It is not online yet, so nothing here has
+been used with a real account. What the website does that the app does not is in [WEB-PARITY.md](WEB-PARITY.md).
+
+| Area | Server | In the app |
 |---|---|---|
-| Sign-in, second factor, terms, devices, deletion | Live | Built, deletion also from a suspended workspace |
-| Password link, appearance, screen lock | Live, or needs no server | Built. The lock is off by default |
-| Leave: balances, quote, request, withdraw, history | Live | Built |
-| Payslips | Live, PDF route answers 501 | Built, PDF button hidden until switched on |
-| Approvals: leave and attendance corrections | Live | Built |
-| Profile, notifications | Live | Built, push not connected |
-| Attendance history, documents, places | Answers 501 | Built, hidden until switched on |
-| People, access requests, search | Answers 501 | Built, hidden until switched on |
-| Hiring | Answers 501 | Built, hidden until switched on |
-| Finance summary, reports, audit | Answers 501 | Built, hidden until switched on |
-| Payroll: overview, runs, steps, export, settings | Answers 501 | Built, hidden until switched on |
-| Tasks, projects, calendar, assets | Answers 501 | Built, hidden until switched on |
-| Company, billing (read only), support, what's new | Answers 501 | Built, hidden until switched on |
-| Dina: chat, memory, files, automations | Answers 501 | Built, hidden until switched on. Chats are not saved by the server yet |
-| Check-in with location, code or face | No consent or face-check route | Not built |
+| Sign-in, second factor, terms, devices, deletion | Written | Built, deletion also from a suspended workspace |
+| Password link, appearance, screen lock | Written, or needs no server | Built. The lock is off by default |
+| Leave: balances, quote, request, withdraw, history | Written | Built |
+| Payslips | Written, PDF route answers 501 | Built, PDF button hidden until switched on |
+| Approvals: leave and attendance corrections | Written | Built |
+| Profile, notifications | Written | Built, push not connected |
+| Attendance history, documents, places | Written | Built |
+| People, access requests, search | Written | Built |
+| Hiring | Written | Built |
+| Finance summary, reports, audit | Written | Built |
+| Payroll: overview, runs, steps, export, settings | Written, pay is calculated on the website | Built |
+| Tasks, projects, calendar, assets | Written | Built |
+| Company, billing (read only), support, what's new | Written | Built |
+| Dina: chat, memory, files, automations | Written | Built. Chats are not saved by the server yet |
+| Check-in with location, code or face | Being connected to the website's check-in | Not built |
 
 ## Not proved by the tests
 

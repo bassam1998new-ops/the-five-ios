@@ -33,6 +33,7 @@ Start a reviewed feature branch from `main`. [What is actually built and what to
 - [Roadmap (Sprint 0 → Sprint 8)](docs/ROADMAP.md)
 - [Architecture & Design System](docs/ARCHITECTURE.md)
 - [Five HR: how it works and what it needs](docs/HR-APP.md)
+- [What the app is missing compared with the website](docs/WEB-PARITY.md)
 - [Cross-Team Handoffs (HR/Backend, Android, Owner/Legal)](docs/TEAM-HANDOFFS.md)
 - [Definition of Done](docs/DEFINITION-OF-DONE.md)
 - [Public Repository Hygiene](docs/PUBLIC-REPO-HYGIENE.md)
