@@ -5,6 +5,9 @@ import Foundation
 enum PreviewTeamLeave {
     @Sendable
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
+        if let id = unapproved(call), let person = call.person {
+            return undo(call, id, person, &state)
+        }
         guard let pieces = call.pieces(after: "/v1/leave/team"), let person = call.person else { return nil }
         guard ["all", "team"].contains(reach("leaves", person, state)) else {
             return .refusal(403, "forbidden", "You do not have access to team leave.")
@@ -17,6 +20,40 @@ enum PreviewTeamLeave {
         case ("POST", ["requests"]): return record(call, person, &state)
         default: return nil
         }
+    }
+
+    private static func unapproved(_ call: PreviewRequest) -> String? {
+        guard call.method == "POST", let pieces = call.pieces(after: "/v1/leave/requests"), pieces.count == 2,
+              pieces[1] == "unapprove"
+        else { return nil }
+        return pieces[0]
+    }
+
+    private static func undo(
+        _ call: PreviewRequest, _ id: String, _ person: PreviewPerson, _ state: inout PreviewState
+    ) -> PreviewReply {
+        guard ["all", "team"].contains(reach("leaves", person, state)) else {
+            return .refusal(403, "forbidden", "Only HR can withdraw this approval.")
+        }
+        let note = call.body["note"].text ?? ""
+        guard (1 ... 1000).contains(note.utf16.count) else {
+            return .refusal(400, "validation_error", "Write why the approval is withdrawn.")
+        }
+        var all = PreviewLeave.rows(&state)
+        guard let index = all.firstIndex(where: { $0["id"].text?.lowercased() == id }) else {
+            return .refusal(404, "not_found", "This leave request was not found.")
+        }
+        guard all[index]["status"] == "approved" else {
+            return .refusal(409, "conflict", "This approval was already withdrawn or changed.")
+        }
+        guard (all[index]["endDate"].text ?? "") >= PreviewClock.day(0) else {
+            return .refusal(409, "conflict", "This leave has already passed.")
+        }
+        all[index]["status"] = "rejected"
+        all[index]["decisionNote"] = .string(note)
+        all[index]["decidedAt"] = .string(PreviewClock.now)
+        state.tables["leave"] = all
+        return .success(["id": .string(id), "status": "rejected"])
     }
 
     private static func reach(_ section: String, _ person: PreviewPerson, _ state: PreviewState) -> String {

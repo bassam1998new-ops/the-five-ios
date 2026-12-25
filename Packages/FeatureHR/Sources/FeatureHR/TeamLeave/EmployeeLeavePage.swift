@@ -6,6 +6,7 @@ import SwiftUI
 struct EmployeeLeavePage: View {
     private let name: String
     @State private var model: EmployeeLeaveModel
+    @State private var undoing: PastLeave?
 
     init(context: HRFeatureContext, person: UUID, name: String) {
         self.name = name
@@ -32,6 +33,9 @@ struct EmployeeLeavePage: View {
         .navigationTitle(name)
         .task { await model.load() }
         .refreshable { await model.load() }
+        .sheet(item: $undoing) { item in
+            UndoApprovalSheet(model: model, item: item)
+        }
     }
 
     @ViewBuilder
@@ -42,6 +46,14 @@ struct EmployeeLeavePage: View {
         }
         ForEach(history.items) { item in
             PastLeaveRow(item: item, copy: copy)
+            if item.canUndo {
+                Button(copy.text("undo.button"), role: .destructive) {
+                    model.write.clear()
+                    undoing = item
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("employee-leave-undo")
+            }
         }
         if let problem = model.moreProblem {
             LeaveWarning(message: problem.message ?? LiveCopy.title(problem, language: copy.language))

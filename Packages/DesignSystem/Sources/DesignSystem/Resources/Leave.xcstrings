@@ -1701,6 +1701,74 @@
         }
       }
     },
+    "undo.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التراجع عن الموافقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo approval"
+          }
+        }
+      }
+    },
+    "undo.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السبب (مطلوب)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why (required)"
+          }
+        }
+      }
+    },
+    "undo.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التراجع عن الموافقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo approval"
+          }
+        }
+      }
+    },
+    "undo.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُسجَّل الإجازة كمرفوضة، وتعود الأيام إلى الرصيد، ويُبلَّغ الموظف. تُحفظ ملاحظتك مع الطلب."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The leave will be marked as rejected, the days go back to the balance, and the employee is told. Your note is saved on the request."
+          }
+        }
+      }
+    },
     "withdraw.action": {
       "extractionState": "manual",
       "localizations": {

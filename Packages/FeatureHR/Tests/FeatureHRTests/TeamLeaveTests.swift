@@ -90,8 +90,53 @@ struct TeamLeaveTests {
         await model.loadMore()
         let all = try #require(model.history.value)
         #expect(!all.hasMore)
-        #expect(all.items.count == 5)
-        #expect(Set(all.items.map(\.id)).count == 5)
+        #expect(all.items.count == 6)
+        #expect(Set(all.items.map(\.id)).count == 6)
+    }
+
+    private struct Upcoming {
+        let model: EmployeeLeaveModel
+        let server: PreviewServer
+        let id: UUID
+    }
+
+    private func upcomingApproval() async throws -> Upcoming {
+        let signedIn = try await SignedIn(.owner)
+        let team = try await RecordLeaveModel(context: signedIn.context())
+        await team.load()
+        let person = try #require(team.people.value?.people.first).id
+        let model = try await EmployeeLeaveModel(context: signedIn.context(), person: person)
+        await model.load()
+        while model.history.value?.hasMore == true {
+            await model.loadMore()
+        }
+        let item = try #require(model.history.value?.items.first { $0.canUndo })
+        return Upcoming(model: model, server: signedIn.server, id: item.id)
+    }
+
+    @Test func takingBackAnApprovalNeedsANote() async throws {
+        let upcoming = try await upcomingApproval()
+        let (model, id) = (upcoming.model, upcoming.id)
+        await model.undo(id, note: "   ")
+        #expect(await upcoming.server.writeKeys.isEmpty)
+        await model.undo(id, note: "Project moved")
+        #expect(model.write.isSaved)
+        await model.loadMore()
+        let row = model.history.value?.items.first { $0.id == id }
+        #expect(row.map { $0.request.status } != .approved)
+    }
+
+    @Test func aLostUndoIsCheckedWithTheSameKey() async throws {
+        let upcoming = try await upcomingApproval()
+        let (model, id) = (upcoming.model, upcoming.id)
+        await upcoming.server.failNext("/unapprove", .answerLost)
+        await model.undo(id, note: "Project moved")
+        #expect(model.write.unconfirmedDraft != nil)
+        await model.undo(id, note: "Something else")
+        #expect(model.write.isSaved)
+        let keys = await upcoming.server.writeKeys
+        #expect(keys.count == 2)
+        #expect(Set(keys).count == 1)
     }
 
     @Test func everyLeaveKeyHasEnglishAndArabic() {

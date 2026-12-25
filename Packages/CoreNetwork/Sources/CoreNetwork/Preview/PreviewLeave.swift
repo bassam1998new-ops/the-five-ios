@@ -66,6 +66,10 @@ enum PreviewLeave {
                 var asked = row(number + 3, owner, unpaid, Span(start: 45, end: 45, days: 1), "more_info")
                 asked["messages"] = [PreviewApprovalsSeed.message("question", "Is this for a family visit?", -1)]
                 rows.append(asked)
+                if person == .lead {
+                    // One approval still ahead, for HR to take back.
+                    rows.append(row(number + 4, owner, annual, Span(start: 60, end: 61, days: 2), "approved"))
+                }
                 number += 10
             }
             return rows

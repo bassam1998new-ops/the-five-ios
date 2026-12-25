@@ -10,6 +10,7 @@ final class EmployeeLeaveModel {
     let person: UUID
     let balances = LiveLoad<LeaveBalances>()
     let history = LiveLoad<LeaveHistory>()
+    let write: SafeWrite<LeaveUndo, UUID>
     private(set) var isLoadingMore = false
     /// Why the next page did not arrive.
     private(set) var moreProblem: APIProblem?
@@ -18,6 +19,24 @@ final class EmployeeLeaveModel {
     init(context: HRFeatureContext, person: UUID) {
         self.context = context
         self.person = person
+        write = SafeWrite { undo, key in
+            await context.api.undoLeaveApproval(context.scope, key: key, undo)
+        }
+    }
+
+    /// Takes one approval back. A refusal that means the row moved reads the list again.
+    func undo(_ id: UUID, note: String) async {
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let next = write.unconfirmedDraft ?? (text.isEmpty ? nil : LeaveUndo(id: id, note: text)) else { return }
+        await write.send(next)
+        if write.isSaved {
+            await load()
+        } else if case let .refused(problem) = write.phase {
+            context.noteEmployeeProblem(problem)
+            if problem.kind == .conflict {
+                await load()
+            }
+        }
     }
 
     func load() async {

@@ -68,7 +68,32 @@ extension Components.Schemas.GetLeaveTeamEmployeesIdRequestsResponse.dataPayload
     }
 }
 
+/// Taking an approval back. The note is required and the colleague reads it.
+public struct LeaveUndo: Sendable, Equatable {
+    public static let noteLimit = 1000
+
+    public let id: UUID
+    public let note: String
+
+    public init(id: UUID, note: String) {
+        self.id = id
+        self.note = note
+    }
+}
+
 public extension LiveAPI {
+    /// The request goes to rejected. Returns the id the server confirmed.
+    func undoLeaveApproval(_ scope: SessionScope, key: UUID, _ undo: LeaveUndo) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let data = try await client.postLeaveRequestsIdUnapprove(
+                path: .init(id: undo.id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(note: undo.note))
+            ).ok.body.json.data
+            guard try employeeUUID(data.id) == undo.id else { throw APIProblem(.unreachable) }
+            return undo.id
+        }
+    }
+
     /// Newest first, a page at a time. Empty when the person may not read this colleague's leave.
     func employeeLeaveHistory(
         _ scope: SessionScope, employee: UUID, offset: Int
