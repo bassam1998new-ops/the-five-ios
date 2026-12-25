@@ -24,7 +24,7 @@ def expected_names(part):
 
 
 EXPECTED = expected_names(os.environ.get("QA_PART"))
-MAX_IMAGES = 120
+MAX_IMAGES = 160
 MAX_BYTES = 80 * 1024 ** 2
 
 
