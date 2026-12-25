@@ -1,1961 +1,2131 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "action.accept": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قبول"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "action.accept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قبول"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accept"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept"
           }
         }
       }
     },
-    "action.approve": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قبول"
+    "action.approve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قبول"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approve"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve"
           }
         }
       }
     },
-    "action.cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إلغاء"
+    "action.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
           }
         }
       }
     },
-    "action.reject": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "رفض"
+    "action.reject" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رفض"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reject"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reject"
           }
         }
       }
     },
-    "ask.action": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلب مزيد من المعلومات"
+    "ask.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلب مزيد من المعلومات"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask for more information"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask for more information"
           }
         }
       }
     },
-    "ask.busy": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ إرسال سؤالك…"
+    "ask.busy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إرسال سؤالك…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sending your question…"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending your question…"
           }
         }
       }
     },
-    "ask.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سؤالك"
+    "ask.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سؤالك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your question"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your question"
           }
         }
       }
     },
-    "ask.note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ما الذي تحتاجه؟ (من 10 إلى 500 حرف)"
+    "ask.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما الذي تحتاجه؟ (من 10 إلى 500 حرف)"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What do you need? (10 to 500 characters)"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What do you need? (10 to 500 characters)"
           }
         }
       }
     },
-    "ask.proof": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اطلب من الموظف إرسال"
+    "ask.proof" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب من الموظف إرسال"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask the employee to send"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask the employee to send"
           }
         }
       }
     },
-    "ask.proof.gps": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "موقعه"
+    "ask.proof.gps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موقعه"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Their location"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their location"
           }
         }
       }
     },
-    "ask.proof.photo": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "صورة"
+    "ask.proof.photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A photo"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo"
           }
         }
       }
     },
-    "ask.proof.video": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مقطع فيديو"
+    "ask.proof.video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقطع فيديو"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A video"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A video"
           }
         }
       }
     },
-    "ask.proof.workplace_photo": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "صورة لمكان العمل"
+    "ask.proof.workplace_photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة لمكان العمل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A photo of the workplace"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo of the workplace"
           }
         }
       }
     },
-    "ask.send": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إرسال"
+    "ask.send" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
           }
         }
       }
     },
-    "ask.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اسأل الموظف"
+    "ask.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسأل الموظف"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask the employee"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask the employee"
           }
         }
       }
     },
-    "asked.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم إرسال طلبك إلى الموظف."
+    "asked.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إرسال طلبك إلى الموظف."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your request was sent to the employee."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your request was sent to the employee."
           }
         }
       }
     },
-    "asked.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم إرسال سؤالك."
+    "asked.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إرسال سؤالك."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your question was sent."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your question was sent."
           }
         }
       }
     },
-    "busy.approve": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ القبول…"
+    "busy.approve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ القبول…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approving…"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approving…"
           }
         }
       }
     },
-    "busy.reject": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ الرفض…"
+    "busy.reject" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الرفض…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rejecting…"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejecting…"
           }
         }
       }
     },
-    "confirm.approve": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تأكيد القبول"
+    "confirm.approve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكيد القبول"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm approve"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm approve"
           }
         }
       }
     },
-    "confirm.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قبول طلب التصحيح؟"
+    "confirm.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قبول طلب التصحيح؟"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accept this correction?"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept this correction?"
           }
         }
       }
     },
-    "confirm.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قبول طلب الإجازة؟"
+    "confirm.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قبول طلب الإجازة؟"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approve this leave request?"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve this leave request?"
           }
         }
       }
     },
-    "confirm.reject": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تأكيد الرفض"
+    "confirm.reject" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكيد الرفض"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm reject"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm reject"
           }
         }
       }
     },
-    "correction.body": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ يطلب تعديل الوقت. %2$@: %3$@."
+    "correction.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ يطلب تعديل الوقت. %2$@: %3$@."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ asks for a different time. %2$@: %3$@."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ asks for a different time. %2$@: %3$@."
           }
         }
       }
     },
-    "correction.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ طلب تصحيح السجل"
+    "correction.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ طلب تصحيح السجل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ fixed the record"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fixed the record"
           }
         }
       }
     },
-    "days.few": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ أيام"
+    "days.few" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ أيام"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ days"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days"
           }
         }
       }
     },
-    "days.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ يومًا"
+    "days.many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ يومًا"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ days"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days"
           }
         }
       }
     },
-    "days.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يوم واحد"
+    "days.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوم واحد"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ day"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ day"
           }
         }
       }
     },
-    "days.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ يوم"
+    "days.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ يوم"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ days"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days"
           }
         }
       }
     },
-    "days.two": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يومان"
+    "days.two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يومان"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ days"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days"
           }
         }
       }
     },
-    "days.zero": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ يوم"
+    "days.zero" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ يوم"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ days"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days"
           }
         }
       }
     },
-    "detail.date": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "التاريخ"
+    "detail.date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التاريخ"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
           }
         }
       }
     },
-    "detail.days": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أيام العمل"
+    "detail.days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيام العمل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Working days"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working days"
           }
         }
       }
     },
-    "detail.deviceTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تاريخ الاستلام بتوقيت هذا الجهاز."
+    "detail.deviceTime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تاريخ الاستلام بتوقيت هذا الجهاز."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The received date uses this device’s time zone."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The received date uses this device’s time zone."
           }
         }
       }
     },
-    "detail.end": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تاريخ النهاية"
+    "detail.end" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تاريخ النهاية"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "End date"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End date"
           }
         }
       }
     },
-    "detail.gone": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لم يعد هذا الطلب قيد الانتظار."
+    "detail.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد هذا الطلب قيد الانتظار."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This request is no longer waiting."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This request is no longer waiting."
           }
         }
       }
     },
-    "detail.note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملاحظة القرار"
+    "detail.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظة القرار"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decision note"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decision note"
           }
         }
       }
     },
-    "detail.number": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "رقم الطلب"
+    "detail.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رقم الطلب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Request number"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request number"
           }
         }
       }
     },
-    "detail.person": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الاسم"
+    "detail.person" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
           }
         }
       }
     },
-    "detail.question": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سؤال الموارد البشرية"
+    "detail.question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سؤال الموارد البشرية"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HR asked"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HR asked"
           }
         }
       }
     },
-    "detail.reason": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السبب"
+    "detail.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reason"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
           }
         }
       }
     },
-    "detail.received": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تاريخ الاستلام"
+    "detail.received" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تاريخ الاستلام"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Received"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Received"
           }
         }
       }
     },
-    "detail.record": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السجل"
+    "detail.record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السجل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Record"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record"
           }
         }
       }
     },
-    "detail.start": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تاريخ البداية"
+    "detail.start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تاريخ البداية"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start date"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start date"
           }
         }
       }
     },
-    "detail.status": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الحالة"
+    "detail.status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحالة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Status"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
           }
         }
       }
     },
-    "detail.time": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الوقت (بتوقيت القاهرة)"
+    "detail.time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوقت (بتوقيت القاهرة)"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time (Cairo)"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time (Cairo)"
           }
         }
       }
     },
-    "detail.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تفاصيل الطلب"
+    "detail.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفاصيل الطلب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Request details"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request details"
           }
         }
       }
     },
-    "detail.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "النوع"
+    "detail.type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النوع"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
           }
         }
       }
     },
-    "done.approve.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم قبول التصحيح."
+    "done.approve.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم قبول التصحيح."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correction accepted."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction accepted."
           }
         }
       }
     },
-    "done.approve.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم قبول الإجازة"
+    "done.approve.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم قبول الإجازة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave approved"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave approved"
           }
         }
       }
     },
-    "done.reject.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم رفض التصحيح."
+    "done.reject.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم رفض التصحيح."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correction rejected."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction rejected."
           }
         }
       }
     },
-    "done.reject.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم رفض الإجازة"
+    "done.reject.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم رفض الإجازة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave rejected"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave rejected"
           }
         }
       }
     },
-    "evidence.answeredAt": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تاريخ الرد"
+    "evidence.answeredAt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تاريخ الرد"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Answered"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answered"
           }
         }
       }
     },
-    "evidence.asked": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المطلوب"
+    "evidence.asked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المطلوب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asked for"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asked for"
           }
         }
       }
     },
-    "evidence.nothing": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لم يصل شيء بعد"
+    "evidence.nothing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يصل شيء بعد"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing yet"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing yet"
           }
         }
       }
     },
-    "evidence.received": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ما وصل"
+    "evidence.received" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما وصل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Received"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Received"
           }
         }
       }
     },
-    "filter.all": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "كل الأنواع (%@)"
+    "filter.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الأنواع (%@)"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All types (%@)"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All types (%@)"
           }
         }
       }
     },
-    "filter.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الحضور (%@)"
+    "filter.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحضور (%@)"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attendance (%@)"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendance (%@)"
           }
         }
       }
     },
-    "filter.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الإجازات (%@)"
+    "filter.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإجازات (%@)"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave (%@)"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave (%@)"
           }
         }
       }
     },
-    "filter.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نوع الطلب"
+    "filter.type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نوع الطلب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Request type"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request type"
           }
         }
       }
     },
-    "gone": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم البت في هذا الطلب من قبل."
+    "gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم البت في هذا الطلب من قبل."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This request was already decided."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This request was already decided."
           }
         }
       }
     },
-    "home.activity": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "آخر النشاط"
+    "home.activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر النشاط"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent activity"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent activity"
           }
         }
       }
     },
-    "home.group.company": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الشركة"
+    "home.group.company" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشركة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Company"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Company"
           }
         }
       }
     },
-    "home.group.hiring": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "التوظيف"
+    "home.group.hiring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التوظيف"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiring"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiring"
           }
         }
       }
     },
-    "home.group.payroll": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الرواتب"
+    "home.group.payroll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرواتب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Payroll"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payroll"
           }
         }
       }
     },
-    "home.group.work": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الموظفون والعمل"
+    "home.group.work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الموظفون والعمل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People and work"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People and work"
           }
         }
       }
     },
-    "home.group.you": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حسابك والمساعدة"
+    "home.group.you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حسابك والمساعدة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You and help"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You and help"
           }
         }
       }
     },
-    "home.late": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أيام التأخير"
+    "home.late" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيام التأخير"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Days late"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days late"
           }
         }
       }
     },
-    "home.needsYou": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تحتاجك"
+    "home.needsYou" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحتاجك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs you"
           }
         }
       }
     },
-    "home.pending": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "موافقات معلقة"
+    "home.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موافقات معلقة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pending approvals"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending approvals"
           }
         }
       }
     },
-    "home.present": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أيام الحضور"
+    "home.present" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيام الحضور"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Days present"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days present"
           }
         }
       }
     },
-    "home.seeAll": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عرض كل الطلبات"
+    "home.seeAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض كل الطلبات"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See all requests"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See all requests"
           }
         }
       }
     },
-    "home.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لوحة الإدارة"
+    "home.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لوحة الإدارة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Management Dashboard"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Management Dashboard"
           }
         }
       }
     },
-    "home.unread": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إشعارات غير مقروءة"
+    "home.unread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إشعارات غير مقروءة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unread notifications"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unread notifications"
           }
         }
       }
     },
-    "home.waiting.few": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ طلبات تحتاجك"
+    "home.waiting.few" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ طلبات تحتاجك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ requests need you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ requests need you"
           }
         }
       }
     },
-    "home.waiting.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ طلبًا يحتاجك"
+    "home.waiting.many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ طلبًا يحتاجك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ requests need you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ requests need you"
           }
         }
       }
     },
-    "home.waiting.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلب واحد يحتاجك"
+    "home.waiting.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلب واحد يحتاجك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ request needs you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ request needs you"
           }
         }
       }
     },
-    "home.waiting.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ طلب يحتاجك"
+    "home.waiting.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ طلب يحتاجك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ requests need you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ requests need you"
           }
         }
       }
     },
-    "home.waiting.two": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلبان يحتاجانك"
+    "home.waiting.two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلبان يحتاجانك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ requests need you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ requests need you"
           }
         }
       }
     },
-    "home.waiting.zero": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا طلبات تحتاجك"
+    "home.waiting.zero" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا طلبات تحتاجك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ requests need you"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ requests need you"
           }
         }
       }
     },
-    "home.week": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذا الأسبوع"
+    "home.week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الأسبوع"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This week"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week"
           }
         }
       }
     },
-    "inbox.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يوجد ما يحتاجك الآن"
+    "inbox.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يحتاجك الآن"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing needs you now"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing needs you now"
           }
         }
       }
     },
-    "kind.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تصحيح حضور"
+    "kind.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصحيح حضور"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attendance correction"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendance correction"
           }
         }
       }
     },
-    "kind.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إجازة"
+    "kind.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إجازة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
           }
         }
       }
     },
-    "list.needsYou": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يحتاج إلى قرارك"
+    "list.needsYou" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج إلى قرارك"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs your decision"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs your decision"
           }
         }
       }
     },
-    "list.noMatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد طلبات مطابقة."
+    "list.noMatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد طلبات مطابقة."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching requests."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching requests."
           }
         }
       }
     },
-    "list.unconfirmed": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لم يتأكد بعد"
+    "list.unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتأكد بعد"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not confirmed yet"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not confirmed yet"
           }
         }
       }
     },
-    "payroll.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذه الشهور صُرفت رواتبها وتحتاج إلى تعديل المسير: %@"
+    "payroll.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه الشهور صُرفت رواتبها وتحتاج إلى تعديل المسير: %@"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "These months are already paid and need a payroll revision: %@"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These months are already paid and need a payroll revision: %@"
           }
         }
       }
     },
-    "payroll.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يلزم تعديل مسير الرواتب"
+    "payroll.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يلزم تعديل مسير الرواتب"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Payroll revision needed"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payroll revision needed"
           }
         }
       }
     },
-    "preset.duplicate": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذا مكرر لطلب آخر"
+    "preset.duplicate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا مكرر لطلب آخر"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This duplicates another request"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This duplicates another request"
           }
         }
       }
     },
-    "preset.evidence": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الأدلة ناقصة"
+    "preset.evidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأدلة ناقصة"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The evidence is missing"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The evidence is missing"
           }
         }
       }
     },
-    "preset.mismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السجل غير مطابق"
+    "preset.mismatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السجل غير مطابق"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The record does not match"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The record does not match"
           }
         }
       }
     },
-    "preset.notRequested": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لم يُطلب هذا"
+    "preset.notRequested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُطلب هذا"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This was not requested"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This was not requested"
           }
         }
       }
     },
-    "preset.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سبب آخر"
+    "preset.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سبب آخر"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Another reason"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another reason"
           }
         }
       }
     },
-    "preset.outside": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خارج مكان العمل"
+    "preset.outside" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خارج مكان العمل"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Outside the workplace"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outside the workplace"
           }
         }
       }
     },
-    "punch.in": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تسجيل الدخول"
+    "proof.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إغلاق"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check in"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }
     },
-    "punch.out": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تسجيل الخروج"
+    "proof.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تعد الصورة أو الفيديو متاحة. ربما انتهت مدة حفظها."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check out"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo or video is no longer available. It may have expired."
           }
         }
       }
     },
-    "reject.choose": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اختر سببًا أو اكتب سببًا."
+    "proof.image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة · %@"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a reason or write one."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo · %@"
           }
         }
       }
     },
-    "reject.count": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ من %2$@ حرفًا"
+    "proof.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تصل أي صورة أو فيديو بعد."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ of %2$@ characters"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photo or video has arrived yet."
           }
         }
       }
     },
-    "reject.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اشرح القرار…"
+    "proof.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتحه هنا دون حفظه."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explain the decision…"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens it here. It is not saved."
           }
         }
       }
     },
-    "reject.required.attendance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اكتب السبب ليعرفه الموظف."
+    "proof.photoLabel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصورة المرسلة كإثبات"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Write a reason so the employee knows why."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo sent as proof"
           }
         }
       }
     },
-    "reject.required.leave": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اكتب سبب رفض الإجازة."
+    "proof.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إثبات بالصور والفيديو"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A reason is required to reject leave."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo and video proof"
           }
         }
       }
     },
-    "reject.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سبب الرفض"
+    "proof.unplayable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تشغيل هذا الفيديو على iPhone. افتح الطلب على الموقع."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rejection reason"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This video cannot be played on iPhone. Open the request on the website."
           }
         }
       }
     },
-    "reject.tooLong": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السبب طويل جدًا. اختصره."
+    "proof.unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر عرض هذا الملف."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The reason is too long. Make it shorter."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file could not be shown."
           }
         }
       }
     },
-    "row.unnamed": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أحد أعضاء الفريق"
+    "proof.video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فيديو · %@"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Team member"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video · %@"
           }
         }
       }
     },
-    "search": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الاسم أو رقم الطلب"
+    "punch.in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name or request number"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check in"
           }
         }
       }
     },
-    "status.all": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "كل الحالات"
+    "punch.out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الخروج"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All statuses"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check out"
           }
         }
       }
     },
-    "status.approved": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مقبول"
+    "reject.choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر سببًا أو اكتب سببًا."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approved"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a reason or write one."
           }
         }
       }
     },
-    "status.cancelled": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مسحوب"
+    "reject.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ من %2$@ حرفًا"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Withdrawn"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ characters"
           }
         }
       }
     },
-    "status.filter": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الحالة"
+    "reject.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشرح القرار…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Status"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explain the decision…"
           }
         }
       }
     },
-    "status.more_info": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بانتظار الموظف"
+    "reject.required.attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب السبب ليعرفه الموظف."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for employee"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a reason so the employee knows why."
           }
         }
       }
     },
-    "status.pending": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "معلق"
+    "reject.required.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب سبب رفض الإجازة."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pending"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A reason is required to reject leave."
           }
         }
       }
     },
-    "status.rejected": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مرفوض"
+    "reject.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سبب الرفض"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rejected"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejection reason"
           }
         }
       }
     },
-    "team.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد طلبات إجازة لعرضها."
+    "reject.tooLong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبب طويل جدًا. اختصره."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No leave requests to show."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The reason is too long. Make it shorter."
           }
         }
       }
     },
-    "witness": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يجب أن يعرض الموظف الرمز على الموارد البشرية وجهًا لوجه. نفّذ ذلك من الموقع."
+    "row.unnamed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أحد أعضاء الفريق"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The employee must show HR their code in person. Do this on the website."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team member"
+          }
+        }
+      }
+    },
+    "search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم أو رقم الطلب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name or request number"
+          }
+        }
+      }
+    },
+    "status.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الحالات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All statuses"
+          }
+        }
+      }
+    },
+    "status.approved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقبول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approved"
+          }
+        }
+      }
+    },
+    "status.cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسحوب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdrawn"
+          }
+        }
+      }
+    },
+    "status.filter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحالة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "status.more_info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار الموظف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for employee"
+          }
+        }
+      }
+    },
+    "status.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معلق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        }
+      }
+    },
+    "status.rejected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مرفوض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejected"
+          }
+        }
+      }
+    },
+    "team.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد طلبات إجازة لعرضها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No leave requests to show."
+          }
+        }
+      }
+    },
+    "witness" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب أن يعرض الموظف الرمز على الموارد البشرية وجهًا لوجه. نفّذ ذلك من الموقع."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The employee must show HR their code in person. Do this on the website."
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

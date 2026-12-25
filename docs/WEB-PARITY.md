@@ -45,7 +45,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Tasks, projects, calendar, assets | Cannot add or remove people on a project | Managers, HR, owners | Needs server work | #31 |
 | Dina chat | Dina can answer but cannot act: no confirm step and no approvals | Managers, HR, owners, recruiters, finance | Needs server work | #32 |
 | Team attendance, shifts, places | No shifts or working days | Managers, HR, owners | Needs server work | #60 |
-| Team attendance, shifts, places | Attendance shows one day only. No month view, view by person, manual entry or evidence review | Managers, HR, owners | Needs server work | #60 |
+| Team attendance, shifts, places | Attendance shows one day only. No month view, view by person, manual entry or review of check-in evidence | Managers, HR, owners | Needs server work | #60 |
 | Team attendance, shifts, places | Places can be added and listed only. No edit, switch off or map | HR, owners | Needs server work | #60 |
 | Finance, reports, audit | Reports show counts only. No charts, hiring funnel or export | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |

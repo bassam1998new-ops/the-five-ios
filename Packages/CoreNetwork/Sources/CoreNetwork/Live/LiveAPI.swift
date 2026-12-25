@@ -72,7 +72,7 @@ public struct LiveAPI: Sendable {
     private func client(_ scope: SessionScope) -> Client {
         network.generatedScopedClient(
             serverURL: serverURL, scope: scope, authorization: authorization,
-            transport: transport, middlewares: [ProblemMiddleware(), ExplicitNullMiddleware()]
+            transport: transport, middlewares: [ProblemMiddleware(), ExplicitNullMiddleware(), ProofTypeMiddleware()]
         )
     }
 }
@@ -97,6 +97,23 @@ struct ProblemMiddleware: ClientMiddleware {
         throw APIProblem(
             status: response.status.code, envelope: envelope, isStoredAnswer: APIProblem.isStored(response)
         )
+    }
+}
+
+/// A proof file arrives as the photo or video type it is, while the contract names only raw bytes.
+struct ProofTypeMiddleware: ClientMiddleware {
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var (response, content) = try await next(request, body, baseURL)
+        if operationID == "getAttendanceCorrectionsIdEvidenceEvidenceId", response.status.code == 200 {
+            response.headerFields[.contentType] = "application/octet-stream"
+        }
+        return (response, content)
     }
 }
 

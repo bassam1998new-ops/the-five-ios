@@ -4,7 +4,7 @@ import Foundation
 /// Team leave, the approvals inbox and the home figures, with the server's refusals.
 enum PreviewApprovals {
     private static let leaveTable = "approvals.leave"
-    private static let correctionTable = "approvals.corrections"
+    static let correctionTable = "approvals.corrections"
 
     @Sendable
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
@@ -17,6 +17,9 @@ enum PreviewApprovals {
         }
         if call.method == "GET", call.path == "/v1/home", state.features.contains("home") {
             return .success(home(person, state))
+        }
+        if call.method == "GET", let reply = proof(call, person, &state) {
+            return reply
         }
         if call.method == "POST", let reply = question(call, person, &state) {
             return reply
@@ -36,7 +39,7 @@ enum PreviewApprovals {
     }
 
     /// Never the person's own row. A team reach stops at the rows marked as their team.
-    private static func visible(_ row: PreviewJSON, _ person: PreviewPerson, _ state: PreviewState) -> Bool {
+    static func visible(_ row: PreviewJSON, _ person: PreviewPerson, _ state: PreviewState) -> Bool {
         if let own = person.employeeID, row["employeeId"].text == own {
             return false
         }
@@ -54,7 +57,7 @@ enum PreviewApprovals {
         state.rows(leaveTable, seed: PreviewApprovalsSeed.leave)
     }
 
-    private static func correctionRows(_ state: inout PreviewState) -> [PreviewJSON] {
+    static func correctionRows(_ state: inout PreviewState) -> [PreviewJSON] {
         state.rows(correctionTable, seed: PreviewApprovalsSeed.corrections)
     }
 

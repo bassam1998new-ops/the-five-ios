@@ -71,9 +71,18 @@ enum PreviewApprovalsSeed {
             Correction(head: "2b3c4d5e", name: "Youssef Example", kind: "out", time: "17:30", age: 2, witness: true),
             Correction(
                 head: "3c4d5e6f", name: "Nour Example", kind: "in", time: "08:55", age: 3, question: "Which door?",
-                evidence: PreviewAttendance.request("Which door?", ["photo"])
+                evidence: answered(PreviewAttendance.request("Which door?", ["photo"]))
             ),
         ].map(row)
+    }
+
+    /// The employee has sent everything that was asked for.
+    private static func answered(_ request: PreviewJSON) -> PreviewJSON {
+        var request = request
+        request["status"] = "answered"
+        request["received"] = request["proof"]
+        request["answeredAt"] = .string(PreviewClock.instant(-1))
+        return request
     }
 
     static func message(_ kind: String, _ text: String, _ age: Int) -> PreviewJSON {

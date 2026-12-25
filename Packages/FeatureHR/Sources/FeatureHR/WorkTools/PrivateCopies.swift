@@ -6,5 +6,6 @@ public enum PrivateCopies {
     public static func removeAll() {
         PayrollExportFile.remove()
         PayslipFileCopy.remove()
+        ProofVideoCopy.remove()
     }
 }
