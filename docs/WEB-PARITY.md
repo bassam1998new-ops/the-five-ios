@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**65 gaps: 8 before staging testing, 32 should have, 25 can wait.** 62 of them need server work first.
+**62 gaps: 7 before staging testing, 30 should have, 25 can wait.** 59 of them need server work first.
 
 ## How to keep this list true
 
@@ -22,7 +22,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Server and contract | The app has no hosted server to talk to yet, so nothing has been tested with real sign-in | Everyone | Needs server work | #4 |
 | Notifications | Push is not connected to the phone | Everyone | Ready | #19 |
 | Check-in | No check-in screen: location, office code and face check | Employees | Needs server work | #22 |
-| My leave | Cannot answer HR's question on a leave request. The app sends the person to the website | Employees | Needs server work | #24 |
 | Management home and approvals | Team numbers for the week and for absence must cover the team, and must not show zero when nothing was counted | Managers, HR, owners | Needs server work | #28 |
 | Payroll | A run can be created but not calculated in the app | HR, finance, owners | Needs server work | #30 |
 | Finance, reports, audit | Finance totals must be split by currency and period, and count only paid payroll | Finance, owners, HR | Needs server work | #61 |
@@ -32,14 +31,12 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
-| My attendance | Cannot answer HR's question on a correction. The app sends the person to the website | Employees | Needs server work | #23 |
 | Payslips and my documents | Cannot report a problem with a pay line | Employees | Needs server work | #25 |
 | Payslips and my documents | No payslip PDF. Switched off on the server for now | Employees | Switched off | #25 |
 | Payslips and my documents | Cannot set an expiry date when uploading a document | Employees, HR | Needs server work | #25 |
 | Me and profile | Cannot edit preferred name, home address or the emergency contact's relationship | Employees | Needs server work | #26 |
 | Me and profile | No transport, accommodation or "change my details" request | Employees, HR | Needs server work | #26 |
 | Management home and approvals | The inbox holds only leave and attendance corrections. No other requests | Managers, HR, finance | Needs server work | #28 |
-| Management home and approvals | Cannot ask for more information on a request | Managers, HR | Needs server work | #28 |
 | Management home and approvals | HR cannot create leave for someone or undo an approval | HR, owners | Needs server work | #28 |
 | Management home and approvals | No team balances, leave history by person or "who is away" | Managers, HR | Needs server work | #28 |
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
