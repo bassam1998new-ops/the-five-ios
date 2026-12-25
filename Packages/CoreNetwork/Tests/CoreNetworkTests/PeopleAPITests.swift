@@ -38,7 +38,7 @@ struct PeopleAPITests {
         #expect(await me.api.people(me.scope, PeopleQuery(), limit: 50, offset: 0).problem?.kind == .denied)
         #expect(try await me.api.person(me.scope, id: mine).get().canEdit == false)
         #expect(await me.api.person(me.scope, id: other).problem?.kind == .denied)
-        let write = await me.api.updatePerson(me.scope, key: UUID(), id: mine, PersonChange(phone: "01000000000"))
+        let write = await me.api.setPersonStatus(me.scope, key: UUID(), id: mine, .onLeave)
         #expect(write.problem?.kind == .denied)
 
         let owner = try await SignedIn(.owner, server: me.server)
@@ -64,7 +64,7 @@ struct PeopleAPITests {
         let me = try await SignedIn(.owner)
         let record = #"{"id":"\#(id)","personId":"\#(id)","name":"A","email":" ","phone":null,"title":null,"#
             + #""department":null,"branch":null,"code":null,"status":"probation","startDate":null,"#
-            + #""endDate":null,"managerId":null,"managerName":null,"canEdit":false}"#
+            + #""endDate":null,"managerId":null,"managerName":null,"canEdit":false,"birthDate":null,"nationalId":null}"#
         let api = me.answeringPeople(record)
         let person = try await api.person(me.scope, id: #require(UUID(uuidString: id))).get()
         #expect(person.status == .other("probation"))

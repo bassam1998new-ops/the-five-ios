@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**51 gaps: 5 before staging testing, 21 should have, 25 can wait.** 49 of them need server work first.
+**47 gaps: 3 before staging testing, 19 should have, 25 can wait.** 45 of them need server work first.
 
 ## How to keep this list true
 
@@ -28,9 +28,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
 | Management home and approvals | The inbox has no payslip questions: the server has no way to list or answer them. Bank account changes are reviewed on the website | Managers, HR, finance | Needs server work | #28 |
-| People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
-| People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
-| People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |
+| People and HR documents | Cannot reset someone’s sign-in, remove their access or replace an invitation link | HR, owners | Needs server work | #29 |
 | Payroll | No bonuses, deductions, advances or loans | HR, finance, owners | Needs server work | #30 |
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
 | Tasks, projects, calendar, assets | Cannot add or remove people on a project | Managers, HR, owners | Needs server work | #31 |

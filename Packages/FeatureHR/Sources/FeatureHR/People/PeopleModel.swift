@@ -11,6 +11,10 @@ public final class PeopleModel {
     public let context: HRFeatureContext
     public let directory = LiveLoad<PeoplePage>()
     public var query = PeopleQuery()
+    /// The server's answer on adding, false until it says so.
+    private(set) var canAdd = false
+    /// Kept here, so an addition whose answer is unknown survives closing the sheet.
+    private(set) var adding: PersonFormModel?
     /// Empty until read, and then the filter is offered.
     private(set) var departments: [String] = []
     public private(set) var isLoadingMore = false
@@ -39,6 +43,26 @@ public final class PeopleModel {
                 departments = []
             }
             context.noteEmployeeProblem(problem)
+        }
+    }
+
+    public func loadOptions() async {
+        switch await context.api.peopleOptions(context.scope) {
+        case let .success(options): canAdd = options.canAdd
+        case let .failure(problem):
+            canAdd = false
+            // A refusal only means the person may not add; the directory stays.
+            if problem.kind != .denied {
+                context.noteEmployeeProblem(problem)
+            }
+        }
+    }
+
+    public func beginAdding() {
+        guard canAdd, adding?.isLocked != true else { return }
+        adding = PersonFormModel(context: context) { [weak self] in
+            await self?.load()
+            await self?.loadDepartments()
         }
     }
 

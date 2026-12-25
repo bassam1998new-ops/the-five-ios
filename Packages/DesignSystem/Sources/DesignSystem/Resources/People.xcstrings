@@ -1,6 +1,244 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "access.link": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحصول على رابط دعوة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get an invitation link"
+          }
+        }
+      }
+    },
+    "access.linkNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الرابط يسمح لشخص واحد بالانضمام. أعطه له فقط."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This link lets one person join. Give it only to them."
+          }
+        }
+      }
+    },
+    "access.noEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف بريدًا إلكترونيًا إلى سجل هذا الشخص لدعوته."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add an email to this person’s record to invite them."
+          }
+        }
+      }
+    },
+    "access.notSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُنشئت الدعوة لكن لم يُرسل البريد. احصل على رابط بدلًا من ذلك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation was made but the email was not sent. Get a link instead."
+          }
+        }
+      }
+    },
+    "access.resend": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة إرسال الدعوة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send the invitation again"
+          }
+        }
+      }
+    },
+    "access.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال دعوة بالبريد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email an invitation"
+          }
+        }
+      }
+    },
+    "access.sendUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُنشئت الدعوة. تعذر التأكد من وصول البريد."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation was made. We could not confirm that the email arrived."
+          }
+        }
+      }
+    },
+    "access.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إرسال بريد الدعوة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation email was sent."
+          }
+        }
+      }
+    },
+    "access.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة الرابط"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share the link"
+          }
+        }
+      }
+    },
+    "access.status.connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنه تسجيل الدخول"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can sign in"
+          }
+        }
+      }
+    },
+    "access.status.invited_pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت دعوته ولم ينضم بعد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invited, not joined yet"
+          }
+        }
+      }
+    },
+    "access.status.not_invited": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تتم دعوته"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not invited"
+          }
+        }
+      }
+    },
+    "access.status.revoked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُلغي الدخول"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access removed"
+          }
+        }
+      }
+    },
+    "access.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدخول إلى التطبيق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App sign-in"
+          }
+        }
+      }
+    },
     "action.active": {
       "extractionState": "manual",
       "localizations": {
@@ -48,6 +286,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mark on leave"
+          }
+        }
+      }
+    },
+    "add.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت إضافة الشخص."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person was added."
+          }
+        }
+      }
+    },
+    "add.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "add.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة شخص"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a person"
           }
         }
       }
@@ -256,23 +545,6 @@
         }
       }
     },
-    "edit.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اترك الحقل فارغًا لمسحه."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave a field empty to clear it."
-          }
-        }
-      }
-    },
     "edit.keep": {
       "extractionState": "manual",
       "localizations": {
@@ -341,70 +613,70 @@
         }
       }
     },
-    "error.phone": {
+    "form.birthDate": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أدخل رقم هاتف صالحًا."
+            "value": "تاريخ الميلاد"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a valid phone number."
+            "value": "Birth date"
           }
         }
       }
     },
-    "error.phoneChars": {
+    "form.name": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يمكن أن يحتوي الهاتف على أرقام والرموز + - ( ) . والمسافات فقط."
+            "value": "الاسم الكامل"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phone can contain only digits and + - ( ) . spaces."
+            "value": "Full name"
           }
         }
       }
     },
-    "error.phoneLong": {
+    "form.nationalID": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "استخدم 40 حرفًا أو أقل."
+            "value": "الرقم القومي"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use 40 characters or fewer."
+            "value": "National ID"
           }
         }
       }
     },
-    "error.textLong": {
+    "form.noManager": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "استخدم 120 حرفًا أو أقل."
+            "value": "بدون مدير"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use 120 characters or fewer."
+            "value": "No manager"
           }
         }
       }

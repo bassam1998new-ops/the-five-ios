@@ -76,34 +76,32 @@ struct PeopleDirectoryTests {
         #expect(theirs.statusChoices.isEmpty)
         await theirs.setStatus(.offboarded)
         theirs.beginEdit()
-        theirs.draft.department = "Sales"
-        await theirs.save()
+        #expect(theirs.form == nil)
         #expect(await owner.server.writeKeys.isEmpty)
     }
 
-    @Test func aLostAnswerKeepsTheDraftAndChecksWithTheSameKey() async throws {
+    @Test func aLostAnswerKeepsTheFormAndChecksWithTheSameKey() async throws {
         let page = try await StaffPage()
         let people = try PeopleModel(context: page.context)
         let id = try staffID(.employee)
         let model = people.person(id)
         await model.load()
         model.beginEdit()
-        #expect(model.change == nil)
-        model.draft.jobTitle = "Senior designer"
-        model.draft.phone = ""
-        await page.server.failNext("/v1/people/", .answerLost)
-        await model.save()
-        #expect(model.isLocked)
+        let form = try #require(model.form)
+        #expect(!form.canSave, "nothing has changed")
+        form.draft.jobTitle = "Senior designer"
+        form.draft.phone = ""
+        await page.server.failNext("/details", .answerLost)
+        await form.save()
+        #expect(form.isLocked)
         #expect(model.savedKey == nil)
         #expect(people.person(id) === model)
         model.beginEdit()
-        model.discardEdit()
-        #expect(model.draft.jobTitle == "Senior designer", "an unknown outcome keeps what was typed")
-        await model.setStatus(.onLeave)
+        #expect(model.form === form, "an unknown outcome keeps what was typed")
 
-        await model.write.retry()
-        #expect(model.write.isSaved)
-        await model.confirmed()
+        await form.write.retry()
+        #expect(form.write.isSaved)
+        await form.confirmed()
         #expect(model.savedKey == "saved.details")
         #expect(model.record.value?.title == "Senior designer")
         #expect(model.record.value?.phone == nil)
@@ -111,6 +109,58 @@ struct PeopleDirectoryTests {
         let keys = await page.server.writeKeys
         #expect(keys.count == 2)
         #expect(Set(keys).count == 1)
+    }
+
+    @Test func savingTheWholeRecordKeepsWhatWasNotTouched() async throws {
+        let page = try await StaffPage()
+        let model = try PeopleModel(context: page.context).person(staffID(.employee))
+        await model.load()
+        let before = try #require(model.record.value)
+        model.beginEdit()
+        let form = try #require(model.form)
+        await form.loadManagers()
+        #expect(form.managers[before.id] == nil, "nobody reports to themself")
+        form.draft.birthDate = "1990-05-17"
+        await form.save()
+        let after = try #require(model.record.value)
+        #expect(after.birthDate == "1990-05-17")
+        #expect(after.managerID == before.managerID && after.startDate == before.startDate)
+        #expect(after.email == before.email && after.code == before.code)
+        model.beginEdit()
+        let next = try #require(model.form)
+        next.draft.startDate = nil
+        await next.save()
+        #expect(model.record.value?.startDate == nil)
+        #expect(model.record.value?.birthDate == "1990-05-17")
+    }
+
+    @Test func addingIsOfferedOnlyWhenTheServerSaysSo() async throws {
+        let owner = try await StaffPage()
+        let lead = try await StaffPage(.lead, server: owner.server)
+        let team = try PeopleModel(context: lead.context)
+        await team.loadOptions()
+        team.beginAdding()
+        #expect(!team.canAdd && team.adding == nil)
+
+        let people = try PeopleModel(context: owner.context)
+        await people.load()
+        await people.loadOptions()
+        let total = try #require(people.directory.value?.total)
+        people.beginAdding()
+        let form = try #require(people.adding)
+        form.draft.name = "  "
+        #expect(!form.canSave)
+        form.draft.name = "Hana Sample"
+        form.draft.phone = "٠١١١٢٣٤٥٦٧٨"
+        form.draft.email = "not an address"
+        await form.save()
+        #expect(form.write.problem?.kind == .invalid)
+        #expect(people.directory.value?.total == total)
+        form.draft.email = ""
+        form.edited()
+        await form.save()
+        #expect(form.write.isSaved)
+        #expect(people.directory.value?.total == total + 1)
     }
 
     @Test func aRefusedStatusChangeIsShownAndNothingChanges() async throws {
@@ -128,17 +178,7 @@ struct PeopleDirectoryTests {
         #expect(model.record.value?.status == .onLeave)
     }
 
-    @Test func badContactDetailsAreNeitherSentNorOpened() {
-        var draft = PersonDraft()
-        let empty = PersonDraft()
-        for (phone, key) in [("abc", "error.phoneChars"), ("12", "error.phone"), ("١٢", "error.phone")] {
-            draft.phone = phone
-            #expect(draft.error(.phone, from: empty) == key)
-        }
-        draft.phone = "+20 100 000 0000"
-        #expect(draft.error(.phone, from: empty) == nil)
-        draft.department = String(repeating: "a", count: 121)
-        #expect(draft.error(.department, from: empty) == "error.textLong")
+    @Test func addressesThatDoNotLookRightAreNotOpened() {
         #expect(PersonContactLink.call("+20 (100) 000-0000")?.absoluteString == "tel:+201000000000")
         #expect(PersonContactLink.call("ext.") == nil)
         #expect(PersonContactLink.email(["mona.sample", "example.invalid"].joined(separator: "@")) != nil)
@@ -193,13 +233,6 @@ struct PeopleAccessAndSearchTests {
         own.text = "sample"
         await own.search(debounce: .zero)
         #expect(own.groups.map(\.kind) == [.documents])
-    }
-
-    @Test func aPhoneTypedOnAnArabicKeyboardIsSentInWesternDigits() {
-        var draft = PersonDraft()
-        draft.phone = "٠١١١٢٣٤٥٦٧٨"
-        #expect(draft.error(.phone, from: PersonDraft()) == nil)
-        #expect(draft.change(from: PersonDraft())?.phone == "01112345678")
     }
 
     @Test(arguments: ["People", "AccessRequests", "Search"])
