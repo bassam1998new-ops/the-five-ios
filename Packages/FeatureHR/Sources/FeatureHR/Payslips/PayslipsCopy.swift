@@ -24,6 +24,12 @@ struct PayslipsCopy {
         text(key).replacingOccurrences(of: "%@", with: value)
     }
 
+    func count(_ used: Int, of limit: Int) -> String {
+        text("problem.count")
+            .replacingOccurrences(of: "%1$@", with: "\(used)")
+            .replacingOccurrences(of: "%2$@", with: "\(limit)")
+    }
+
     /// Two decimals at least, more when the server sends more, in Western digits.
     func money(_ amount: Decimal, currency: String) -> String {
         let formatter = NumberFormatter()

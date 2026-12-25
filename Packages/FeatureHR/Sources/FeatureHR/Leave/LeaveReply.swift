@@ -68,7 +68,7 @@ struct LeaveReplyCard: View {
     var body: some View {
         if !request.messages.isEmpty || request.status == .moreInfo {
             EmployeeCard(title: copy.text("thread.title")) {
-                LeaveThread(messages: request.messages, language: model.context.language)
+                MessageThread(leave: request.messages, language: model.context.language)
                 answer
             }
         }

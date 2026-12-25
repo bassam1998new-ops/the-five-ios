@@ -12,6 +12,8 @@ public final class PayslipsModel {
     public private(set) var isOpeningPDF = false
     public var pdfURL: URL?
     @ObservationIgnored private var detailID: UUID?
+    /// Kept by payslip, so a message still waiting to be checked survives leaving its page.
+    @ObservationIgnored private var problems: [UUID: PayslipProblemModel] = [:]
     /// Moves on when the file is removed, so an answer for a page already left is not written.
     @ObservationIgnored private var pdfTicket = 0
 
@@ -21,6 +23,15 @@ public final class PayslipsModel {
 
     public var canOpenPDF: Bool {
         context.has(.payslipPDF)
+    }
+
+    func problemModel(for id: UUID) -> PayslipProblemModel {
+        if let model = problems[id] {
+            return model
+        }
+        let model = PayslipProblemModel(context: context, payslipID: id)
+        problems[id] = model
+        return model
     }
 
     public func load() async {
