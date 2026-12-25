@@ -12,7 +12,7 @@ struct AppShellApp: App {
 
     init() {
         // A pay table left behind when the app was stopped mid-share must not outlive that run.
-        PayrollExportFile.remove()
+        PrivateCopies.removeAll()
         #if DEBUG
         if PreviewLaunch.isRequested {
             let arabic = Self.argumentValue("--locale")?.lowercased().hasPrefix("ar") == true

@@ -77,6 +77,8 @@ struct PreviewReplays: Sendable {
         "createCheckinAttempt",
         // One calculation per key: the handler answers a repeat by reading the run.
         "postPayrollRunsIdCalculate",
+        // Likewise: a repeated key only reads the run, so a newer review is never undone.
+        "postPayrollRunsIdReopen",
         // Safe to run again: the handler sees that the location already arrived.
         "postAttendanceCorrectionsIdLocation",
     ]

@@ -20,10 +20,31 @@ enum PreviewPayslips {
         guard state.features.contains("payslip_pdf") else {
             return .refusal(501, "not_available", "This is not available in the app yet.")
         }
-        return .success([
-            "signedUrl": "https://example.invalid/sample/payslip.pdf", "expiresInSeconds": 60,
-            "filename": "payslip.pdf",
-        ])
+        return .file(samplePDF("Sample payslip \(payslip["period"].text ?? "")"), "application/pdf")
+    }
+
+    /// A one-page PDF the system viewer can open.
+    private static func samplePDF(_ title: String) -> Data {
+        let text = "BT /F1 18 Tf 72 760 Td (\(title)) Tj ET"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+                + "/Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Length \(text.utf8.count) >>\nstream\n\(text)\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ]
+        var file = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (index, object) in objects.enumerated() {
+            offsets.append(file.utf8.count)
+            file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let table = file.utf8.count
+        file += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        file += offsets.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        file += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+        return Data(file.utf8)
     }
 
     private static func summary(_ payslip: PreviewJSON) -> PreviewJSON {

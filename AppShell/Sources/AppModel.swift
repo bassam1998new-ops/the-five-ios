@@ -190,7 +190,7 @@ final class AppModel {
         case .signedOut where sawAccount:
             sawAccount = false
             screenLock.reset()
-            PayrollExportFile.remove()
+            PrivateCopies.removeAll()
         case .signedOut, .validating: break
         default: sawAccount = true
         }
@@ -280,7 +280,7 @@ final class AppModel {
 
     func signOut() {
         screenLock.reset()
-        PayrollExportFile.remove()
+        PrivateCopies.removeAll()
         workspace = nil
         accessUnverified = false
         chosenSpace = nil

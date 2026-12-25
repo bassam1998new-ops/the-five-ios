@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**61 gaps: 6 before staging testing, 30 should have, 25 can wait.** 58 of them need server work first.
+**60 gaps: 6 before staging testing, 29 should have, 25 can wait.** 58 of them need server work first.
 
 ## How to keep this list true
 
@@ -31,7 +31,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
 | Payslips and my documents | Cannot report a problem with a pay line | Employees | Needs server work | #25 |
-| Payslips and my documents | No payslip PDF. Switched off on the server for now | Employees | Switched off | #25 |
 | Payslips and my documents | Cannot set an expiry date when uploading a document | Employees, HR | Needs server work | #25 |
 | Me and profile | Cannot edit preferred name, home address or the emergency contact's relationship | Employees | Needs server work | #26 |
 | Me and profile | No transport, accommodation or "change my details" request | Employees, HR | Needs server work | #26 |
