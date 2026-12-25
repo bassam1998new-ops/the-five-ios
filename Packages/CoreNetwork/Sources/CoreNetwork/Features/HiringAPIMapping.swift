@@ -1,6 +1,6 @@
 import Foundation
 
-private enum HiringWire {
+enum HiringWire {
     static func amount(_ value: Double?) throws -> Decimal? {
         guard let value else { return nil }
         guard value.isFinite, let amount = Decimal(string: "\(value)") else { throw APIProblem(.unreachable) }

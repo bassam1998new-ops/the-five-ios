@@ -8,6 +8,14 @@ struct CandidateDetailView: View {
     let language: FiveAppLanguage
     @State private var moving: StageMoveTarget?
     @State private var scheduling: InterviewFormModel?
+    @State private var record: CandidateRecordModel
+
+    init(model: CandidatesModel, id: UUID, language: FiveAppLanguage) {
+        self.model = model
+        self.id = id
+        self.language = language
+        _record = State(initialValue: CandidateRecordModel(candidates: model, candidate: id))
+    }
 
     private var copy: HiringCopy {
         HiringCopy(language: language)
@@ -31,10 +39,17 @@ struct CandidateDetailView: View {
                 contact(detail.candidate)
                 pay(detail.candidate)
                 applications(detail)
+                if !detail.candidate.isArchived {
+                    AddToRoleSection(model: record, language: language)
+                }
+                CandidateNotesSection(model: record, language: language)
             }
         }
         .navigationTitle(copy("candidate.title"))
-        .task { await model.open(id) }
+        .task {
+            await model.open(id)
+            await record.load()
+        }
         .refreshable { await model.open(id, fresh: false) }
         .sheet(item: $moving) { target in
             StageMoveSheet(model: model, target: target, language: language)
@@ -127,6 +142,11 @@ struct CandidateDetailView: View {
             application.matchScore.map { copy.format("candidate.match", copy.amount($0)) },
             application.isArchived ? copy("candidate.isArchived") : nil,
         ])
+        NavigationLink(copy("scorecards.title")) {
+            ScorecardsPage(model: model, application: application.id, language: language)
+        }
+        .frame(minHeight: CGFloat.five.minTapTarget)
+        .accessibilityIdentifier("candidate-scorecards")
         if !application.isArchived, !candidate.isArchived {
             if model.isBusy(application.id) {
                 HiringNote(copy("move.busy"))

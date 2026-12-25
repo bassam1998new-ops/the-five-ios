@@ -44,6 +44,8 @@ final class ApprovalsModel {
     private var held: [ApprovalItem.ID: ApprovalItem] = [:]
     /// The decision last sent for a row, for its progress label.
     private(set) var sent: [ApprovalItem.ID: ApprovalVerdict] = [:]
+    /// Taking back an approval from the team list.
+    let withdrawal: SafeWrite<LeaveUndo, UUID>
 
     /// The server offers the photos and videos sent for a correction.
     @ObservationIgnored let opensProof: Bool
@@ -60,6 +62,7 @@ final class ApprovalsModel {
         self.api = api
         self.scope = scope
         self.report = report
+        withdrawal = .leaveWithdrawal(api: api, scope: scope)
     }
 
     convenience init(source: Source, context: HRFeatureContext) {
@@ -127,6 +130,10 @@ final class ApprovalsModel {
         notice = nil
         sent[id] = verdict
         await write.send(DecisionDraft(verdict: verdict, note: text.isEmpty ? nil : text))
+    }
+
+    func withdraw(_ id: UUID, note: String) async {
+        await withdrawal.withdraw(id, note: note, report: tell) { await reload() }
     }
 
     func hold(_ item: ApprovalItem) {
@@ -227,6 +234,7 @@ final class ApprovalsModel {
     private func forget() {
         writes.values.forEach { $0.retire() }
         writes = [:]
+        withdrawal.retire()
         asks.values.forEach { $0.retire() }
         asks = [:]
         held = [:]

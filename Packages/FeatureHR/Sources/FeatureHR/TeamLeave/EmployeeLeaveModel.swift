@@ -19,24 +19,11 @@ final class EmployeeLeaveModel {
     init(context: HRFeatureContext, person: UUID) {
         self.context = context
         self.person = person
-        write = SafeWrite { undo, key in
-            await context.api.undoLeaveApproval(context.scope, key: key, undo)
-        }
+        write = .leaveWithdrawal(api: context.api, scope: context.scope)
     }
 
-    /// Takes one approval back. A refusal that means the row moved reads the list again.
     func undo(_ id: UUID, note: String) async {
-        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let next = write.unconfirmedDraft ?? (text.isEmpty ? nil : LeaveUndo(id: id, note: text)) else { return }
-        await write.send(next)
-        if write.isSaved {
-            await load()
-        } else if case let .refused(problem) = write.phase {
-            context.noteEmployeeProblem(problem)
-            if problem.kind == .conflict {
-                await load()
-            }
-        }
+        await write.withdraw(id, note: note, report: context.noteEmployeeProblem, reload: load)
     }
 
     func load() async {

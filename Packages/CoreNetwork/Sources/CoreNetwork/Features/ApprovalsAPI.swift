@@ -23,6 +23,8 @@ public struct TeamLeaveRequest: Equatable, Sendable, Identifiable {
     public let decisionNote: String?
     public let createdAt: Date
     public var canDecide: Bool
+    /// The server's answer for this row: its approval can still be taken back.
+    public var canUndo: Bool
     /// HR's questions and the employee's replies, oldest first.
     public let messages: [LeaveMessage]
 }

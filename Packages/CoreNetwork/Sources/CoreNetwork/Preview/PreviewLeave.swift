@@ -96,6 +96,7 @@ enum PreviewLeave {
         item["employeeName"] = .null
         item["leaveTypeName"] = types.first { $0.id == row["leaveTypeId"].text }.map { .string($0.name) } ?? .null
         item["canDecide"] = false
+        item["canUndo"] = false
         if case var .object(fields) = item {
             fields["owner"] = nil
             item = .object(fields)

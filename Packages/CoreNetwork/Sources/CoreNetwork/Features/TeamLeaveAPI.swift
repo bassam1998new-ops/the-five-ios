@@ -5,12 +5,19 @@ import Foundation
 public struct TeamMemberBalances: Sendable, Equatable, Identifiable {
     public let id: UUID
     public let name: String
+    /// The server's answer for this colleague: leave may be written down for them.
+    public let canRecord: Bool
     public let balances: [LeaveBalance]
 }
 
 public struct TeamLeaveBalances: Sendable, Equatable {
     public let year: Int
     public let people: [TeamMemberBalances]
+
+    /// The colleagues leave may be written down for.
+    public var recordable: [TeamMemberBalances] {
+        people.filter(\.canRecord)
+    }
 
     /// One person's balances in the shape one's own come in.
     public func balances(of employee: UUID?) -> LeaveBalances {
@@ -116,7 +123,7 @@ public extension LiveAPI {
             guard data.year == year else { throw APIProblem(.unreachable) }
             return try TeamLeaveBalances(year: data.year, people: data.employees.map { person in
                 try TeamMemberBalances(
-                    id: employeeUUID(person.employeeId), name: person.employeeName,
+                    id: employeeUUID(person.employeeId), name: person.employeeName, canRecord: person.canRecord,
                     balances: person.balances.map { row in
                         try LeaveBalance(
                             typeID: employeeUUID(row.leaveTypeId), typeName: employeeText(row.leaveTypeName),

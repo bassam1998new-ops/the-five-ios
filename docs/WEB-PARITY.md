@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**52 gaps: 6 before staging testing, 21 should have, 25 can wait.** 50 of them need server work first.
+**51 gaps: 5 before staging testing, 21 should have, 25 can wait.** 49 of them need server work first.
 
 ## How to keep this list true
 
@@ -18,7 +18,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
-| App settings | Two pages are switched on in the staging settings while the server still refuses them (check-in, payslip PDF). The settings answer must report them as off | Everyone | Needs server work | #18 |
 | Server and contract | The app has no hosted server to talk to yet, so nothing has been tested with real sign-in | Everyone | Needs server work | #4 |
 | Notifications | Push is not connected to the phone | Everyone | Ready | #19 |
 | Check-in | Check-in is built (location, office code, face check), but the server must admit employees first, and it needs a try on a real phone | Employees | Needs server work | #22 |
@@ -45,9 +44,9 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
 | Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
-| Hiring | No candidate notes, edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | Candidate notes and adding a candidate to a role are in the app. No candidate edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No offers or contracts | Recruiters, HR, owners | Needs server work | #64 |
-| Hiring | No scorecards or interview results | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | Scorecards can be read in the app. None can be written, and there are no interview results | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | Cannot publish a role to the careers page | Recruiters, HR, owners | Needs server work | #64 |
 | AI interviews | AI interviews are missing: setup, sending, live view, review and transcript | Recruiters, HR, owners | Needs server work | #67 |
 

@@ -34,7 +34,11 @@ struct EmployeeLeavePage: View {
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(item: $undoing) { item in
-            UndoApprovalSheet(model: model, item: item)
+            UndoApprovalSheet(
+                write: model.write, language: copy.language,
+                send: { await model.undo(item.id, note: $0) }, checked: model.load,
+                summary: { LeaveRequestSummary(request: item.request, copy: copy) }
+            )
         }
     }
 
@@ -46,7 +50,7 @@ struct EmployeeLeavePage: View {
         }
         ForEach(history.items) { item in
             PastLeaveRow(item: item, copy: copy)
-            if item.canUndo {
+            if item.canUndo, model.write.isOpen(to: item.id) {
                 Button(copy.text("undo.button"), role: .destructive) {
                     model.write.clear()
                     undoing = item

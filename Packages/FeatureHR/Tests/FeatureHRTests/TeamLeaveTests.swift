@@ -139,6 +139,26 @@ struct TeamLeaveTests {
         #expect(Set(keys).count == 1)
     }
 
+    @Test func theTeamListTakesBackAnApprovalItIsAllowedTo() async throws {
+        let signedIn = try await SignedIn(.owner)
+        let model = try await ApprovalsModel(source: .teamLeave, context: signedIn.context())
+        await model.reload()
+        let pending = try #require(model.rows.first { $0.canDecide })
+        #expect(model.rows.allSatisfy { !canUndo($0) || !$0.canDecide })
+        await model.decide(pending.id, .approve)
+        #expect(model.item(pending.id).map(canUndo) == true)
+        await model.withdraw(pending.id.id, note: "Project moved")
+        #expect(model.withdrawal.isSaved)
+        #expect(model.item(pending.id).map(canUndo) == false)
+    }
+
+    private func canUndo(_ item: ApprovalItem) -> Bool {
+        if case let .leave(request) = item {
+            return request.canUndo
+        }
+        return false
+    }
+
     @Test func everyLeaveKeyHasEnglishAndArabic() {
         let english = FiveFeatureLocalization.keys(language: .english, table: "Leave")
         #expect(!english.isEmpty)
