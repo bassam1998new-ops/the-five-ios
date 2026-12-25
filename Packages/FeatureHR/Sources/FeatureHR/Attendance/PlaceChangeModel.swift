@@ -80,7 +80,16 @@ final class PlaceChangeModel {
 
     let list: PlacesModel
     let placeID: UUID
-    private(set) var phase = Phase.idle
+    private(set) var phase = Phase.idle {
+        didSet {
+            switch phase {
+            case let .unconfirmed(change): list.unanswered[placeID] = change
+            case .sending: break
+            default: list.unanswered[placeID] = nil
+            }
+        }
+    }
+
     private(set) var deleted = false
     private(set) var showsInvalid = false
     var name: String
@@ -91,6 +100,9 @@ final class PlaceChangeModel {
         placeID = place.id
         name = place.name
         pin = PinDraft(pin: place.pins.first)
+        if let change = list.unanswered[place.id] {
+            phase = .unconfirmed(change)
+        }
     }
 
     private var context: HRFeatureContext {

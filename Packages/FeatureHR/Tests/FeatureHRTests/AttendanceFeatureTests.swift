@@ -184,6 +184,8 @@ struct AttendanceAdminTests {
         await server.failNext("/places/setup", .offline)
         await model.rename()
         #expect(model.phase == .unconfirmed(.rename("Depot")))
+        let reopened = try PlaceChangeModel(list: model.list, place: #require(model.place))
+        #expect(!reopened.canSend, "leaving the place does not allow a second send")
         await model.delete()
         await model.check()
         #expect(model.phase == .saved)

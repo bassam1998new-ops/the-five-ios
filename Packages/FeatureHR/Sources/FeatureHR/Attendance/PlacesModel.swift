@@ -63,6 +63,8 @@ final class PlacesModel {
     let places = LiveLoad<[PlaceSetup]>()
     let write: SafeWrite<NewWorkPlace, WorkPlace>
     var draft = PlaceDraft()
+    /// Changes still waiting to be read back, so leaving a place does not allow a second send.
+    var unanswered: [UUID: PlaceChange] = [:]
     private(set) var showsInvalid = false
 
     init(context: HRFeatureContext) {
