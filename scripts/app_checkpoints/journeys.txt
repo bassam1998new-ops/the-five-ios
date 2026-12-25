@@ -17,3 +17,12 @@ app-en-task-form
 app-ar-dina-answer
 app-en-screen-lock
 app-en-appearance-dark
+app-ar-checkin
+app-ar-checkin-done
+app-en-checkin
+app-en-checkin-done
+app-en-leave-asked
+app-ar-leave-replied
+app-en-proof-location-sent
+app-en-payslip-pdf
+app-en-proof-photo

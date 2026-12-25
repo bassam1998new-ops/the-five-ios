@@ -68,12 +68,12 @@ struct AppJourney {
         return target
     }
 
-    /// A list runs on behind the tab bar. XCTest calls a row there hittable, but the tap changes the tab.
+    /// A list runs on behind the tab bar. XCTest calls a row there hittable, but the bar takes the tap,
+    /// and it also takes one that lands just above it.
     private func isUnderTabBar(_ target: XCUIElement) -> Bool {
         let bar = app.tabBars.firstMatch
-        guard target.exists, bar.exists, bar.isHittable else { return false }
-        let point = CGPoint(x: target.frame.midX, y: target.frame.midY)
-        return bar.frame.contains(point) && !bar.buttons.matching(identifier: target.identifier).firstMatch.exists
+        guard target.exists, bar.exists, bar.isHittable, target.frame.midY > bar.frame.minY - 20 else { return false }
+        return !bar.buttons.matching(identifier: target.identifier).firstMatch.exists
     }
 
     /// The last tab is the person's own page in the employee space.
