@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**46 gaps: 3 before staging testing, 18 should have, 25 can wait.** 44 of them need server work first.
+**48 gaps: 3 before staging testing, 20 should have, 25 can wait.** 40 of them need server work first.
 
 ## How to keep this list true
 
@@ -18,18 +18,19 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
-| Server and contract | The app has no hosted server to talk to yet, so nothing has been tested with real sign-in | Everyone | Needs server work | #4 |
+| Server and contract | The test server is live, but nobody has used the app on it with a real sign-in yet | Everyone | Ready | #4 |
 | Notifications | Push is not connected to the phone | Everyone | Ready | #19 |
-| Check-in | Check-in is built (location, office code, face check), but the server must admit employees first, and it needs a try on a real phone | Employees | Needs server work | #22 |
+| Check-in | Check-in is built (location, office code, face check) and the test server answers it. It needs a try on a real phone with a real face | Employees | Ready | #22 |
 
 ## Should have
 
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
-| Management home and approvals | The inbox has no payslip questions: the server has no way to list or answer them. Bank account changes are reviewed on the website | Managers, HR, finance | Needs server work | #28 |
+| Management home and approvals | The inbox has no payslip questions. The server can list and answer them | HR, finance | App only | #28 |
+| Management home and approvals | Bank account changes are reviewed on the website | HR, finance | Needs server work | #28 |
 | People and HR documents | Cannot remove the access of someone who already signs in | Owners | Needs server work | #29 |
-| Payroll | No bonuses, deductions, advances or loans | HR, finance, owners | Needs server work | #30 |
+| Payroll | No screen for bonuses, deductions, advances or loans. The server is ready | HR, finance, owners | App only | #30 |
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
 | Dina chat | Dina can answer but cannot act: no confirm step and no approvals | Managers, HR, owners, recruiters, finance | Needs server work | #32 |
 | Team attendance, shifts, places | Shifts and working days are in the app, but a shift cannot be edited | Managers, HR, owners | Needs server work | #60 |
@@ -38,7 +39,8 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Finance, reports, audit | Charts cannot be exported, and the attendance chart shows only this month | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
-| Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
+| Hiring | No screen to add a candidate, or open or upload a CV. The server is ready | Recruiters, HR, owners | App only | #64 |
+| Hiring | Moving a candidate to a new stage has no choice to email them. The server is ready | Recruiters, HR, owners | App only | #64 |
 | Hiring | Candidates can be edited, archived and restored in the app, and notes and roles added. No candidate merge | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No offers or contracts | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | Scorecards can be read and filled in from the first interview template. There is no choice of template and there are no interview results | Recruiters, HR, owners | Needs server work | #64 |
