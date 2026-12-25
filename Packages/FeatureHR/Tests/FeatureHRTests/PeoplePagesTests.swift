@@ -109,7 +109,7 @@ struct PeopleDirectoryTests {
     @Test func badContactDetailsAreNeitherSentNorOpened() {
         var draft = PersonDraft()
         let empty = PersonDraft()
-        for (phone, key) in [("abc", "error.phoneChars"), ("12", "error.phone"), ("١٠٠٠٠٠٠٠", "error.phoneChars")] {
+        for (phone, key) in [("abc", "error.phoneChars"), ("12", "error.phone"), ("١٢", "error.phone")] {
             draft.phone = phone
             #expect(draft.error(.phone, from: empty) == key)
         }
@@ -171,6 +171,13 @@ struct PeopleAccessAndSearchTests {
         own.text = "sample"
         await own.search(debounce: .zero)
         #expect(own.groups.map(\.kind) == [.documents])
+    }
+
+    @Test func aPhoneTypedOnAnArabicKeyboardIsSentInWesternDigits() {
+        var draft = PersonDraft()
+        draft.phone = "٠١١١٢٣٤٥٦٧٨"
+        #expect(draft.error(.phone, from: PersonDraft()) == nil)
+        #expect(draft.change(from: PersonDraft())?.phone == "01112345678")
     }
 
     @Test(arguments: ["People", "AccessRequests", "Search"])

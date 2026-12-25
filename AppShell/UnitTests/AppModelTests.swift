@@ -6,6 +6,7 @@ import CoreNetwork
 import DesignSystem
 @testable import FeatureHR
 import Foundation
+import Observation
 import Testing
 
 /// The whole app model with its real session, network and permission code, against the preview server.
@@ -25,7 +26,7 @@ struct AppModelTests {
         }
     }
 
-    private func app(
+    func app(
         _ server: PreviewServer = PreviewServer(), person: PreviewPerson? = nil,
         store: PreviewCredentialStore? = nil, clock: Clock = Clock()
     ) throws -> AppModel {
@@ -38,7 +39,7 @@ struct AppModelTests {
     }
 
     /// The session tells the model about a change through a stream, so give it a moment.
-    private func wait(_ reached: @MainActor () -> Bool) async -> Bool {
+    func wait(_ reached: @MainActor () -> Bool) async -> Bool {
         for _ in 0 ..< 400 {
             if reached() {
                 return true
@@ -274,5 +275,24 @@ struct AppModelTests {
         )
         await model.activate()
         #expect(!model.screenLock.isLocked)
+    }
+}
+
+extension AppModelTests {
+    @Test func changingSpaceTellsTheScreen() async throws {
+        let model = try app(person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let workspace = try #require(model.workspace)
+        #expect(model.space(in: workspace) == .management)
+        await confirmation("the screen reads the space again") { redraws in
+            withObservationTracking {
+                _ = model.space(in: workspace)
+            } onChange: {
+                redraws()
+            }
+            model.choose(.employee, in: workspace)
+        }
+        #expect(model.space(in: workspace) == .employee)
     }
 }

@@ -142,6 +142,8 @@ public struct FiveAuthField: View {
                 TextField(label, text: $text, prompt: prompt)
                     #if os(iOS)
                     .textContentType(.password)
+                    // An Arabic keyboard would put its own digits in a password.
+                    .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.never)
                     .submitLabel(.go)
                     #endif
@@ -152,6 +154,8 @@ public struct FiveAuthField: View {
                 SecureField(label, text: $text, prompt: prompt)
                     #if os(iOS)
                     .textContentType(.password)
+                    // An Arabic keyboard would put its own digits in a password.
+                    .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.never)
                     .submitLabel(.go)
                     #endif

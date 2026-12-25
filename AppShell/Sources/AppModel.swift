@@ -72,7 +72,8 @@ final class AppModel {
     @ObservationIgnored private var sawAccount = false
     @ObservationIgnored private var deletionLease: SuspendedAccountLease?
     @ObservationIgnored private var arrival: HRSpaceDestination?
-    @ObservationIgnored private var chosenSpace: (account: String, space: HRSpace)?
+    /// Observed: the screen follows it when the space changes.
+    private var chosenSpace: (account: String, space: HRSpace)?
 
     init(
         connection: ServerConnection, store: any RefreshCredentialStore, preferences: AppPreferences,
@@ -323,7 +324,6 @@ extension AppModel {
     func choose(_ space: HRSpace, in workspace: Workspace) {
         guard spaces(in: workspace).contains(space) else { return }
         chosenSpace = (account(workspace), space)
-        self.workspace = workspace
     }
 
     /// Changes space, then opens a page there.

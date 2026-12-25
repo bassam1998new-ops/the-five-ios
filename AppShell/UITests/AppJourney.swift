@@ -87,10 +87,17 @@ struct AppJourney {
     }
 
     func type(_ text: String, into id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field = element(id)
+        let field = reach(id)
         expect(field, id, file: file, line: line)
         field.tap()
         field.typeText(text)
+    }
+
+    /// Shows the typed password and compares it, so a wrong keyboard is not mistaken for a wrong account.
+    func typePassword(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        type(text, into: "auth-password", file: file, line: line)
+        tap("auth-password-visibility", file: file, line: line)
+        XCTAssertEqual(element("auth-password").value as? String, text, file: file, line: line)
     }
 
     /// Waits for the page to finish loading, and fails if it shows a problem instead of content.

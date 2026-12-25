@@ -38,15 +38,18 @@ public struct PersonDraft: Equatable, Sendable {
         }
     }
 
-    private static func trimmed(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// A phone number typed on an Arabic keyboard becomes `0-9`.
+    private func value(_ field: Field) -> String {
+        field == .phone
+            ? AccountInput.normalized(self[field])
+            : self[field].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Only what differs from `original`. Nil when nothing does.
     public func change(from original: PersonDraft) -> PersonChange? {
         func changed(_ field: Field) -> String? {
-            let value = Self.trimmed(self[field])
-            return value == Self.trimmed(original[field]) ? nil : value
+            let new = value(field)
+            return new == original.value(field) ? nil : new
         }
         let change = PersonChange(
             phone: changed(.phone), jobTitle: changed(.jobTitle), department: changed(.department)
@@ -56,8 +59,8 @@ public struct PersonDraft: Equatable, Sendable {
 
     /// The copy key of what is wrong with a changed field. An untouched value is the server's own.
     public func error(_ field: Field, from original: PersonDraft) -> String? {
-        let value = Self.trimmed(self[field])
-        guard !value.isEmpty, value != Self.trimmed(original[field]) else { return nil }
+        let value = value(field)
+        guard !value.isEmpty, value != original.value(field) else { return nil }
         switch field {
         case .phone: return Self.phoneError(value)
         case .jobTitle, .department: return value.utf16.count > 120 ? "error.textLong" : nil

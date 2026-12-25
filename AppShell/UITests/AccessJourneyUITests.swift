@@ -9,7 +9,7 @@ final class AccessJourneyUITests: XCTestCase {
     @MainActor
     private func signIn(_ journey: AppJourney, _ person: String) {
         journey.type("\(person)@example.invalid", into: "auth-email")
-        journey.type("Preview-246810", into: "auth-password")
+        journey.typePassword("Preview-246810")
         journey.tap("auth-sign-in")
     }
 
@@ -46,7 +46,7 @@ final class AccessJourneyUITests: XCTestCase {
         journey.expect(journey.element("management-open-requests"))
         journey.tap("hr-space-switch")
         journey.tap("hr-space-employee")
-        journey.expect(journey.button("home-request-leave"))
+        journey.expect(journey.reach("home-request-leave"))
         XCTAssertEqual(journey.button("hr-space-switch").value as? String, "Employee Space")
         journey.capture("employee-space")
     }

@@ -55,7 +55,7 @@ private struct NotificationsBell: View {
                 .padding(.horizontal, CGFloat.five.space4)
                 .background(Color.five.destructive, in: Capsule())
                 .fixedSize()
-                .offset(x: CGFloat.five.space8, y: -CGFloat.five.space8)
+                .offset(x: CGFloat.five.space8, y: -CGFloat.five.space4)
                 .accessibilityHidden(true)
         }
     }
