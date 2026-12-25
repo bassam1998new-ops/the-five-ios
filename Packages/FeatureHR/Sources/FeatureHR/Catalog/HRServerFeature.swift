@@ -1,6 +1,7 @@
 /// A part of the server that can be switched on or off. The raw value is its name in the server's
 /// configuration answer. The app ignores names it does not know.
 public enum HRServerFeature: String, CaseIterable, Sendable {
+    case accessDecisions = "access_decisions"
     case accessRequests = "access_requests"
     case assets
     case attendance

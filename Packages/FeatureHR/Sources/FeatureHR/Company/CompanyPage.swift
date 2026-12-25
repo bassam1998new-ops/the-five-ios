@@ -5,6 +5,7 @@ import SwiftUI
 struct CompanyPage: View {
     @State private var model: CompanyModel
     @State private var showsBilling = false
+    @State private var showsAccessRequests = false
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: CompanyModel(context: context))
@@ -31,6 +32,13 @@ struct CompanyPage: View {
                         .accessibilityIdentifier("company-billing")
                 }
             }
+            if model.context.has(.accessDecisions) {
+                Section {
+                    Button(AccessCopy(language: copy.language).text("waiting.title")) { showsAccessRequests = true }
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                        .accessibilityIdentifier("company-access-requests")
+                }
+            }
             RecordRows(load: model.settings, language: copy.language, retry: model.load) { settings in
                 ForEach(Self.sections, id: \.key) { section in
                     Section(copy("section.\(section.key)")) {
@@ -48,6 +56,9 @@ struct CompanyPage: View {
         }
         .task { await model.load() }
         .refreshable { await model.load() }
+        .navigationDestination(isPresented: $showsAccessRequests) {
+            AccessWaitingPage(context: model.context)
+        }
         .navigationDestination(isPresented: $showsBilling) {
             BillingPage(context: model.context)
         }
