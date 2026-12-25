@@ -205,9 +205,8 @@ enum PreviewApprovals {
             "id": "sample-activity", "title": "Sample leave was requested", "category": "leave",
             "occurredAt": .string(PreviewClock.instant(-1)),
         ]
-        return [
+        var figures: [String: PreviewJSON] = [
             "todayAttendance": today(person, state),
-            "weekSummary": ["daysPresent": 4, "daysLate": 1],
             "pendingApprovalsCount": 3, "unreadNotificationsCount": 2,
             "recentActivity": [activity],
             "viewer": [
@@ -216,6 +215,26 @@ enum PreviewApprovals {
                 "employeeId": person.employeeID.map(PreviewJSON.string) ?? .null,
             ],
         ]
+        // As the server: only whoever may open everyone's attendance has a week, and an approved
+        // correction inside it leaves no honest number.
+        if reach("fingerprint", person, state) == "all" {
+            if correctedThisWeek(state) {
+                figures["weekNotCounted"] = true
+            } else {
+                figures["weekSummary"] = ["daysPresent": 4, "daysLate": 1]
+            }
+        }
+        return .object(figures)
+    }
+
+    private static func correctedThisWeek(_ state: PreviewState) -> Bool {
+        var copy = state
+        let today = PreviewClock.day(0)
+        let sevenDaysAgo = PreviewClock.day(-6)
+        return correctionRows(&copy).contains { row in
+            let date = row["date"].text ?? ""
+            return row["status"] == "approved" && date >= sevenDaysAgo && date <= today
+        }
     }
 }
 #endif

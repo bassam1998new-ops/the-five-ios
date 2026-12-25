@@ -74,6 +74,19 @@ struct TeamLeaveTests {
         #expect(model.people.problem?.kind == .denied)
     }
 
+    @Test func someoneTheServerDoesNotLetBeRecordedForIsNotOffered() async throws {
+        let server = PreviewServer()
+        // Team leave without People records: the list is read, nobody may be written down.
+        await server.setReach("people", "none", for: .lead)
+        let signedIn = try await SignedIn(.lead, server: server)
+        let model = try await RecordLeaveModel(context: signedIn.context())
+        await model.load()
+        let team = try #require(model.people.value)
+        #expect(!team.people.isEmpty)
+        #expect(team.people.allSatisfy { !$0.canRecord })
+        #expect(team.recordable.isEmpty)
+    }
+
     @Test func aColleaguesHistoryComesAPageAtATime() async throws {
         let (recorder, signedIn) = try await recording()
         try await choose(recorder, daysFromNow: 100)
@@ -147,8 +160,14 @@ struct TeamLeaveTests {
         #expect(model.rows.allSatisfy { !canUndo($0) || !$0.canDecide })
         await model.decide(pending.id, .approve)
         #expect(model.item(pending.id).map(canUndo) == true)
+        model.status = .approved
+        await model.reload(fresh: true)
         await model.withdraw(pending.id.id, note: "Project moved")
         #expect(model.withdrawal.isSaved)
+        #expect(model.notice == .withdrawn(pending.id))
+        #expect(model.item(pending.id) == nil)
+        model.status = nil
+        await model.reload(fresh: true)
         #expect(model.item(pending.id).map(canUndo) == false)
     }
 

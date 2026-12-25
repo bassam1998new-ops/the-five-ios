@@ -24,6 +24,11 @@ struct ApprovalNotices: View {
                         .font(Font.five.body)
                         .foregroundStyle(Color.five.ink)
                         .accessibilityIdentifier("approvals-asked")
+                case .withdrawn:
+                    Label(copy("withdrawn"), systemImage: "arrow.uturn.backward.circle")
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.ink)
+                        .accessibilityIdentifier("approvals-withdrawn")
                 case let .gone(_, message):
                     Label(message ?? copy("gone"), systemImage: "info.circle")
                         .font(Font.five.body)

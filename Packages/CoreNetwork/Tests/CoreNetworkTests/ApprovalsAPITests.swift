@@ -94,6 +94,19 @@ struct ApprovalsAPITests {
         #expect(figures.activity.count == 1)
     }
 
+    @Test func aCorrectedWeekIsNotCountedRatherThanZero() async throws {
+        let owner = try await SignedIn(.owner, server: PreviewServer(enabling: ["home"]))
+        let items = try await owner.api.approvalInbox(owner.scope).get()
+        let correction = try #require(items.first { $0.id.kind == .attendance && !$0.needsWitness })
+        _ = try await owner.api.decideCorrection(
+            owner.scope, key: UUID(), id: correction.id.id, verdict: .approve, note: nil
+        ).get()
+        let figures = try await owner.api.managementDashboard(owner.scope).get()
+        #expect(figures.weekNotCounted)
+        #expect(figures.daysPresent == nil)
+        #expect(figures.daysLate == nil)
+    }
+
     @Test(arguments: [
         ("startDate", "2026-02-30"), ("startDate", "2027-01-01"), ("createdAt", "yesterday"), ("id", "7"),
     ])

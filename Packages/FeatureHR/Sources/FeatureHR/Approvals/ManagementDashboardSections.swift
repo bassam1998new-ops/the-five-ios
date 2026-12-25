@@ -18,6 +18,10 @@ struct ManagementDashboardSections: View {
                 LiveStateView(load, language: language, retry: retry) { _ in EmptyView() }
             }
             if let value = load.value {
+                if value.weekNotCounted {
+                    figure("home.present", copy("home.notCounted"))
+                    figure("home.late", copy("home.notCounted"))
+                }
                 if let present = value.daysPresent {
                     figure("home.present", copy.number(present))
                 }
