@@ -8,7 +8,11 @@ struct ProfileEditSheet: View {
     let language: FiveAppLanguage
 
     private var write: SafeWrite<ProfileChange, ProfileReceipt> {
-        editor == .phone ? model.phoneWrite : model.contactWrite
+        switch editor {
+        case .phone: model.phoneWrite
+        case .emergency: model.contactWrite
+        case .details: model.detailsWrite
+        }
     }
 
     /// The draft cannot change while a send is out or waiting to be checked.
@@ -24,10 +28,10 @@ struct ProfileEditSheet: View {
                 }
                 Section {
                     if write.isSending {
-                        ProgressView(copy(editor == .phone ? "phone.busy" : "emergency.busy"))
+                        ProgressView(copy("\(editor.rawValue).busy"))
                     }
                     LiveWriteNotice(write, language: language) { _ in
-                        Task { await model.saved(editor == .phone ? "phone.done" : "emergency.done") }
+                        Task { await model.saved("\(editor.rawValue).done") }
                     }
                 }
             }
@@ -52,21 +56,40 @@ struct ProfileEditSheet: View {
     }
 
     private var title: String {
-        if editor == .phone {
-            return "phone.sheet.title"
+        switch editor {
+        case .phone: "phone.sheet.title"
+        case .emergency: model.linked?.emergencyContact == nil ? "emergency.sheet.add" : "emergency.sheet.edit"
+        case .details: "details.sheet.title"
         }
-        return model.linked?.emergencyContact == nil ? "emergency.sheet.add" : "emergency.sheet.edit"
     }
 
     @ViewBuilder
     private var fields: some View {
-        if editor == .phone {
+        switch editor {
+        case .phone:
             phoneField($model.phoneDraft, id: "profile-phone-field")
-        } else {
+        case .emergency:
             TextField(copy("emergency.name"), text: $model.emergencyDraft.name)
                 .accessibilityIdentifier("profile-emergency-name")
             error(model.nameError)
             phoneField($model.emergencyDraft.phone, id: "profile-emergency-phone")
+        case .details:
+            detailField("details.preferredName", $model.detailsDraft.preferredName, id: "profile-preferred-name")
+            detailField("details.homeAddress", $model.detailsDraft.homeAddress, id: "profile-home-address")
+            detailField("details.relationship", $model.detailsDraft.relationship, id: "profile-relationship")
+        }
+    }
+
+    /// The label stays visible once the field is filled.
+    private func detailField(_ key: String, _ text: Binding<String>, id: String) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy(key))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+                .accessibilityHidden(true)
+            TextField(copy(key), text: text, axis: .vertical)
+                .accessibilityLabel(copy(key))
+                .accessibilityIdentifier(id)
         }
     }
 
@@ -98,10 +121,10 @@ struct ProfileEditSheet: View {
     }
 
     private func save() async {
-        if editor == .phone {
-            await model.savePhone()
-        } else {
-            await model.saveEmergencyContact()
+        switch editor {
+        case .phone: await model.savePhone()
+        case .emergency: await model.saveEmergencyContact()
+        case .details: await model.saveDetails()
         }
     }
 

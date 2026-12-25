@@ -25,6 +25,7 @@ struct ProfileSections: View {
             header(profile)
             contact(profile)
             emergency(profile)
+            personal(profile)
             pay(profile)
         } else if model.profile.value == .unlinked {
             unlinked
@@ -106,12 +107,29 @@ struct ProfileSections: View {
                 Text(copy("contact.empty"))
                     .foregroundStyle(Color.five.inkSecondary)
             }
+            row("details.relationship", profile.emergencyRelationship)
             editButton(
                 profile.emergencyContact == nil ? "contact.add" : "contact.edit", id: "profile-edit-emergency"
             ) {
                 model.edit(.emergency)
             }
             pending(model.contactWrite, "emergency.done")
+        }
+    }
+
+    private func personal(_ profile: AccountProfile) -> some View {
+        let isEmpty = DetailsDraft(profile) == DetailsDraft()
+        return Section(copy("details.title")) {
+            row("details.preferredName", profile.preferredName)
+            row("details.homeAddress", profile.homeAddress)
+            if isEmpty {
+                Text(copy("contact.empty"))
+                    .foregroundStyle(Color.five.inkSecondary)
+            }
+            editButton(isEmpty ? "contact.add" : "contact.edit", id: "profile-edit-details") {
+                model.edit(.details)
+            }
+            pending(model.detailsWrite, "details.done")
         }
     }
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "68037f24b8d9ffe27b90d59794ad836e7ca957865a0f9004e14c5271dd3c0efd"
+    "x-live-sha256": "be43fda468f25ff523f4fe7703cae5e8aef7f491de1aadb4122d657847a7554f"
   },
   "paths": {
     "/health/live": {
@@ -16875,7 +16875,7 @@
         "x-live": true
       },
       "patch": {
-        "summary": "Change the caller's own phone, or their emergency contact",
+        "summary": "Change the caller's own phone, emergency contact, preferred name, home address or contact relationship",
         "security": [
           {
             "bearerAuth": []
@@ -32181,6 +32181,24 @@
                   "string",
                   "null"
                 ]
+              },
+              "preferredName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "homeAddress": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "emergencyRelationship": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -32194,7 +32212,10 @@
               "code",
               "emergencyContact",
               "paymentMethod",
-              "account"
+              "account",
+              "preferredName",
+              "homeAddress",
+              "emergencyRelationship"
             ]
           },
           "meta": {
@@ -32259,6 +32280,23 @@
             "required": [
               "emergencyContact"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "preferredName": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "homeAddress": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "emergencyRelationship": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
           }
         ]
       },
