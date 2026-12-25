@@ -49,18 +49,9 @@ struct ProofViewerSheet: View {
         }
     }
 
-    @ViewBuilder
     private func photo(_ data: Data) -> some View {
         #if os(iOS)
-        if let image = UIImage(data: data) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .accessibilityLabel(copy("proof.photoLabel"))
-                .accessibilityIdentifier("approval-proof-photo-shown")
-        } else {
-            unreadable(copy("proof.unreadable"))
-        }
+        ProofPhoto(data: data, label: copy("proof.photoLabel")) { unreadable(copy("proof.unreadable")) }
         #else
         unreadable(copy("proof.unreadable"))
         #endif
@@ -76,6 +67,35 @@ struct ProofViewerSheet: View {
 }
 
 #if os(iOS)
+/// Draws the photo once it is fully decoded. A damaged file can still open, and would show an empty page.
+private struct ProofPhoto<Unreadable: View>: View {
+    let data: Data
+    let label: String
+    @ViewBuilder let unreadable: () -> Unreadable
+    @State private var image: UIImage?
+    @State private var isDecoded = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .accessibilityLabel(label)
+                    .accessibilityIdentifier("approval-proof-photo-shown")
+            } else if isDecoded {
+                unreadable()
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: data) {
+            image = await UIImage(data: data)?.byPreparingForDisplay()
+            isDecoded = true
+        }
+    }
+}
+
 private struct ProofPlayer: View {
     @State private var player: AVPlayer
 

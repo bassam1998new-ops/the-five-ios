@@ -647,6 +647,23 @@
         }
       }
     },
+    "detail.asked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بانتظار رد الموظف. سيعود الطلب إلى هنا بعد الرد."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the employee's answer. The request comes back here after they reply."
+          }
+        }
+      }
+    },
     "detail.date": {
       "extractionState": "manual",
       "localizations": {

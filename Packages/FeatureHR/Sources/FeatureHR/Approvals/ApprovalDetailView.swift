@@ -42,10 +42,12 @@ struct ApprovalDetailView: View {
                 decision(item)
                 withdrawalRow(item)
             } else if model.notice != .withdrawn(id) {
-                Text(copy("detail.gone"))
+                Text(copy(model.notice == .asked(id) ? "detail.asked" : "detail.gone"))
                     .font(Font.five.body)
                     .foregroundStyle(Color.five.inkSecondary)
-                    .accessibilityIdentifier("approval-gone")
+                    .accessibilityIdentifier(
+                        model.notice == .asked(id) ? "approval-waits-for-answer" : "approval-gone"
+                    )
             }
         }
         .accessibilityIdentifier("approval-detail")
