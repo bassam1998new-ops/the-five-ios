@@ -38,7 +38,7 @@ public final class SearchModel {
     }
 
     public static func isAvailable(_ context: HRFeatureContext) -> Bool {
-        context.features.contains("search") && !kinds(context).isEmpty
+        context.has(.search) && !kinds(context).isEmpty
     }
 
     public var question: String {

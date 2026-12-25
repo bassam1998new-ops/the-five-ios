@@ -50,12 +50,12 @@ final class EmployeePage {
             throw SessionError.signedOut
         }
         let authority = try #require(await session.authority(for: scope))
-        let grant = HRWorkspaceAccess.grants(authority: authority, enabledFeatures: ["leave", "payslips"])
+        let grant = HRWorkspaceAccess.grants(authority: authority, features: [.leave, .payslips])
             .first { $0.space == .employee }
         made = HRFeatureContext(
             scope: scope, api: connection.api(authorization: session), space: .employee,
             organizationName: authority.organizationName, employeeID: authority.employeeID,
-            destinations: grant?.destinations ?? [], features: ["leave", "payslips"], language: .english,
+            destinations: grant?.destinations ?? [], features: [.leave, .payslips], language: .english,
             open: { [weak self] in self?.opened.append($0) }, report: { _ in },
             account: HRAccountActions(setLanguage: { _ in }, signOut: {})
         )

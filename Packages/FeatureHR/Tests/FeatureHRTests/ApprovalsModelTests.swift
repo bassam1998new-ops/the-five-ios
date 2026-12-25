@@ -128,17 +128,6 @@ struct ApprovalsModelTests {
         #expect(team.model.rows.first?.canDecide == false)
     }
 
-    @Test func theHomeLinksFollowTheServersPermissions() {
-        let groups = ManagementLinks.groups([
-            .management(.home), .management(.requests), .management(.people), .management(.profile),
-        ])
-        #expect(groups.map(\.pages) == [[.people], [.profile]])
-        for page in ManagementSpaceDestination.allCases {
-            let key = ManagementLinks.titleKey(page)
-            #expect(FiveLocalization.text(key, language: .arabic) != key)
-        }
-    }
-
     @Test func bothLanguagesHaveEveryString() throws {
         // Found by walking up, so it works from the package folder and from a combined checkout.
         let tail = "Sources/DesignSystem/Resources/Approvals.xcstrings"

@@ -14,7 +14,7 @@ struct AccessCopy {
     }
 
     func section(_ key: String) -> String {
-        let known = AccessRequestsModel.sections.contains { $0.key == key }
+        let known = AccessRequestsModel.sections.contains { $0.rawValue == key }
         return text(known ? "section.\(key)" : "section.other")
     }
 

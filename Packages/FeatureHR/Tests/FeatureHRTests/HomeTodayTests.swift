@@ -5,10 +5,10 @@ import Testing
 @MainActor
 @Suite("Today on the employee home")
 struct HomeTodayTests {
-    private let features: Set<String> = ["home", "attendance"]
+    private let features: Set<HRServerFeature> = [.home, .attendance]
 
     private func model(
-        _ person: PreviewPerson = .employee, serving: Set<String>, on: Set<String>
+        _ person: PreviewPerson = .employee, serving: Set<HRServerFeature>, on: Set<HRServerFeature>
     ) async throws -> (EmployeeHomeModel, SignedIn) {
         let me = try await SignedIn(person, server: PreviewServer(enabling: serving))
         let model = try await EmployeeHomeModel(context: me.context(features: on))
@@ -29,9 +29,9 @@ struct HomeTodayTests {
         #expect(model.showsToday && model.todayAttendance == nil)
     }
 
-    @Test(arguments: [["home"], ["attendance"], []])
-    func aSwitchedOffFeatureIsNotEvenAsked(on: [String]) async throws {
-        let (model, me) = try await model(serving: features, on: Set(on))
+    @Test(arguments: [[.home], [.attendance], []] as [Set<HRServerFeature>])
+    func aSwitchedOffFeatureIsNotEvenAsked(on: Set<HRServerFeature>) async throws {
+        let (model, me) = try await model(serving: features, on: on)
         #expect(model.todayAttendance == nil)
         #expect(await !me.server.requests.contains { $0.hasSuffix("/v1/home") })
     }

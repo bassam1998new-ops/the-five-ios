@@ -12,7 +12,7 @@ private func hiringPage() async throws -> SignedIn {
 struct HiringFilterTests {
     @Test func roleStatusAndTitleSearchAreAskedOfTheServer() async throws {
         let signedIn = try await hiringPage()
-        let model = try await RolesModel(context: signedIn.context(features: ["hiring"]))
+        let model = try await RolesModel(context: signedIn.context(features: [.hiring]))
         await model.questionChanged(debounce: .zero)
         #expect(model.rows.count == 3)
         model.filter = .placed
@@ -30,7 +30,7 @@ struct HiringFilterTests {
 
     @Test func aLongRoleListReadsOnAndARefreshKeepsWhatWasShown() async throws {
         let signedIn = try await hiringPage()
-        let model = try await RolesModel(context: signedIn.context(features: ["hiring"]), pageSize: 2)
+        let model = try await RolesModel(context: signedIn.context(features: [.hiring]), pageSize: 2)
         await model.reload()
         #expect(model.rows.count == 2 && model.pages.hasMore)
 
@@ -49,7 +49,7 @@ struct HiringFilterTests {
 
     @Test func candidateRoleStageAndNameAreAskedOfTheServer() async throws {
         let signedIn = try await hiringPage()
-        let model = try await CandidatesModel(context: signedIn.context(features: ["hiring"]))
+        let model = try await CandidatesModel(context: signedIn.context(features: [.hiring]))
         await model.questionChanged(debounce: .zero)
         let designer = try #require(model.roles.value?.roles.first { $0.title == "Sample Designer" })
 
@@ -74,7 +74,7 @@ struct HiringFilterTests {
 
     @Test func candidatesReadOnAndTheBoardReadsMoreThanOnePage() async throws {
         let signedIn = try await hiringPage()
-        let context = try await signedIn.context(features: ["hiring"])
+        let context = try await signedIn.context(features: [.hiring])
         let list = CandidatesModel(context: context, pageSize: 1)
         await list.reload()
         #expect(list.list.value?.candidates.count == 1 && list.pages.hasMore)
@@ -88,7 +88,7 @@ struct HiringFilterTests {
 
     @Test func linksReadOn() async throws {
         let signedIn = try await hiringPage()
-        let model = try await HiringLinksModel(context: signedIn.context(features: ["hiring"]), pageSize: 1)
+        let model = try await HiringLinksModel(context: signedIn.context(features: [.hiring]), pageSize: 1)
         await model.reload()
         model.startNew()
         model.label = "Sample campaign"

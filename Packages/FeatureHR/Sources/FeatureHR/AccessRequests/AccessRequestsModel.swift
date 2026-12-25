@@ -7,13 +7,10 @@ import Observation
 @MainActor
 @Observable
 public final class AccessRequestsModel {
-    /// Sections a member may ask for, with the page each one opens.
-    nonisolated static let sections: [(key: String, page: ManagementSpaceDestination)] = [
-        ("overview", .organizationOverview), ("pipeline", .hiringPipeline), ("candidates", .candidates),
-        ("roles", .roles), ("import", .imports), ("payroll", .payrollOverview), ("fingerprint", .attendance),
-        ("people", .people), ("leaves", .leaves), ("documents", .documents), ("assets", .assets),
-        ("projects", .projects), ("finance", .finance), ("reports", .reports), ("calendar", .calendar),
-        ("archive", .archive),
+    /// Sections a member may ask for.
+    nonisolated static let sections: [HRSection] = [
+        .overview, .pipeline, .candidates, .roles, .imports, .payroll, .attendance, .people, .leaves,
+        .documents, .assets, .projects, .finance, .reports, .calendar, .archive,
     ]
 
     public let context: HRFeatureContext
@@ -48,13 +45,16 @@ public final class AccessRequestsModel {
 
     /// Nothing is drawn for someone the server does not answer.
     public var isHidden: Bool {
-        guard context.features.contains("access_requests") else { return true }
-        return pending.value == nil && [.denied, .notAvailable].contains(pending.problem?.kind)
+        pending.value == nil && [.denied, .notAvailable].contains(pending.problem?.kind)
     }
 
     public var choices: [String] {
         let waiting = Set((pending.value ?? []).map(\.section))
-        return Self.sections.filter { !context.can(.management($0.page)) && !waiting.contains($0.key) }.map(\.key)
+        return Self.sections.filter { !opensPage($0) && !waiting.contains($0.rawValue) }.map(\.rawValue)
+    }
+
+    private func opensPage(_ section: HRSection) -> Bool {
+        context.destinations.contains { [.everyone(section), .beyondSelf([section])].contains($0.entry.need) }
     }
 
     public var isLocked: Bool {
@@ -75,7 +75,6 @@ public final class AccessRequestsModel {
     }
 
     public func load() async {
-        guard context.features.contains("access_requests") else { return }
         // A 403 here only hides the card, so it is not a sign the account's access changed.
         let problem = await pending.load { await context.api.pendingAccessRequests(context.scope) }
         if let problem, [.signedOut, .updateRequired].contains(problem.kind) {

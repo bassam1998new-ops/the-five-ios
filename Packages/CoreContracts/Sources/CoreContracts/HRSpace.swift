@@ -4,44 +4,35 @@ public enum HRSpace: CaseIterable, Hashable, Sendable {
     case employee
 }
 
-/// The web Employee navigation and its own check-in flow.
+/// The pages of a person's own space, in the order lists show them.
 public enum EmployeeSpaceDestination: CaseIterable, Hashable, Sendable {
     case home
-    case attendance
-    case payslips
     case leave
+    case payslips
+    case attendance
+    case checkIn
     case documents
     case me
-    case checkIn
-
-    public var requiresVerifiedEmployee: Bool {
-        switch self {
-        case .home, .me: false
-        case .attendance, .payslips, .leave, .documents, .checkIn: true
-        }
-    }
 }
 
-/// Native identifiers for reviewed management surfaces, not wire capability keys.
-/// A destination remains hidden until implemented and independently granted.
+/// The pages of the management space, in the order lists show them. A page is added here together
+/// with its screen, never before it.
 public enum ManagementSpaceDestination: CaseIterable, Hashable, Sendable {
     case home
+    case requests
     case people
+    case leaves
+    case attendance
+    case workplaces
+    case projects
     case documents
     case assets
-    case leaves
-    case projects
-    case checkIn
-    case workplaces
-    case attendance
-    case requests
+    case tasks
     case hiringPipeline
     case candidates
     case roles
     case hiringLinks
     case calendar
-    case imports
-    case archive
     case payrollOverview
     case payrollEmployees
     case payrollRuns
@@ -49,12 +40,9 @@ public enum ManagementSpaceDestination: CaseIterable, Hashable, Sendable {
     case payrollSettings
     case finance
     case reports
-    case organizationOverview
     case audit
-    case developer
     case dina
     case automations
-    case tasks
     case settings
     case profile
     case updates
@@ -71,13 +59,6 @@ public enum HRSpaceDestination: Hashable, Sendable {
         case .management: .management
         case .employee: .employee
         }
-    }
-
-    public var requiresVerifiedEmployee: Bool {
-        if case let .employee(destination) = self {
-            return destination.requiresVerifiedEmployee
-        }
-        return false
     }
 
     public static func ordered(for space: HRSpace) -> [Self] {

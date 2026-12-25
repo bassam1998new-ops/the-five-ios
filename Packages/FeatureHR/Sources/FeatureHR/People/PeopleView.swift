@@ -114,7 +114,7 @@ public struct PeopleView: View {
 
     @ViewBuilder
     private var accessSection: some View {
-        if model.context.features.contains("access_requests") {
+        if model.context.has(.accessRequests) {
             Section {
                 HRAccessRequestsCard(context: model.context)
             }

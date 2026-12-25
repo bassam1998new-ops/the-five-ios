@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite("Assets, company, billing and help")
 struct RegisterFeatureTests {
-    private let features: Set<String> = ["assets", "people", "company", "billing", "support", "release_notes"]
+    private let features: Set<HRServerFeature> = [.assets, .people, .company, .billing, .support, .releaseNotes]
 
     private func owner() async throws -> (SignedIn, HRFeatureContext) {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: features))

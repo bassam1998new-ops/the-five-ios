@@ -18,7 +18,7 @@ private struct HiringSetup {
     static func open(_ person: PreviewPerson = .owner, server: PreviewServer? = nil) async throws -> HiringSetup {
         let signedIn = try await SignedIn(person, server: server ?? PreviewServer(enabling: ["hiring"]))
         let reported = Reported()
-        let context = try await signedIn.context(features: ["hiring"], report: { reported.kinds.append($0.kind) })
+        let context = try await signedIn.context(features: [.hiring], report: { reported.kinds.append($0.kind) })
         return HiringSetup(signedIn: signedIn, context: context, reported: reported)
     }
 

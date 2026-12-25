@@ -14,7 +14,7 @@ struct Workspace: Identifiable, Equatable {
     let scope: SessionScope
     let organizationName: String
     let employeeID: UUID?
-    let features: Set<String>
+    let features: Set<HRServerFeature>
     let entitlements: EntitlementSession
 
     var id: UUID {
@@ -65,7 +65,7 @@ final class AppModel {
     @ObservationIgnored private let configuration: any LaunchConfigurationProviding
     @ObservationIgnored private let preferences: AppPreferences
     @ObservationIgnored private let now: @Sendable () -> Date
-    @ObservationIgnored private var features: Set<String> = []
+    @ObservationIgnored private var features: Set<HRServerFeature> = []
     @ObservationIgnored private var dismissedUpdate = false
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private let passwordLinks: any AuthWorkflowServing
@@ -122,8 +122,9 @@ final class AppModel {
         } else {
             recommendedUpdate = nil
         }
-        let changed = features != answer.enabledFeatures
-        features = answer.enabledFeatures
+        let enabled = HRServerFeature.enabled(answer.enabledFeatures)
+        let changed = features != enabled
+        features = enabled
         let first = phase != .running
         phase = .running
         observe()
@@ -265,9 +266,9 @@ final class AppModel {
                 validUntil: now().addingTimeInterval(Self.accessLifetime),
                 products: [EntitlementProductGrant(product: .hr, visibility: .enabled)],
                 capabilities: Set(
-                    HRWorkspaceAccess.capabilities(authority: record, enabledFeatures: features).map(\.rawValue)
+                    HRWorkspaceAccess.capabilities(authority: record, features: features).map(\.rawValue)
                 ),
-                hrSpaceGrants: HRWorkspaceAccess.grants(authority: record, enabledFeatures: features)
+                hrSpaceGrants: HRWorkspaceAccess.grants(authority: record, features: features)
             )
         )
     }
@@ -305,17 +306,13 @@ final class AppModel {
 // MARK: Spaces
 
 extension AppModel {
-    private var policy: HRSpaceRoutingPolicy {
-        HRSpaceRoutingPolicy(implementedRoutes: HRFeaturePages.implemented)
-    }
-
     /// Management first: someone who runs work lands on it, and can switch to their own space.
     func spaces(in workspace: Workspace) -> [HRSpace] {
-        policy.permittedSpaces(in: workspace.entitlements, at: now())
+        workspace.entitlements.hrSpaces(at: now())
     }
 
     func destinations(in workspace: Workspace, space: HRSpace) -> [HRSpaceDestination] {
-        policy.permittedRoutes(for: space, in: workspace.entitlements, at: now())
+        workspace.entitlements.hrPages(in: space, at: now())
     }
 
     func capabilities(in workspace: Workspace) -> Set<HRCapability> {

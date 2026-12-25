@@ -20,7 +20,7 @@ public final class PayslipsModel {
     }
 
     public var canOpenPDF: Bool {
-        context.features.contains("payslip_pdf")
+        context.has(.payslipPDF)
     }
 
     public func load() async {

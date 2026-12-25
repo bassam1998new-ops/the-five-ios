@@ -52,7 +52,7 @@ struct SignedIn {
 
     @MainActor
     func context(
-        features: Set<String> = [], capabilities: Set<HRCapability> = [],
+        features: Set<HRServerFeature> = [], capabilities: Set<HRCapability> = [],
         destinations: Set<HRSpaceDestination> = [],
         report: @escaping @MainActor (APIProblem) -> Void = { _ in }
     ) async throws -> HRFeatureContext {
@@ -64,5 +64,11 @@ struct SignedIn {
             open: { _ in }, report: report,
             account: HRAccountActions(setLanguage: { _ in }, signOut: {})
         )
+    }
+}
+
+extension PreviewServer {
+    init(enabling features: Set<HRServerFeature>) {
+        self.init(enabling: Set(features.map(\.rawValue)))
     }
 }

@@ -1,27 +1,9 @@
 import CoreContracts
 import SwiftUI
 
-/// The one list of pages that exist. A page missing from `implemented` never becomes a tab, a row or
-/// a link, whatever the person's permissions are.
+/// The screen of every page in the catalogue.
 @MainActor
 public enum HRFeaturePages {
-    public static let implemented: Set<HRSpaceDestination> = [
-        .employee(.home), .employee(.leave), .employee(.payslips),
-        .management(.home), .management(.requests), .management(.leaves),
-        .employee(.attendance), .employee(.documents), .management(.documents), .management(.attendance),
-        .management(.workplaces),
-        .management(.finance), .management(.reports), .management(.audit),
-        .employee(.me), .management(.profile),
-        .management(.people),
-        .management(.hiringPipeline), .management(.candidates), .management(.roles), .management(.hiringLinks),
-        .management(.tasks), .management(.projects), .management(.calendar), .management(.assets),
-        .management(.settings), .management(.support), .management(.updates),
-        .management(.payrollOverview), .management(.payrollRuns), .management(.payrollHistory),
-        .management(.payrollEmployees), .management(.payrollSettings),
-        .employee(.me), .management(.profile), .management(.dina), .management(.automations),
-        .employee(.checkIn),
-    ]
-
     @ViewBuilder
     public static func page(_ destination: HRSpaceDestination, context: HRFeatureContext) -> some View {
         switch destination {
@@ -63,8 +45,6 @@ public enum HRFeaturePages {
             if let device = context.checkin {
                 CheckinPage(context: context, device: device)
             }
-        default:
-            EmptyView()
         }
     }
 }

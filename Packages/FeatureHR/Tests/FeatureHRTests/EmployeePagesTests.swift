@@ -131,7 +131,7 @@ struct EmployeeHomeTests {
         #expect(model.leave.balances.value != nil)
         await model.payslips.load()
         #expect(model.latestPayslip != nil)
-        #expect(model.links.map(\.destination).contains(.employee(.leave)))
+        #expect(model.links.contains(.employee(.leave)))
     }
 
     @Test func anUnlinkedPersonReadsNoPersonalRecords() async throws {

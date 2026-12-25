@@ -18,8 +18,7 @@ public struct HRFeatureContext {
     public let destinations: Set<HRSpaceDestination>
     /// Pages of every space this person may open. A notification can belong to the other space.
     public let everywhere: Set<HRSpaceDestination>
-    /// Server features that are on, by their name in `/v1/config`.
-    public let features: Set<String>
+    public let features: Set<HRServerFeature>
     /// Actions this person may take beyond opening a page.
     public let capabilities: Set<HRCapability>
     public let language: FiveAppLanguage
@@ -35,7 +34,7 @@ public struct HRFeatureContext {
     public init(
         scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
         destinations: Set<HRSpaceDestination>, everywhere: Set<HRSpaceDestination>? = nil,
-        features: Set<String>, capabilities: Set<HRCapability> = [], language: FiveAppLanguage,
+        features: Set<HRServerFeature>, capabilities: Set<HRCapability> = [], language: FiveAppLanguage,
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions,
         checkin: CheckinDevice? = nil
@@ -58,6 +57,11 @@ public struct HRFeatureContext {
 
     public var isArabic: Bool {
         language == .arabic
+    }
+
+    /// For a part inside a page. A whole page is already gated by the catalogue.
+    public func has(_ feature: HRServerFeature) -> Bool {
+        features.contains(feature)
     }
 
     public func can(_ destination: HRSpaceDestination) -> Bool {

@@ -6,13 +6,13 @@ import Testing
 @MainActor
 @Suite("Finance, reports and audit pages")
 struct OversightFeatureTests {
-    private func page(_ features: Set<String>) async throws -> (SignedIn, HRFeatureContext) {
+    private func page(_ features: Set<HRServerFeature>) async throws -> (SignedIn, HRFeatureContext) {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         return try await (signedIn, signedIn.context(features: features))
     }
 
     @Test func losingAccessClearsTheAmounts() async throws {
-        let (signedIn, context) = try await page(["finance"])
+        let (signedIn, context) = try await page([.finance])
         let model = FinanceModel(context: context)
         await model.load()
         #expect(model.summary.value != nil)
@@ -23,7 +23,7 @@ struct OversightFeatureTests {
     }
 
     @Test func aLostConnectionKeepsTheAmountsAndSaysSo() async throws {
-        let (signedIn, context) = try await page(["finance"])
+        let (signedIn, context) = try await page([.finance])
         let model = FinanceModel(context: context)
         await model.load()
         await signedIn.server.failNext("finance", .offline)
@@ -33,7 +33,7 @@ struct OversightFeatureTests {
     }
 
     @Test func onlyOfferedReportsAreListed() async throws {
-        let (_, context) = try await page(["reports"])
+        let (_, context) = try await page([.reports])
         let model = ReportsModel(context: context)
         await model.load()
         let groups = ReportsModel.groups(model.reports.value ?? [])
@@ -42,7 +42,7 @@ struct OversightFeatureTests {
     }
 
     @Test func olderEntriesAreAddedOnceAndAFailureKeepsTheList() async throws {
-        let (signedIn, context) = try await page(["audit"])
+        let (signedIn, context) = try await page([.audit])
         let model = AuditModel(context: context)
         await model.load()
         await signedIn.server.failNext("audit", .offline)
@@ -56,7 +56,7 @@ struct OversightFeatureTests {
     }
 
     @Test func aFilterStartsANewListAndLostAccessEmptiesIt() async throws {
-        let (signedIn, context) = try await page(["audit"])
+        let (signedIn, context) = try await page([.audit])
         let model = AuditModel(context: context)
         await model.load()
         await model.apply(AuditFilter(entity: "org"))

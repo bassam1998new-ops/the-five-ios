@@ -22,7 +22,7 @@ struct ManagementHomePage: View {
     }
 
     private var showsDashboard: Bool {
-        context.features.contains("home")
+        context.has(.home)
     }
 
     var body: some View {
@@ -95,16 +95,16 @@ struct ManagementHomePage: View {
             Section(copy(group.titleKey)) {
                 ForEach(group.pages, id: \.self) { page in
                     Button {
-                        context.open(.management(page))
+                        context.open(page)
                     } label: {
                         Label(
-                            FiveLocalization.text(ManagementLinks.titleKey(page), language: context.language),
-                            systemImage: ManagementLinks.symbol(page)
+                            FiveLocalization.text(page.entry.titleKey, language: context.language),
+                            systemImage: page.entry.symbol
                         )
                         .foregroundStyle(Color.five.ink)
                         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
                     }
-                    .accessibilityIdentifier("management-link-\("\(page)".lowercased())")
+                    .accessibilityIdentifier("management-link-\(page.entry.testName)")
                 }
             }
         }

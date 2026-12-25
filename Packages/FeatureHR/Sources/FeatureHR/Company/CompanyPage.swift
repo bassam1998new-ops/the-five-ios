@@ -24,7 +24,7 @@ struct CompanyPage: View {
 
     var body: some View {
         Form {
-            if model.context.features.contains("billing") {
+            if model.context.has(.billing) {
                 Section {
                     Button(copy("billing")) { showsBilling = true }
                         .frame(minHeight: CGFloat.five.minTapTarget)

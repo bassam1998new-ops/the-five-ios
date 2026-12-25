@@ -3,12 +3,6 @@ import CoreNetwork
 import DesignSystem
 import SwiftUI
 
-public struct HRSpaceDestinationLink: Sendable, Hashable {
-    public let destination: HRSpaceDestination
-    public let titleKey: String
-    public let symbol: String
-}
-
 public struct EmployeeHomeView<Bell: View>: View {
     @State private var model: EmployeeHomeModel
     @State private var isAsking = false

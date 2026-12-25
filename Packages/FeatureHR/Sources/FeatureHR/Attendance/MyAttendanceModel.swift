@@ -41,7 +41,7 @@ final class MyAttendanceModel {
     }
 
     var showsMonth: Bool {
-        context.features.contains("attendance")
+        context.has(.attendance)
     }
 
     var today: String {

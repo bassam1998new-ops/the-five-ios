@@ -96,6 +96,8 @@ private struct PinMap: View {
             }
         }
         .frame(minHeight: 280)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("place-pin-map")
     }
 

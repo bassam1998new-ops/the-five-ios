@@ -32,7 +32,7 @@ struct SpaceView: View {
     @State private var paths: [HRSpaceTab: [HRSpaceDestination]] = [:]
 
     private var tabs: [HRSpaceTab] {
-        HRSpaceTab.ordered(for: space).filter { tab in destinations.contains { $0.shellTab == tab } }
+        HRSpaceTab.ordered(for: space).filter { tab in destinations.contains { $0.entry.tab == tab } }
     }
 
     var body: some View {
@@ -58,7 +58,7 @@ struct SpaceView: View {
     }
 
     private func members(of tab: HRSpaceTab) -> [HRSpaceDestination] {
-        destinations.filter { $0.shellTab == tab }
+        destinations.filter { $0.entry.tab == tab }
     }
 
     /// Home, Me and a tab with one page open that page. Other tabs list their pages.
@@ -77,10 +77,10 @@ struct SpaceView: View {
         } else {
             List(members(of: tab), id: \.self) { destination in
                 NavigationLink(value: destination) {
-                    Label(copy(destination.shellTitleKey), systemImage: destination.symbol)
+                    Label(copy(destination.entry.titleKey), systemImage: destination.entry.symbol)
                         .frame(minHeight: CGFloat.five.minTapTarget)
                 }
-                .accessibilityIdentifier("hr-space-page-\(destination.shellTitleKey)")
+                .accessibilityIdentifier("hr-space-page-\(destination.entry.titleKey)")
             }
             .navigationTitle(copy(tab.titleKey))
         }
@@ -88,7 +88,7 @@ struct SpaceView: View {
 
     private func page(_ destination: HRSpaceDestination) -> some View {
         HRFeaturePages.page(destination, context: context)
-            .navigationTitle(copy(destination.shellTitleKey))
+            .navigationTitle(copy(destination.entry.titleKey))
     }
 
     private var context: HRFeatureContext {
@@ -116,14 +116,14 @@ struct SpaceView: View {
             model.open(destination, in: workspace)
             return
         }
-        let target = destination.shellTab
+        let target = destination.entry.tab
         paths[target] = rootPage(of: target) == destination ? [] : [destination]
         tab = target
     }
 
     private func title(of tab: HRSpaceTab) -> String {
         guard tab != .home, let destination = rootPage(of: tab) else { return copy(tab.titleKey) }
-        return copy(destination.shellTitleKey)
+        return copy(destination.entry.titleKey)
     }
 
     // MARK: Toolbar
@@ -131,7 +131,7 @@ struct SpaceView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { spaceMenu }
-        if workspace.features.contains("search") {
+        if SearchModel.isAvailable(context) {
             ToolbarItem(placement: .topBarTrailing) { HRSearchButton(context: context) }
         }
         ToolbarItem(placement: .topBarTrailing) { HRNotificationsButton(context: context) }

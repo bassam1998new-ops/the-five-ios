@@ -35,7 +35,7 @@ public final class EmployeeHomeModel {
     }
 
     public var showsToday: Bool {
-        isLinked && context.features.isSuperset(of: ["home", "attendance"])
+        isLinked && context.has(.home) && context.has(.attendance)
     }
 
     /// Nil until the server has something to show for today.
@@ -57,17 +57,8 @@ public final class EmployeeHomeModel {
         payslips.payslips.value?.first
     }
 
-    public static let linkOrder: [HRSpaceDestinationLink] = [
-        .init(destination: .employee(.leave), titleKey: "space.route.leave", symbol: "calendar"),
-        .init(destination: .employee(.payslips), titleKey: "space.route.payslips", symbol: "banknote"),
-        .init(destination: .employee(.attendance), titleKey: "space.route.attendance", symbol: "clock"),
-        .init(destination: .employee(.checkIn), titleKey: "space.route.checkIn", symbol: "location"),
-        .init(destination: .employee(.documents), titleKey: "space.route.documents", symbol: "doc.text"),
-        .init(destination: .employee(.me), titleKey: "space.me", symbol: "person"),
-    ]
-
-    public var links: [HRSpaceDestinationLink] {
-        Self.linkOrder.filter { context.can($0.destination) }
+    public var links: [HRSpaceDestination] {
+        HRSpaceDestination.ordered(for: .employee).filter { $0 != .employee(.home) && context.can($0) }
     }
 
     public func load() async {

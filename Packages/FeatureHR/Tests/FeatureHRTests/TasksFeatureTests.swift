@@ -10,7 +10,7 @@ struct TasksFeatureTests {
         _ person: PreviewPerson, server: PreviewServer = PreviewServer(enabling: ["tasks"])
     ) async throws -> (SignedIn, TasksModel) {
         let signedIn = try await SignedIn(person, server: server)
-        let model = try await TasksModel(context: signedIn.context(features: ["tasks"]))
+        let model = try await TasksModel(context: signedIn.context(features: [.tasks]))
         await model.load()
         return (signedIn, model)
     }

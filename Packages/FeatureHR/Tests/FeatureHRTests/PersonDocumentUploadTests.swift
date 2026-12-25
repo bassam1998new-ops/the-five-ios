@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite("Documents for an employee")
 struct PersonDocumentUploadTests {
-    private let features: Set<String> = ["documents", "uploads", "people"]
+    private let features: Set<HRServerFeature> = [.documents, .uploads, .people]
     private let mona = UUID(uuidString: "00000000-0000-4000-8000-000000000201") ?? UUID()
 
     private func authority(_ documents: SectionReach) -> SessionAuthority {
@@ -18,14 +18,14 @@ struct PersonDocumentUploadTests {
     }
 
     @Test func onlyAReachOverEveryoneAllowsIt() {
-        func granted(_ reach: SectionReach, on: Set<String>) -> Set<HRCapability> {
-            HRWorkspaceAccess.capabilities(authority: authority(reach), enabledFeatures: on)
+        func granted(_ reach: SectionReach, on: Set<HRServerFeature>) -> Set<HRCapability> {
+            HRWorkspaceAccess.capabilities(authority: authority(reach), features: on)
         }
         #expect(granted(.all, on: features) == [.uploadEmployeeDocuments])
         #expect(granted(.team, on: features).isEmpty)
         #expect(granted(.mine, on: features).isEmpty)
-        #expect(granted(.all, on: ["documents"]).isEmpty, "uploads are off")
-        #expect(granted(.all, on: ["uploads"]).isEmpty, "documents are off")
+        #expect(granted(.all, on: [.documents]).isEmpty, "uploads are off")
+        #expect(granted(.all, on: [.uploads]).isEmpty, "documents are off")
     }
 
     private func card() throws -> URL {

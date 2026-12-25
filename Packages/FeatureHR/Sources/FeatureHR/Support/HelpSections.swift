@@ -12,16 +12,16 @@ public struct HRHelpSections: View {
     public var body: some View {
         let support = WorkCopy(language: context.language, table: "Support")
         let notes = WorkCopy(language: context.language, table: "ReleaseNotes")
-        if context.features.contains("support") || context.features.contains("release_notes") {
+        if context.has(.support) || context.has(.releaseNotes) {
             Section {
-                if context.features.contains("support") {
+                if context.has(.support) {
                     NavigationLink(support("title")) {
                         SupportPage(context: context)
                             .navigationTitle(support("title"))
                     }
                     .accessibilityIdentifier("help-support")
                 }
-                if context.features.contains("release_notes") {
+                if context.has(.releaseNotes) {
                     NavigationLink(notes("title")) {
                         ReleaseNotesPage(context: context)
                             .navigationTitle(notes("title"))

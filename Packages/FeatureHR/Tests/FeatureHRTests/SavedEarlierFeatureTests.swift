@@ -39,7 +39,7 @@ struct SavedEarlierFeatureTests {
 
     @Test func aLostNewRunIsConfirmedOnceAndListed() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: ["payroll"]))
-        let model = try await PayrollRunsModel(context: owner.context(features: ["payroll"]))
+        let model = try await PayrollRunsModel(context: owner.context(features: [.payroll]))
         await model.load()
         await model.loadCurrency()
         model.period = model.months[0]

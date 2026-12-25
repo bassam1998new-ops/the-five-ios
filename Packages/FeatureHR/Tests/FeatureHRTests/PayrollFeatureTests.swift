@@ -19,7 +19,7 @@ struct PayrollFeatureTests {
         destinations: Set<HRSpaceDestination> = []
     ) async throws -> (SignedIn, HRFeatureContext) {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: ["payroll", "people"]))
-        let context = try await signedIn.context(features: ["payroll", "people"], destinations: destinations)
+        let context = try await signedIn.context(features: [.payroll, .people], destinations: destinations)
         return (signedIn, context)
     }
 

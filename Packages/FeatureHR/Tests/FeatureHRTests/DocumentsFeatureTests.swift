@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite("Documents")
 struct DocumentsFeatureTests {
-    private let features: Set<String> = ["documents", "uploads", "people"]
+    private let features: Set<HRServerFeature> = [.documents, .uploads, .people]
 
     private func server() -> PreviewServer {
         PreviewServer(enabling: features)

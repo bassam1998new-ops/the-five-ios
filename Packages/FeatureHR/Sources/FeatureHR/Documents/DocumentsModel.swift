@@ -66,7 +66,7 @@ final class DocumentsModel {
     }
 
     var canUpload: Bool {
-        audience == .mine && context.employeeID != nil && context.features.contains("uploads")
+        audience == .mine && context.employeeID != nil && context.has(.uploads)
     }
 
     var rows: [EmployeeDocument] {
@@ -90,14 +90,7 @@ final class DocumentsModel {
         guard audience == .everyone || owner != nil else { return }
         await note(documents.load { [context] in await context.api.documents(context.scope, employeeID: owner) })
         if audience == .everyone, documents.value != nil {
-            await loadNames()
-        }
-    }
-
-    private func loadNames() async {
-        guard context.features.contains("people"), context.can(.management(.people)) else { return }
-        if case let .success(found) = await context.api.documentOwnerNames(context.scope) {
-            names = found
+            names = await context.peopleNames()
         }
     }
 

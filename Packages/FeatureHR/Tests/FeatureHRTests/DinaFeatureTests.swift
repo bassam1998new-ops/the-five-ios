@@ -45,17 +45,13 @@ struct DinaFeatureTests {
 
     private func setup(reports: Reports? = nil) async throws -> (SignedIn, HRFeatureContext) {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: ["dina"]))
-        let context = try await owner.context(features: ["dina"], report: { reports?.kinds.append($0.kind) })
+        let context = try await owner.context(features: [.dina], report: { reports?.kinds.append($0.kind) })
         return (owner, context)
     }
 
     private func ask(_ chat: DinaChatModel, _ text: String) async {
         chat.draft = text
         await chat.send()
-    }
-
-    @Test func bothPagesExist() {
-        #expect(HRFeaturePages.implemented.isSuperset(of: [.management(.dina), .management(.automations)]))
     }
 
     @Test func aRealAnswerIsAnnouncedOnceAndTheAllowanceComesFromTheServer() async throws {

@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite("Projects and calendar")
 struct ProjectsCalendarFeatureTests {
-    private let features: Set<String> = ["projects", "calendar", "people"]
+    private let features: Set<HRServerFeature> = [.projects, .calendar, .people]
 
     private func owner() async throws -> (SignedIn, HRFeatureContext) {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: features))

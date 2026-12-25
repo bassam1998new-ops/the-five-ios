@@ -85,7 +85,6 @@ struct AppModelTests {
         #expect(await wait { model.workspace != nil })
         let grant = model.workspace?.entitlements.hrSpaceGrant(for: .employee)
         #expect(grant?.destinations == [.employee(.home), .employee(.me)])
-        #expect(grant?.employeeIdentity == .unlinked)
     }
 
     @Test func maintenanceClosesTheAppWithTheServersOwnWords() async throws {

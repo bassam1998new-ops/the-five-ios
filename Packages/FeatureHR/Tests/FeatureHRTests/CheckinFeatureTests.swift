@@ -65,7 +65,7 @@ private struct Page {
         let context = HRFeatureContext(
             scope: scope, api: connection.api(authorization: session), space: .employee,
             organizationName: authority.organizationName, employeeID: authority.employeeID,
-            destinations: [.employee(.checkIn), .employee(.attendance)], features: ["checkin"], language: .english,
+            destinations: [.employee(.checkIn), .employee(.attendance)], features: [.checkin], language: .english,
             open: { _ in }, report: { _ in }, account: HRAccountActions(setLanguage: { _ in }, signOut: {})
         )
         let device = CheckinDevice(

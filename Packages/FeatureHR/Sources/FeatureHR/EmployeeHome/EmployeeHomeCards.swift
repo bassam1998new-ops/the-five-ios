@@ -1,3 +1,4 @@
+import CoreContracts
 import CoreNetwork
 import DesignSystem
 import SwiftUI
@@ -86,7 +87,7 @@ struct HomePayslipCard: View {
 }
 
 struct EmployeeHomeLinks: View {
-    let links: [HRSpaceDestinationLink]
+    let links: [HRSpaceDestination]
     let context: HRFeatureContext
 
     var body: some View {
@@ -94,10 +95,11 @@ struct EmployeeHomeLinks: View {
             EmployeeCard(title: homeText("home.links", context.language)) {
                 ForEach(links, id: \.self) { link in
                     Button {
-                        context.open(link.destination)
+                        context.open(link)
                     } label: {
                         Label(
-                            FiveLocalization.text(link.titleKey, language: context.language), systemImage: link.symbol
+                            FiveLocalization.text(link.entry.titleKey, language: context.language),
+                            systemImage: link.entry.symbol
                         )
                         .font(Font.five.rowTitle)
                         .foregroundStyle(Color.five.ink)
@@ -105,7 +107,7 @@ struct EmployeeHomeLinks: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("home-link-\(link.titleKey.split(separator: ".").last ?? "")")
+                    .accessibilityIdentifier("home-link-\(link.entry.testName)")
                 }
             }
         }

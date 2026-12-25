@@ -30,7 +30,7 @@ private final class PeopleMemoryStore: RefreshCredentialStore, @unchecked Sendab
 /// A signed-in person's management page context on the preview server.
 @MainActor
 final class StaffPage {
-    static let features: Set<String> = ["people", "access_requests", "search", "documents", "projects", "tasks"]
+    static let features: Set<HRServerFeature> = [.people, .accessRequests, .search, .documents, .projects, .tasks]
 
     let server: PreviewServer
     private(set) var opened: [HRSpaceDestination] = []
@@ -54,7 +54,7 @@ final class StaffPage {
             throw SessionError.signedOut
         }
         let authority = try #require(await session.authority(for: scope))
-        let grants = HRWorkspaceAccess.grants(authority: authority, enabledFeatures: Self.features)
+        let grants = HRWorkspaceAccess.grants(authority: authority, features: Self.features)
         let grant = grants.first { $0.space == .management } ?? grants.first
         made = HRFeatureContext(
             scope: scope, api: connection.api(authorization: session), space: grant?.space ?? .employee,

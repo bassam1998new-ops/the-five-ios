@@ -9,10 +9,10 @@ public enum PushOpening: Equatable, Sendable {
 
     /// The same pages and the same permission check as a tapped row in the notification list.
     /// - Parameter allowed: the pages this person may open, in any space.
-    public init(_ kind: PushPayload.Kind, features: Set<String>, allowed: (HRSpaceDestination) -> Bool) {
+    public init(_ kind: PushPayload.Kind, features: Set<HRServerFeature>, allowed: (HRSpaceDestination) -> Bool) {
         var refused = false
         for link in Self.links(kind) {
-            switch NotificationRouting.target(for: link, features: features, allowed: allowed) {
+            switch HRLinks.target(for: link, features: features, allowed: allowed) {
             case let .page(destination):
                 self = .page(destination)
                 return

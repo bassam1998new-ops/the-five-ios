@@ -9,9 +9,9 @@ import Testing
 @Suite("Notifications")
 struct NotificationsModelTests {
     private func target(
-        _ section: String?, features: Set<String> = [], _ allowed: Set<HRSpaceDestination>
-    ) -> NotificationTarget {
-        NotificationRouting.target(for: section, features: features, allowed: allowed.contains)
+        _ section: String?, features: Set<HRServerFeature> = [], _ allowed: Set<HRSpaceDestination>
+    ) -> HRLinkTarget {
+        HRLinks.target(for: section, features: features, allowed: allowed.contains)
     }
 
     @Test func aPageOpensOnlyWhenThePersonMayOpenIt() {
@@ -41,13 +41,13 @@ struct NotificationsModelTests {
         ("/people?tab=requests", .people),
     ])
     func officeLinksOpenTheirPageOrAreRefused(link: String, page: ManagementSpaceDestination) {
-        #expect(target(link, features: ["support"], [.management(page)]) == .page(.management(page)))
-        #expect(target(link, features: ["support"], [.employee(.home)]) == .refused)
+        #expect(target(link, features: [.support], [.management(page)]) == .page(.management(page)))
+        #expect(target(link, features: [.support], [.employee(.home)]) == .refused)
     }
 
     @Test func supportWithoutAManagementSpaceIsOnTheAccountPageWhileItIsOn() {
         let mine: Set<HRSpaceDestination> = [.employee(.me)]
-        #expect(target("/support", features: ["support"], mine) == .page(.employee(.me)))
+        #expect(target("/support", features: [.support], mine) == .page(.employee(.me)))
         #expect(target("/support", mine) == .refused, "the account page shows no help when support is off")
     }
 
@@ -61,7 +61,7 @@ struct NotificationsModelTests {
         #expect(model.refusals == 1)
         #expect(model.open(item, features: [], allowed: { _ in false }) == nil)
         #expect(model.refusals == 2, "a second refused tap scrolls to the message again")
-        #expect(model.open(item, features: ["support"], allowed: { _ in true }) != nil)
+        #expect(model.open(item, features: [.support], allowed: { _ in true }) != nil)
         #expect(!model.isPageRefused)
         #expect(model.refusals == 2)
     }
