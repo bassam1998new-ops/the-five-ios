@@ -25,6 +25,8 @@ final class NotificationsModel {
     private(set) var failedTarget: NotificationReadTarget?
     /// The last tapped row led to a page this person may not see.
     private(set) var isPageRefused = false
+    /// Counts refused taps, so the message is brought back into view for each one.
+    private(set) var refusals = 0
 
     private var writes: [NotificationReadTarget: SafeWrite<NotificationReadTarget, NotificationReadReceipt>] = [:]
     @ObservationIgnored private let api: LiveAPI
@@ -69,6 +71,9 @@ final class NotificationsModel {
     ) -> HRSpaceDestination? {
         let target = NotificationRouting.target(for: item.targetSection, features: features, allowed: allowed)
         isPageRefused = target == .refused
+        if isPageRefused {
+            refusals += 1
+        }
         if case let .page(destination) = target {
             return destination
         }

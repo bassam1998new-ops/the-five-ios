@@ -58,8 +58,12 @@ struct NotificationsModelTests {
         let item = try #require(model.list.value?.items.first { $0.targetSection != nil })
         #expect(model.open(item, features: [], allowed: { _ in false }) == nil)
         #expect(model.isPageRefused)
+        #expect(model.refusals == 1)
+        #expect(model.open(item, features: [], allowed: { _ in false }) == nil)
+        #expect(model.refusals == 2, "a second refused tap scrolls to the message again")
         #expect(model.open(item, features: ["support"], allowed: { _ in true }) != nil)
         #expect(!model.isPageRefused)
+        #expect(model.refusals == 2)
     }
 
     @Test func rowsAreGroupedByDayAndMarkedReadOnceEach() async throws {

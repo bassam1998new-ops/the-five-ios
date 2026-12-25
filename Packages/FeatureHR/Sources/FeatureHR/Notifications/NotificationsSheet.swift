@@ -22,10 +22,8 @@ struct NotificationsSheet: View {
                     content
                 }
                 // The tapped row may be far down, so the answer is brought into view.
-                .onChange(of: model.isPageRefused) { _, refused in
-                    if refused {
-                        list.scrollTo(Self.refusedID, anchor: .top)
-                    }
+                .onChange(of: model.refusals) {
+                    list.scrollTo(Self.refusedID, anchor: .top)
                 }
             }
             .navigationTitle(copy("title"))

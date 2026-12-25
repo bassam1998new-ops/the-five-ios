@@ -35,6 +35,40 @@
         }
       }
     },
+    "mark_paid.files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ أولاً ملفات الدفع لهذه الدورة على الموقع. لا يمكن تسجيلها كمدفوعة قبل ذلك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this run’s payment files on the website first. Until then it cannot be marked as paid."
+          }
+        }
+      }
+    },
+    "notice.refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم رفض هذه الخطوة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This step was refused."
+          }
+        }
+      }
+    },
     "action.mark_paid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -296,13 +330,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هذا يسجّل الدفع فقط، ولا ينقل التطبيق أي أموال. أكّد فقط بعد أن يحوّل بنكك المبلغ. لا يمكن التراجع من هنا."
+            "value" : "احفظ أولاً ملفات الدفع لهذه الدورة على الموقع، وإلا سيُرفض التسجيل. هذا يسجّل الدفع فقط، ولا ينقل التطبيق أي أموال. أكّد فقط بعد أن يحوّل بنكك المبلغ. لا يمكن التراجع من هنا."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This only records the payment. The app does not move any money. Confirm only after your bank has sent it. This can’t be undone here."
+            "value" : "First save this run’s payment files on the website, or this is refused. This only records the payment. The app does not move any money. Confirm only after your bank has sent it. This can’t be undone here."
           }
         }
       }

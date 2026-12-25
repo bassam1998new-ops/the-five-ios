@@ -58,6 +58,23 @@ struct PayrollFeatureTests {
         #expect(model.detail.value?.status == .reviewed, "the refusal is about the step, not the page")
     }
 
+    @Test func aRefusedMarkAsPaidKeepsTheRunAndSaysWhy() async throws {
+        let (signedIn, context) = try await owner()
+        let model = try await run(context, Sample.draft)
+        model.ask(.submitReview)
+        await model.confirm()
+        let office = try await SignedIn(.office, server: signedIn.server)
+        let id = try #require(Sample.draft)
+        _ = try await office.api.performPayrollAction(office.scope, key: UUID(), id: id, .approve).get()
+        await model.load()
+        await signedIn.server.failNext("/actions", .refused(status: 409, code: "conflict"))
+        model.ask(.markPaid)
+        await model.confirm()
+        #expect(model.write.problem?.kind == .conflict)
+        #expect(model.detail.value?.status == .approved)
+        #expect(model.actions == [.markPaid], "the note about the files stays beside it")
+    }
+
     @Test func aLostApprovalIsCheckedWithTheSameKeyAndHappensOnce() async throws {
         let (signedIn, context) = try await owner()
         let model = try await run(context, Sample.reviewed)
