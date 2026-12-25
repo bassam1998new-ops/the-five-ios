@@ -647,6 +647,23 @@
         }
       }
     },
+    "upload.for": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُضاف هذا الملف إلى سجل %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is added to %@’s record."
+          }
+        }
+      }
+    },
     "upload.hint": {
       "extractionState": "manual",
       "localizations": {

@@ -16,7 +16,7 @@ enum PreviewApprovals {
             return teamLeave(call, person, &state)
         }
         if call.method == "GET", call.path == "/v1/home", state.features.contains("home") {
-            return .success(home(person))
+            return .success(home(person, state.features))
         }
         let pieces = call.pieces(after: "/v1/approvals") ?? []
         guard call.method == "POST", pieces.count == 3, pieces[2] == "decision" else { return nil }
@@ -143,13 +143,17 @@ enum PreviewApprovals {
         return .success(data)
     }
 
-    private static func home(_ person: PreviewPerson) -> PreviewJSON {
+    private static func home(_ person: PreviewPerson, _ features: Set<String>) -> PreviewJSON {
         let activity: PreviewJSON = [
             "id": "sample-activity", "title": "Sample leave was requested", "category": "leave",
             "occurredAt": .string(PreviewClock.instant(-1)),
         ]
+        // Only the sample employee has punched in today.
+        let punched: PreviewJSON = [
+            "status": "late", "checkedInAt": .string(PreviewClock.instant(0)), "checkedOutAt": nil,
+        ]
         return [
-            "todayAttendance": nil,
+            "todayAttendance": person == .employee && features.contains("attendance") ? punched : nil,
             "weekSummary": ["daysPresent": 4, "daysLate": 1],
             "pendingApprovalsCount": 3, "unreadNotificationsCount": 2,
             "recentActivity": [activity],

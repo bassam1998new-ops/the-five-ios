@@ -62,6 +62,27 @@ struct ProjectsCalendarFeatureTests {
         #expect(!model.rows.contains { $0.id == added.id })
     }
 
+    @Test func theCalendarNarrowsToOneStatus() async throws {
+        let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
+        let calendar = try await CalendarModel(context: owner.context(features: features))
+        calendar.status = .cancelled
+        await calendar.load()
+        #expect(calendar.range.value?.events.isEmpty == true)
+
+        calendar.status = .booked
+        await calendar.load()
+        let meeting = try #require(calendar.range.value?.events.first { $0.applicationID == nil })
+        let edit = calendar.form(meeting)
+        edit.status = .completed
+        #expect(await edit.save())
+        #expect(calendar.status == nil, "the saved event stays on screen")
+        #expect(calendar.event(meeting.id)?.status == .completed)
+
+        calendar.status = .completed
+        await calendar.load()
+        #expect(calendar.range.value?.events.map(\.id) == [meeting.id])
+    }
+
     @Test func savedProjectDatesAndAnEventPlaceCanBeRemoved() async throws {
         let (signedIn, context) = try await owner()
         let model = ProjectsModel(context: context)

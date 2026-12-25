@@ -8,17 +8,62 @@ import Testing
 @MainActor
 @Suite("Notifications")
 struct NotificationsModelTests {
+    private func target(
+        _ section: String?, features: Set<String> = [], _ allowed: Set<HRSpaceDestination>
+    ) -> NotificationTarget {
+        NotificationRouting.target(for: section, features: features, allowed: allowed.contains)
+    }
+
     @Test func aPageOpensOnlyWhenThePersonMayOpenIt() {
         let mine: Set<HRSpaceDestination> = [.employee(.leave), .employee(.me)]
-        func route(_ section: String?) -> HRSpaceDestination? {
-            NotificationRouting.destination(for: section, allowed: mine.contains)
-        }
-        #expect(route("/leave-mine?request=1") == .employee(.leave))
-        #expect(route("/me") == .employee(.me))
-        #expect(route("/meetings") == nil)
-        #expect(NotificationRouting.destination(for: "/home", allowed: { $0 == .employee(.home) }) == .employee(.home))
-        #expect(route("/payslips-mine") == nil)
-        #expect(route(nil) == nil)
+        #expect(target("/leave-mine?request=1", mine) == .page(.employee(.leave)))
+        #expect(target("/me", mine) == .page(.employee(.me)))
+        #expect(target("/home", [.employee(.home)]) == .page(.employee(.home)))
+        #expect(target("/payslips-mine", mine) == .refused)
+        #expect(target("/meetings", mine) == .nothing)
+        #expect(target(nil, mine) == .nothing)
+    }
+
+    @Test(arguments: [
+        ("/requests?request=1", ManagementSpaceDestination.requests),
+        ("/leaves?request=1", .leaves),
+        ("/payroll", .payrollOverview),
+        ("/payroll/run/1", .payrollRuns),
+        ("/pipeline?role=1&candidate=2", .hiringPipeline),
+        ("/candidates?candidate=1", .candidates),
+        ("/roles?role=1", .roles),
+        ("/hiring-links", .hiringLinks),
+        ("/calendar", .calendar),
+        ("/tasks", .tasks),
+        ("/support", .support),
+        ("/documents", .documents),
+        ("/people/1", .people),
+        ("/people?tab=requests", .people),
+    ])
+    func officeLinksOpenTheirPageOrAreRefused(link: String, page: ManagementSpaceDestination) {
+        #expect(target(link, features: ["support"], [.management(page)]) == .page(.management(page)))
+        #expect(target(link, features: ["support"], [.employee(.home)]) == .refused)
+    }
+
+    @Test func supportWithoutAManagementSpaceIsOnTheAccountPageWhileItIsOn() {
+        let mine: Set<HRSpaceDestination> = [.employee(.me)]
+        #expect(target("/support", features: ["support"], mine) == .page(.employee(.me)))
+        #expect(target("/support", mine) == .refused, "the account page shows no help when support is off")
+    }
+
+    @Test func aRefusedTapIsSaidOnTheListUntilAPageOpens() async throws {
+        let me = try await SignedIn(.employee)
+        let model = NotificationsModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        let item = try #require(model.list.value?.items.first { $0.targetSection != nil })
+        #expect(model.open(item, features: [], allowed: { _ in false }) == nil)
+        #expect(model.isPageRefused)
+        #expect(model.refusals == 1)
+        #expect(model.open(item, features: [], allowed: { _ in false }) == nil)
+        #expect(model.refusals == 2, "a second refused tap scrolls to the message again")
+        #expect(model.open(item, features: ["support"], allowed: { _ in true }) != nil)
+        #expect(!model.isPageRefused)
+        #expect(model.refusals == 2)
     }
 
     @Test func rowsAreGroupedByDayAndMarkedReadOnceEach() async throws {

@@ -22,12 +22,12 @@ enum PreviewOversight {
 
     /// Only the last paid month has pay; the current one has not been paid yet.
     private static func finance(_ period: String) -> PreviewJSON {
-        let paid: [PreviewJSON] = [[
+        let paid: PreviewJSON = [
             "currency": "EGP", "payslips": 12, "grossTotalMinor": 123_456_789, "netTotalMinor": 101_000_005,
             "deductionsTotalMinor": 22_456_784, "employerCostTotalMinor": 141_975_307,
-        ]]
+        ]
         return [
-            "period": .string(period), "totals": .array(period == "2026-11" ? paid : []),
+            "period": .string(period), "totals": .array(period == "2026-11" ? [paid] : []),
             "latestPaidPeriod": "2026-11",
         ]
     }

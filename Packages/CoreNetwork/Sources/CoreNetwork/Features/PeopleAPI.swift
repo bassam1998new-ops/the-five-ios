@@ -28,10 +28,13 @@ public enum PeopleStatusFilter: String, Sendable, CaseIterable, Hashable {
 public struct PeopleQuery: Sendable, Equatable {
     public var search: String
     public var status: PeopleStatusFilter
+    /// A department's name as the server spells it. Nil is every department.
+    public var department: String?
 
-    public init(search: String = "", status: PeopleStatusFilter = .all) {
+    public init(search: String = "", status: PeopleStatusFilter = .all, department: String? = nil) {
         self.search = search
         self.status = status
+        self.department = department
     }
 }
 
@@ -105,7 +108,8 @@ public extension LiveAPI {
         await read(scope) { client in
             let status = Operations.listPeople.Input.Query.statusPayload(rawValue: query.status.rawValue)
             let input = Operations.listPeople.Input.Query(
-                q: peopleOptional(query.search), status: status, limit: limit, offset: offset
+                q: peopleOptional(query.search), department: query.department, status: status,
+                limit: limit, offset: offset
             )
             let data = try await client.listPeople(query: input).ok.body.json.data
             let items = try data.items.map { row in
@@ -119,6 +123,23 @@ public extension LiveAPI {
                 throw APIProblem(.unreachable)
             }
             return PeoplePage(items: items, total: data.total)
+        }
+    }
+
+    /// The departments people are in. The server has no list of its own, so the directory is read through.
+    func departments(_ scope: SessionScope) async -> Result<[String], APIProblem> {
+        await read(scope) { client in
+            var names: Set<String> = []
+            for page in 0 ..< 50 {
+                let data = try await client.listPeople(
+                    query: .init(status: .all, limit: 100, offset: page * 100)
+                ).ok.body.json.data
+                names.formUnion(data.items.compactMap { peopleOptional($0.department) })
+                if data.items.isEmpty || (page + 1) * 100 >= data.total {
+                    break
+                }
+            }
+            return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         }
     }
 

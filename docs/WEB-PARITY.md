@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**71 gaps: 11 before staging testing, 35 should have, 25 can wait.** 62 of them need server work first.
+**65 gaps: 8 before staging testing, 32 should have, 25 can wait.** 62 of them need server work first.
 
 ## How to keep this list true
 
@@ -20,14 +20,11 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 |---|---|---|---|---|
 | App settings | Two pages are switched on in the staging settings while the server still refuses them (check-in, payslip PDF). The settings answer must report them as off | Everyone | Needs server work | #18 |
 | Server and contract | The app has no hosted server to talk to yet, so nothing has been tested with real sign-in | Everyone | Needs server work | #4 |
-| Server and contract | The app's copy of the API contract is older than the server's. Sync it once the server version is final, then update the screens it changes | Everyone | Ready | #4 |
-| Notifications | Tapping a notice about approvals, payroll, hiring, tasks or support only marks it read. It must open the right page | Managers, HR, recruiters, finance | App only | #19 |
 | Notifications | Push is not connected to the phone | Everyone | Ready | #19 |
 | Check-in | No check-in screen: location, office code and face check | Employees | Needs server work | #22 |
 | My leave | Cannot answer HR's question on a leave request. The app sends the person to the website | Employees | Needs server work | #24 |
 | Management home and approvals | Team numbers for the week and for absence must cover the team, and must not show zero when nothing was counted | Managers, HR, owners | Needs server work | #28 |
 | Payroll | A run can be created but not calculated in the app | HR, finance, owners | Needs server work | #30 |
-| Payroll | "Mark paid" is refused until the payment files are saved on the website. The app must say so before the person tries | HR, finance, owners | App only | #30 |
 | Finance, reports, audit | Finance totals must be split by currency and period, and count only paid payroll | Finance, owners, HR | Needs server work | #61 |
 
 ## Should have
@@ -35,7 +32,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
-| Employee home | No card for today's attendance | Employees | Ready | #21 |
 | My attendance | Cannot answer HR's question on a correction. The app sends the person to the website | Employees | Needs server work | #23 |
 | Payslips and my documents | Cannot report a problem with a pay line | Employees | Needs server work | #25 |
 | Payslips and my documents | No payslip PDF. Switched off on the server for now | Employees | Switched off | #25 |
@@ -49,8 +45,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
 | People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
 | People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |
-| People and HR documents | HR cannot upload a document for an employee | HR, owners | Ready | #29 |
-| People and HR documents | No department filter | HR, owners | Ready | #29 |
 | Payroll | Cannot reopen a reviewed or approved run | HR, finance, owners | Needs server work | #30 |
 | Payroll | No bonuses, deductions, advances or loans | HR, finance, owners | Needs server work | #30 |
 | Payroll | Salary, bank details and pay setup are read only or missing | HR, finance, owners | Needs server work | #30 |
@@ -109,6 +103,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 
 ## Decisions still open
 
+- Push (#19): the server sends through Firebase, and the app has no Firebase kit. Either add that kit or have the server send straight to Apple. The app id must match on both sides, and push needs a key from the Apple account.
 - Google sign-in, which brings Sign in with Apple with it (#14).
 - Which management work stays on the website: imports, bank files, the developer page, the automation builder, check-in setup and advanced settings.
 - Whether AI interviews belong in the app (#67).

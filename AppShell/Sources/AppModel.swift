@@ -264,7 +264,9 @@ final class AppModel {
                 ),
                 validUntil: now().addingTimeInterval(Self.accessLifetime),
                 products: [EntitlementProductGrant(product: .hr, visibility: .enabled)],
-                capabilities: [],
+                capabilities: Set(
+                    HRWorkspaceAccess.capabilities(authority: record, enabledFeatures: features).map(\.rawValue)
+                ),
                 hrSpaceGrants: HRWorkspaceAccess.grants(authority: record, enabledFeatures: features)
             )
         )
@@ -314,6 +316,10 @@ extension AppModel {
 
     func destinations(in workspace: Workspace, space: HRSpace) -> [HRSpaceDestination] {
         policy.permittedRoutes(for: space, in: workspace.entitlements, at: now())
+    }
+
+    func capabilities(in workspace: Workspace) -> Set<HRCapability> {
+        Set(HRCapability.allCases.filter { workspace.entitlements.can($0.rawValue, at: now()) })
     }
 
     func space(in workspace: Workspace) -> HRSpace? {

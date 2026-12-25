@@ -97,9 +97,11 @@ enum PreviewPeople {
         guard let all = visible(person, &state) else { return denied() }
         let status = call.query["status"] ?? "all"
         let text = call.query["q"]?.lowercased() ?? ""
+        let department = call.query["department"]?.lowercased()
         let matches = all.filter { row in
             let words = ["name", "title", "department", "branch"].compactMap { row[$0].text?.lowercased() }
             return (status == "all" || row["status"].text == status)
+                && (department == nil || row["department"].text?.lowercased() == department)
                 && (text.isEmpty || words.contains { $0.contains(text) })
         }
         let limit = Int(call.query["limit"] ?? "") ?? 50

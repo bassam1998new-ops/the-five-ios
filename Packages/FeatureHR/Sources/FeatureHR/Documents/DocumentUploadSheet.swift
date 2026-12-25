@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct DocumentUploadSheet: View {
     @Bindable var model: DocumentUploadModel
     let copy: DocumentsCopy
+    /// Set when the file goes on someone else's record.
+    var personName: String?
     let uploaded: () async -> Void
     let close: () -> Void
     @State private var picks = false
@@ -50,7 +52,7 @@ struct DocumentUploadSheet: View {
     private var fields: some View {
         Section {
             Picker(selection: $model.kind) {
-                ForEach(DocumentUploadModel.kinds, id: \.self) { Text(copy.kind($0)).tag($0) }
+                ForEach(model.kinds, id: \.self) { Text(copy.kind($0)).tag($0) }
             } label: {
                 Text(copy("filter.type"))
             }
@@ -65,6 +67,13 @@ struct DocumentUploadSheet: View {
                     .frame(minHeight: CGFloat.five.minTapTarget)
             }
             .accessibilityIdentifier("documents-upload-choose")
+        } header: {
+            if let personName {
+                Text(copy("upload.for").replacingOccurrences(of: "%@", with: personName))
+                    .textCase(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("documents-upload-for")
+            }
         } footer: {
             Text(copy("upload.hint"))
         }

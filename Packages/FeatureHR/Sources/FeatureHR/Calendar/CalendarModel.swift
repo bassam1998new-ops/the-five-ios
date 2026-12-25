@@ -12,6 +12,12 @@ struct CalendarDay: Identifiable {
     }
 }
 
+/// What the page is asking for. A change means reading again.
+struct CalendarQuestion: Equatable {
+    let interval: DateInterval
+    let status: CalendarEventStatus?
+}
+
 @MainActor
 @Observable
 final class CalendarModel {
@@ -19,13 +25,19 @@ final class CalendarModel {
     let range = LiveLoad<CalendarRange>()
     let write = OnceWrite()
     var period: CalendarPeriod
+    /// Nil shows every status.
+    var status: CalendarEventStatus?
     private let now: () -> Date
-    @ObservationIgnored private var loaded: CalendarPeriod?
+    @ObservationIgnored private var loaded: CalendarQuestion?
 
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.now = now
         period = CalendarPeriod(span: .week, anchor: now())
+    }
+
+    var question: CalendarQuestion {
+        CalendarQuestion(interval: period.interval, status: status)
     }
 
     var days: [CalendarDay] {
@@ -46,12 +58,13 @@ final class CalendarModel {
     }
 
     func load() async {
-        let period = period
-        let fresh = loaded.map { $0.interval != period.interval } ?? false
-        loaded = period
-        let interval = period.interval
+        let asked = question
+        let fresh = loaded.map { $0 != asked } ?? false
+        loaded = asked
         await context.noteEmployeeProblem(range.load(fresh: fresh) { [context] in
-            await context.api.calendarEvents(context.scope, from: interval.start, to: interval.end)
+            await context.api.calendarEvents(
+                context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
+            )
         })
     }
 
@@ -66,6 +79,13 @@ final class CalendarModel {
         }
     }
 
+    /// An event saved with another status than the one shown would drop out of sight.
+    func show(_ saved: CalendarEventStatus) {
+        if let status, status != saved {
+            self.status = nil
+        }
+    }
+
     func delete(_ event: CalendarEvent) async -> Bool {
         await write.run(context, reload: load) { [context] in
             await context.api.deleteCalendarEvent(context.scope, id: event.id)
@@ -77,9 +97,12 @@ final class CalendarModel {
         write.clear()
         let day = WorkplaceTime.day(of: period.contains(now()) ? now() : period.interval.start)
         let start = WorkplaceTime.instant(day: day, clock: "10:00") ?? now()
-        return CalendarFormModel(context: context, event: event, start: start) { [weak self] saved in
+        return CalendarFormModel(context: context, event: event, start: start) { [weak self] saved, status in
             if let saved {
                 self?.show(saved)
+            }
+            if let status {
+                self?.show(status)
             }
             await self?.load()
         }
@@ -100,11 +123,11 @@ final class CalendarFormModel: Identifiable {
     var end: Date
     var place = ""
     private(set) var errorKey: String?
-    private let finished: @MainActor (Date?) async -> Void
+    private let finished: @MainActor (Date?, CalendarEventStatus?) async -> Void
 
     init(
         context: HRFeatureContext, event: CalendarEvent?, start: Date,
-        finished: @escaping @MainActor (Date?) async -> Void
+        finished: @escaping @MainActor (Date?, CalendarEventStatus?) async -> Void
     ) {
         self.context = context
         self.event = event
@@ -144,7 +167,7 @@ final class CalendarFormModel: Identifiable {
         errorKey = invalidKey
         guard let fields else { return false }
         let next = status == event?.status ? nil : status
-        let saved: UUID? = await write.run(context, reload: { await finished(nil) }, { [context, event] in
+        let saved: UUID? = await write.run(context, reload: { await finished(nil, nil) }, { [context, event] in
             if let event {
                 await context.api.updateCalendarEvent(
                     context.scope, id: event.id, stamp: event.stamp, fields, status: next
@@ -154,7 +177,7 @@ final class CalendarFormModel: Identifiable {
             }
         })
         if saved != nil {
-            await finished(fields.start)
+            await finished(fields.start, event == nil ? .booked : status)
         }
         return saved != nil
     }

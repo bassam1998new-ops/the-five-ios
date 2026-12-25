@@ -14,10 +14,17 @@ struct NotificationsSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                filterSection
-                failedMark
-                content
+            ScrollViewReader { list in
+                List {
+                    refusedPage
+                    filterSection
+                    failedMark
+                    content
+                }
+                // The tapped row may be far down, so the answer is brought into view.
+                .onChange(of: model.refusals) {
+                    list.scrollTo(Self.refusedID, anchor: .top)
+                }
             }
             .navigationTitle(copy("title"))
             .accountInlineTitle()
@@ -25,6 +32,21 @@ struct NotificationsSheet: View {
             .refreshable { await model.load() }
         }
         .task { await model.load() }
+    }
+
+    private static let refusedID = "notifications-refused"
+
+    @ViewBuilder
+    private var refusedPage: some View {
+        if model.isPageRefused {
+            Section {
+                Label(copy("page.refused"), systemImage: "lock")
+                    .font(Font.five.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("notifications-page-refused")
+            }
+            .id(Self.refusedID)
+        }
     }
 
     @ToolbarContentBuilder
@@ -157,9 +179,11 @@ struct NotificationsSheet: View {
     private func open(_ item: NotificationItem) {
         Task { await model.markRead(item) }
         let allowed = context.everywhere
-        if let destination = NotificationRouting.destination(for: item.targetSection, allowed: allowed.contains) {
+        if let destination = model.open(item, features: context.features, allowed: allowed.contains) {
             dismiss()
             context.open(destination)
+        } else if model.isPageRefused {
+            AccessibilityNotification.Announcement(copy("page.refused")).post()
         }
     }
 

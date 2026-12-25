@@ -30,6 +30,17 @@ public enum HRWorkspaceAccess {
         return grants
     }
 
+    /// The server lets only someone whose documents reach is everyone add to another person's record.
+    public static func capabilities(authority: SessionAuthority, enabledFeatures: Set<String>) -> Set<HRCapability> {
+        var granted: Set<HRCapability> = []
+        let isOn = enabledFeatures.isSuperset(of: ["documents", "uploads"])
+        let reachesEveryone = authority.sections.contains("documents") && authority.reaches["documents"] == .all
+        if isOn, reachesEveryone, hasManagement(authority) {
+            granted.insert(.uploadEmployeeDocuments)
+        }
+        return granted
+    }
+
     private static func hasManagement(_ authority: SessionAuthority) -> Bool {
         guard opens("home", authority) else { return false }
         return authority.sections.contains { !["home", "profile"].contains($0) && isWide($0, authority) }

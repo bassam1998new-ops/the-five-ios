@@ -48,6 +48,9 @@ struct PersonView: View {
         work(person)
         contact(person)
         actions(person)
+        if model.canUploadDocument {
+            PersonDocumentUpload(model: model, person: person)
+        }
         pages
     }
 
