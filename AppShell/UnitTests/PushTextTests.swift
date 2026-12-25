@@ -13,7 +13,8 @@ struct PushTextTests {
         let texts = try #require(NSDictionary(contentsOfFile: path) as? [String: String])
         let types = [
             "leave_requested", "leave_withdrawn", "leave_approved", "leave_rejected",
-            "attendance_approved", "attendance_rejected", "hiring", "payroll", "leave", "attendance", "approval",
+            "attendance_approved", "attendance_rejected", "leave_question", "leave_replied", "attendance_question",
+            "hiring", "payroll", "leave", "attendance", "approval",
         ]
         for type in types {
             #expect(texts["push_" + type]?.isEmpty == false, "\(language) push_\(type)")

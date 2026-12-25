@@ -5,6 +5,9 @@
 "push_leave_rejected" = "Your leave request was not approved.";
 "push_attendance_approved" = "Your attendance correction was approved.";
 "push_attendance_rejected" = "Your attendance correction was not approved.";
+"push_leave_question" = "HR asked a question about your leave request.";
+"push_leave_replied" = "An employee answered your question on a leave request.";
+"push_attendance_question" = "HR asked for more information about your attendance correction.";
 "push_hiring" = "There is a hiring update.";
 "push_payroll" = "A payroll run was updated.";
 "push_leave" = "There is a leave update.";

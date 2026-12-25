@@ -12,6 +12,9 @@ struct PushOpeningTests {
         ("leave_rejected", .employee(.leave)),
         ("attendance_approved", .employee(.attendance)),
         ("attendance_rejected", .employee(.attendance)),
+        ("leave_question", .employee(.leave)),
+        ("leave_replied", .management(.leaves)),
+        ("attendance_question", .employee(.attendance)),
         ("hiring", .management(.hiringPipeline)),
         ("payroll", .management(.payrollRuns)),
     ]

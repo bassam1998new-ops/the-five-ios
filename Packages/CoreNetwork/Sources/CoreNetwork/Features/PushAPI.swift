@@ -32,6 +32,9 @@ public struct PushPayload: Sendable, Equatable {
         case leaveWithdrawn
         case leaveApproved
         case leaveRejected
+        case leaveQuestion
+        case leaveReplied
+        case attendanceQuestion
         case attendanceApproved
         case attendanceRejected
         case hiring
@@ -57,6 +60,9 @@ public struct PushPayload: Sendable, Equatable {
                 case "leave_withdrawn": .leaveWithdrawn
                 case "leave_approved": .leaveApproved
                 case "leave_rejected": .leaveRejected
+                case "leave_question": .leaveQuestion
+                case "leave_replied": .leaveReplied
+                case "attendance_question": .attendanceQuestion
                 case "attendance_approved": .attendanceApproved
                 case "attendance_rejected": .attendanceRejected
                 default: .other(type)

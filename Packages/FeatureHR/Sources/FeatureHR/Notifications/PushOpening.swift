@@ -28,10 +28,10 @@ public enum PushOpening: Equatable, Sendable {
     /// The website paths the server puts on the matching notification, tried in order.
     private static func links(_ kind: PushPayload.Kind) -> [String] {
         switch kind {
-        case .leaveRequested, .leaveWithdrawn: ["/leaves"]
-        case .leaveApproved, .leaveRejected: ["/leave-mine"]
-        // A decision on an attendance correction links home.
-        case .attendanceApproved, .attendanceRejected: ["/home"]
+        case .leaveRequested, .leaveWithdrawn, .leaveReplied: ["/leaves"]
+        case .leaveApproved, .leaveRejected, .leaveQuestion: ["/leave-mine"]
+        // A decision or a question on an attendance correction links home.
+        case .attendanceApproved, .attendanceRejected, .attendanceQuestion: ["/home"]
         case .hiring: ["/pipeline", "/candidates"]
         case .payroll: ["/payroll/run"]
         // Too broad to name one page. A permission change is silent and is never tapped.
