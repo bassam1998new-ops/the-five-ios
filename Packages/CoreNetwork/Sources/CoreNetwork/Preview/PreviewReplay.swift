@@ -91,6 +91,10 @@ struct PreviewReplays: Sendable {
         "postPayrollRunsIdReopen",
         // Safe to run again: the handler sees that the location already arrived.
         "postAttendanceCorrectionsIdLocation",
+        // A repeated key answers with the person's pay items as they are now.
+        "postPayrollRunsIdPeopleEmployeeIdPayitems",
+        "patchPayrollRunsIdPeopleEmployeeIdPayitemsItemId",
+        "postPayrollRunsIdPeopleEmployeeIdPayitemsItemIdRemove",
     ]
 
     /// The server remembers a success whole and frees the key after a refusal.
@@ -99,6 +103,7 @@ struct PreviewReplays: Sendable {
         "postHiringCandidatesIdNotes", "postHiringRolesIdApplications",
         "postPeople", "patchPeopleIdDetails", "postPeopleIdSigninReset", "postPeopleIdSigninRemove",
         "postProjectsIdMembers", "deleteProjectsIdMembersMemberId",
+        "postHiringCandidates", "postHiringCandidatesIdCv", "postPayslipsQuestionsIdAnswer",
     ]
 
     /// One entry for every other operation the contract gives a key, holding only the fields the server's

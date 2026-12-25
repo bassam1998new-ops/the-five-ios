@@ -18,9 +18,10 @@ concurrency:
 jobs:
   ci:
     # One job on purpose: free Macs are scarce, and four jobs each waited for their own.
+    # Intel on purpose: the Apple silicon queue often gives up without finding a Mac. Both are free here.
     name: Lint, test, and build
-    runs-on: macos-26
-    timeout-minutes: 200
+    runs-on: macos-26-intel
+    timeout-minutes: 300
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -206,7 +207,7 @@ jobs:
       - name: Install SwiftLint
         run: |
           set -euo pipefail
-          # macos-26 preinstalls SwiftLint. Homebrew bottles ship only the
+          # macos-26-intel preinstalls SwiftLint. Homebrew bottles ship only the
           # current formula; versioned swiftlint formulae are not available.
           if ! command -v swiftlint >/dev/null 2>&1; then
             brew install swiftlint
