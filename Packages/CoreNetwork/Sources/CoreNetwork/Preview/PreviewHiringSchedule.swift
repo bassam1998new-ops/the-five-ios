@@ -9,7 +9,13 @@ enum PreviewHiringSchedule {
         let rows = state.rows(PreviewHiring.interviewTable, seed: PreviewHiringSeed.interviews)
         if rest.isEmpty {
             switch call.method {
-            case "GET": return PreviewHiring.list("interviews", rows)
+            case "GET":
+                let found = rows.filter {
+                    (call.query["status"] == nil || $0["status"].text == call.query["status"])
+                        && (call.query["applicationId"] == nil
+                            || $0["applicationId"].text == call.query["applicationId"])
+                }
+                return PreviewHiring.list("interviews", found, call)
             case "POST": return schedule(call.body, rows, &state)
             default: return nil
             }
@@ -50,7 +56,11 @@ enum PreviewHiringSchedule {
         let rows = state.rows(PreviewHiring.linkTable, seed: PreviewHiringSeed.links)
         guard rest.isEmpty else { return PreviewHiring.notFound() }
         if call.method == "GET" {
-            return PreviewHiring.list("links", rows)
+            let found = rows.filter {
+                (call.query["roleId"] == nil || $0["roleId"].text == call.query["roleId"])
+                    && (call.query["status"] == nil || $0["status"].text == call.query["status"])
+            }
+            return PreviewHiring.list("links", found, call)
         }
         let body = call.body
         guard call.method == "POST", let label = body["label"].text, (1 ... 160).contains(label.count) else {

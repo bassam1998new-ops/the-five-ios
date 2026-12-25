@@ -6,7 +6,13 @@ enum PreviewHiringRoles {
         let rows = state.rows(PreviewHiring.roleTable, seed: PreviewHiringSeed.roles)
         if rest.isEmpty {
             switch call.method {
-            case "GET": return PreviewHiring.list("roles", rows)
+            case "GET":
+                let status = call.query["status"]
+                let found = rows.filter {
+                    (status == nil || $0["status"].text == status)
+                        && PreviewHiring.matches($0["title"], call.query["q"])
+                }
+                return PreviewHiring.list("roles", found, call)
             case "POST": return create(call.body, rows, &state)
             default: return nil
             }

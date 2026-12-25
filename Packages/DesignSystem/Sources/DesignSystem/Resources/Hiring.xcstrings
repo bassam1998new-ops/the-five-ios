@@ -619,13 +619,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ابحث في المرشحين"
+            "value": "ابحث بالاسم"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search candidates"
+            "value": "Search by name"
           }
         }
       }
@@ -2194,6 +2194,40 @@
         }
       }
     },
+    "list.loadingMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحميل…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        }
+      }
+    },
+    "list.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض المزيد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more"
+          }
+        }
+      }
+    },
     "list.noMatch": {
       "extractionState": "manual",
       "localizations": {
@@ -3356,13 +3390,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ابحث في الوظائف"
+            "value": "ابحث بالمسمى الوظيفي"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search roles"
+            "value": "Search by role title"
           }
         }
       }

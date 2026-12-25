@@ -20,7 +20,7 @@ struct InterviewsView: View {
                     EmptyView()
                 })
             }
-            if let list = model.list.value {
+            if model.list.value != nil {
                 Section {
                     Button(copy("interview.schedule")) {
                         form = model.form(for: .init())
@@ -34,7 +34,7 @@ struct InterviewsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("interview-period")
                 }
-                rows(list)
+                rows
             }
         }
         .navigationTitle(copy("interviews.title"))
@@ -55,7 +55,7 @@ struct InterviewsView: View {
         .accessibilityIdentifier("hiring-interviews")
     }
 
-    private func rows(_ list: HiringInterviewList) -> some View {
+    private var rows: some View {
         let interviews = model.showsPast ? model.past() : model.upcoming()
         return Section {
             if interviews.isEmpty {
@@ -75,11 +75,7 @@ struct InterviewsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("interview-row")
             }
-            if list.total > list.interviews.count {
-                HiringNote(copy.format(
-                    "list.partial", copy.number(list.interviews.count), copy.number(list.total)
-                ))
-            }
+            HiringMore(pages: model.pages, language: language) { await model.loadMore() }
         }
     }
 }

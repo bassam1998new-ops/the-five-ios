@@ -27,15 +27,17 @@ struct PipelinePage: View {
                     EmptyView()
                 })
             }
-            if model.list.value != nil {
+            if model.pages.hasLoaded {
                 controls
+            }
+            if model.list.value != nil {
                 stageRows
             }
         }
         .refreshable { await reload() }
-        .task {
+        .task(id: model.roleFilter) {
             // Coming back from a candidate does not read every stage again.
-            await model.reload()
+            await model.reload(atLeast: CandidatesModel.indexLimit)
             if model.list.value != nil, !model.hasStages {
                 await model.loadStages()
             }
@@ -53,7 +55,7 @@ struct PipelinePage: View {
     }
 
     private func reload() async {
-        await model.reload()
+        await model.reload(atLeast: CandidatesModel.indexLimit)
         if model.list.value != nil {
             await model.loadStages()
         }
