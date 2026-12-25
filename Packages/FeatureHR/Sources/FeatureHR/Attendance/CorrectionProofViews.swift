@@ -57,7 +57,7 @@ struct CorrectionProofView: View {
 
     @ViewBuilder
     private func send(_ proof: ProofKind) -> some View {
-        if proof == .location, !model.canReadLocation {
+        if !model.canSend(proof) {
             if let website = URL(string: "https://thefive.space") {
                 Link(copy("question.web"), destination: website)
                     .frame(minHeight: CGFloat.five.minTapTarget)

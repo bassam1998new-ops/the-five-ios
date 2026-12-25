@@ -42,10 +42,10 @@ struct HRWorkspaceAccessTests {
     @Test func everyonesAttendanceAndThePlacesNeedACompanyWideReach() throws {
         let whole: Set<HRSpaceDestination> = [.management(.attendance), .management(.workplaces)]
         let team = authority(["home": .team, "fingerprint": .team])
-        #expect(try #require(pages(team, .management, features: [.checkin])).isDisjoint(with: whole))
+        #expect(try #require(pages(team, .management, features: [.attendanceTeam])).isDisjoint(with: whole))
         let company = authority(["home": .all, "fingerprint": .all])
-        #expect(try #require(pages(company, .management, features: [.checkin])).isSuperset(of: whole))
-        #expect(try #require(pages(company, .management, features: [.attendance])).isDisjoint(with: whole))
+        #expect(try #require(pages(company, .management, features: [.attendanceTeam])).isSuperset(of: whole))
+        #expect(try #require(pages(company, .management, features: [.attendance, .checkin])).isDisjoint(with: whole))
     }
 
     @Test func aClosedHomeKeepsManagementClosed() {

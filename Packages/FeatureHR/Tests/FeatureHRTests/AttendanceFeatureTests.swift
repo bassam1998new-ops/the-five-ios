@@ -81,9 +81,9 @@ struct MyAttendanceTests {
 @Suite("Team attendance and places")
 struct AttendanceAdminTests {
     @Test func theDayShowsTheRealNumbersAndAPersonsMonth() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await TeamAttendanceModel(context: owner.context(features: [.checkin]))
+        let model = try await TeamAttendanceModel(context: owner.context(features: [.attendanceTeam]))
         await model.load()
         #expect(model.sheet.value?.numbers?.onLeave == 1)
         #expect(model.rows.map(\.state) == [.present, .late, .onLeave])
@@ -101,7 +101,7 @@ struct AttendanceAdminTests {
         await model.load()
         let person = try #require(model.people.first)
         let month = try await PersonMonthModel(
-            context: owner.context(features: [.checkin]), person: person, month: model.thisMonth
+            context: owner.context(features: [.attendanceTeam]), person: person, month: model.thisMonth
         )
         await month.load()
         #expect(month.month.value?.workedMinutes == 935)
@@ -113,14 +113,14 @@ struct AttendanceAdminTests {
     }
 
     @Test func aTeamLeadIsNotOfferedEveryonesAttendanceAndARefusalIsNotAFailure() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let lead = try await SignedIn(.lead, server: server)
-        let context = try await lead.context(features: [.checkin])
+        let context = try await lead.context(features: [.attendanceTeam])
         #expect(!context.can(.management(.attendance)))
         #expect(!context.can(.management(.workplaces)))
         var reported: [APIProblem.Kind] = []
         let model = try await TeamAttendanceModel(
-            context: lead.context(features: [.checkin], report: { reported.append($0.kind) })
+            context: lead.context(features: [.attendanceTeam], report: { reported.append($0.kind) })
         )
         await model.load()
         #expect(model.sheet.value == nil)
@@ -129,9 +129,9 @@ struct AttendanceAdminTests {
     }
 
     @Test func aPlaceIsValidatedAndSavedOnce() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await PlacesModel(context: owner.context(features: [.checkin]))
+        let model = try await PlacesModel(context: owner.context(features: [.attendanceTeam]))
         await model.load()
         model.draft.name = "Sample Branch"
         model.draft.latitude = "91"
@@ -155,13 +155,13 @@ struct AttendanceAdminTests {
 
     private func open(_ name: String, server: PreviewServer) async throws -> PlaceChangeModel {
         let owner = try await SignedIn(.owner, server: server)
-        let list = try await PlacesModel(context: owner.context(features: [.checkin]))
+        let list = try await PlacesModel(context: owner.context(features: [.attendanceTeam]))
         await list.load()
         return try PlaceChangeModel(list: list, place: #require(list.places.value?.first { $0.name == name }))
     }
 
     @Test func aPlaceInUseIsNotDeletedAndSaysWhy() async throws {
-        let model = try await open("Sample Office", server: PreviewServer(enabling: ["checkin"]))
+        let model = try await open("Sample Office", server: PreviewServer(enabling: ["attendance_team"]))
         await model.delete()
         guard case let .refused(problem) = model.phase else { Issue.record("not refused"); return }
         #expect(problem.message == "This place is still in use, so it cannot be deleted.")
@@ -170,7 +170,7 @@ struct AttendanceAdminTests {
     }
 
     @Test func afterALostAnswerThePlacesAreReadAndNothingIsSentTwice() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let model = try await open("Warehouse", server: server)
         model.pin.set(latitude: 30.1, longitude: 31.3)
         await server.failNext("/pin", .answerLost)
@@ -201,7 +201,7 @@ struct AttendanceAdminTests {
     }
 
     @Test func aPinOutsideTheLimitsIsNotSent() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let model = try await open("Warehouse", server: server)
         model.pin.radius = "5"
         #expect(model.pin.invalidFields == [.latitude, .longitude, .radius])
@@ -211,9 +211,9 @@ struct AttendanceAdminTests {
     }
 
     @Test func aShiftIsPreviewedAndAppliedWithOneKey() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await ShiftsModel(context: owner.context(features: [.checkin]))
+        let model = try await ShiftsModel(context: owner.context(features: [.attendanceTeam]))
         await model.load()
         let shift = try #require(model.shifts.value?.first)
         await model.open(shift.id)
@@ -241,9 +241,9 @@ struct AttendanceAdminTests {
     }
 
     @Test func theWorkingWeekIsPreviewedForEveryoneBeforeItChanges() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await WorkingDaysModel(context: owner.context(features: [.checkin]))
+        let model = try await WorkingDaysModel(context: owner.context(features: [.attendanceTeam]))
         await model.load()
         #expect(model.week.count == 7 && model.edited == nil)
         model.set(.sat, to: .working)
@@ -259,9 +259,9 @@ struct AttendanceAdminTests {
     }
 
     @Test func aChangeThatCannotBeAppliedSaysWhyAndSendsNothing() async throws {
-        let server = PreviewServer(enabling: ["checkin"])
+        let server = PreviewServer(enabling: ["attendance_team"])
         let owner = try await SignedIn(.owner, server: server)
-        let model = try await WorkingDaysModel(context: owner.context(features: [.checkin]))
+        let model = try await WorkingDaysModel(context: owner.context(features: [.attendanceTeam]))
         await model.load()
         for day in WeekDay.allCases {
             model.set(day, to: .inherits)

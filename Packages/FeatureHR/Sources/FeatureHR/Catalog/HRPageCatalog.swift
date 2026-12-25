@@ -96,12 +96,12 @@ private extension ManagementSpaceDestination {
         // The server refuses a team reach for everyone's records and the company's places.
         case .attendance:
             HRPageEntry(
-                "space.route.attendance", "clock", tab: .people, group: .work, feature: .checkin,
+                "space.route.attendance", "clock", tab: .people, group: .work, feature: .attendanceTeam,
                 need: .everyone(.attendance)
             )
         case .workplaces:
             HRPageEntry(
-                "space.route.workplaces", "building.2", tab: .people, group: .work, feature: .checkin,
+                "space.route.workplaces", "building.2", tab: .people, group: .work, feature: .attendanceTeam,
                 need: .everyone(.attendance)
             )
         case .projects:

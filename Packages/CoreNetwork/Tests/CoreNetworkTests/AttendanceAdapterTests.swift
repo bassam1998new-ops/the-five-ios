@@ -41,7 +41,7 @@ struct AttendanceAdapterTests {
     }
 
     @Test func anUnknownStateOrTypeStaysNeutral() async throws {
-        let server = PreviewServer(enabling: ["checkin", "documents"])
+        let server = PreviewServer(enabling: ["attendance_team", "documents"])
         let owner = try await SignedIn(.owner, server: server)
         let team = try await altered(owner, "on_leave", "on_mission")
             .teamDay(owner.scope, day: WorkplaceTime.day(of: Date())).get()

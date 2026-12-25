@@ -1,13 +1,13 @@
 #if DEBUG
 import Foundation
 
-/// Everyone's attendance, places, shifts and working days: the routes the server passes to the
-/// website. It offers them with check-in, and only to someone whose check-in reach is everyone.
+/// Everyone's attendance, places, shifts and working days, only for someone whose attendance reach
+/// is everyone.
 enum PreviewAttendanceSetup {
     @Sendable
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
         guard let pieces = call.pieces(after: "/v1/attendance"), let person = call.person,
-              state.features.contains("checkin"), let area = pieces.first, isOffered(area, pieces)
+              state.features.contains("attendance_team"), let area = pieces.first, isOffered(area, pieces)
         else { return nil }
         guard reachesEveryone(person, state) else {
             return .refusal(403, "forbidden", "You do not have access to this.")

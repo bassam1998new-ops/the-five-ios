@@ -13,9 +13,10 @@ enum PreviewAttendance {
         if isOwnProof(call, pieces) {
             return proof(call, person, Array(pieces.dropFirst()), &state)
         }
-        // The places answer with check-in; the person's own month with attendance.
+        // The places answer with team attendance; the person's own month with attendance.
         if pieces.first == "places" {
-            return state.features.contains("checkin") && ["GET", "POST"].contains(call.method) && pieces.count == 1
+            return state.features.contains("attendance_team") && ["GET", "POST"].contains(call.method) && pieces
+                .count == 1
                 ? places(call, person, &state) : nil
         }
         guard state.features.contains("attendance") else { return nil }

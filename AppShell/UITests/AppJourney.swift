@@ -4,7 +4,8 @@ import XCTest
 @MainActor
 struct AppJourney {
     static let everyFeature = [
-        "home", "access_requests", "attendance", "checkin", "payslip_pdf", "payroll", "payroll_calculate",
+        "home", "access_requests", "attendance", "attendance_team", "checkin", "payslip_pdf", "payroll",
+        "payroll_calculate",
         "payroll_reopen", "correction_proof", "leave_team",
         "people",
         "documents",

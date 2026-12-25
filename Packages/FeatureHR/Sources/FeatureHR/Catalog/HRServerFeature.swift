@@ -5,6 +5,7 @@ public enum HRServerFeature: String, CaseIterable, Sendable {
     case accessRequests = "access_requests"
     case assets
     case attendance
+    case attendanceTeam = "attendance_team"
     case audit
     case billing
     case calendar

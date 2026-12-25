@@ -52,8 +52,9 @@ final class CorrectionProofModel {
         )
     }
 
-    var canReadLocation: Bool {
-        context.checkin != nil
+    /// False while the server takes no proof, or this device cannot read its location.
+    func canSend(_ proof: ProofKind) -> Bool {
+        context.has(.correctionProof) && (proof != .location || context.checkin != nil)
     }
 
     var isBusy: Bool {
