@@ -75,6 +75,8 @@ struct PreviewReplays: Sendable {
     /// Keyed, but the key names the attempt itself: its own handler answers a repeat.
     private static let ownReplay: Set<String> = [
         "createCheckinAttempt",
+        // One calculation per key: the handler answers a repeat by reading the run.
+        "postPayrollRunsIdCalculate",
         // Safe to run again: the handler sees that the location already arrived.
         "postAttendanceCorrectionsIdLocation",
     ]

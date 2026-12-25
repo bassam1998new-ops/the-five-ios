@@ -36,6 +36,7 @@ struct PayrollRunView: View {
         .searchable(text: $model.search, prompt: copy("run.search"))
         .task {
             model.write.clear()
+            model.calculation.clear()
             await model.load()
         }
         .refreshable { await model.load() }

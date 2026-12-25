@@ -22,6 +22,7 @@ enum PreviewPayroll {
         case ("GET", 3, "runs") where pieces[2] == "delivery": return delivery(pieces[1], &state)
         case ("GET", 3, "runs") where pieces[2] == "export": return export(pieces[1], &state)
         case ("POST", 3, "runs") where pieces[2] == "actions": return act(call, pieces[1], person, &state)
+        case ("POST", 3, "runs") where pieces[2] == "calculate": return calculate(call, pieces[1], &state)
         default: return nil
         }
     }
@@ -101,16 +102,17 @@ enum PreviewPayroll {
         runs(&state).first { $0["id"].text == id }
     }
 
-    private static func missing() -> PreviewReply {
+    static func missing() -> PreviewReply {
         .refusal(404, "not_found", "Payroll run not found.")
     }
 
-    private static func detail(_ id: String, _ state: inout PreviewState) -> PreviewReply {
+    static func detail(_ id: String, _ state: inout PreviewState) -> PreviewReply {
         guard let run = find(id, &state) else { return missing() }
         let rows = items(id, &state)
         var result: [String: PreviewJSON] = [
-            "status": .string(status(run)), "inputVersion": 1, "calculationVersion": .null,
-            "calculationState": "idle", "calculatedAt": .null, "totals": .object(totals(rows)), "items": .array(rows),
+            "status": .string(status(run)), "inputVersion": 1,
+            "calculationVersion": run["calculationVersion"], "calculationState": "idle",
+            "calculatedAt": .null, "totals": .object(totals(rows)), "items": .array(rows),
         ]
         for key in ["id", "period", "currency", "createdBy", "reviewedBy", "reviewedAt", "approvedBy"] {
             result[key] = run[key]
@@ -205,6 +207,7 @@ enum PreviewPayroll {
             return .refusal(409, "conflict", "A payroll run already exists for this period.")
         }
         var row = run(all.count + 1, period, "draft", by: person.userID)
+        row["calculationVersion"] = .null
         row["currency"] = .string(call.body["currency"].text?.uppercased() ?? "EGP")
         row["createdAt"] = .string(PreviewClock.now)
         row["updatedAt"] = .string(PreviewClock.now)
@@ -232,6 +235,15 @@ enum PreviewPayroll {
         }
         if action == "approve", [row["createdBy"].text, row["reviewedBy"].text].contains(person.userID) {
             return .refusal(403, "forbidden", "You cannot approve a payroll run that you created or reviewed.")
+        }
+        if action == "submit_review" || action == "approve" {
+            guard row["calculationVersion"] != .null else {
+                return .refusal(409, "conflict", "Calculate this payroll run before continuing.")
+            }
+            if let seen = call.body["calculationVersion"].double, seen != row["calculationVersion"].double {
+                let message = "This payroll run changed. Reload it and check the figures again."
+                return .refusal(409, "conflict", message)
+            }
         }
         let now = PreviewJSON.string(PreviewClock.now)
         if action == "cancel" {

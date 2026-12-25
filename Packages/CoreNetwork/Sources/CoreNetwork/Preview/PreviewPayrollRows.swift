@@ -36,8 +36,31 @@ extension PreviewPayroll {
             "approvedAt": approver == nil ? .null : .string(PreviewClock.instant(-19)),
             "paidAt": status == "paid" ? .string(PreviewClock.instant(-18)) : .null,
             "createdAt": .string(PreviewClock.instant(-25)), "updatedAt": .string(PreviewClock.instant(-18)),
-            "archived": false,
+            "archived": false, "calculationVersion": 1,
         ]
+    }
+
+    /// Fills the run's pay rows from the sample staff and counts one more calculation. A repeated key
+    /// only reads the run.
+    static func calculate(_ call: PreviewRequest, _ id: String, _ state: inout PreviewState) -> PreviewReply {
+        guard let key = call.key else { return .refusal(400, "validation_error", "A request key is required.") }
+        var all = runs(&state)
+        guard let index = all.firstIndex(where: { $0["id"].text == id }) else { return missing() }
+        if state.tables["payrollCalculations", default: []].contains(.string(key)) {
+            return detail(id, &state)
+        }
+        guard all[index]["status"] == "draft", all[index]["archived"] != .bool(true) else {
+            let message = "This payroll run could not be calculated. Check its status, people and pay on the website."
+            return .refusal(409, "conflict", message)
+        }
+        if items(id, &state).isEmpty {
+            let staff = PreviewPeople.rows(&state)
+            state.tables["payrollItems-" + id] = staff.prefix(3).enumerated().map { item($0.offset, $0.element, id) }
+        }
+        all[index]["calculationVersion"] = .number((all[index]["calculationVersion"].double ?? 0) + 1)
+        state.tables["payrollRuns"] = all
+        state.tables["payrollCalculations", default: []].append(.string(key))
+        return detail(id, &state)
     }
 
     static func items(_ runID: String, _ state: inout PreviewState) -> [PreviewJSON] {

@@ -99,6 +99,8 @@ public struct PayrollRunDetail: Sendable, Equatable, Identifiable {
     public let reviewedAt: Date?
     public let approvedAt: Date?
     public let paidAt: Date?
+    /// Which calculation these figures are. Nil when the run was never calculated.
+    public let calculationVersion: Int?
     public let people: Int
     public let totals: PayrollAmounts
     public let lines: [PayrollLine]

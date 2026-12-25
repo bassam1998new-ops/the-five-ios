@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**62 gaps: 7 before staging testing, 30 should have, 25 can wait.** 59 of them need server work first.
+**61 gaps: 6 before staging testing, 30 should have, 25 can wait.** 58 of them need server work first.
 
 ## How to keep this list true
 
@@ -23,7 +23,6 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Notifications | Push is not connected to the phone | Everyone | Ready | #19 |
 | Check-in | Check-in is built (location, office code, face check), but the server must admit employees first, and it needs a try on a real phone | Employees | Needs server work | #22 |
 | Management home and approvals | Team numbers for the week and for absence must cover the team, and must not show zero when nothing was counted | Managers, HR, owners | Needs server work | #28 |
-| Payroll | A run can be created but not calculated in the app | HR, finance, owners | Needs server work | #30 |
 | Finance, reports, audit | Finance totals must be split by currency and period, and count only paid payroll | Finance, owners, HR | Needs server work | #61 |
 
 ## Should have

@@ -16,15 +16,27 @@ public extension LiveAPI {
         }
     }
 
+    /// Calculates a draft run again and answers with the number of the new calculation.
+    func calculatePayrollRun(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<Int?, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let data = try await client.postPayrollRunsIdCalculate(
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header)
+            ).ok.body.json.data
+            guard try employeeUUID(data.id) == id else { throw APIProblem(.unreachable) }
+            return data.calculationVersion
+        }
+    }
+
+    /// `calculation` is the one on screen, so figures calculated again meanwhile are not agreed to.
     func performPayrollAction(
-        _ scope: SessionScope, key: UUID, id: UUID, _ action: PayrollAction
+        _ scope: SessionScope, key: UUID, id: UUID, _ action: PayrollAction, calculation: Int? = nil
     ) async -> Result<PayrollActionReceipt, APIProblem> {
         await write(scope, key: key) { client, header in
             guard let value = Components.Schemas.PayrollRunActionRequest.actionPayload(rawValue: action.rawValue)
             else { throw APIProblem(.invalid) }
             let data = try await client.performHrPayrollRunAction(
                 path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
-                body: .json(.init(action: value))
+                body: .json(.init(action: value, calculationVersion: calculation))
             ).ok.body.json.data
             guard try employeeUUID(data.id) == id, data.status.rawValue == action.result.rawValue else {
                 throw APIProblem(.unreachable)

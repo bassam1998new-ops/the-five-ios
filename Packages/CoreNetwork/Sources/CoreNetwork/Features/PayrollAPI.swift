@@ -61,7 +61,7 @@ public extension LiveAPI {
                 createdBy: data.createdBy.map(employeeUUID), reviewedBy: data.reviewedBy.map(employeeUUID),
                 approvedBy: data.approvedBy.map(employeeUUID), reviewedAt: data.reviewedAt.map(employeeInstant),
                 approvedAt: data.approvedAt.map(employeeInstant), paidAt: data.paidAt.map(employeeInstant),
-                people: totals.itemCount,
+                calculationVersion: data.calculationVersion, people: totals.itemCount,
                 totals: PayrollAmounts(
                     gross: payrollAmount(totals.grossMinor), incomeTax: payrollAmount(totals.incomeTaxMinor),
                     employeeInsurance: payrollAmount(totals.employeeInsuranceMinor),

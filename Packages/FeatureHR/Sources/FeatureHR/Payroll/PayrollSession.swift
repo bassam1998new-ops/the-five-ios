@@ -7,6 +7,13 @@ struct PayrollStep: Equatable, Sendable {
     let action: PayrollAction
     /// Stands for the figures the person agreed to, without keeping any of them.
     let seen: Int
+    let calculation: Int?
+}
+
+/// One wish to calculate a run whose figures are at `calculation`.
+struct PayrollCalculation: Equatable, Sendable {
+    let runID: UUID
+    let calculation: Int?
 }
 
 struct PayrollNewRun: Equatable, Sendable {
@@ -19,6 +26,7 @@ struct PayrollNewRun: Equatable, Sendable {
 @MainActor
 final class PayrollSession {
     typealias ActionWrite = SafeWrite<PayrollStep, PayrollActionReceipt>
+    typealias CalculationWrite = SafeWrite<PayrollCalculation, Bool>
 
     /// One per signed-in scope. Another account or workspace never sees these.
     private static var sessions: [SessionScope: PayrollSession] = [:]
@@ -35,6 +43,7 @@ final class PayrollSession {
     private let api: LiveAPI
     private let scope: SessionScope
     private var actions: [UUID: ActionWrite] = [:]
+    private var calculations: [UUID: CalculationWrite] = [:]
     let create: SafeWrite<PayrollNewRun, PayrollRunReceipt>
     let settings: SafeWrite<PayrollSettingsChange, Bool>
 
@@ -52,9 +61,22 @@ final class PayrollSession {
             return write
         }
         let write = ActionWrite { [api, scope] step, key in
-            await api.performPayrollAction(scope, key: key, id: step.runID, step.action)
+            await api.performPayrollAction(
+                scope, key: key, id: step.runID, step.action, calculation: step.calculation
+            )
         }
         actions[runID] = write
+        return write
+    }
+
+    func calculation(on runID: UUID) -> CalculationWrite {
+        if let write = calculations[runID] {
+            return write
+        }
+        let write = CalculationWrite { [api, scope] draft, key in
+            await api.calculatePayrollRun(scope, key: key, id: draft.runID).map { _ in true }
+        }
+        calculations[runID] = write
         return write
     }
 
@@ -62,6 +84,8 @@ final class PayrollSession {
     func retire() {
         actions.values.forEach { $0.retire() }
         actions = [:]
+        calculations.values.forEach { $0.retire() }
+        calculations = [:]
         create.retire()
         settings.retire()
     }

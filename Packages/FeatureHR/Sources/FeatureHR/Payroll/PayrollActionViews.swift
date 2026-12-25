@@ -10,6 +10,14 @@ struct PayrollStepSection: View {
     var body: some View {
         if hasContent {
             Section(copy("actions.title")) {
+                if model.mayCalculate {
+                    Button(copy("action.calculate")) {
+                        Task { await model.calculate() }
+                    }
+                    .disabled(model.isBusy)
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("payroll-calculate")
+                }
                 ForEach(model.actions, id: \.self) { action in
                     Button(copy("action.\(action.rawValue)"), role: action == .cancel ? .destructive : nil) {
                         model.ask(action)
@@ -27,16 +35,55 @@ struct PayrollStepSection: View {
                     ProgressView()
                 }
                 stopped
+                calculated
                 outcome
             }
         }
     }
 
     private var hasContent: Bool {
-        if case .idle = model.write.phase {
+        if case .idle = model.write.phase, case .idle = model.calculation.phase, !model.isCalculationFound {
             return !model.actions.isEmpty || model.stop != nil || model.isBusy
         }
         return true
+    }
+
+    @ViewBuilder
+    private var calculated: some View {
+        switch model.calculation.phase {
+        case .idle, .sending:
+            if model.isCalculationFound {
+                done
+            }
+        case .confirmed, .savedEarlier:
+            done
+        case let .refused(problem):
+            refused(problem)
+        case .unconfirmed:
+            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                EmployeeNote(text: copy(model.isCalculationUnchanged ? "calculate.unchanged" : "calculate.unconfirmed"))
+                    .accessibilityIdentifier("payroll-calculate-unconfirmed")
+                Button(copy(model.isCalculationUnchanged ? "calculate.again" : "calculate.check")) {
+                    Task {
+                        if model.isCalculationUnchanged {
+                            await model.calculateAgain()
+                        } else {
+                            await model.checkCalculation()
+                        }
+                    }
+                }
+                .disabled(model.isBusy)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("payroll-calculate-check")
+            }
+        }
+    }
+
+    private var done: some View {
+        Text(copy("calculate.done"))
+            .font(Font.five.headline)
+            .foregroundStyle(Color.five.ink)
+            .accessibilityIdentifier("payroll-calculated")
     }
 
     @ViewBuilder
