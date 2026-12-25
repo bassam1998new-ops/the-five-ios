@@ -36,6 +36,7 @@ public actor PreviewServer: ClientTransport {
         PreviewAccessRequests.handle,
         PreviewSearch.handle,
         PreviewOversight.handle,
+        PreviewReportCharts.handle,
         PreviewHiring.handle,
         PreviewTasks.handle,
         PreviewProjects.handle,

@@ -28,9 +28,11 @@ final class FinanceModel {
 /// Read-only totals. There is nothing to buy, pay or send from here.
 struct FinancePage: View {
     @State private var model: FinanceModel
+    @State private var charts: ReportChartsModel
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: FinanceModel(context: context))
+        _charts = State(initialValue: ReportChartsModel(context: context))
     }
 
     private var language: FiveAppLanguage {
@@ -49,6 +51,9 @@ struct FinancePage: View {
         ScrollView {
             VStack(spacing: CGFloat.five.space16) {
                 LiveStateView(model.summary, language: language, retry: { await model.load() }, content: { totals($0) })
+                if charts.isOffered {
+                    PaidPayrollCharts(model: charts)
+                }
             }
             .padding(CGFloat.five.screenMargin)
         }
@@ -56,9 +61,14 @@ struct FinancePage: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: amounts) }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .task { await load() }
+        .refreshable { await load() }
         .accessibilityIdentifier("finance-page")
+    }
+
+    private func load() async {
+        await model.load()
+        await charts.load()
     }
 
     @ViewBuilder
