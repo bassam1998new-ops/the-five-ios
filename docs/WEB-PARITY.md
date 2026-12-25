@@ -27,7 +27,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
-| Management home and approvals | The inbox holds only leave and attendance corrections. No other requests | Managers, HR, finance | Needs server work | #28 |
+| Management home and approvals | The inbox has no payslip questions: the server has no way to list or answer them. Bank account changes are reviewed on the website | Managers, HR, finance | Needs server work | #28 |
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
 | People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
 | People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |

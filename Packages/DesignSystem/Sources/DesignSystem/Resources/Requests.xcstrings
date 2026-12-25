@@ -613,6 +613,23 @@
         }
       }
     },
+    "proof.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح الإيصال أو المستند"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the receipt or proof"
+          }
+        }
+      }
+    },
     "route": {
       "extractionState": "manual",
       "localizations": {

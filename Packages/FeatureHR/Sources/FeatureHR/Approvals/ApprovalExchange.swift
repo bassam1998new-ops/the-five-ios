@@ -34,6 +34,8 @@ struct ApprovalExchange: View {
                 }
                 .accessibilityIdentifier("approval-evidence")
             }
+        case .details, .service:
+            EmptyView()
         }
     }
 

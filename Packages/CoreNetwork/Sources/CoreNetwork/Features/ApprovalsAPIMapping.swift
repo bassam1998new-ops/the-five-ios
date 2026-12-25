@@ -137,6 +137,12 @@ extension WaitingCorrection {
 }
 
 extension DecisionReceipt {
+    /// For a route that answers only with the record's id.
+    init(id: String, verdict: ApprovalVerdict, expecting: UUID) throws {
+        guard try ApprovalValue.id(id) == expecting else { throw APIProblem(.unreachable) }
+        self.init(id: expecting, verdict: verdict, payrollRevisionPeriods: [])
+    }
+
     /// A receipt for another record or the other outcome is not a confirmation of this decision.
     init(id: String, status: String, periods: [String], expecting: (id: UUID, verdict: ApprovalVerdict)) throws {
         let expected = expecting.verdict == .approve ? "approved" : "rejected"

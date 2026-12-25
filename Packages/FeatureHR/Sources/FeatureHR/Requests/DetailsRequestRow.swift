@@ -13,7 +13,8 @@ struct DetailsRequestRow: View {
             title: copy("field.\(item.field.rawValue)"),
             lines: [item.value, item.reason, copy("sent", copy.day(of: item.sentAt))].compactMap(\.self),
             badge: badge, status: copy("status.\(item.status.rawValue)"), answer: item.note,
-            canCancel: item.canCancel, isBusy: isBusy, copy: copy, identifier: "requests-details-row", cancel: cancel
+            canCancel: item.canCancel, isBusy: isBusy, copy: copy, identifier: "requests-details-row", cancel: cancel,
+            attachment: EmptyView.init
         )
     }
 

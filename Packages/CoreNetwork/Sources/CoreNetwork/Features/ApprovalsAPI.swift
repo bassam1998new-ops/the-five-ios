@@ -55,10 +55,19 @@ public struct WaitingCorrection: Equatable, Sendable, Identifiable {
 public enum ApprovalItem: Equatable, Sendable, Identifiable {
     case leave(TeamLeaveRequest)
     case correction(WaitingCorrection)
+    case details(DetailsRequest)
+    case service(ServiceRequest)
 
     public enum Kind: String, CaseIterable, Sendable {
         case leave
         case attendance
+        case details
+        case service
+
+        /// The server takes a question back to the employee for these two only.
+        public var canAsk: Bool {
+            self == .leave || self == .attendance
+        }
     }
 
     // swiftlint:disable:next type_name
@@ -76,6 +85,8 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         switch self {
         case let .leave(request): ID(kind: .leave, id: request.id)
         case let .correction(request): ID(kind: .attendance, id: request.id)
+        case let .details(request): ID(kind: .details, id: request.id)
+        case let .service(request): ID(kind: .service, id: request.id)
         }
     }
 
@@ -83,6 +94,8 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         switch self {
         case let .leave(request): request.employeeName
         case let .correction(request): request.employeeName
+        case let .details(request): request.employeeName
+        case let .service(request): request.employeeName
         }
     }
 
@@ -90,6 +103,8 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         switch self {
         case let .leave(request): request.createdAt
         case let .correction(request): request.createdAt
+        case let .details(request): request.sentAt
+        case let .service(request): request.sentAt
         }
     }
 
@@ -98,6 +113,8 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         switch self {
         case let .leave(request): request.canDecide
         case .correction: true
+        case let .details(request): request.canDecide
+        case let .service(request): request.canDecide
         }
     }
 
@@ -130,10 +147,25 @@ public struct DecisionReceipt: Equatable, Sendable {
 public extension LiveAPI {
     /// Everything this person can decide now, newest first.
     func approvalInbox(_ scope: SessionScope) async -> Result<[ApprovalItem], APIProblem> {
-        await read(scope) { client in
-            let data = try await client.listApprovals().ok.body.json.data
-            return try data.items.map(ApprovalItem.init).sorted { $0.createdAt > $1.createdAt }
+        let decisions = await read(scope) { client in
+            try await client.listApprovals().ok.body.json.data.items.map(ApprovalItem.init)
         }
+        // A list that cannot be read fails the whole inbox, so it never looks complete when it is not.
+        switch await (decisions, peopleHR(waitingDetailsRequests(scope)), peopleHR(waitingServiceRequests(scope))) {
+        case let (.success(items), .success(details), .success(services)):
+            let requests = details.map(ApprovalItem.details) + services.map(ApprovalItem.service)
+            return .success((items + requests.filter(\.canDecide)).sorted { $0.createdAt > $1.createdAt })
+        case let (.failure(problem), _, _), let (_, .failure(problem), _), let (_, _, .failure(problem)):
+            return .failure(problem)
+        }
+    }
+
+    /// The server lists everyone's requests to People HR alone, and says so only by refusing the rest.
+    private func peopleHR<Value: Sendable>(_ result: Result<[Value], APIProblem>) -> Result<[Value], APIProblem> {
+        if case let .failure(problem) = result, problem.kind == .denied {
+            return .success([])
+        }
+        return result
     }
 
     /// Other people's leave requests that are visible to this person. A nil status means all.

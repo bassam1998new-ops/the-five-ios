@@ -52,6 +52,23 @@
         }
       }
     },
+    "action.markDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل كمنفَّذ"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as done"
+          }
+        }
+      }
+    },
     "action.reject": {
       "extractionState": "manual",
       "localizations": {
@@ -426,6 +443,23 @@
         }
       }
     },
+    "confirm.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد تسجيل هذا التعديل كمنفَّذ؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark this change as done?"
+          }
+        }
+      }
+    },
     "confirm.leave": {
       "extractionState": "manual",
       "localizations": {
@@ -456,6 +490,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirm reject"
+          }
+        }
+      }
+    },
+    "confirm.service": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد قبول هذا الطلب؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve this request?"
           }
         }
       }
@@ -681,6 +732,23 @@
         }
       }
     },
+    "detail.newValue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البيان الصحيح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What it should say"
+          }
+        }
+      }
+    },
     "detail.note": {
       "extractionState": "manual",
       "localizations": {
@@ -885,6 +953,23 @@
         }
       }
     },
+    "details.changeFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الطلب كمنفَّذ لا يعدّل السجل. عدّل السجل أولاً."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marking this done does not change the record. Update the record first."
+          }
+        }
+      }
+    },
     "done.approve.attendance": {
       "extractionState": "manual",
       "localizations": {
@@ -898,6 +983,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Correction accepted."
+          }
+        }
+      }
+    },
+    "done.approve.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تسجيل الطلب كمنفَّذ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marked as done."
           }
         }
       }
@@ -919,6 +1021,23 @@
         }
       }
     },
+    "done.approve.service": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم قبول الطلب."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request was approved."
+          }
+        }
+      }
+    },
     "done.reject.attendance": {
       "extractionState": "manual",
       "localizations": {
@@ -936,6 +1055,23 @@
         }
       }
     },
+    "done.reject.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم رفض التعديل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change was declined."
+          }
+        }
+      }
+    },
     "done.reject.leave": {
       "extractionState": "manual",
       "localizations": {
@@ -949,6 +1085,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leave rejected"
+          }
+        }
+      }
+    },
+    "done.reject.service": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم رفض الطلب."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request was rejected."
           }
         }
       }
@@ -1055,6 +1208,23 @@
         }
       }
     },
+    "filter.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل البيانات (%@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details changes (%@)"
+          }
+        }
+      }
+    },
     "filter.leave": {
       "extractionState": "manual",
       "localizations": {
@@ -1068,6 +1238,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leave (%@)"
+          }
+        }
+      }
+    },
+    "filter.service": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الانتقالات والإقامة (%@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transport and accommodation (%@)"
           }
         }
       }
@@ -1973,6 +2160,23 @@
         }
       }
     },
+    "reject.required.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيقرأ صاحب الطلب السبب الذي تكتبه."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person will read your reason."
+          }
+        }
+      }
+    },
     "reject.required.leave": {
       "extractionState": "manual",
       "localizations": {
@@ -1986,6 +2190,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A reason is required to reject leave."
+          }
+        }
+      }
+    },
+    "reject.required.service": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيقرأ صاحب الطلب السبب الذي تكتبه."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person will read your reason."
           }
         }
       }
