@@ -40,7 +40,7 @@ private struct Page {
         _ scenario: PreviewCheckinScenario = PreviewCheckinScenario(),
         location: any LocationReading = FixedLocation()
     ) async throws {
-        server = PreviewServer(enabling: ["checkin"])
+        server = PreviewServer(enabling: ["checkin", "home"])
         await server.setCheckin(scenario)
         let connection = try #require(ServerConnection.preview(server))
         let session = AuthSession(store: Stored(), transport: connection.sessionTransport)
@@ -97,6 +97,16 @@ struct CheckinFeatureTests {
         #expect(await page.sent("/confirm") == 1)
         #expect(await page.sent("/commit") == 1)
         #expect(await page.server.writeKeys.count == 1)
+    }
+
+    @Test func todayOnHomeShowsTheNewRecord() async throws {
+        let page = try await Page()
+        let context = page.model.context
+        let before = await context.api.todayAttendance(context.scope, employeeID: try #require(context.employeeID))
+        #expect(try before.get() == nil)
+        try await page.throughFaceCheck()
+        let after = await context.api.todayAttendance(context.scope, employeeID: try #require(context.employeeID))
+        #expect(try after.get()?.checkedInAt != nil)
     }
 
     @Test(arguments: ["saved", "approved", "accepted"])

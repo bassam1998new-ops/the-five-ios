@@ -16,7 +16,7 @@ enum PreviewApprovals {
             return teamLeave(call, person, &state)
         }
         if call.method == "GET", call.path == "/v1/home", state.features.contains("home") {
-            return .success(home(person, state.features))
+            return .success(home(person, state))
         }
         let pieces = call.pieces(after: "/v1/approvals") ?? []
         guard call.method == "POST", pieces.count == 3, pieces[2] == "decision" else { return nil }
@@ -143,17 +143,26 @@ enum PreviewApprovals {
         return .success(data)
     }
 
-    private static func home(_ person: PreviewPerson, _ features: Set<String>) -> PreviewJSON {
+    /// Only the sample employee has punched today: by the sample record, or by checking in here.
+    private static func today(_ person: PreviewPerson, _ state: PreviewState) -> PreviewJSON {
+        let counted = state.tables["checkin", default: []].filter {
+            ["saved", "approved", "accepted"].contains($0["status"].text)
+        }
+        guard person == .employee, state.features.contains("attendance") || !counted.isEmpty else { return nil }
+        let out = counted.contains { $0["body"]["kind"] == "out" }
+        return [
+            "status": "late", "checkedInAt": .string(PreviewClock.instant(0)),
+            "checkedOutAt": out ? .string(PreviewClock.instant(0)) : nil,
+        ]
+    }
+
+    private static func home(_ person: PreviewPerson, _ state: PreviewState) -> PreviewJSON {
         let activity: PreviewJSON = [
             "id": "sample-activity", "title": "Sample leave was requested", "category": "leave",
             "occurredAt": .string(PreviewClock.instant(-1)),
         ]
-        // Only the sample employee has punched in today.
-        let punched: PreviewJSON = [
-            "status": "late", "checkedInAt": .string(PreviewClock.instant(0)), "checkedOutAt": nil,
-        ]
         return [
-            "todayAttendance": person == .employee && features.contains("attendance") ? punched : nil,
+            "todayAttendance": today(person, state),
             "weekSummary": ["daysPresent": 4, "daysLate": 1],
             "pendingApprovalsCount": 3, "unreadNotificationsCount": 2,
             "recentActivity": [activity],
