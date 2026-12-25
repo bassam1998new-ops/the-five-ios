@@ -70,6 +70,15 @@ struct AppModelTests {
         #expect(granted?.destinations.contains(.management(.finance)) == false, "finance is off on this server")
     }
 
+    @Test func updatesAreListedOnlyWhenTheServerHasSomethingForThePerson() async throws {
+        for (person, listed) in [(PreviewPerson.owner, true), (.employee, false)] {
+            let model = try app(PreviewServer(enabling: ["release_notes"]), person: person)
+            await model.activate()
+            #expect(await wait { model.workspace != nil })
+            #expect(model.workspace?.features.contains(.releaseNotes) == listed)
+        }
+    }
+
     @Test func anEmployeeHasOnlyTheirOwnSpace() async throws {
         let model = try app(person: .employee)
         await model.activate()
