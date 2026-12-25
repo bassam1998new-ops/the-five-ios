@@ -72,7 +72,10 @@ struct PreviewReplays: Sendable {
         ["id": .data("id"), "kind": .text(kind), "status": status.map(Source.text) ?? .data("status")]
     }
 
-    /// One entry for every operation the contract gives a key, holding only the fields the server's
+    /// Keyed, but the key names the attempt itself: its own handler answers a repeat.
+    private static let ownReplay: Set<String> = ["createCheckinAttempt"]
+
+    /// One entry for every other operation the contract gives a key, holding only the fields the server's
     /// allow-list lets through. An empty entry means it keeps just the status code.
     private static let stored: [String: [String: Source]] = [
         "createAccessRequest": idStatus("pending"),
@@ -86,8 +89,6 @@ struct PreviewReplays: Sendable {
         "createAttendanceCorrection": idStatus,
         "decideAttendanceCorrection": idStatus,
         "createAttendancePlace": ["id": .data("id"), "status": .text("active")],
-        "createCheckinAttempt": ["id": .data("attemptId"), "status": .text("open")],
-        "commitCheckinAttempt": ["id": .data("attendanceId"), "status": .text("recorded")],
         "createLeaveRequest": idStatus("pending"),
         "cancelLeaveRequest": idStatus("cancelled"),
         "decideLeaveRequest": idStatus,
@@ -127,7 +128,7 @@ struct PreviewReplays: Sendable {
 
     /// The keyed operations, so a test can hold them against the contract.
     static var operations: Set<String> {
-        Set(stored.keys)
+        ownReplay.union(stored.keys)
     }
 }
 #endif

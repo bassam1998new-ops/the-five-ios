@@ -23,11 +23,13 @@ private struct OversightCredential: RefreshCredentialStore {
 struct OversightAPITests {
     @Test func financeTotalsStayExact() async throws {
         let (api, scope) = try await signedIn(PreviewServer(enabling: ["finance"]))
-        let summary = try await api.financeSummary(scope).get()
-        #expect(summary.net == Decimal(string: "1010000.05"))
-        #expect(summary.gross == Decimal(string: "1234567.89"))
-        #expect(summary.invoices == 3)
-        #expect(summary.currency == "EGP")
+        let now = try await api.financeSummary(scope).get()
+        #expect(now.totals.isEmpty && now.latestPaidPeriod == "2026-11")
+        let summary = try await api.financeSummary(scope, period: "2026-11").get()
+        let total = try #require(summary.totals.first)
+        #expect(total.net == Decimal(string: "1010000.05"))
+        #expect(total.gross == Decimal(string: "1234567.89"))
+        #expect(total.currency == "EGP" && total.payslips == 12)
     }
 
     @Test func anAreaThatIsOffIsNotAnEmptyOne() async throws {

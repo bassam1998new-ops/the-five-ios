@@ -749,23 +749,6 @@
         }
       }
     },
-    "home.absent": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أيام الغياب"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Days absent"
-          }
-        }
-      }
-    },
     "home.activity": {
       "extractionState": "manual",
       "localizations": {
@@ -864,23 +847,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "You and help"
-          }
-        }
-      }
-    },
-    "home.hours": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ساعات العمل"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hours worked"
           }
         }
       }

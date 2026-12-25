@@ -61,19 +61,20 @@ struct PayrollAPITests {
         #expect(hub.currency == currency)
     }
 
-    /// Payroll totals are hundredths even where the currency has three decimals. Invoice sums mix
-    /// currencies on the server, so only their count is kept.
-    @Test func financeTotalsKeepPayrollHundredthsAndOnlyCountInvoices() async throws {
+    /// Payroll totals are hundredths even where the currency has three decimals, and each currency stays apart.
+    @Test func financeTotalsKeepPayrollHundredthsPerCurrency() async throws {
         let me = try await owner()
         let answer = """
-        {"currency":"KWD","payrollRunsCount":1,"finalizedRunsCount":1,"grossTotalMinor":123456,\
-        "netTotalMinor":100000,"deductionsTotalMinor":23456,"employerCostTotalMinor":130000,"invoicesCount":2,\
-        "paidInvoicesTotalMinor":12500,"openInvoicesTotalMinor":500,"latestPaidPeriod":null}
+        {"period":"2026-11","latestPaidPeriod":null,"totals":[\
+        {"currency":"KWD","payslips":1,"grossTotalMinor":123456,"netTotalMinor":100000,\
+        "deductionsTotalMinor":23456,"employerCostTotalMinor":130000},\
+        {"currency":"EGP","payslips":2,"grossTotalMinor":200,"netTotalMinor":150,\
+        "deductionsTotalMinor":50,"employerCostTotalMinor":250}]}
         """
         let summary = try await me.answering(FixedPayrollAnswer(data: answer)).financeSummary(me.scope).get()
-        #expect(summary.gross == Decimal(string: "1234.56"))
-        #expect(summary.net == 1000)
-        #expect(summary.invoices == 2)
+        #expect(summary.totals.map(\.currency) == ["KWD", "EGP"])
+        #expect(summary.totals.first?.gross == Decimal(string: "1234.56"))
+        #expect(summary.totals.first?.net == 1000)
     }
 
     @Test func anImpossibleAnswerFailsInsteadOfShowingSomething() async throws {

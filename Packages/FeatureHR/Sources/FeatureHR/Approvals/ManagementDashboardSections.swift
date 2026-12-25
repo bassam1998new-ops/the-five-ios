@@ -18,11 +18,15 @@ struct ManagementDashboardSections: View {
                 LiveStateView(load, language: language, retry: retry) { _ in EmptyView() }
             }
             if let value = load.value {
-                figure("home.present", copy.number(value.daysPresent))
-                figure("home.late", copy.number(value.daysLate))
-                figure("home.absent", copy.number(value.daysAbsent))
-                figure("home.hours", hours(value.workedMinutes))
-                figure("home.pending", copy.number(value.pendingApprovals))
+                if let present = value.daysPresent {
+                    figure("home.present", copy.number(present))
+                }
+                if let late = value.daysLate {
+                    figure("home.late", copy.number(late))
+                }
+                if let pending = value.pendingApprovals {
+                    figure("home.pending", copy.number(pending))
+                }
                 figure("home.unread", copy.number(value.unreadNotifications))
             }
         }
@@ -57,9 +61,5 @@ struct ManagementDashboardSections: View {
         }
         .foregroundStyle(Color.five.ink)
         .accessibilityElement(children: .combine)
-    }
-
-    private func hours(_ minutes: Int) -> String {
-        "\(copy.number(minutes / 60)):\(String(format: "%02d", minutes % 60))"
     }
 }

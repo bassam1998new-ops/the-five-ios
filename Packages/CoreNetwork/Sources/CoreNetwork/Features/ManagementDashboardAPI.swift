@@ -9,11 +9,11 @@ public struct ManagementDashboard: Equatable, Sendable {
         public let occurredAt: Date
     }
 
-    public let daysPresent: Int
-    public let daysLate: Int
-    public let daysAbsent: Int
-    public let workedMinutes: Int
-    public let pendingApprovals: Int
+    /// Nil when this viewer may not see attendance.
+    public let daysPresent: Int?
+    public let daysLate: Int?
+    /// Nil when this viewer decides nothing.
+    public let pendingApprovals: Int?
     public let unreadNotifications: Int
     public let activity: [Activity]
 }
@@ -24,10 +24,9 @@ public extension LiveAPI {
             let data = try await client.getHomeDashboard().ok.body.json.data
             let week = data.weekSummary
             let counts = [
-                week.daysPresent, week.daysLate, week.daysAbsent, week.totalMinutes,
-                data.pendingApprovalsCount, data.unreadNotificationsCount,
+                week?.daysPresent, week?.daysLate, data.pendingApprovalsCount, data.unreadNotificationsCount,
             ]
-            guard counts.allSatisfy({ $0 >= 0 }) else { throw APIProblem(.unreachable) }
+            guard counts.compactMap(\.self).allSatisfy({ $0 >= 0 }) else { throw APIProblem(.unreachable) }
             let activity = try data.recentActivity.map { row in
                 let plain = Date.ISO8601FormatStyle()
                 let precise = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
@@ -36,8 +35,8 @@ public extension LiveAPI {
                 return ManagementDashboard.Activity(id: row.id, title: row.title, occurredAt: date)
             }
             return ManagementDashboard(
-                daysPresent: week.daysPresent, daysLate: week.daysLate, daysAbsent: week.daysAbsent,
-                workedMinutes: week.totalMinutes, pendingApprovals: data.pendingApprovalsCount,
+                daysPresent: week?.daysPresent, daysLate: week?.daysLate,
+                pendingApprovals: data.pendingApprovalsCount,
                 unreadNotifications: data.unreadNotificationsCount, activity: activity
             )
         }

@@ -14,18 +14,23 @@ enum PreviewOversight {
             return .refusal(403, "forbidden", "You do not have access to this.")
         }
         switch section {
-        case "finance": return .success(finance)
+        case "finance": return .success(finance(call.query["period"] ?? "2026-12"))
         case "reports": return .success(["reports": .array(reports)])
         default: return audit(call, state)
         }
     }
 
-    private static let finance: PreviewJSON = [
-        "currency": "EGP", "payrollRunsCount": 8, "finalizedRunsCount": 6,
-        "grossTotalMinor": 123_456_789, "netTotalMinor": 101_000_005, "deductionsTotalMinor": 22_456_784,
-        "employerCostTotalMinor": 141_975_307, "invoicesCount": 3, "paidInvoicesTotalMinor": 500_000,
-        "openInvoicesTotalMinor": 125_050, "latestPaidPeriod": "2026-11",
-    ]
+    /// Only the last paid month has pay; the current one has not been paid yet.
+    private static func finance(_ period: String) -> PreviewJSON {
+        let paid: [PreviewJSON] = [[
+            "currency": "EGP", "payslips": 12, "grossTotalMinor": 123_456_789, "netTotalMinor": 101_000_005,
+            "deductionsTotalMinor": 22_456_784, "employerCostTotalMinor": 141_975_307,
+        ]]
+        return [
+            "period": .string(period), "totals": .array(period == "2026-11" ? paid : []),
+            "latestPaidPeriod": "2026-11",
+        ]
+    }
 
     private static var reports: [PreviewJSON] {
         func report(_ key: String, _ category: String, _ count: PreviewJSON, available: Bool = true) -> PreviewJSON {
