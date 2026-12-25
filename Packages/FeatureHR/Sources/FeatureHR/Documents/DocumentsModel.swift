@@ -37,28 +37,14 @@ final class DocumentsModel {
     var search = ""
     var kindFilter: DocumentKind?
     var statusFilter = DocumentStatusFilter.all
-    private(set) var openingID: UUID?
-    private(set) var openProblem: APIProblem?
-    /// The temporary copy shown by the preview. It is removed as soon as the preview lets go of it.
-    var previewURL: URL? {
-        didSet {
-            if let oldValue, oldValue != previewURL {
-                try? FileManager.default.removeItem(at: oldValue)
-            }
-        }
-    }
-
-    private let folder = DocumentPreviewFile.folder()
+    let preview: RemoteFilePreview
     private let now: () -> Date
 
     init(context: HRFeatureContext, audience: DocumentsAudience, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.audience = audience
         self.now = now
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: folder)
+        preview = RemoteFilePreview(api: context.api, scope: context.scope, report: context.report)
     }
 
     var today: String {
@@ -95,32 +81,8 @@ final class DocumentsModel {
     }
 
     func open(_ document: EmployeeDocument) async {
-        guard openingID == nil else { return }
-        openingID = document.id
-        openProblem = nil
-        defer { openingID = nil }
-        switch await fetch(document.id) {
-        case let .success(url): previewURL = url
-        case let .failure(problem):
-            openProblem = problem
-            note(problem)
-        }
-    }
-
-    private func fetch(_ id: UUID) async -> Result<URL, APIProblem> {
-        let link: DocumentLink
-        switch await context.api.documentLink(context.scope, id: id) {
-        case let .success(value): link = value
-        case let .failure(problem): return .failure(problem)
-        }
-        switch await context.api.documentData(context.scope, link) {
-        case let .success(data):
-            do {
-                return try .success(DocumentPreviewFile.write(data, named: link.filename, in: folder))
-            } catch {
-                return .failure(APIProblem(.unreachable))
-            }
-        case let .failure(problem): return .failure(problem)
+        await preview.open(document.id) { [context] in
+            await context.api.documentLink(context.scope, id: document.id)
         }
     }
 

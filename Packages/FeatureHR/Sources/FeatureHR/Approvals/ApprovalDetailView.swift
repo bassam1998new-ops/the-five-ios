@@ -1,5 +1,6 @@
 import CoreNetwork
 import DesignSystem
+import QuickLook
 import SwiftUI
 
 struct ApprovalDetailView: View {
@@ -62,6 +63,7 @@ struct ApprovalDetailView: View {
             }
         }
         .onDisappear { proof.close() }
+        .quickLookPreview(Bindable(model.requestProof).url)
         .sheet(isPresented: $rejecting) {
             ApprovalRejectSheet(kind: id.kind, language: language) { reason in
                 Task { await model.decide(id, .reject, note: reason) }
@@ -124,8 +126,16 @@ struct ApprovalDetailView: View {
                 if request.evidence == nil {
                     optionalFact("detail.question", request.question)
                 }
+            case let .details(request):
+                fact("detail.newValue", request.value)
+                optionalFact("detail.reason", request.reason)
+            case let .service(request):
+                ForEach(request.lines(copy.requests), id: \.self) { Text($0).font(Font.five.body) }
             }
             fact("detail.received", copy.received(item.createdAt))
+            if case let .service(request) = item {
+                RequestProofButton(request: request, preview: model.requestProof, copy: copy.requests)
+            }
         } footer: {
             Text(copy("detail.deviceTime"))
         }
@@ -195,8 +205,24 @@ struct ApprovalDetailView: View {
         }
     }
 
+    private var approveKey: String {
+        switch id.kind {
+        case .leave, .service: "action.approve"
+        case .attendance: "action.accept"
+        case .details: "action.markDone"
+        }
+    }
+
     @ViewBuilder
     private func buttons(_ item: ApprovalItem, isSending: Bool) -> some View {
+        if case .details = item {
+            // Marking it done records the answer only. The person's record is changed elsewhere.
+            Text(copy("details.changeFirst"))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("approval-change-first")
+        }
         if item.needsWitness {
             Label(copy("witness"), systemImage: "person.badge.key")
                 .font(Font.five.secondary)
@@ -208,16 +234,16 @@ struct ApprovalDetailView: View {
             ProgressView(copy("busy.\(model.sent[id]?.rawValue ?? "approve")"))
                 .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
         } else {
-            FiveButton(
-                copy(id.kind == .leave ? "action.approve" : "action.accept"), isDisabled: item.needsWitness
-            ) {
+            FiveButton(copy(approveKey), isDisabled: item.needsWitness) {
                 confirmingApproval = true
             }
             .accessibilityIdentifier("approval-approve")
-            FiveButton(copy("ask.action"), role: .secondary) {
-                asking = true
+            if id.kind.canAsk {
+                FiveButton(copy("ask.action"), role: .secondary) {
+                    asking = true
+                }
+                .accessibilityIdentifier("approval-ask")
             }
-            .accessibilityIdentifier("approval-ask")
             FiveButton(copy("action.reject"), role: .destructive) {
                 rejecting = true
             }

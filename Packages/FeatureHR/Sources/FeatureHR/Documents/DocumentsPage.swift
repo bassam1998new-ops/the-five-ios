@@ -35,7 +35,7 @@ struct DocumentsPage: View {
             }
             Section {
                 RecordRows(load: model.documents, language: copy.language, retry: model.load) { all in
-                    if let problem = model.openProblem {
+                    if let problem = model.preview.problem {
                         Text(problem.message ?? copy("open.failed"))
                             .font(Font.five.secondary)
                             .foregroundStyle(Color.five.destructive)
@@ -53,7 +53,7 @@ struct DocumentsPage: View {
         .searchable(text: $model.search, prompt: copy(model.names.isEmpty ? "search" : "search.people"))
         .task { await model.load() }
         .refreshable { await model.load() }
-        .quickLookPreview($model.previewURL)
+        .quickLookPreview(Bindable(model.preview).url)
         .sheet(isPresented: $showsUpload, onDismiss: closeUpload) {
             if let upload {
                 DocumentUploadSheet(
@@ -98,10 +98,10 @@ struct DocumentsPage: View {
         } label: {
             DocumentRow(
                 document: document, owner: model.names[document.employeeID], expiry: expiry,
-                isOpening: model.openingID == document.id, copy: copy
+                isOpening: model.preview.openingID == document.id, copy: copy
             )
         }
-        .disabled(model.openingID != nil)
+        .disabled(model.preview.openingID != nil)
         .accessibilityHint(copy("open"))
         .accessibilityIdentifier("documents-row")
     }

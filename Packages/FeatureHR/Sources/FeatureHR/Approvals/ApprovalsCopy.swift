@@ -58,6 +58,11 @@ struct ApprovalsCopy {
         return formatter.string(from: date)
     }
 
+    /// The words the person used when asking.
+    var requests: WorkCopy {
+        WorkCopy(language: language, table: "Requests")
+    }
+
     func name(_ item: ApprovalItem) -> String {
         item.personName ?? callAsFunction("row.unnamed")
     }
@@ -66,6 +71,8 @@ struct ApprovalsCopy {
         switch item {
         case let .leave(request): request.leaveTypeName ?? callAsFunction("kind.leave")
         case .correction: callAsFunction("kind.attendance")
+        case let .details(request): requests("field.\(request.field.rawValue)")
+        case let .service(request): request.title(requests)
         }
     }
 
@@ -75,6 +82,10 @@ struct ApprovalsCopy {
             "\(days(request.workdays)) · \(range(request.startDate, request.endDate))"
         case let .correction(request):
             "\(punch(request.punch)) · \(day(request.date)) · \(time(request.time))"
+        case let .details(request):
+            request.value
+        case let .service(request):
+            range(request.startDay, request.endDay)
         }
     }
 

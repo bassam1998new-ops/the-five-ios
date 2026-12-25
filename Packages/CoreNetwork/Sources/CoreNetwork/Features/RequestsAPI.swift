@@ -25,7 +25,10 @@ public struct DetailsRequest: Sendable, Equatable, Identifiable {
     /// What People HR wrote when answering.
     public let note: String?
     public let sentAt: Date
+    public let employeeName: String
     public let canCancel: Bool
+    /// The server's answer for this person and this row.
+    public let canDecide: Bool
 }
 
 public struct DetailsChangeDraft: Sendable, Equatable {
@@ -74,7 +77,10 @@ public struct ServiceRequest: Sendable, Equatable, Identifiable {
     public let reason: String?
     public let note: String?
     public let proofName: String?
+    public let sentAt: Date
+    public let employeeName: String
     public let canCancel: Bool
+    public let canDecide: Bool
 }
 
 public struct ServiceDraft: Sendable, Equatable {
@@ -102,17 +108,27 @@ public struct ServiceDraft: Sendable, Equatable {
 public extension LiveAPI {
     func detailsRequests(_ scope: SessionScope) async -> Result<[DetailsRequest], APIProblem> {
         await read(scope) { client in
-            let data = try await client.getRequestsDetails().ok.body.json.data
-            return try data.requests.map { item in
-                guard let field = DetailsField(rawValue: item.field.rawValue),
-                      let status = DetailsStatus(rawValue: item.status.rawValue)
-                else { throw APIProblem(.unreachable) }
-                return try DetailsRequest(
-                    id: AttendanceWire.id(item.id), field: field, value: item.value, reason: item.reason,
-                    status: status, note: item.note, sentAt: AttendanceWire.instant(item.createdAt),
-                    canCancel: item.canCancel
-                )
-            }
+            try await client.getRequestsDetails().ok.body.json.data.requests.map { try DetailsRequest(wire: $0) }
+        }
+    }
+
+    /// Everyone's requests, for People HR. Anyone else is refused.
+    func waitingDetailsRequests(_ scope: SessionScope) async -> Result<[DetailsRequest], APIProblem> {
+        await read(scope) { client in
+            try await client.getRequestsDetailsWaiting().ok.body.json.data.requests.map { try DetailsRequest(wire: $0) }
+        }
+    }
+
+    /// `approve` records it as done. The server changes no record: HR does that where the record is kept.
+    func decideDetails(
+        _ scope: SessionScope, key: UUID, id: UUID, verdict: ApprovalVerdict, note: String?
+    ) async -> Result<DecisionReceipt, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let data = try await client.postRequestsDetailsIdDecision(
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(decision: verdict == .approve ? .done : .declined, note: note))
+            ).ok.body.json.data
+            return try DecisionReceipt(id: data.id, verdict: verdict, expecting: id)
         }
     }
 
@@ -141,18 +157,37 @@ public extension LiveAPI {
 
     func serviceRequests(_ scope: SessionScope) async -> Result<[ServiceRequest], APIProblem> {
         await read(scope) { client in
-            let data = try await client.getRequestsServices().ok.body.json.data
-            return try data.requests.map { item in
-                guard let status = ServiceStatus(rawValue: item.status.rawValue) else {
-                    throw APIProblem(.unreachable)
-                }
-                return try ServiceRequest(
-                    id: AttendanceWire.id(item.id), detail: serviceDetail(item), status: status,
-                    startDay: item.startDate, endDay: item.endDate,
-                    amountEGP: item.transportation?.amountEgp ?? item.accommodation?.amountEgp,
-                    reason: item.reason, note: item.note, proofName: item.proofName, canCancel: item.canCancel
-                )
-            }
+            try await client.getRequestsServices().ok.body.json.data.requests.map { try ServiceRequest(wire: $0) }
+        }
+    }
+
+    /// Everyone's requests, for People HR. Anyone else is refused.
+    func waitingServiceRequests(_ scope: SessionScope) async -> Result<[ServiceRequest], APIProblem> {
+        await read(scope) { client in
+            try await client.getRequestsServicesWaiting().ok.body.json.data.requests
+                .map { try ServiceRequest(wire: $0) }
+        }
+    }
+
+    func decideService(
+        _ scope: SessionScope, key: UUID, id: UUID, verdict: ApprovalVerdict, note: String?
+    ) async -> Result<DecisionReceipt, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let data = try await client.postRequestsServicesIdDecision(
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(decision: verdict == .approve ? .approved : .rejected, note: note))
+            ).ok.body.json.data
+            return try DecisionReceipt(id: data.id, verdict: verdict, expecting: id)
+        }
+    }
+
+    /// A short-lived link to the proof, for its sender and for People HR.
+    func serviceProofLink(_ scope: SessionScope, id: UUID, filename: String) async -> Result<DocumentLink, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getRequestsServicesIdProof(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json.data
+            guard let url = URL(string: data.url) else { throw APIProblem(.unreachable) }
+            return DocumentLink(url: url, filename: filename)
         }
     }
 
@@ -186,16 +221,90 @@ public extension LiveAPI {
     }
 }
 
-private typealias WireService = Components.Schemas.GetRequestsServicesResponse.dataPayload.requestsPayloadPayload
+/// The own list and the waiting list send the same rows under two generated types, so both are read as this.
+private func row<Row: Decodable>(_ item: some Encodable) throws -> Row {
+    try JSONDecoder().decode(Row.self, from: JSONEncoder().encode(item))
+}
 
-private func serviceDetail(_ item: WireService) -> ServiceDetail? {
-    if let trip = item.transportation, let kind = TripKind(rawValue: trip.tripKind) {
-        return .transportation(trip: kind, origin: trip.origin, destination: trip.destination)
+private struct DetailsRow: Decodable {
+    let id: String
+    let field: String
+    let value: String
+    let reason: String?
+    let status: String
+    let note: String?
+    let createdAt: String
+    let employeeName: String
+    let canCancel: Bool
+    let canDecide: Bool
+}
+
+private struct ServiceRow: Decodable {
+    struct Trip: Decodable {
+        let tripKind: String
+        let origin: String
+        let destination: String
+        let amountEgp: Double?
     }
-    if let stay = item.accommodation, let kind = StayKind(rawValue: stay.stayKind) {
-        return .accommodation(stay: kind, city: stay.city, guests: Int(stay.guests))
+
+    struct Stay: Decodable {
+        let stayKind: String
+        let city: String
+        let guests: Double
+        let amountEgp: Double?
     }
-    return nil
+
+    let id: String
+    let status: String
+    let startDate: String
+    let endDate: String
+    let reason: String?
+    let note: String?
+    let createdAt: String
+    let employeeName: String
+    let proofName: String?
+    let transportation: Trip?
+    let accommodation: Stay?
+    let canCancel: Bool
+    let canDecide: Bool
+
+    var detail: ServiceDetail? {
+        if let trip = transportation, let kind = TripKind(rawValue: trip.tripKind) {
+            return .transportation(trip: kind, origin: trip.origin, destination: trip.destination)
+        }
+        if let stay = accommodation, let kind = StayKind(rawValue: stay.stayKind) {
+            return .accommodation(stay: kind, city: stay.city, guests: Int(stay.guests))
+        }
+        return nil
+    }
+}
+
+private extension DetailsRequest {
+    init(wire: some Encodable) throws {
+        let item: DetailsRow = try row(wire)
+        guard let field = DetailsField(rawValue: item.field), let status = DetailsStatus(rawValue: item.status) else {
+            throw APIProblem(.unreachable)
+        }
+        try self.init(
+            id: AttendanceWire.id(item.id), field: field, value: item.value, reason: item.reason, status: status,
+            note: item.note, sentAt: AttendanceWire.instant(item.createdAt), employeeName: item.employeeName,
+            canCancel: item.canCancel, canDecide: item.canDecide
+        )
+    }
+}
+
+private extension ServiceRequest {
+    init(wire: some Encodable) throws {
+        let item: ServiceRow = try row(wire)
+        guard let status = ServiceStatus(rawValue: item.status) else { throw APIProblem(.unreachable) }
+        try self.init(
+            id: AttendanceWire.id(item.id), detail: item.detail, status: status, startDay: item.startDate,
+            endDay: item.endDate, amountEGP: item.transportation?.amountEgp ?? item.accommodation?.amountEgp,
+            reason: item.reason, note: item.note, proofName: item.proofName,
+            sentAt: AttendanceWire.instant(item.createdAt), employeeName: item.employeeName,
+            canCancel: item.canCancel, canDecide: item.canDecide
+        )
+    }
 }
 
 private func serviceBody(
