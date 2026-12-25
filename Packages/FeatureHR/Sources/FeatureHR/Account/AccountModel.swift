@@ -12,6 +12,7 @@ enum OwnProfileState: Equatable, Sendable {
 enum ProfileEditor: String, Identifiable {
     case phone
     case emergency
+    case details
 
     var id: String {
         rawValue
@@ -23,15 +24,43 @@ struct EmergencyDraft: Equatable {
     var phone = ""
 }
 
+struct DetailsDraft: Equatable {
+    var preferredName = ""
+    var homeAddress = ""
+    var relationship = ""
+
+    init(_ profile: AccountProfile? = nil) {
+        preferredName = profile?.preferredName ?? ""
+        homeAddress = profile?.homeAddress ?? ""
+        relationship = profile?.emergencyRelationship ?? ""
+    }
+
+    /// Only what was changed is sent, so a detail edited elsewhere meanwhile is kept.
+    func changes(since saved: DetailsDraft) -> ProfileDetails? {
+        func changed(_ value: String, _ old: String) -> String? {
+            let value = AccountInput.normalized(value)
+            return value == old ? nil : value
+        }
+        let details = ProfileDetails(
+            preferredName: changed(preferredName, saved.preferredName),
+            homeAddress: changed(homeAddress, saved.homeAddress),
+            emergencyRelationship: changed(relationship, saved.relationship)
+        )
+        return details == ProfileDetails() ? nil : details
+    }
+}
+
 @MainActor
 @Observable
 final class AccountModel {
     let profile = LiveLoad<OwnProfileState>()
     let phoneWrite: SafeWrite<ProfileChange, ProfileReceipt>
     let contactWrite: SafeWrite<ProfileChange, ProfileReceipt>
+    let detailsWrite: SafeWrite<ProfileChange, ProfileReceipt>
     var editor: ProfileEditor?
     var phoneDraft = ""
     var emergencyDraft = EmergencyDraft()
+    var detailsDraft = DetailsDraft()
     /// Catalog keys for what is wrong with a field.
     private(set) var phoneError: String?
     private(set) var nameError: String?
@@ -55,6 +84,7 @@ final class AccountModel {
         }
         phoneWrite = SafeWrite(write)
         contactWrite = SafeWrite(write)
+        detailsWrite = SafeWrite(write)
     }
 
     var linked: AccountProfile? {
@@ -91,6 +121,9 @@ final class AccountModel {
             emergencyDraft = EmergencyDraft(
                 name: linked?.emergencyContact?.name ?? "", phone: linked?.emergencyContact?.phone ?? ""
             )
+        case .details where detailsWrite.unconfirmedDraft == nil:
+            detailsWrite.clear()
+            detailsDraft = DetailsDraft(linked)
         default: break
         }
         editor = next
@@ -115,6 +148,17 @@ final class AccountModel {
         await contactWrite.send(.emergencyContact(name: name, phone: phone))
         if contactWrite.isSaved {
             await saved("emergency.done")
+        }
+    }
+
+    func saveDetails() async {
+        guard let details = detailsDraft.changes(since: DetailsDraft(linked)) else {
+            editor = nil
+            return
+        }
+        await detailsWrite.send(.details(details))
+        if detailsWrite.isSaved {
+            await saved("details.done")
         }
     }
 

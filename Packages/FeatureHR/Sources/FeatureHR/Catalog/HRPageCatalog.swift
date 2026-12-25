@@ -65,6 +65,9 @@ private extension EmployeeSpaceDestination {
             HRPageEntry(
                 "space.route.documents", "doc.text", tab: .home, feature: .documents, need: .employeeRecord
             )
+        // The server has no switch for these requests.
+        case .requests:
+            HRPageEntry("space.route.myRequests", "paperplane", tab: .home, need: .employeeRecord)
         case .me:
             HRPageEntry("space.me", "person.crop.circle", tab: .me, need: .nothing)
         }

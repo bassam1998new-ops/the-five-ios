@@ -52,40 +52,6 @@
         }
       }
     },
-    "error.body": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اشرح ما حدث في 5 إلى 4000 حرف."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Describe what happened in 5 to 4000 characters."
-          }
-        }
-      }
-    },
-    "error.subject": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أضف عنوانًا من 3 إلى 200 حرف."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add a subject of 3 to 200 characters."
-          }
-        }
-      }
-    },
     "kind": {
       "extractionState": "manual",
       "localizations": {
@@ -99,40 +65,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "What can we help with?"
-          }
-        }
-      }
-    },
-    "kind.access": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الدخول والصلاحيات"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Access & permissions"
-          }
-        }
-      }
-    },
-    "kind.billing": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الفوترة والاشتراك"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Billing & subscription"
           }
         }
       }
@@ -154,6 +86,23 @@
         }
       }
     },
+    "kind.improvement": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اقتراح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion"
+          }
+        }
+      }
+    },
     "kind.other": {
       "extractionState": "manual",
       "localizations": {
@@ -167,23 +116,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Other"
-          }
-        }
-      }
-    },
-    "kind.product": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مشكلة في النظام"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Product issue"
           }
         }
       }
@@ -235,6 +167,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Do not include passwords, security codes, full ID numbers or payment card details."
+          }
+        }
+      }
+    },
+    "reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب ردًا"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a reply"
+          }
+        }
+      }
+    },
+    "reply.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال الرد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send reply"
+          }
+        }
+      }
+    },
+    "reply.sending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الإرسال…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
           }
         }
       }
@@ -337,23 +320,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unknown"
-          }
-        }
-      }
-    },
-    "severity.urgent": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عاجلة"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Urgent"
           }
         }
       }
@@ -490,6 +456,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subject"
+          }
+        }
+      }
+    },
+    "thread": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرسائل"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages"
+          }
+        }
+      }
+    },
+    "thread.support": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدعم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        }
+      }
+    },
+    "thread.you": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
           }
         }
       }

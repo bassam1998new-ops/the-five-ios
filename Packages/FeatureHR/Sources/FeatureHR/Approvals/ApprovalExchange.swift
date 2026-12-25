@@ -16,7 +16,7 @@ struct ApprovalExchange: View {
         case let .leave(request):
             if !request.messages.isEmpty {
                 Section {
-                    LeaveThread(messages: request.messages, language: language)
+                    MessageThread(leave: request.messages, language: language)
                 }
             }
         case let .correction(request):

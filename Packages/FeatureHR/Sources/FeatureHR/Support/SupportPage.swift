@@ -50,7 +50,7 @@ struct SupportPage: View {
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { ticket in
-            SupportTicketView(ticket: ticket, copy: copy)
+            SupportTicketView(model: model.threadModel(for: ticket), copy: copy)
         }
         .sheet(item: $form) { form in
             SupportFormSheet(model: form, copy: copy) { self.form = nil }

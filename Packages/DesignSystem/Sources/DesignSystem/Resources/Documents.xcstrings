@@ -630,6 +630,23 @@
         }
       }
     },
+    "upload.expiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تاريخ الانتهاء"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expiry date"
+          }
+        }
+      }
+    },
     "upload.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -664,19 +681,36 @@
         }
       }
     },
+    "upload.hasExpiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "له تاريخ انتهاء"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has an expiry date"
+          }
+        }
+      }
+    },
     "upload.hint": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ملف PDF أو صورة (JPEG أو PNG أو WebP) بحجم لا يزيد عن 10 ميجابايت"
+            "value": "ملف PDF أو صورة (JPEG أو PNG أو WebP) بحجم لا يزيد عن %@ ميجابايت"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF or image (JPEG, PNG, WebP), up to 10 MB"
+            "value": "PDF or image (JPEG, PNG, WebP), up to %@ MB"
           }
         }
       }
@@ -755,13 +789,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يجب ألا يزيد حجم الملف عن 10 ميجابايت."
+            "value": "يجب ألا يزيد حجم الملف عن %@ ميجابايت."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "File must be 10 MB or smaller."
+            "value": "File must be %@ MB or smaller."
           }
         }
       }

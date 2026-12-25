@@ -9,8 +9,8 @@ enum PreviewHelp {
         if call.pieces(after: "/v1/billing") != nil, state.features.contains("billing") {
             return billing(call, person, state)
         }
-        if call.path == "/v1/support/tickets", state.features.contains("support") {
-            return support(call, person, &state)
+        if let pieces = call.pieces(after: "/v1/support/tickets"), state.features.contains("support") {
+            return pieces.isEmpty ? support(call, person, &state) : thread(call, person, pieces, &state)
         }
         if call.path == "/v1/release-notes", state.features.contains("release_notes") {
             return .success(["notes": .array(notes())])
@@ -69,7 +69,7 @@ enum PreviewHelp {
         _ call: PreviewRequest, _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply? {
         let seesAll = PreviewWork.reach("settings", person, state) == "all"
-        let rows = state.rows("support") { [ticket(PreviewClock.id(7901), PreviewPerson.owner.userID)] }
+        let rows = tickets(&state)
         if call.method == "GET" {
             let visible = rows.filter { seesAll || $0["reporterId"].text == person.userID }
             let offset = Int(call.query["offset"] ?? "") ?? 0
@@ -77,12 +77,57 @@ enum PreviewHelp {
                 "tickets": .array(Array(visible.dropFirst(offset).prefix(50))), "canViewAll": .bool(seesAll),
             ])
         }
-        guard PreviewWork.length(call.body["subject"], 3 ... 200), PreviewWork.length(call.body["body"], 5 ... 4000)
-        else { return PreviewWork.invalid }
+        guard PreviewWork.length(call.body["subject"], 1 ... 160) else {
+            return .refusal(400, "validation_error", "Add a short subject.")
+        }
+        guard PreviewWork.length(call.body["body"], 10 ... 5000) else {
+            return .refusal(400, "validation_error", "Describe it in at least 10 characters.")
+        }
         var row = ticket(PreviewWork.newID(7950, &state).text ?? "", person.userID)
         PreviewWork.apply(call.body, ["subject", "body", "kind", "severity"], to: &row)
         state.tables["support"] = [row] + rows
         return .created(row)
+    }
+
+    private static func tickets(_ state: inout PreviewState) -> [PreviewJSON] {
+        state.rows("support") { [ticket(PreviewClock.id(7901), PreviewPerson.owner.userID)] }
+    }
+
+    /// The sample case already has an answer from support. Only its reporter reads or replies.
+    private static func thread(
+        _ call: PreviewRequest, _ person: PreviewPerson, _ pieces: [String], _ state: inout PreviewState
+    ) -> PreviewReply? {
+        var rows = tickets(&state)
+        guard let index = rows.firstIndex(where: {
+            $0["id"].text?.lowercased() == pieces[0] && $0["reporterId"].text == person.userID
+        }) else { return .refusal(404, "not_found", "This support case was not found.") }
+        let table = "support-messages-\(pieces[0])"
+        let messages = state.rows(table) {
+            pieces[0] == PreviewClock.id(7901).lowercased()
+                ? [message(1, "support", "Please try again and tell us what you see.", -1)] : []
+        }
+        if call.method == "GET", pieces.count == 1 {
+            return .success(["ticket": rows[index], "messages": .array(messages)])
+        }
+        guard call.method == "POST", pieces.dropFirst() == ["replies"] else { return nil }
+        let text = call.body["body"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard (2 ... 5000).contains(text.count) else {
+            return .refusal(400, "validation_error", "Write at least two characters, and no more than 5000.")
+        }
+        let reply = message(messages.count + 2, "you", text, 0)
+        state.tables[table] = messages + [reply]
+        if ["resolved", "closed"].contains(rows[index]["status"].text) {
+            rows[index]["status"] = "open"
+            state.tables["support"] = rows
+        }
+        return .success(["id": reply["id"]])
+    }
+
+    private static func message(_ number: Int, _ from: String, _ text: String, _ days: Int) -> PreviewJSON {
+        [
+            "id": .string(PreviewClock.id(7980 + number)), "from": .string(from), "body": .string(text),
+            "createdAt": .string(PreviewClock.instant(days)),
+        ]
     }
 
     private static func ticket(_ id: String, _ reporter: String) -> PreviewJSON {

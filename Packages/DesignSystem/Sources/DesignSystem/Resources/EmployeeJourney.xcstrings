@@ -4029,6 +4029,23 @@
           }
         }
       }
+    },
+    "space.route.myRequests": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلباتي"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My requests"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

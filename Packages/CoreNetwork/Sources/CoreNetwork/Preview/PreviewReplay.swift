@@ -152,6 +152,14 @@ struct PreviewReplays: Sendable {
         "createAsset": id,
         "updateAsset": idStatus,
         "createSupportTicket": id,
+        "postSupportTicketsIdReplies": id,
+        "postPayslipsMeIdProblem": ["requestId": .data("requestId")],
+        "postRequestsDetails": id,
+        "postRequestsDetailsIdCancel": id,
+        "postRequestsDetailsIdDecision": id,
+        "postRequestsServices": id,
+        "postRequestsServicesIdCancel": id,
+        "postRequestsServicesIdDecision": id,
     ]
 
     /// The keyed operations, so a test can hold them against the contract.

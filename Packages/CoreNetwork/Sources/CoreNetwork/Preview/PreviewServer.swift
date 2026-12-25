@@ -27,6 +27,7 @@ public actor PreviewServer: ClientTransport {
         PreviewApprovals.handle,
         PreviewTeamLeave.handle, PreviewLeave.handle,
         PreviewPayslips.handle,
+        PreviewRequests.handle,
         // Before the older attendance answers, which share the path.
         PreviewAttendanceSetup.handle,
         PreviewAttendance.handle,

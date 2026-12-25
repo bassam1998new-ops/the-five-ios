@@ -63,6 +63,26 @@ struct DocumentsFeatureTests {
         #expect(DocumentPreviewFile.safeName("../../a:b.pdf") == "-..-a-b.pdf")
     }
 
+    @Test func anExpiryDayGivenAtUploadShowsAsExpiringSoon() async throws {
+        let employee = try await SignedIn(.employee, server: server())
+        let context = try await employee.context(features: features)
+        let model = DocumentUploadModel(context: context)
+        let card = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        try Data("%PDF-1.4".utf8).write(to: card)
+        defer { try? FileManager.default.removeItem(at: card) }
+        model.choose(card)
+        model.title = "Visa"
+        model.hasExpiry = true
+        model.expiry = Date().addingTimeInterval(10 * 24 * 60 * 60)
+        #expect(await model.submit())
+
+        let list = DocumentsModel(context: context, audience: .mine)
+        await list.load()
+        let added = try #require(list.rows.first { $0.title == "Visa" })
+        #expect(added.expiryDay == WorkplaceTime.day(of: model.expiry))
+        #expect(list.expiry(of: added) == .expiring(days: 10))
+    }
+
     @Test func aLostAnswerRegistersTheUploadedFileOnce() async throws {
         let employee = try await SignedIn(.employee, server: server())
         let context = try await employee.context(features: features)
@@ -76,7 +96,7 @@ struct DocumentsFeatureTests {
         model.choose(text)
         #expect(model.file == nil && model.rejection == "upload.invalidType")
         let large = folder.appendingPathComponent("large.pdf")
-        try Data(count: DocumentUploadModel.limit + 1).write(to: large)
+        try Data(count: DocumentUploadModel.ownLimit + 1).write(to: large)
         model.choose(large)
         #expect(model.file == nil && model.rejection == "upload.tooLarge")
 

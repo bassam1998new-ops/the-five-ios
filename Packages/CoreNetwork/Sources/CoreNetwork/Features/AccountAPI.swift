@@ -37,6 +37,10 @@ public struct AccountProfile: Sendable, Equatable {
     public let startDate: String?
     public let code: String?
     public let emergencyContact: EmergencyContact?
+    /// These three are the person's own to change.
+    public let preferredName: String?
+    public let homeAddress: String?
+    public let emergencyRelationship: String?
     public let paymentMethod: PaymentMethod?
     /// Already masked by the server. The full number is never sent.
     public let maskedAccount: String?
@@ -58,15 +62,32 @@ public struct AccountProfile: Sendable, Equatable {
             EmergencyContact(name: $0.name.nonBlank, phone: $0.phone.nonBlank)
         }
         emergencyContact = contact?.name == nil && contact?.phone == nil ? nil : contact
+        preferredName = data.preferredName.nonBlank
+        homeAddress = data.homeAddress.nonBlank
+        emergencyRelationship = data.emergencyRelationship.nonBlank
         paymentMethod = data.paymentMethod.nonBlank.map(PaymentMethod.init)
         maskedAccount = data.account.nonBlank
     }
 }
 
-/// One change at a time: the phone, or the emergency contact as a pair.
+/// A detail left out is kept. An empty one is cleared.
+public struct ProfileDetails: Sendable, Equatable {
+    public let preferredName: String?
+    public let homeAddress: String?
+    public let emergencyRelationship: String?
+
+    public init(preferredName: String? = nil, homeAddress: String? = nil, emergencyRelationship: String? = nil) {
+        self.preferredName = preferredName
+        self.homeAddress = homeAddress
+        self.emergencyRelationship = emergencyRelationship
+    }
+}
+
+/// One change at a time: the phone, the emergency contact as a pair, or the person's own details.
 public enum ProfileChange: Sendable, Equatable {
     case phone(String)
     case emergencyContact(name: String, phone: String)
+    case details(ProfileDetails)
 }
 
 public struct ProfileReceipt: Sendable, Equatable {
@@ -135,6 +156,11 @@ public extension LiveAPI {
         case let .phone(phone): .init(value1: .init(phone: phone))
         case let .emergencyContact(name, phone):
             .init(value2: .init(emergencyContact: .init(name: name, phone: phone)))
+        case let .details(details):
+            .init(value3: .init(
+                preferredName: details.preferredName, homeAddress: details.homeAddress,
+                emergencyRelationship: details.emergencyRelationship
+            ))
         }
         return await write(scope, key: key) { client, header in
             let data = try await client.updateOwnProfile(

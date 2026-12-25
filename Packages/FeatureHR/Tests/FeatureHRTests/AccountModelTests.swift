@@ -52,6 +52,33 @@ struct AccountModelTests {
         #expect(keys.count == 2 && Set(keys).count == 1)
     }
 
+    @Test func ownDetailsSendOnlyWhatChangedAndCanBeCleared() async throws {
+        let me = try await SignedIn(.employee)
+        let model = AccountModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        model.edit(.details)
+        await model.saveDetails()
+        #expect(model.editor == nil)
+        #expect(await me.server.writeKeys.isEmpty, "nothing changed, nothing sent")
+        model.edit(.details)
+        model.detailsDraft.preferredName = "Sam"
+        model.detailsDraft.homeAddress = "١٢ Sample Street"
+        await model.saveDetails()
+        #expect(model.notice == "details.done")
+        #expect(model.linked?.preferredName == "Sam")
+        #expect(model.linked?.homeAddress == "12 Sample Street")
+        model.edit(.details)
+        model.detailsDraft.preferredName = ""
+        await model.saveDetails()
+        #expect(model.linked?.preferredName == nil)
+        #expect(model.linked?.homeAddress == "12 Sample Street", "what was not sent is kept")
+        model.edit(.details)
+        model.detailsDraft.relationship = String(repeating: "x", count: 61)
+        await model.saveDetails()
+        #expect(model.editor == .details, "the form stays open on a refusal")
+        #expect(model.detailsWrite.problem != nil)
+    }
+
     @Test func devicesAreSignedOutButNeverThisOne() async throws {
         let me = try await SignedIn(.employee)
         let model = SessionsModel(api: me.api, scope: me.scope) { _ in }

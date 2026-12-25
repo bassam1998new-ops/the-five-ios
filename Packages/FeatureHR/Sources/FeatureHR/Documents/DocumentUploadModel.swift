@@ -8,6 +8,8 @@ import Observation
 @Observable
 final class DocumentUploadModel {
     static let limit = 10 * 1024 * 1024
+    /// The server takes less from a person adding to their own record.
+    static let ownLimit = 5 * 1024 * 1024
     static let kinds: [DocumentKind] = [.nationalID, .passport, .visa, .certificate, .other]
 
     let context: HRFeatureContext
@@ -16,6 +18,8 @@ final class DocumentUploadModel {
     let write: SafeWrite<DocumentRegistration, UUID>
     var title = ""
     var kind = DocumentKind.nationalID
+    var hasExpiry = false
+    var expiry = Date()
     private(set) var file: DocumentFile?
     /// A copy key for a file or name the app will not send.
     private(set) var rejection: String?
@@ -39,55 +43,32 @@ final class DocumentUploadModel {
         employeeID == context.employeeID ? Self.kinds : DocumentKind.known
     }
 
+    var sizeLimit: Int {
+        context.may(.uploadEmployeeDocuments) ? Self.limit : Self.ownLimit
+    }
+
+    var sizeLimitMegabytes: Int {
+        sizeLimit / (1024 * 1024)
+    }
+
     var isBusy: Bool {
         isUploading || write.isSending
     }
 
-    static func contentType(forName name: String) -> String? {
-        switch (name as NSString).pathExtension.lowercased() {
-        case "pdf": "application/pdf"
-        case "jpg", "jpeg": "image/jpeg"
-        case "png": "image/png"
-        case "webp": "image/webp"
-        default: nil
-        }
-    }
-
     func choose(_ url: URL) {
-        #if canImport(Darwin)
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer {
-            if scoped {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-        #endif
         file = nil
         storedPath = nil
         uploadProblem = nil
         write.clear()
-        let name = url.lastPathComponent
-        guard let type = Self.contentType(forName: name) else {
-            rejection = "upload.invalidType"
-            return
-        }
-        // The size is checked before the bytes are read into memory.
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
-            rejection = "upload.unreadable"
-            return
-        }
-        guard size <= Self.limit else {
-            rejection = "upload.tooLarge"
-            return
-        }
-        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= Self.limit else {
-            rejection = "upload.unreadable"
-            return
-        }
-        rejection = nil
-        file = DocumentFile(name: String(name.suffix(200)), contentType: type, data: data)
-        if title.isEmpty {
-            title = String((name as NSString).deletingPathExtension.prefix(200))
+        switch PickedFile.read(url, limit: sizeLimit) {
+        case let .success(picked):
+            rejection = nil
+            file = picked
+            if title.isEmpty {
+                title = String((url.lastPathComponent as NSString).deletingPathExtension.prefix(200))
+            }
+        case let .failure(problem):
+            rejection = problem.copyKey
         }
     }
 
@@ -106,7 +87,8 @@ final class DocumentUploadModel {
         guard let path = await stored(file) else { return false }
         let document = DocumentRegistration(
             employeeID: employeeID, title: name, kind: kind, storagePath: path,
-            contentType: file.contentType, byteSize: file.data.count
+            contentType: file.contentType, byteSize: file.data.count,
+            expiryDay: hasExpiry ? WorkplaceTime.day(of: expiry) : nil
         )
         await write.send(document)
         if write.isSaved {

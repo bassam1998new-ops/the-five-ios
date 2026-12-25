@@ -12,6 +12,7 @@ public enum EmployeeSpaceDestination: CaseIterable, Hashable, Sendable {
     case attendance
     case checkIn
     case documents
+    case requests
     case me
 }
 

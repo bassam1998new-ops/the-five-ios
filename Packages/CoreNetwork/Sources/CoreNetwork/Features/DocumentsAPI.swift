@@ -59,9 +59,12 @@ public struct DocumentRegistration: Sendable, Equatable {
     public let storagePath: String
     public let contentType: String
     public let byteSize: Int
+    /// The day the document stops being valid, `yyyy-MM-dd`.
+    public let expiryDay: String?
 
     public init(
-        employeeID: UUID, title: String, kind: DocumentKind, storagePath: String, contentType: String, byteSize: Int
+        employeeID: UUID, title: String, kind: DocumentKind, storagePath: String, contentType: String, byteSize: Int,
+        expiryDay: String? = nil
     ) {
         self.employeeID = employeeID
         self.title = title
@@ -69,6 +72,7 @@ public struct DocumentRegistration: Sendable, Equatable {
         self.storagePath = storagePath
         self.contentType = contentType
         self.byteSize = byteSize
+        self.expiryDay = expiryDay
     }
 }
 
@@ -133,16 +137,7 @@ public extension LiveAPI {
 
     /// Puts the bytes in storage and returns where they are. Nothing is on the record until it is registered.
     func uploadDocumentFile(_ scope: SessionScope, _ file: DocumentFile) async -> Result<String, APIProblem> {
-        await writeOnce(scope) { client, key in
-            let data = try await client.signUpload(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
-                purpose: .document, filename: file.name, contentType: file.contentType, byteSize: file.data.count
-            ))).ok.body.json.data
-            guard let url = URL(string: data.uploadUrl), file.data.count <= data.maxBytes else {
-                throw APIProblem(.unreachable)
-            }
-            _ = try await storage(.put, url, body: file.data, contentType: file.contentType)
-            return data.storagePath
-        }
+        await upload(scope, file, purpose: .document)
     }
 
     func registerDocument(
@@ -157,7 +152,7 @@ public extension LiveAPI {
                 body: .json(.init(
                     employeeId: document.employeeID.uuidString.lowercased(), title: document.title,
                     category: document.kind.wireValue, storagePath: document.storagePath,
-                    contentType: type, byteSize: document.byteSize
+                    contentType: type, byteSize: document.byteSize, expiresAt: document.expiryDay
                 ))
             ).ok.body.json.data
             return try AttendanceWire.id(data.id)
@@ -179,6 +174,24 @@ enum DocumentsWire {
 extension LiveAPI {
     private static var fileLimit: Int {
         20 * 1024 * 1024
+    }
+
+    /// Asks for an upload address for this purpose and puts the file there.
+    func upload(
+        _ scope: SessionScope, _ file: DocumentFile,
+        purpose: Components.Schemas.UploadSignRequest.purposePayload, requestKey: UUID? = nil
+    ) async -> Result<String, APIProblem> {
+        await writeOnce(scope) { client, key in
+            let data = try await client.signUpload(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+                purpose: purpose, filename: file.name, contentType: file.contentType, byteSize: file.data.count,
+                requestKey: requestKey?.uuidString.lowercased()
+            ))).ok.body.json.data
+            guard let url = URL(string: data.uploadUrl), file.data.count <= data.maxBytes else {
+                throw APIProblem(.unreachable)
+            }
+            _ = try await storage(.put, url, body: file.data, contentType: file.contentType)
+            return data.storagePath
+        }
     }
 
     /// Reads or writes the bytes behind a signed address. No account token goes to the storage host.

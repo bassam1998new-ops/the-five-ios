@@ -27,7 +27,8 @@ struct HRWorkspaceAccessTests {
         let own = authority(["home": .mine, "leaves": .mine, "payroll": .mine])
         #expect(pages(own, .management) == nil)
         #expect(pages(own, .employee) == [
-            .employee(.home), .employee(.attendance), .employee(.payslips), .employee(.leave), .employee(.me),
+            .employee(.home), .employee(.attendance), .employee(.payslips), .employee(.leave), .employee(.requests),
+            .employee(.me),
         ])
     }
 

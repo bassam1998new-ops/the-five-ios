@@ -22,6 +22,7 @@ struct PayslipDetailView: View {
                         content: { detail in
                             if detail.summary.id == id {
                                 content(detail)
+                                PayslipProblemSection(model: model.problemModel(for: id))
                             }
                         }
                     )
@@ -35,7 +36,10 @@ struct PayslipDetailView: View {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
         }
         .task(id: id) { await model.loadDetail(id) }
-        .refreshable { await model.loadDetail(id) }
+        .refreshable {
+            await model.loadDetail(id)
+            await model.problemModel(for: id).load()
+        }
         .quickLookPreview(pdfSelection)
         .onDisappear {
             if model.pdfURL == nil {

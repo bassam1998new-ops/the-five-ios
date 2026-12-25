@@ -56,7 +56,85 @@ public struct PayslipDetail: Sendable, Equatable {
     public let totalDeductions: Decimal
 }
 
+/// What the person reported about one of their payslips, and the answers.
+public struct PayslipProblem: Sendable, Equatable {
+    /// The line of the payslip it is about.
+    public enum Category: String, Sendable, CaseIterable {
+        case salary
+        case bonus
+        case deduction
+        case other
+    }
+
+    public enum Status: String, Sendable {
+        case pending
+        case done
+        case declined
+        case cancelled
+    }
+
+    public struct Message: Sendable, Equatable {
+        public let isAnswer: Bool
+        public let text: String
+        public let sentAt: Date
+    }
+
+    /// Nil until something was sent.
+    public let status: Status?
+    public let category: Category?
+    /// False when a newer payslip replaced this one.
+    public let canAsk: Bool
+    public let messages: [Message]
+}
+
+public struct PayslipProblemDraft: Sendable, Equatable {
+    /// The longest message.
+    public static let limit = 500
+
+    public let category: PayslipProblem.Category
+    public let message: String
+
+    public init(category: PayslipProblem.Category, message: String) {
+        self.category = category
+        self.message = message
+    }
+}
+
 public extension LiveAPI {
+    func payslipProblem(_ scope: SessionScope, id: UUID) async -> Result<PayslipProblem, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getPayslipsMeIdProblem(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json.data
+            return try PayslipProblem(
+                status: data.status.flatMap { .init(rawValue: $0.rawValue) },
+                category: data.category.flatMap { .init(rawValue: $0.rawValue) },
+                canAsk: data.canAsk,
+                messages: data.messages.map {
+                    try .init(isAnswer: $0.action != .ask, text: $0.message, sentAt: employeeInstant($0.at))
+                }
+            )
+        }
+    }
+
+    /// The answer is the id of the request the message belongs to.
+    func sendPayslipProblem(
+        _ scope: SessionScope, key: UUID, id: UUID, draft: PayslipProblemDraft
+    ) async -> Result<UUID, APIProblem> {
+        let category: Components.Schemas.PostPayslipsMeIdProblemBody.categoryPayload = switch draft.category {
+        case .salary: .salary
+        case .bonus: .bonus
+        case .deduction: .deduction
+        case .other: .other
+        }
+        return await write(scope, key: key) { client, header in
+            let data = try await client.postPayslipsMeIdProblem(
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
+                body: .json(.init(category: category, message: draft.message))
+            ).ok.body.json.data
+            return try employeeUUID(data.requestId)
+        }
+    }
+
     func myPayslips(_ scope: SessionScope) async -> Result<[PayslipSummary], APIProblem> {
         await read(scope) { client in
             try await client.listMyPayslips().ok.body.json.data.payslips.map { row in

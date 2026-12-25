@@ -3,7 +3,7 @@
 What people can do on the website that they cannot do in the iOS app yet. Compared on 25 December 2026 by reading the code
 of both, assuming every page is switched on. No screen was run for this, so treat a missing row as "not found", not as proof.
 
-**59 gaps: 6 before staging testing, 28 should have, 25 can wait.** 54 of them need server work first.
+**52 gaps: 6 before staging testing, 21 should have, 25 can wait.** 50 of them need server work first.
 
 ## How to keep this list true
 
@@ -30,13 +30,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Area | Gap | Who | Server | Issue |
 |---|---|---|---|---|
 | Google sign-in | People who only use Google must set a password first. Needs an owner decision, because Apple then asks for Sign in with Apple too | Everyone | Needs server work | #14 |
-| Payslips and my documents | Cannot report a problem with a pay line | Employees | Needs server work | #25 |
-| Payslips and my documents | Cannot set an expiry date when uploading a document | Employees, HR | Needs server work | #25 |
-| Me and profile | Cannot edit preferred name, home address or the emergency contact's relationship | Employees | Needs server work | #26 |
-| Me and profile | No transport, accommodation or "change my details" request | Employees, HR | Needs server work | #26 |
 | Management home and approvals | The inbox holds only leave and attendance corrections. No other requests | Managers, HR, finance | Needs server work | #28 |
-| Management home and approvals | HR can record leave for someone and undo an approval in the app, once the server switches on `leave_team` | HR, owners | Ready | #28 |
-| Management home and approvals | Team balances and leave history by person are in the app, once the server switches on `leave_team` | Managers, HR | Ready | #28 |
 | People and HR documents | Cannot add an employee | HR, owners | Needs server work | #29 |
 | People and HR documents | Cannot invite someone, reset their sign-in or remove access | HR, owners | Needs server work | #29 |
 | People and HR documents | Editing covers phone, job title, department and status only | HR, owners | Needs server work | #29 |
@@ -49,8 +43,7 @@ of both, assuming every page is switched on. No screen was run for this, so trea
 | Team attendance, shifts, places | Places can be added, edited, deleted and set on a map. They cannot be switched off | HR, owners | Needs server work | #60 |
 | Finance, reports, audit | Reports show counts only. No charts, hiring funnel or export | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
-| Company settings and access | Access requests can be approved or declined in the app, without a note, once the server switches on `access_decisions` | Owners, HR | Ready | #62 |
-| Support | A support request cannot be opened, answered or given a file | Everyone | Needs server work | #63 |
+| Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
 | Hiring | Cannot add a candidate, or open or upload a CV | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No candidate notes, edit, merge or archive | Recruiters, HR, owners | Needs server work | #64 |
 | Hiring | No offers or contracts | Recruiters, HR, owners | Needs server work | #64 |

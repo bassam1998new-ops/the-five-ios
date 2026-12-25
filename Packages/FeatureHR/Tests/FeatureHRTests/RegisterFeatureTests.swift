@@ -147,13 +147,40 @@ struct RegisterFeatureTests {
         let form = SupportFormModel(context: own.context, reload: own.load)
         form.subject = "Hi"
         #expect(await !form.save())
-        #expect(form.errorKey == "error.subject")
+        #expect(form.write.problem?.message == "Describe it in at least 10 characters.")
         form.subject = "Sample problem"
         form.body = "The sample page is blank."
         await signedIn.server.failNext("/v1/support/tickets", .answerLost)
         #expect(await !form.save())
         #expect(form.write.phase == .unconfirmed)
         #expect(own.tickets.value?.tickets.map(\.subject) == ["Sample problem"])
+    }
+
+    @Test func theReporterRepliesOnceAndNobodyElseReadsTheThread() async throws {
+        let (signedIn, context) = try await owner()
+        let model = SupportModel(context: context)
+        await model.load()
+        let ticket = try #require(model.tickets.value?.tickets.first)
+        let thread = model.threadModel(for: ticket)
+        await thread.load()
+        #expect(thread.thread.value?.messages.map(\.isMine) == [false])
+        thread.text = " Still blank. "
+        await signedIn.server.failNext("/replies", .answerLost)
+        await thread.send()
+        #expect(thread.write.unconfirmedDraft == "Still blank.")
+        #expect(model.threadModel(for: ticket) === thread, "leaving the page keeps what is being checked")
+        await thread.write.retry()
+        await thread.sent()
+        #expect(thread.text.isEmpty)
+        #expect(thread.thread.value?.messages.map(\.text).last == "Still blank.")
+        #expect(thread.thread.value?.messages.count == 2)
+        let keys = await signedIn.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
+
+        let lead = try await SignedIn(.lead, server: signedIn.server)
+        let other = try await SupportModel(context: lead.context(features: features)).threadModel(for: ticket)
+        await other.load()
+        #expect(other.thread.value == nil && other.thread.problem?.kind == .notFound)
     }
 
     @Test func releaseNotesComeInThePersonsLanguage() async throws {

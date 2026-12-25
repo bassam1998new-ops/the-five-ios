@@ -56,6 +56,7 @@ enum PreviewAccountArea {
             "name": .string(person.name), "email": .string(person.email), "phone": "01012345678",
             "position": "Accountant", "department": "Finance", "managerName": "Sample Manager",
             "startDate": "2024-03-03", "code": "E-014", "emergencyContact": nil,
+            "preferredName": nil, "homeAddress": nil, "emergencyRelationship": nil,
             "paymentMethod": "bank", "account": "····4821",
         ]
         return state.rows("profile-\(person.rawValue)") { [seed] }.first ?? .null
@@ -67,7 +68,16 @@ enum PreviewAccountArea {
         guard person.employeeID != nil else { return .refusal(404, "not_found", notLinked) }
         var data = row(person, &state)
         let before = data
-        if let phone = call.body["phone"].text {
+        let details = ["preferredName": 80, "homeAddress": 300, "emergencyRelationship": 60]
+            .compactMap { key, limit in call.body[key].text.map { (key, $0, limit) } }
+        if !details.isEmpty {
+            guard details.allSatisfy({ $0.1.count <= $0.2 }) else {
+                return .refusal(400, "validation_error", "That is too long.")
+            }
+            for (key, value, _) in details {
+                data[key] = value.isEmpty ? nil : .string(value)
+            }
+        } else if let phone = call.body["phone"].text {
             guard isPhone(phone) else {
                 return .refusal(400, "validation_error", "Enter a phone number of 7 to 15 digits.")
             }
