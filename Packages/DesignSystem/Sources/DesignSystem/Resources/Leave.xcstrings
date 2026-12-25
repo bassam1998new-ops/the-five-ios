@@ -432,13 +432,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الموارد البشرية بانتظار ردك. ردّ من الموقع."
+            "value": "الموارد البشرية بانتظار ردك."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HR is waiting for your reply. Reply on the website."
+            "value": "HR is waiting for your reply."
           }
         }
       }
@@ -694,6 +694,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "View request"
+          }
+        }
+      }
+    },
+    "reply.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال الرد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send reply"
+          }
+        }
+      }
+    },
+    "reply.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الإرسال…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        }
+      }
+    },
+    "reply.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ردك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your reply"
+          }
+        }
+      }
+    },
+    "reply.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إرسال ردك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your reply was sent."
+          }
+        }
+      }
+    },
+    "reply.tooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اجعل الرد في حدود 1000 حرف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the reply to 1000 characters."
           }
         }
       }
@@ -1204,6 +1289,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Declined"
+          }
+        }
+      }
+    },
+    "thread.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سؤال من الموارد البشرية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question from HR"
+          }
+        }
+      }
+    },
+    "thread.reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رد الموظف"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Employee’s reply"
+          }
+        }
+      }
+    },
+    "thread.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأسئلة والردود"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questions and answers"
           }
         }
       }

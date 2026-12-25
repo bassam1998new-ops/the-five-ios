@@ -33,7 +33,9 @@ struct MyAttendancePage: View {
                             .foregroundStyle(Color.five.inkSecondary)
                             .accessibilityIdentifier("attendance-corrections-empty")
                     }
-                    ForEach(items) { CorrectionRow(item: $0, copy: copy) }
+                    ForEach(items) { item in
+                        CorrectionRow(item: item, copy: copy, proof: model.proof(for: item.id))
+                    }
                 }
             }
             if model.showsMonth {
@@ -55,6 +57,7 @@ struct MyAttendancePage: View {
 struct CorrectionRow: View {
     let item: AttendanceCorrection
     let copy: AttendanceCopy
+    let proof: CorrectionProofModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space8) {
@@ -69,13 +72,8 @@ struct CorrectionRow: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("attendance-correction-row")
-            if let question = item.question {
-                note(copy("question.title"), question)
-                if let website = URL(string: "https://thefive.space") {
-                    Link(copy("question.web"), destination: website)
-                        .frame(minHeight: CGFloat.five.minTapTarget)
-                        .accessibilityIdentifier("attendance-question-website")
-                }
+            if let evidence = item.evidence {
+                CorrectionProofView(item: item, evidence: evidence, model: proof, copy: copy)
             }
             if let decision = item.decisionNote, !decision.isEmpty {
                 note(copy("note.title"), decision)

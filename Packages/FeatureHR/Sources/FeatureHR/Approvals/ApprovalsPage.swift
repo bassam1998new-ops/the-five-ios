@@ -33,6 +33,10 @@ struct ApprovalsPage: View {
         .task { await model.reload() }
         .onChange(of: model.status) { Task { await model.reload(fresh: true) } }
         .onChange(of: model.notice) {
+            // A question keeps a row that is still listed open, so what was asked stays in view.
+            if case let .asked(id) = model.notice, model.item(id) != nil {
+                return
+            }
             if model.notice != nil {
                 selected = nil
             }

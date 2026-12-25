@@ -8,6 +8,7 @@ struct ApprovalDetailView: View {
     let language: FiveAppLanguage
     @State private var confirmingApproval = false
     @State private var rejecting = false
+    @State private var asking = false
 
     private var copy: ApprovalsCopy {
         ApprovalsCopy(language: language)
@@ -18,6 +19,7 @@ struct ApprovalDetailView: View {
             ApprovalNotices(model: model, language: language)
             if let item = model.item(id) {
                 facts(item)
+                ApprovalExchange(item: item, language: language)
                 decision(item)
             } else {
                 Text(copy("detail.gone"))
@@ -31,6 +33,11 @@ struct ApprovalDetailView: View {
         .sheet(isPresented: $rejecting) {
             ApprovalRejectSheet(kind: id.kind, language: language) { reason in
                 Task { await model.decide(id, .reject, note: reason) }
+            }
+        }
+        .sheet(isPresented: $asking) {
+            ApprovalAskSheet(kind: id.kind, language: language) { note, proof in
+                Task { await model.ask(id, note: note, proof: proof) }
             }
         }
         .confirmationDialog(
@@ -70,7 +77,9 @@ struct ApprovalDetailView: View {
                 fact("detail.date", copy.day(request.date))
                 fact("detail.time", copy.time(request.time))
                 optionalFact("detail.reason", request.reason)
-                optionalFact("detail.question", request.question)
+                if request.evidence == nil {
+                    optionalFact("detail.question", request.question)
+                }
             }
             fact("detail.received", copy.received(item.createdAt))
         } footer: {
@@ -101,13 +110,23 @@ struct ApprovalDetailView: View {
     @ViewBuilder
     private func decision(_ item: ApprovalItem) -> some View {
         let write = model.writes[id]
+        let ask = model.asks[id]
         let isOpen = write?.unconfirmedDraft != nil
-        if item.canDecide || isOpen {
+        let isAskOpen = ask?.unconfirmedDraft != nil
+        if item.canDecide || isOpen || isAskOpen {
             Section {
                 if let write {
                     LiveWriteNotice(write, language: language) { _ in }
                 }
-                if !isOpen {
+                if let ask {
+                    LiveWriteNotice(ask, language: language) { _ in
+                        Task { await model.asked(id) }
+                    }
+                }
+                if ask?.isSending == true {
+                    ProgressView(copy("ask.busy"))
+                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
+                } else if !isOpen, !isAskOpen {
                     buttons(item, isSending: write?.isSending == true)
                 }
             }
@@ -133,6 +152,10 @@ struct ApprovalDetailView: View {
                 confirmingApproval = true
             }
             .accessibilityIdentifier("approval-approve")
+            FiveButton(copy("ask.action"), role: .secondary) {
+                asking = true
+            }
+            .accessibilityIdentifier("approval-ask")
             FiveButton(copy("action.reject"), role: .destructive) {
                 rejecting = true
             }

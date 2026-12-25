@@ -17,6 +17,7 @@ public final class LeaveModel {
     public var filter: LeaveStatus?
     /// A withdrawal the server refused because the request had already changed.
     public private(set) var changedElsewhere: UUID?
+    @ObservationIgnored var replies: [UUID: SafeWrite<String, UUID>] = [:]
     @ObservationIgnored private var cancels: [UUID: SafeWrite<UUID, UUID>] = [:]
     /// Confirmed withdrawals, so the page stays right when the next read fails.
     private var withdrawn: Set<UUID> = []

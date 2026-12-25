@@ -44,6 +44,7 @@ struct LeaveRequestDetailView: View {
         }
         summary(request)
         notes(request)
+        LeaveReplyCard(model: model, request: request)
         activity(request)
         withdrawal(request)
     }
@@ -79,11 +80,6 @@ struct LeaveRequestDetailView: View {
         } else if let note = request.decisionNote {
             EmployeeCard(title: copy.text("detail.decisionNote")) {
                 EmployeeNote(text: note)
-            }
-        }
-        if request.status == .moreInfo {
-            EmployeeCard(title: nil) {
-                EmployeeNote(text: copy.text("detail.moreInfo"))
             }
         }
     }

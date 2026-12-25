@@ -19,6 +19,11 @@ struct ApprovalNotices: View {
                         .font(Font.five.body)
                         .foregroundStyle(Color.five.ink)
                         .accessibilityIdentifier("approvals-decided")
+                case let .asked(id):
+                    Label(copy("asked.\(id.kind.rawValue)"), systemImage: "paperplane")
+                        .font(Font.five.body)
+                        .foregroundStyle(Color.five.ink)
+                        .accessibilityIdentifier("approvals-asked")
                 case let .gone(_, message):
                     Label(message ?? copy("gone"), systemImage: "info.circle")
                         .font(Font.five.body)

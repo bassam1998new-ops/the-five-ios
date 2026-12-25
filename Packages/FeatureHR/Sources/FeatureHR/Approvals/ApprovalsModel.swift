@@ -22,6 +22,7 @@ final class ApprovalsModel {
 
     enum Notice: Equatable {
         case decided(ApprovalItem.ID, ApprovalVerdict)
+        case asked(ApprovalItem.ID)
         /// Someone else got there first, or the request was withdrawn.
         case gone(ApprovalItem.ID, String?)
     }
@@ -36,6 +37,7 @@ final class ApprovalsModel {
     /// Team leave only. Nil shows every status.
     var status: TeamLeaveRequest.Status?
     private(set) var writes: [ApprovalItem.ID: Write] = [:]
+    var asks: [ApprovalItem.ID: Ask] = [:]
     private(set) var notice: Notice?
     /// Paid months that need a payroll revision. Stays until this page goes away.
     private(set) var payrollMonths: [String] = []
@@ -43,8 +45,8 @@ final class ApprovalsModel {
     /// The decision last sent for a row, for its progress label.
     private(set) var sent: [ApprovalItem.ID: ApprovalVerdict] = [:]
 
-    @ObservationIgnored private let api: LiveAPI
-    @ObservationIgnored private let scope: SessionScope
+    @ObservationIgnored let api: LiveAPI
+    @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
     init(source: Source, api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void) {
@@ -63,7 +65,8 @@ final class ApprovalsModel {
     }
 
     var unconfirmed: [ApprovalItem] {
-        held.values.filter { writes[$0.id]?.unconfirmedDraft != nil }.sorted { $0.createdAt > $1.createdAt }
+        held.values.filter { writes[$0.id]?.unconfirmedDraft != nil || asks[$0.id]?.unconfirmedDraft != nil }
+            .sorted { $0.createdAt > $1.createdAt }
     }
 
     /// The rows under the filters, newest first, without the ones waiting to be checked.
@@ -103,7 +106,9 @@ final class ApprovalsModel {
 
     /// Does nothing when the person may not decide this row or a decision on it is already open.
     func decide(_ id: ApprovalItem.ID, _ verdict: ApprovalVerdict, note: String = "") async {
-        guard let item = item(id), item.canDecide, verdict == .reject || !item.needsWitness else { return }
+        guard let item = item(id), item.canDecide, verdict == .reject || !item.needsWitness,
+              asks[id]?.isSending != true, asks[id]?.unconfirmedDraft == nil
+        else { return }
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.utf16.count <= Self.noteLimit(id.kind), verdict == .approve || !text.isEmpty else { return }
         let write = writes[id] ?? makeWrite(id)
@@ -113,6 +118,44 @@ final class ApprovalsModel {
         notice = nil
         sent[id] = verdict
         await write.send(DecisionDraft(verdict: verdict, note: text.isEmpty ? nil : text))
+    }
+
+    func hold(_ item: ApprovalItem) {
+        held[item.id] = item
+        notice = nil
+    }
+
+    /// The question is saved. A leave request now waits for the employee; a correction stays decidable.
+    func asked(_ id: ApprovalItem.ID) async {
+        guard asks[id] != nil else { return }
+        asks[id] = nil
+        held[id] = nil
+        notice = .asked(id)
+        if id.kind == .leave, let rows = load.value {
+            load.replace(rows.compactMap { waiting($0, id) })
+        }
+        await reload()
+    }
+
+    func askFailed(_ id: ApprovalItem.ID, _ problem: APIProblem) async {
+        guard asks[id] != nil else { return }
+        tell(problem)
+        guard [.notFound, .conflict, .denied].contains(problem.kind) else { return }
+        await reload()
+        let stillOpen = load.value?.first { $0.id == id }?.canDecide == true
+        if [.notFound, .conflict].contains(problem.kind), load.problem == nil, !stillOpen {
+            asks[id] = nil
+            held[id] = nil
+            notice = .gone(id, problem.message)
+        }
+    }
+
+    private func waiting(_ item: ApprovalItem, _ id: ApprovalItem.ID) -> ApprovalItem? {
+        guard item.id == id else { return item }
+        guard source == .teamLeave, case var .leave(request) = item else { return nil }
+        request.status = .moreInfo
+        request.canDecide = false
+        return status == nil || status == request.status ? .leave(request) : nil
     }
 
     private func makeWrite(_ id: ApprovalItem.ID) -> Write {
@@ -175,6 +218,8 @@ final class ApprovalsModel {
     private func forget() {
         writes.values.forEach { $0.retire() }
         writes = [:]
+        asks.values.forEach { $0.retire() }
+        asks = [:]
         held = [:]
         payrollMonths = []
         notice = nil

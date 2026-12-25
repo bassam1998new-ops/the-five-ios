@@ -1,4 +1,4 @@
 "CFBundleDisplayName" = "The Five";
 "NSFaceIDUsageDescription" = "The Five uses Face ID to unlock the app when screen lock is on.";
 "NSCameraUsageDescription" = "The Five uses the camera for the face check and to scan the office code when you check in or out.";
-"NSLocationWhenInUseUsageDescription" = "The Five reads your location when you check in or out, to confirm you are at your workplace.";
+"NSLocationWhenInUseUsageDescription" = "The Five reads your location when you check in or out, or when HR asks for it, to confirm you are at your workplace.";

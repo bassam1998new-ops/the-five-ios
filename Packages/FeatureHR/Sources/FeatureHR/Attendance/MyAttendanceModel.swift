@@ -21,6 +21,7 @@ final class MyAttendanceModel {
     private(set) var showsInvalid = false
 
     private let now: () -> Date
+    @ObservationIgnored private var proofs: [UUID: CorrectionProofModel] = [:]
 
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
@@ -63,6 +64,17 @@ final class MyAttendanceModel {
         let first = WorkplaceTime.day(of: dayRange.lowerBound)
         guard (3 ... 1000).contains(text.count), key >= first, key <= today else { return nil }
         return CorrectionRequest(day: key, kind: kind, time: WorkplaceTime.clock(of: time), reason: text)
+    }
+
+    func proof(for correction: UUID) -> CorrectionProofModel {
+        if let model = proofs[correction] {
+            return model
+        }
+        let model = CorrectionProofModel(context: context, correction: correction) { [weak self] in
+            await self?.loadCorrections()
+        }
+        proofs[correction] = model
+        return model
     }
 
     func load() async {
