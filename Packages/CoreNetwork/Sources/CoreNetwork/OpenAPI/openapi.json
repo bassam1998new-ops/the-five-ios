@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "68037f24b8d9ffe27b90d59794ad836e7ca957865a0f9004e14c5271dd3c0efd"
+    "x-live-sha256": "9158ef3ec9215ed877995d63ad35ca0f0d6518742b0e6b8d31ceab850f3f8a0f"
   },
   "paths": {
     "/health/live": {
@@ -2576,7 +2576,7 @@
           "200": {
             "description": "Done.",
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "type": "string",
                   "format": "binary"

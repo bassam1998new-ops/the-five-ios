@@ -39,7 +39,7 @@ public extension LiveAPI {
         await read(scope) { client in
             let body = try await client.getAttendanceCorrectionsIdEvidenceEvidenceId(
                 path: .init(id: correction.uuidString.lowercased(), evidenceId: file.uuidString.lowercased())
-            ).ok.body.binary
+            ).ok.body.any
             return try await Data(collecting: body, upTo: EvidenceRequest.fileLimit)
         }
     }
