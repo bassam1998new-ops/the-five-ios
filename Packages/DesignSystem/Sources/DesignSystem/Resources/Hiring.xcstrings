@@ -6222,6 +6222,278 @@
           }
         }
       }
+    },
+    "applicationInterview.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المقابلات لوظيفة %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interviews for %@"
+          }
+        }
+      }
+    },
+    "applicationInterview.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحقق من المقابلات…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking interviews…"
+          }
+        }
+      }
+    },
+    "applicationInterview.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المقابلات المرتبطة بهذا الطلب فقط."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interviews on this application only."
+          }
+        }
+      }
+    },
+    "applicationInterview.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مقابلات لهذا الطلب."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No interviews for this application."
+          }
+        }
+      }
+    },
+    "applicationInterview.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحقق من المقابلة الحالية…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the current interview…"
+          }
+        }
+      }
+    },
+    "applicationInterview.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتأكد حفظ التغيير السابق. تحقّق منه قبل إرسال أي تغيير آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The previous change is not confirmed. Check it before sending anything else."
+          }
+        }
+      }
+    },
+    "applicationInterview.confirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم حفظ تغيير المقابلة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed the interview change."
+          }
+        }
+      }
+    },
+    "applicationInterview.earlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم حفظ التغيير سابقًا. تحقّق من تفاصيل المقابلة الحالية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed an earlier save. Check the current interview details."
+          }
+        }
+      }
+    },
+    "applicationInterview.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّرت هذه المقابلة أو لم يعد هذا الإجراء متاحًا لها. راجعها مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This interview changed or is no longer available for that action. Review it again."
+          }
+        }
+      }
+    },
+    "applicationInterview.observed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر المقابلة التغيير المطلوب حاليًا، لكن لم يتأكد إيصال هذا الطلب. لم يُرسل شيء مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current interview shows the requested change, but this request has no confirmed receipt. Nothing was sent again."
+          }
+        }
+      }
+    },
+    "applicationInterview.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر التحقق من المقابلة المحددة. حدّث البيانات وتحقّق منها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify the selected interview. Refresh and check it."
+          }
+        }
+      }
+    },
+    "applicationInterview.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راجع تغيير المقابلة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review interview change"
+          }
+        }
+      }
+    },
+    "applicationInterview.confirmTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الموعد الجديد: %@\nالنهاية: %@\nالمكان أو الرابط: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New start: %@\nEnd: %@\nPlace or link: %@"
+          }
+        }
+      }
+    },
+    "applicationInterview.noPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير محدد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        }
+      }
+    },
+    "applicationInterview.cairo": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُعرض المواعيد بتوقيت القاهرة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times are shown in Cairo time."
+          }
+        }
+      }
+    },
+    "applicationInterview.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر موعدًا مستقبليًا ومكانًا صالحًا أو رابط HTTPS."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a future time and a valid place or HTTPS link."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

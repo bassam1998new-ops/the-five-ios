@@ -106,7 +106,14 @@ public extension LiveAPI {
     func updateHiringInterview(
         _ scope: SessionScope, id: UUID, _ change: HiringInterviewChange
     ) async -> Result<HiringInterview, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await updateHiringInterview(scope, key: UUID(), id: id, application: nil, change)
+    }
+
+    /// Same key and body for one reviewed interview change, scoped to the exact application when supplied.
+    func updateHiringInterview(
+        _ scope: SessionScope, key: UUID, id: UUID, application: UUID?, _ change: HiringInterviewChange
+    ) async -> Result<HiringInterview, APIProblem> {
+        let result = await write(scope, key: key) { client, header in
             let body: Components.Schemas.UpdateHiringInterviewRequest = switch change {
             case let .reschedule(start, end, place): .init(startsAt: start, endsAt: end, locationOrLink: place)
             case .cancel: .init(status: .cancelled)
@@ -119,14 +126,21 @@ public extension LiveAPI {
             }
             let data = try await ExplicitNull.sending(nulls) {
                 try await client.updateHiringInterview(
-                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
                     body: .json(body)
                 ).ok.body.json.data
             }
             let interview = try HiringInterview(data)
-            guard interview.id == id else { throw APIProblem(.unreachable) }
+            guard interview.id == id, application == nil || interview.applicationID == application else {
+                throw APIProblem(.unreachable)
+            }
             return interview
         }
+        // Do not publish a receipt after a local account/workspace retirement.
+        if application != nil {
+            guard await authorization.owns(scope) else { return .failure(.init(.signedOut)) }
+        }
+        return result
     }
 
     func createHiringLink(

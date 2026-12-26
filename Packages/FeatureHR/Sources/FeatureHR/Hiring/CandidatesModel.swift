@@ -68,6 +68,7 @@ final class CandidatesModel {
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
     @ObservationIgnored private var indexTicket = UUID()
     @ObservationIgnored var cvModels: [UUID: CandidateCVModel] = [:]
+    @ObservationIgnored var applicationInterviewModels: [UUID: ApplicationInterviewsModel] = [:]
 
     init(context: HRFeatureContext, pageSize: Int = 50, admission: HiringWriteAdmission = .held) {
         pages = HiringPages(pageSize: pageSize)
@@ -232,6 +233,8 @@ final class CandidatesModel {
         await pages.refuse(problem)
         for cv in cvModels.values { cv.retire() }
         cvModels = [:]
+        for history in applicationInterviewModels.values { history.retire() }
+        applicationInterviewModels = [:]
         await detail.refuse(problem)
         await rolePages.refuse(problem)
         await intakeAbility.refuse(problem)

@@ -253,6 +253,8 @@ public struct HiringInterview: Equatable, Sendable, Identifiable {
     public let startsAt: Date?
     public let endsAt: Date?
     public let isArchived: Bool
+    /// Server revision for a fresh-read review. The interview PATCH does not accept a CAS fence.
+    public let stamp: String
     /// The server's answers. Nothing is offered without them.
     public let canRecordOutcome: Bool
     public let canReschedule: Bool
