@@ -133,6 +133,26 @@ Do not replace the following with invented screens or use an unrelated upload pu
 | Notification preferences and real push (#19) | List/read and device token registration exist; no typed preferences update. Real push requires the chosen provider/device/Apple setup; do not claim it from synthetic registration. |
 | MFA setup and Google/Apple login (#13, #14) | Existing typed factors/verify and email/password sign-in only; no setup/enroll or Google/Apple login exchange. Owner/platform decisions are separate. |
 
+## Consolidated source-candidate progress (26 December)
+
+The original 65-gap inventory and order above are the earlier audit baseline, not the current candidate's count of unfinished work. The following is a source-level update. It does not close the issue rows or establish a native, deployed, or real-account pass. The synchronized contract has 205 operations and comes from published staging source; a source snapshot is not proof that the running server exposes every operation.
+
+| Lane / baseline gap | Implemented in this source candidate | What remains held or unverified |
+|---|---|---|
+| Account and Employee (#21–26, #4) | Current linked personal access; Management-first routing and limited Home/Me without personal reads; safe profile edit review, device session receipts, and bounded document preview recovery. | The Account and Employee boundaries above still apply. Real sign-in, device check-in, push, and profile edits on authorized accounts need separate evidence. |
+| Management inbox / pay questions (#28) | Scoped payslip question inbox and detail, reviewed answer, same-key recovery, and question-specific notification routing. | Bank change review has no typed authoritative workflow; no real answer or notification delivery has been exercised. |
+| Payroll (#30) | Reviewed add/edit/remove of exposed pay items in eligible draft runs, authorized setup read, and delivery triage on returned statuses only. | Typed atomic salary/bank/hour edit, employee exclusion and full delivery history remain missing; do not infer complete delivery from a bounded response. |
+| Calendar (#31) | Native month grid and selected-day recovery on bounded month data. | Day details remain bounded too; an incomplete list is not an empty day. Real data/locale/device evidence is held. |
+| Attendance administration (#60) | Typed existing-shift edit, server impact preview and paginated review, explicit confirmation, same-key retry and exact receipt. | Place deactivation, manual entry, check-in evidence review and other missing admin actions still require server contracts. |
+| Company / access (#62, #29) | Company settings conflict review preserves disjoint edits; ambiguous sends use their original operation key. | Member/invite/permission/ownership flows, document access changes and other web-only settings remain held. No new grant is inferred. |
+| Hiring intake / CV / stage email (#64) | Candidate intake, explicit file review/upload/open, same-key registration; stage-email request carries an explicit choice. | Stage move/email and optional role assignment are held pending exact per-application/role authority; a receipt would not prove email delivery. See `HIRING-INTAKE-REVIEW.md`. |
+| Hiring scorecards, comparison and offers (#64) | Authorized template selection, role-scoped comparison of two current applications, per-application offer status read. | Saved searches, offer creation/send/sign/withdraw, interview results, role publish/restore, link editing, merge and richer comparison need real contracts or explicit authoritative affordances. See `HIRING-ROLE-COMPARISON-REVIEW.md` and `HIRING-OFFER-STATUS-REVIEW.md`. |
+| Dina (#32, #65–67) | Scoped artifact library search/filter/sort and protected temporary preview; explicit personal memory center, read-only company memory, personal add/forget review and uncertain-result reconciliation. | Company knowledge/edit authority, confirmed actions/approvals, full Daybook, automation authoring and AI interview lifecycle remain held. See `DINA-NATIVE-FILES.md` and `DINA-MEMORY-CENTER.md`. |
+| Finance / reports / audit (#61) | The current web and transport project a paid-payroll summary under Finance. The older product rule described customer finance instead. | Product choice is pending; do not treat the legacy rule or current source alone as permission to add customer invoices or expose payroll to a Finance-only actor. Export/date controls and candidate-specific audit coverage remain held. |
+| Crash reports (#6) | Strictly reduced diagnostic event, no raw user/request/breadcrumb/extra payloads, and typed scoped failure metadata in the candidate. | No DSN or live vendor call in the public synthetic gate; real crash delivery and release-provider setup are separate. |
+
+One coordinated native gate on the final reviewed exact commit must still build the generated client and all app targets, run package and AppShell tests, compile English and Arabic catalogs, retain the named synthetic screenshot allowlist, and build unsigned release. Synthetic success is not a real-phone or real-account test. Do not convert these source rows into a whole-app completion percentage.
+
 ## Different on purpose
 
 - Billing shows the plan and invoices only, because of the store rules on payments.
