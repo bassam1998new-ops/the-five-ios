@@ -2,6 +2,8 @@ import Foundation
 
 public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConvertible {
     public let sentryDSN: String?
+    /// Which server this build talks to, such as "staging": a plain word, never an address.
+    public let environment: String?
     public let postHogProjectKey: String?
     public let postHogHost: String?
 
@@ -39,10 +41,12 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
 
     public init(
         sentryDSN: String? = nil,
+        environment: String? = nil,
         postHogProjectKey: String? = nil,
         postHogHost: String? = nil
     ) {
         self.sentryDSN = sentryDSN
+        self.environment = environment
         self.postHogProjectKey = postHogProjectKey
         self.postHogHost = postHogHost
     }
@@ -50,6 +54,7 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
     public static func load(from values: [String: String]) -> ObservabilityConfiguration {
         ObservabilityConfiguration(
             sentryDSN: httpsValue(values["SENTRY_DSN"]),
+            environment: wordValue(values["SENTRY_ENVIRONMENT"]),
             postHogProjectKey: configuredValue(values["POSTHOG_PROJECT_KEY"]),
             postHogHost: httpsValue(values["POSTHOG_HOST"])
         )
@@ -81,6 +86,7 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
 
     private static let runtimeKeys = [
         "SENTRY_DSN",
+        "SENTRY_ENVIRONMENT",
         "POSTHOG_PROJECT_KEY",
         "POSTHOG_HOST",
     ]
@@ -105,6 +111,12 @@ public struct ObservabilityConfiguration: Sendable, Equatable, CustomStringConve
             return nil
         }
         return trimmed
+    }
+
+    private static func wordValue(_ raw: String?) -> String? {
+        configuredValue(raw).flatMap { value in
+            value.utf8.count <= 32 && value.allSatisfy { $0.isASCII && $0.isLowercase } ? value : nil
+        }
     }
 
     private static func isPlaceholder(_ value: String) -> Bool {

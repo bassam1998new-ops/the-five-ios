@@ -31,15 +31,17 @@
 	<string>The Five uses the camera for the face check, to scan the office code when you check in or out, and to take proof HR asks for.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>The Five uses Face ID to unlock the app when screen lock is on.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>The Five records sound when you record a video as proof HR asks for.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>The Five reads your location when you check in or out, or when HR asks for it, to confirm you are at your workplace.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The Five records sound when you record a video as proof HR asks for.</string>
 	<key>POSTHOG_HOST</key>
 	<string>$(POSTHOG_HOST)</string>
 	<key>POSTHOG_PROJECT_KEY</key>
 	<string>$(POSTHOG_PROJECT_KEY)</string>
 	<key>SENTRY_DSN</key>
 	<string>$(SENTRY_DSN)</string>
+	<key>SENTRY_ENVIRONMENT</key>
+	<string>$(SENTRY_ENVIRONMENT)</string>
 </dict>
 </plist>
