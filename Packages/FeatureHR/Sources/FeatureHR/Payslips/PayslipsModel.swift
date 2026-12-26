@@ -8,11 +8,12 @@ import Observation
 public final class PayslipsModel {
     public let context: HRFeatureContext
     public let payslips = LiveLoad<[PayslipSummary]>()
-    public let detail = LiveLoad<PayslipDetail>()
+    public private(set) var detail = LiveLoad<PayslipDetail>()
     public private(set) var pdfProblem: APIProblem?
     public private(set) var isOpeningPDF = false
     public private(set) var pdfURL: URL?
     private(set) var requiresPDFReview = false
+    private var isBackgrounded = false
     @ObservationIgnored private var detailID: UUID?
     /// Kept by payslip, so a message still waiting to be checked survives leaving its page.
     @ObservationIgnored private var problems: [UUID: PayslipProblemModel] = [:]
@@ -56,7 +57,7 @@ public final class PayslipsModel {
     }
 
     var canRequestPDF: Bool {
-        canOpenPDF && !isOpeningPDF && !detail.isLoading && detail.problem == nil
+        canOpenPDF && !isBackgrounded && !isOpeningPDF && !detail.isLoading && detail.problem == nil
             && detail.value?.summary.id == detailID && detailID != nil
     }
 
@@ -87,15 +88,51 @@ public final class PayslipsModel {
         if !Task.isCancelled { context.noteEmployeeProblem(problem) }
     }
 
+    /// Retire the visible detail as well as the private copy synchronously before foreground
+    /// access is rechecked. A pending read retains only its detached load, never the visible one.
+    func retireForBackground() {
+        guard !isBackgrounded else { return }
+        isBackgrounded = true
+        clearDetail()
+    }
+
+    /// An inactive system presentation is not a background transition. Only re-read when a detail
+    /// was retired, never loaded, or failed, so a healthy active Quick Look stays open.
+    func activateDetail(_ id: UUID) async {
+        guard !Task.isCancelled else { return }
+        isBackgrounded = false
+        guard detailID != id || detail.value == nil || detail.problem != nil else { return }
+        await loadDetail(id)
+    }
+
+    func closeDetail(_ id: UUID) {
+        guard detailID == id, pdfURL == nil else { return }
+        clearDetail()
+    }
+
+    private func clearDetail() {
+        removePDF()
+        detailID = nil
+        detail = LiveLoad()
+    }
+
     public func loadDetail(_ id: UUID) async {
+        guard !isBackgrounded, !Task.isCancelled else { return }
         removePDF()
         detailID = id
-        guard mayRead else {
-            await detail.load(fresh: true) { .failure(APIProblem(.denied)) }
-            return
+        let load = LiveLoad<PayslipDetail>()
+        detail = load
+        let problem = await load.load {
+            guard mayRead else { return .failure(APIProblem(.denied)) }
+            let result = await readDetail(id)
+            guard case let .success(value) = result else { return result }
+            guard value.summary.id == id else { return .failure(APIProblem(.unreachable)) }
+            guard await context.api.payslipScopeIsCurrent(context.scope) else {
+                return .failure(APIProblem(.signedOut))
+            }
+            return result
         }
-        let problem = await detail.load(fresh: true) { await readDetail(id) }
-        guard detailID == id, !Task.isCancelled else { return }
+        guard detail === load, detailID == id, !isBackgrounded, !Task.isCancelled else { return }
         context.noteEmployeeProblem(problem)
     }
 
@@ -168,7 +205,7 @@ public final class PayslipsModel {
     }
 
     private func current(id: UUID, ticket: Int) -> Bool {
-        ticket == pdfTicket && detailID == id && !Task.isCancelled
+        ticket == pdfTicket && detailID == id && !isBackgrounded && !Task.isCancelled
     }
 
     /// The temporary file exists only while it is being looked at, even if a response arrives late.

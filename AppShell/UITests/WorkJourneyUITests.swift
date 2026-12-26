@@ -251,7 +251,17 @@ final class WorkJourneyUITests: XCTestCase {
         journey.tap("payslip-row")
         journey.tap("payslip-pdf")
         let title = NSPredicate(format: "identifier BEGINSWITH 'payslip-2' OR label BEGINSWITH 'payslip-2'")
-        journey.expect(journey.app.descendants(matching: .any).matching(title).firstMatch)
+        let preview = journey.app.descendants(matching: .any).matching(title).firstMatch
+        journey.expect(preview)
+
+        XCUIDevice.shared.press(.home)
+        journey.app.activate()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: preview)
+        if XCTWaiter.wait(for: [closed], timeout: 15) != .completed {
+            XCTAssertFalse(preview.exists, "A private preview must not survive backgrounding")
+        }
+        journey.tap("payslip-pdf")
+        journey.expect(preview)
     }
 
     @MainActor func testDeleteAccountNeedsTheWordAndGivesAReceipt() {

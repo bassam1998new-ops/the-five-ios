@@ -5,6 +5,7 @@ import SwiftUI
 public struct PayslipsView: View {
     @State private var model: PayslipsModel
     @State private var opened: UUID?
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(context: HRFeatureContext) {
         _model = State(initialValue: PayslipsModel(context: context))
@@ -32,6 +33,10 @@ public struct PayslipsView: View {
         .refreshable { await model.load() }
         .navigationDestination(item: $opened) { id in
             PayslipDetailView(model: model, id: id)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // The owner also retires its copy if the navigation detail is covered by Quick Look.
+            if phase == .background { model.retireForBackground() }
         }
     }
 

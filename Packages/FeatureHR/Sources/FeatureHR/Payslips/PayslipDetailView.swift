@@ -7,6 +7,8 @@ struct PayslipDetailView: View {
     let model: PayslipsModel
     let id: UUID
     @State private var privacy = AmountPrivacy.shared
+    @State private var requestedPDF = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var copy: PayslipsCopy {
         PayslipsCopy(language: model.context.language)
@@ -36,16 +38,30 @@ struct PayslipDetailView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
         }
-        .task(id: id) { await model.loadDetail(id) }
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            await model.activateDetail(id)
+        }
+        .task(id: requestedPDF) {
+            guard requestedPDF, scenePhase == .active else { return }
+            await model.openPDF(id)
+            if !Task.isCancelled { requestedPDF = false }
+        }
         .refreshable {
             await model.loadDetail(id)
             await model.problemModel(for: id).load()
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background {
+                requestedPDF = false
+                model.retireForBackground()
+            }
+        }
         .quickLookPreview(pdfSelection)
         .onDisappear {
-            if model.pdfURL == nil {
-                model.removePDF()
-            }
+            requestedPDF = false
+            // Quick Look can cover this page. Leave its active copy alone until it is closed.
+            model.closeDetail(id)
         }
     }
 
@@ -125,10 +141,10 @@ struct PayslipDetailView: View {
     private var pdfButton: some View {
         VStack(spacing: CGFloat.five.space8) {
             FiveButton(copy.text("pdf.open"), role: .secondary, isLoading: model.isOpeningPDF) {
-                Task { await model.openPDF(id) }
+                requestedPDF = true
             }
             .accessibilityIdentifier("payslip-pdf")
-            .disabled(!model.canRequestPDF)
+            .disabled(scenePhase != .active || requestedPDF || !model.canRequestPDF)
             if privacy.isHidden {
                 EmployeeNote(text: copy.text("pdf.hiddenWarning"))
             }
