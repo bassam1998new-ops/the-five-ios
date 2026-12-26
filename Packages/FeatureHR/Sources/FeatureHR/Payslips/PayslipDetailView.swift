@@ -6,6 +6,7 @@ import SwiftUI
 struct PayslipDetailView: View {
     let model: PayslipsModel
     let id: UUID
+    @State private var privacy = AmountPrivacy.shared
 
     private var copy: PayslipsCopy {
         PayslipsCopy(language: model.context.language)
@@ -127,8 +128,16 @@ struct PayslipDetailView: View {
                 Task { await model.openPDF(id) }
             }
             .accessibilityIdentifier("payslip-pdf")
-            if model.pdfProblem != nil {
+            .disabled(!model.canRequestPDF)
+            if privacy.isHidden {
+                EmployeeNote(text: copy.text("pdf.hiddenWarning"))
+            }
+            if model.requiresPDFReview {
+                EmployeeNote(text: copy.text("pdf.changed"))
+                    .accessibilityIdentifier("payslip-pdf-review")
+            } else if model.pdfProblem != nil {
                 EmployeeNote(text: model.pdfProblem?.message ?? copy.text("pdf.failed"))
+                    .accessibilityIdentifier("payslip-pdf-problem")
             }
         }
     }

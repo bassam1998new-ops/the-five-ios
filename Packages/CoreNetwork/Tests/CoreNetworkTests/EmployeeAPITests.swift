@@ -87,6 +87,25 @@ struct EmployeeAPITests {
         #expect(await api.myPayslips(me.scope) == .failure(APIProblem(.unreachable)))
     }
 
+    @Test func duplicateIssuedPayslipIDsCannotBecomeTwoRows() async throws {
+        let me = try await SignedIn(.employee)
+        let id = "00000000-0000-4000-8000-000000000001"
+        let row = #"{"id":"\#(id)","period":"2026-01","currency":"EGP","net":1,"paidAt":null}"#
+        let api = me.answering(#"{"payslips":[\#(row),\#(row)]}"#)
+        #expect(await api.myPayslips(me.scope) == .failure(APIProblem(.unreachable)))
+    }
+
+    @Test(arguments: ["not a PDF", "%PDF-1.4\ntruncated content"])
+    func mislabeledOrTruncatedPDFNeverBecomesAnOpenableFile(body: String) async throws {
+        let me = try await SignedIn(.employee)
+        let id = try #require(try await me.api.myPayslips(me.scope).get().first?.id)
+        let api = LiveAPI(
+            serverURL: me.api.serverURL, network: me.api.network, authorization: me.session,
+            transport: FixedPayslipPDF(body: body)
+        )
+        #expect(await api.myPayslipPDF(me.scope, id: id) == .failure(APIProblem(.unreachable)))
+    }
+
     @Test func aCountForOtherDatesIsRefused() async throws {
         let me = try await SignedIn(.employee)
         let api = me.answering(
@@ -107,6 +126,16 @@ struct EmployeeAPITests {
 
         let other = try await SignedIn(.lead, server: on.server)
         #expect(await other.api.myPayslipPDF(other.scope, id: id).problem?.kind == .notFound)
+    }
+}
+
+private struct FixedPayslipPDF: ClientTransport {
+    let body: String
+
+    func send(
+        _: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        (HTTPResponse(status: .ok, headerFields: [.contentType: "application/pdf"]), HTTPBody(body))
     }
 }
 

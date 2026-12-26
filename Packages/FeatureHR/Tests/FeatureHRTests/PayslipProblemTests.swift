@@ -14,7 +14,9 @@ struct PayslipProblemTests {
 
     private func open() async throws -> Opened {
         let me = try await SignedIn(.employee)
-        let payslips = try await PayslipsModel(context: me.context(features: [.payslips]))
+        let payslips = try await PayslipsModel(context: me.context(
+            features: [.payslips], destinations: [.employee(.payslips)]
+        ))
         await payslips.load()
         return Opened(server: me.server, payslips: payslips, ids: (payslips.payslips.value ?? []).map(\.id))
     }

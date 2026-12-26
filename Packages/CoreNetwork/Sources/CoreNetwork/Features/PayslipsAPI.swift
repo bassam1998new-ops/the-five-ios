@@ -137,11 +137,13 @@ public extension LiveAPI {
 
     func myPayslips(_ scope: SessionScope) async -> Result<[PayslipSummary], APIProblem> {
         await read(scope) { client in
-            try await client.listMyPayslips().ok.body.json.data.payslips.map { row in
+            let rows = try await client.listMyPayslips().ok.body.json.data.payslips.map { row in
                 try payslipSummary(
                     id: row.id, period: row.period, currency: row.currency, net: row.net, paidAt: row.paidAt
                 )
             }
+            guard Set(rows.map(\.id)).count == rows.count else { throw APIProblem(.unreachable) }
+            return rows
         }
     }
 
@@ -173,8 +175,18 @@ public extension LiveAPI {
     func myPayslipPDF(_ scope: SessionScope, id: UUID) async -> Result<Data, APIProblem> {
         await read(scope) { client in
             let body = try await client.getMyPayslipPdf(path: .init(id: id.uuidString.lowercased())).ok.body.pdf
-            return try await Data(collecting: body, upTo: 10 * 1024 * 1024)
+            let bytes = try await Data(collecting: body, upTo: 10 * 1024 * 1024)
+            // The generated response already admits application/pdf. A non-PDF or truncated answer
+            // must never be written to the system viewer as if it were a valid payslip document.
+            guard bytes.starts(with: Data("%PDF-".utf8)),
+                  bytes.suffix(1024).range(of: Data("%%EOF".utf8)) != nil
+            else { throw APIProblem(.unreachable) }
+            return bytes
         }
+    }
+
+    func payslipScopeIsCurrent(_ scope: SessionScope) async -> Bool {
+        await authorization.owns(scope) && !Task.isCancelled
     }
 }
 
