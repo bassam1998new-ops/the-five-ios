@@ -46,7 +46,7 @@ public extension LiveAPI {
         await write(scope, key: key) { client, header in
             let run = intent.subject.run.uuidString.lowercased()
             let employee = intent.subject.employee.uuidString.lowercased()
-            let answer: (String, String, Int)
+            let answer: PayItemReceipt
             switch intent.change {
             case let .add(kind, label, minor, installments):
                 typealias Body = Components.Schemas.PostPayrollRunsIdPeopleEmployeeIdPayitemsBody
@@ -56,25 +56,31 @@ public extension LiveAPI {
                     body: .json(.init(_type: choice, label: label, amountMinor: minor, installments: installments,
                                       inputVersion: intent.version))
                 ).ok.body.json.data
-                answer = (data.runId, data.employeeId, data.inputVersion)
+                answer = PayItemReceipt(runID: data.runId, employeeID: data.employeeId, inputVersion: data.inputVersion)
             case let .edit(id, label, minor):
                 let data = try await client.patchPayrollRunsIdPeopleEmployeeIdPayitemsItemId(
                     path: .init(id: run, employeeId: employee, itemId: id.uuidString.lowercased()),
                     headers: .init(Idempotency_hyphen_Key: header),
                     body: .json(.init(label: label, amountMinor: minor, inputVersion: intent.version))
                 ).ok.body.json.data
-                answer = (data.runId, data.employeeId, data.inputVersion)
+                answer = PayItemReceipt(runID: data.runId, employeeID: data.employeeId, inputVersion: data.inputVersion)
             case let .remove(id):
                 let data = try await client.postPayrollRunsIdPeopleEmployeeIdPayitemsItemIdRemove(
                     path: .init(id: run, employeeId: employee, itemId: id.uuidString.lowercased()),
                     headers: .init(Idempotency_hyphen_Key: header), body: .json(.init(inputVersion: intent.version))
                 ).ok.body.json.data
-                answer = (data.runId, data.employeeId, data.inputVersion)
+                answer = PayItemReceipt(runID: data.runId, employeeID: data.employeeId, inputVersion: data.inputVersion)
             }
-            guard try employeeUUID(answer.0) == intent.subject.run,
-                  try employeeUUID(answer.1) == intent.subject.employee,
-                  answer.2 > intent.version else { throw APIProblem(.unreachable) }
-            return answer.2
+            guard try employeeUUID(answer.runID) == intent.subject.run,
+                  try employeeUUID(answer.employeeID) == intent.subject.employee,
+                  answer.inputVersion > intent.version else { throw APIProblem(.unreachable) }
+            return answer.inputVersion
         }
     }
+}
+
+private struct PayItemReceipt {
+    let runID: String
+    let employeeID: String
+    let inputVersion: Int
 }

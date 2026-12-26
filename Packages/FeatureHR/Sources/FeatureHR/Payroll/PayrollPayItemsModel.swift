@@ -47,9 +47,10 @@ final class PayrollPayItemsModel {
         if let version = receivedVersion, let current = list.value, current.version < version {
             _ = await list.load(fresh: true) { .failure(APIProblem(.unreachable)) }
         }
-        if let review, list.problem != nil || review.version != list.value?.version ||
-            list.value?.allows(review.change) != true
-        {
+        guard let review else { return }
+        let reviewInvalid = list.problem != nil || review.version != list.value?.version
+            || list.value?.allows(review.change) != true
+        if reviewInvalid {
             self.review = nil
             changed = true
         }

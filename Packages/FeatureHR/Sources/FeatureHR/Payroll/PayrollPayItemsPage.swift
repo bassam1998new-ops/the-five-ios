@@ -38,7 +38,7 @@ struct PayrollPayItemsPage: View {
     var body: some View {
         List {
             if model.list.value == nil || model.list.problem != nil {
-                LiveStateView(model.list, language: copy.language, retry: { await model.load() }) { _ in EmptyView() }
+                LiveStateView(model.list, language: copy.language, retry: model.load) { _ in EmptyView() }
             }
             if let value = model.list.value {
                 Section {
@@ -93,16 +93,17 @@ struct PayrollPayItemsPage: View {
         .task { await model.load() }
         .refreshable { await model.load() }
         .onChange(of: model.list.value?.version) { _, _ in editor = nil; model.cancel() }
-        .onChange(of: privacy.isHidden) {
-            _, hidden in if hidden {
-                editor = nil; model.cancel()
+        .onChange(of: privacy.isHidden) { _, hidden in
+            if hidden {
+                editor = nil
+                model.cancel()
             }
         }
-        .sheet(item: $editor, onDismiss: { model.cancel() }) { mode in
+        .sheet(item: $editor, onDismiss: { model.cancel() }, content: { mode in
             if let value = model.list.value, !privacy.isHidden {
                 PayrollPayItemEditor(mode: mode, personName: personName, snapshot: value, model: model, copy: copy)
             }
-        }
+        })
     }
 
     private func amount(_ key: String, _ number: Int, _ currency: String) -> some View {

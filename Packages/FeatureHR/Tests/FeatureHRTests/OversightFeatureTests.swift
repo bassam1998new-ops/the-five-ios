@@ -7,9 +7,9 @@ import Testing
 @MainActor
 @Suite("Finance, reports and audit pages")
 struct OversightFeatureTests {
-    private func page(_ features: Set<HRServerFeature>,
-                      destinations: Set<HRSpaceDestination> = []) async throws -> (SignedIn, HRFeatureContext)
-    {
+    private func page(
+        _ features: Set<HRServerFeature>, destinations: Set<HRSpaceDestination> = []
+    ) async throws -> (SignedIn, HRFeatureContext) {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         return try await (signedIn, signedIn.context(features: features, destinations: destinations))
     }

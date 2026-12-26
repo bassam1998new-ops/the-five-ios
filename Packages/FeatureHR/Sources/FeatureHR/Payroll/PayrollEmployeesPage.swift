@@ -238,7 +238,7 @@ struct PayrollEmployeesListPage: View {
     var body: some View {
         List {
             if model.employees.value == nil || model.employees.problem != nil {
-                LiveStateView(model.employees, language: copy.language, retry: { await model.load() }) { _ in
+                LiveStateView(model.employees, language: copy.language, retry: model.load) { _ in
                     EmptyView()
                 }
             }
@@ -267,15 +267,21 @@ struct PayrollEmployeesListPage: View {
             }.accessibilityIdentifier("payroll-roster-filter")
             FinanceFact(label: copy("loaded"), value: copy.count(page))
             if page.hasMore || model.namesUnavailable { EmployeeNote(text: copy("partial")) }
-            if !model.canName { EmployeeNote(text: copy.payroll("employees.noNames")) }
-            else if model.namesUnavailable { EmployeeNote(text: copy("namesUnavailable")) }
+            if !model.canName {
+                EmployeeNote(text: copy.payroll("employees.noNames"))
+            } else if model.namesUnavailable {
+                EmployeeNote(text: copy("namesUnavailable"))
+            }
         }
     }
 
     private func profiles(_ page: PayrollEmployeesPage) -> some View {
         Section {
-            if page.items.isEmpty { EmployeeNote(text: copy.payroll("employees.empty")) }
-            else if model.shown.isEmpty { EmployeeNote(text: copy("noMatch")) }
+            if page.items.isEmpty {
+                EmployeeNote(text: copy.payroll("employees.empty"))
+            } else if model.shown.isEmpty {
+                EmployeeNote(text: copy("noMatch"))
+            }
             ForEach(model.shown) { employee in
                 Button {
                     selected = model.selection(for: employee)

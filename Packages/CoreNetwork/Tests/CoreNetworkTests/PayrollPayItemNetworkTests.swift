@@ -8,9 +8,9 @@ import Testing
 /// Fictional envelope injected below the generated client, including mismatched and unusable data.
 private struct PayItemTransport: ClientTransport {
     let data: String
-    func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String) async throws
-        -> (HTTPResponse, HTTPBody?)
-    {
+    func send(
+        _: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
         let envelope = #"{"ok":true,"data":\#(data),"meta":{"requestId":"qa","serverTime":"2026-01-01T00:00:00Z"}}"#
         return (.init(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(envelope))
     }
@@ -20,9 +20,9 @@ private struct PayItemTransport: ClientTransport {
 struct PayrollPayItemNetworkTests {
     private let subject = PayItemSubject(run: UUID(), employee: UUID())
 
-    private func data(_ subject: PayItemSubject, version: Int = 2, block: String = "null",
-                      rows: [String] = []) -> String
-    {
+    private func data(
+        _ subject: PayItemSubject, version: Int = 2, block: String = "null", rows: [String] = []
+    ) -> String {
         """
         {"runId":"\(subject.run)","employeeId":"\(subject.employee)","period":"2026-12","currency":"EGP",
         "inputVersion":\(version),"needsCalculation":false,"blocked":\(block),"items":[\(rows.joined(separator: ","))]}

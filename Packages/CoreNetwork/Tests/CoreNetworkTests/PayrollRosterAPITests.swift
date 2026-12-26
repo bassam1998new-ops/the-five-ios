@@ -41,7 +41,7 @@ struct PayrollRosterAPITests {
         ("confirmed", "hourly"),
         ("needs_review", "daily"),
         ("excluded", "monthly"),
-        ("new_word", "new_basis")
+        ("new_word", "new_basis"),
     ])
     func keepsKnownStatesWithoutInventingUnknownWording(enrollment: String, basis: String) async throws {
         let me = try await SignedIn(.owner)
@@ -58,10 +58,13 @@ struct PayrollRosterAPITests {
     @Test func rejectsDuplicateWrongPageOrMalformedEffectiveDate() async throws {
         let me = try await SignedIn(.owner)
         let valid = item(enrollment: "confirmed")
-        for api in [answer(me, items: [valid, valid]), answer(me, items: [valid], page: 2),
-                    answer(me, items: [valid], limit: 5),
-                    answer(me, items: [item(enrollment: "confirmed", effective: "\"2026-02-31\"")])]
-        {
+        let invalid = [
+            answer(me, items: [valid, valid]),
+            answer(me, items: [valid], page: 2),
+            answer(me, items: [valid], limit: 5),
+            answer(me, items: [item(enrollment: "confirmed", effective: "\"2026-02-31\"")]),
+        ]
+        for api in invalid {
             guard case let .failure(problem) = await api.payrollEmployees(me.scope, page: 1, limit: 2) else {
                 Issue.record("Invalid payroll page accepted")
                 continue

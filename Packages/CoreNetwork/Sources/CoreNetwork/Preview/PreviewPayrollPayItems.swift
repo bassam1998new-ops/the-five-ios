@@ -13,10 +13,12 @@ extension PreviewPayroll {
         var rows = state.tables[table] ?? []
         let blocked = run["status"].text != "draft" || run["archived"] == true
         func page(_ current: Double) -> PreviewJSON {
-            ["runId": .string(runID), "employeeId": .string(personID), "period": run["period"],
-             "currency": run["currency"], "inputVersion": .number(current),
-             "needsCalculation": .bool(current > 1),
-             "blocked": blocked ? "not_draft" : .null, "items": .array(rows)]
+            [
+                "runId": .string(runID), "employeeId": .string(personID), "period": run["period"],
+                "currency": run["currency"], "inputVersion": .number(current),
+                "needsCalculation": .bool(current > 1),
+                "blocked": blocked ? "not_draft" : .null, "items": .array(rows),
+            ]
         }
         if call.method == "GET", path.count == 5 {
             return .success(page(version))
