@@ -803,16 +803,16 @@
     "delete.still.here": {
       "extractionState": "manual",
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your account was not deleted. You can keep it, or ask again below."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لم يُحذف حسابك. يمكنك الاحتفاظ به أو إعادة الطلب أدناه."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account was not deleted. You can keep it, or ask again below."
           }
         }
       }
@@ -1034,6 +1034,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Devices could not be loaded. Try again."
+          }
+        }
+      }
+    },
+    "devices.noOtherDevices": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد أجهزة أخرى مسجَّل دخولها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no other signed-in devices."
+          }
+        }
+      }
+    },
+    "devices.notListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يعد %@ يظهر بين أجهزتك المسجَّل دخولها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no longer appears in your signed-in devices."
           }
         }
       }
@@ -2020,6 +2054,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manager"
+          }
+        }
+      }
+    },
+    "profile.review.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم الإدخال"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not entered"
+          }
+        }
+      }
+    },
+    "profile.review.keepMine": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احتفظ بتعديلي"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my edit"
+          }
+        }
+      }
+    },
+    "profile.review.keepMineField": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احتفظ بتعديلي لـ %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my edit for %@"
+          }
+        }
+      }
+    },
+    "profile.review.latest": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر قيمة محفوظة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest saved value"
+          }
+        }
+      }
+    },
+    "profile.review.mine": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديلك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your edit"
+          }
+        }
+      }
+    },
+    "profile.review.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر التحقق من أحدث بيانات الملف الشخصي. حاول مرة أخرى قبل الحفظ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not check the latest profile. Try again before saving."
+          }
+        }
+      }
+    },
+    "profile.review.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تعديل هذه البيانات من مكان آخر. راجعها قبل الحفظ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These details changed elsewhere. Review before saving."
+          }
+        }
+      }
+    },
+    "profile.review.useLatest": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم آخر قيمة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use latest value"
+          }
+        }
+      }
+    },
+    "profile.review.useLatestField": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم آخر قيمة لـ %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use latest value for %@"
           }
         }
       }

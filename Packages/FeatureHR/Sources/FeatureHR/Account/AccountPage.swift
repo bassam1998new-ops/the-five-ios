@@ -1,5 +1,6 @@
 import CoreNetwork
 import DesignSystem
+import Foundation
 import SwiftUI
 
 /// The person's own details and account, the same page in both spaces.
@@ -15,7 +16,10 @@ struct AccountPage: View {
 
     init(context: HRFeatureContext) {
         self.context = context
-        _account = State(initialValue: AccountModel(api: context.api, scope: context.scope, report: context.report))
+        _account = State(initialValue: AccountModel(
+            api: context.api, scope: context.scope, linkedEmployeeID: context.personalProfileEmployeeID,
+            report: context.report
+        ))
         _sessions = State(initialValue: SessionsModel(api: context.api, scope: context.scope, report: context.report))
         _deletion = State(initialValue: DeletionModel(api: context.api, scope: context.scope, report: context.report))
         _password = State(initialValue: PasswordLinkModel(
@@ -55,5 +59,13 @@ struct AccountPage: View {
     private func load() async {
         await account.load()
         await password.load(profileEmail: account.linked?.email)
+    }
+}
+
+extension HRFeatureContext {
+    /// The explicit Employee Me grant plus its linked identity is required even from Management.
+    /// A stale ID in a management-only or explicitly denied personal space is not a personal grant.
+    var personalProfileEmployeeID: UUID? {
+        everywhere.contains(.employee(.me)) ? employeeID : nil
     }
 }

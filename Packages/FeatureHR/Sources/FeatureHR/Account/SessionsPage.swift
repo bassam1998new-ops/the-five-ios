@@ -55,8 +55,12 @@ struct SessionsPage: View {
                 switch notice {
                 case let .signedOut(name):
                     Text(AccountCopy.format("devices.signedOut", language, name))
+                case let .notListed(name):
+                    Text(AccountCopy.format("devices.notListed", language, name))
                 case .othersSignedOut:
                     Text(copy("devices.othersSignedOut"))
+                case .noOtherDevices:
+                    Text(copy("devices.noOtherDevices"))
                 case let .failed(message):
                     Text(message ?? copy("devices.failed")).foregroundStyle(Color.five.destructive)
                 }
@@ -116,7 +120,7 @@ struct SessionsPage: View {
                 Button(copy("devices.signOut"), role: .destructive) { target = session }
                     .buttonStyle(.borderless)
                     .frame(minHeight: CGFloat.five.minTapTarget)
-                    .disabled(model.busyID != nil)
+                    .disabled(!model.canAct)
                     .accessibilityLabel(AccountCopy.format("devices.signOutNamed", language, name(session)))
                     .accessibilityIdentifier("device-sign-out")
             }
@@ -135,7 +139,7 @@ struct SessionsPage: View {
             Section {
                 Button(copy("devices.signOutOthers"), role: .destructive) { confirmsOthers = true }
                     .frame(minHeight: CGFloat.five.minTapTarget)
-                    .disabled(model.others.isSending || model.others.unconfirmedDraft != nil)
+                    .disabled(!model.canAct)
                     .accessibilityIdentifier("devices-sign-out-others")
                     .confirmationDialog(
                         copy("devices.signOutOthers.title"), isPresented: $confirmsOthers, titleVisibility: .visible
@@ -148,8 +152,8 @@ struct SessionsPage: View {
                     } message: {
                         Text(copy("devices.signOutOthers.body"))
                     }
-                LiveWriteNotice(model.others, language: language) { _ in
-                    Task { await model.othersConfirmed() }
+                AccountWriteNotice(write: model.others, language: language, disabled: model.isBusy) {
+                    await model.retryOthers()
                 }
             }
         }

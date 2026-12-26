@@ -17,7 +17,7 @@ struct ProfileEditSheet: View {
 
     /// The draft cannot change while a send is out or waiting to be checked.
     private var isLocked: Bool {
-        write.isSending || write.unconfirmedDraft != nil
+        model.isBusy || write.unconfirmedDraft != nil
     }
 
     var body: some View {
@@ -26,12 +26,21 @@ struct ProfileEditSheet: View {
                 Section {
                     fields.disabled(isLocked)
                 }
+                if !model.conflictValues.isEmpty {
+                    conflictSection
+                }
                 Section {
-                    if write.isSending {
+                    if model.isBusy {
                         ProgressView(copy("\(editor.rawValue).busy"))
                     }
-                    LiveWriteNotice(write, language: language) { _ in
-                        Task { await model.saved("\(editor.rawValue).done") }
+                    if let problem = model.profile.problem {
+                        Text(problem.message ?? copy("profile.review.refresh"))
+                            .font(Font.five.secondary)
+                            .foregroundStyle(Color.five.inkSecondary)
+                            .accessibilityIdentifier("profile-refresh-required")
+                    }
+                    AccountWriteNotice(write: write, language: language, disabled: model.isBusy) {
+                        await model.retry(editor)
                     }
                 }
             }
@@ -40,19 +49,67 @@ struct ProfileEditSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy("action.cancel")) { model.editor = nil }
-                        .disabled(write.isSending)
+                        .disabled(model.isBusy)
                         .accessibilityIdentifier("profile-edit-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(copy("action.save")) {
                         Task { await save() }
                     }
-                    .disabled(isLocked)
+                    .disabled(isLocked || !model.conflictValues.isEmpty)
                     .accessibilityIdentifier("profile-edit-save")
                 }
             }
         }
-        .interactiveDismissDisabled(write.isSending)
+        .interactiveDismissDisabled(model.isBusy)
+    }
+
+    private var conflictSection: some View {
+        Section {
+            Label(copy("profile.review.title"), systemImage: "exclamationmark.circle")
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+                .accessibilityIdentifier("profile-conflict-review")
+            ForEach(ProfileField.fields(for: editor), id: \.self) { field in
+                if let current = model.conflictValues[field] {
+                    conflict(field, current: current)
+                }
+            }
+        }
+    }
+
+    private func conflict(_ field: ProfileField, current: String) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+            Text(copy(field.labelKey))
+                .font(Font.five.headline)
+            reviewValue("profile.review.latest", current, field: field)
+            reviewValue("profile.review.mine", model.editedValue(field, in: editor), field: field)
+            Button(copy("profile.review.useLatest")) { model.resolve(field, keepMine: false) }
+                .buttonStyle(.borderless)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityLabel(AccountCopy.format("profile.review.useLatestField", language, copy(field.labelKey)))
+                .accessibilityIdentifier("profile-use-latest-\(field.rawValue)")
+            Button(copy("profile.review.keepMine")) { model.resolve(field, keepMine: true) }
+                .buttonStyle(.borderless)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityLabel(AccountCopy.format("profile.review.keepMineField", language, copy(field.labelKey)))
+                .accessibilityIdentifier("profile-keep-mine-\(field.rawValue)")
+        }
+        .disabled(model.isBusy)
+        .accessibilityIdentifier("profile-conflict-\(field.rawValue)")
+    }
+
+    private func reviewValue(_ key: String, _ value: String, field: ProfileField) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy(key))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            Text(value.isEmpty ? copy("profile.review.empty") : (
+                field == .phone || field == .emergencyPhone ? FiveLocalization.isolateLTR(value) : value
+            ))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var title: String {

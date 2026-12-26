@@ -170,16 +170,27 @@ public extension LiveAPI {
         }
     }
 
+    func accountScopeIsCurrent(_ scope: SessionScope) async -> Bool {
+        await authorization.owns(scope) && !Task.isCancelled
+    }
+
     func accountSessions(_ scope: SessionScope) async -> Result<[AccountSession], APIProblem> {
         await read(scope) { client in
-            try await client.listAccountSessions().ok.body.json.data.sessions.map(AccountSession.init)
+            let sessions = try await client.listAccountSessions().ok.body.json.data.sessions.map(AccountSession.init)
+            guard sessions.filter(\.isCurrent).map(\.id) == [scope.sessionID],
+                  Set(sessions.map(\.id)).count == sessions.count,
+                  sessions.allSatisfy({ Optional($0.id).nonBlank == $0.id })
+            else { throw APIProblem(.unreachable) }
+            return sessions
         }
     }
 
     /// This route takes no key. Sending it twice cannot do more than sending it once.
     func signOutSession(_ scope: SessionScope, id: String) async -> Result<Bool, APIProblem> {
-        await write(scope, key: UUID()) { client, _ in
-            _ = try await client.revokeAccountSession(path: .init(id: id)).ok.body.json
+        guard id != scope.sessionID, Optional(id).nonBlank == id else { return .failure(APIProblem(.denied)) }
+        return await write(scope, key: UUID()) { client, _ in
+            let receipt = try await client.revokeAccountSession(path: .init(id: id)).ok.body.json.data
+            guard receipt.revoked, receipt.sessionId == id else { throw APIProblem(.unreachable) }
             return true
         }
     }
@@ -187,8 +198,10 @@ public extension LiveAPI {
     /// How many other devices were signed out. This one stays signed in.
     func signOutOtherSessions(_ scope: SessionScope, key: UUID) async -> Result<Int, APIProblem> {
         await write(scope, key: key) { client, header in
-            try await client.signOutAllOtherSessions(headers: .init(Idempotency_hyphen_Key: header))
-                .ok.body.json.data.signedOutCount
+            let receipt = try await client.signOutAllOtherSessions(headers: .init(Idempotency_hyphen_Key: header))
+                .ok.body.json.data
+            guard receipt.keptCurrent, receipt.signedOutCount >= 0 else { throw APIProblem(.unreachable) }
+            return receipt.signedOutCount
         }
     }
 

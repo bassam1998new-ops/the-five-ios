@@ -93,7 +93,8 @@ struct ProfileSections: View {
             editButton(profile.phone == nil ? "contact.add" : "contact.edit", id: "profile-edit-phone") {
                 model.edit(.phone)
             }
-            pending(model.phoneWrite, "phone.done")
+            .disabled(!model.canEdit(.phone))
+            pending(.phone)
             row("contact.email", profile.email.map(FiveLocalization.isolateLTR))
         }
     }
@@ -113,7 +114,8 @@ struct ProfileSections: View {
             ) {
                 model.edit(.emergency)
             }
-            pending(model.contactWrite, "emergency.done")
+            .disabled(!model.canEdit(.emergency))
+            pending(.emergency)
         }
     }
 
@@ -129,7 +131,8 @@ struct ProfileSections: View {
             editButton(isEmpty ? "contact.add" : "contact.edit", id: "profile-edit-details") {
                 model.edit(.details)
             }
-            pending(model.detailsWrite, "details.done")
+            .disabled(!model.canEdit(.details))
+            pending(.details)
         }
     }
 
@@ -145,10 +148,11 @@ struct ProfileSections: View {
 
     /// A change that was not confirmed stays visible after its form is closed.
     @ViewBuilder
-    private func pending(_ write: SafeWrite<ProfileChange, ProfileReceipt>, _ noticeKey: String) -> some View {
+    private func pending(_ target: ProfileEditor) -> some View {
+        let write = model.write(for: target)
         if write.unconfirmedDraft != nil {
-            LiveWriteNotice(write, language: language) { _ in
-                Task { await model.saved(noticeKey) }
+            AccountWriteNotice(write: write, language: language, disabled: model.isBusy) {
+                await model.retry(target)
             }
         }
     }

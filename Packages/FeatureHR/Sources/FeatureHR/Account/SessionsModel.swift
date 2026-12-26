@@ -5,7 +5,9 @@ import Observation
 
 enum SessionsNotice: Equatable {
     case signedOut(name: String)
+    case notListed(name: String)
     case othersSignedOut
+    case noOtherDevices
     case failed(message: String?)
 }
 
@@ -18,6 +20,7 @@ final class SessionsModel {
     let others: SafeWrite<String, Int>
     private(set) var notice: SessionsNotice?
     private(set) var busyID: String?
+    private(set) var isChecking = false
     var visibleCount = pageSize
 
     @ObservationIgnored private let api: LiveAPI
@@ -37,44 +40,113 @@ final class SessionsModel {
         }
     }
 
+    var isBusy: Bool {
+        isChecking || busyID != nil || others.isSending || sessions.isLoading
+    }
+
+    var canAct: Bool {
+        !isBusy && others.unconfirmedDraft == nil && sessions.problem == nil && sessions.value != nil
+    }
+
     func load() async {
+        guard !isBusy else { return }
+        _ = await refresh()
+    }
+
+    private func refresh() async -> Bool {
         let problem = await sessions.load { await api.accountSessions(scope) }
         if let problem, problem.affectsAccount {
+            others.retire()
+            notice = nil
+            if problem.kind == .updateRequired {
+                await sessions.load(fresh: true) { .failure(problem) }
+            }
             report(problem)
         }
+        return sessions.problem == nil && !sessions.isLoading && sessions.value != nil && !Task.isCancelled
     }
 
     func signOut(_ session: AccountSession, name: String) async {
-        guard busyID == nil, !session.isCurrent else { return }
+        guard canAct, !session.isCurrent, session.id != scope.sessionID,
+              sessions.value?.contains(where: { $0.id == session.id && !$0.isCurrent }) == true
+        else { return }
         busyID = session.id
         notice = nil
+        defer { busyID = nil }
+        guard await refresh() else {
+            if await api.accountScopeIsCurrent(scope) { notice = .failed(message: sessions.problem?.message) }
+            return
+        }
+        guard sessions.value?.contains(where: { $0.id == session.id && !$0.isCurrent }) == true else {
+            notice = .notListed(name: name)
+            return
+        }
         let result = await api.signOutSession(scope, id: session.id)
-        // Whatever the answer was, the list from the server says what is signed in now.
-        await load()
-        busyID = nil
+        if case let .failure(problem) = result, problem.affectsAccount {
+            report(problem)
+        }
+        let refreshed = await refresh()
+        guard await api.accountScopeIsCurrent(scope) else {
+            notice = nil
+            return
+        }
+        guard refreshed, sessions.value?.contains(where: { $0.id == session.id }) == false else {
+            notice = .failed(message: sessions.problem?.message)
+            return
+        }
         switch result {
-        case .success:
-            notice = .signedOut(name: name)
-        case let .failure(problem):
-            if problem.affectsAccount {
-                report(problem)
-            }
-            let gone = sessions.problem == nil && sessions.value?.contains { $0.id == session.id } == false
-            notice = gone ? nil : .failed(message: problem.message)
+        case .success: notice = .signedOut(name: name)
+        // A lost response plus absence is not proof that our request caused the sign-out.
+        case .failure: notice = .notListed(name: name)
         }
     }
 
     func signOutOthers() async {
+        guard canAct, sessions.value?.contains(where: { !$0.isCurrent }) == true else { return }
         notice = nil
-        await others.send("others")
-        if others.isSaved {
-            await othersConfirmed()
+        isChecking = true
+        defer { isChecking = false }
+        guard await refresh() else {
+            if await api.accountScopeIsCurrent(scope) { notice = .failed(message: sessions.problem?.message) }
+            return
         }
+        guard sessions.value?.contains(where: { !$0.isCurrent }) == true else {
+            notice = .noOtherDevices
+            return
+        }
+        await others.send("others")
+        await finishOthers()
     }
 
-    func othersConfirmed() async {
-        others.clear()
-        notice = .othersSignedOut
-        await load()
+    /// Check the original stable key only after the current session list can be verified.
+    func retryOthers() async {
+        guard !isBusy, others.unconfirmedDraft != nil else { return }
+        notice = nil
+        isChecking = true
+        defer { isChecking = false }
+        guard await refresh(), others.unconfirmedDraft != nil else {
+            if await api.accountScopeIsCurrent(scope) { notice = .failed(message: sessions.problem?.message) }
+            return
+        }
+        await others.retry()
+        await finishOthers()
+    }
+
+    private func finishOthers() async {
+        guard await api.accountScopeIsCurrent(scope) else {
+            others.retire()
+            notice = nil
+            return
+        }
+        if others.isSaved {
+            others.clear()
+            if await refresh(), await api.accountScopeIsCurrent(scope) {
+                notice = .othersSignedOut
+            } else if await api.accountScopeIsCurrent(scope) {
+                notice = .failed(message: sessions.problem?.message)
+            }
+        } else if let problem = others.problem, problem.affectsAccount {
+            _ = await refresh()
+        }
     }
 }

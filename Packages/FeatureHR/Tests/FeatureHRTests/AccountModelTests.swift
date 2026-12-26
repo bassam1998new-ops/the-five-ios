@@ -7,17 +7,50 @@ import Testing
 @MainActor
 @Suite("Account page")
 struct AccountModelTests {
+    private func account(_ signedIn: SignedIn) async throws -> AccountModel {
+        let context = try await signedIn.context(destinations: [.employee(.me)])
+        return AccountModel(
+            api: signedIn.api,
+            scope: signedIn.scope,
+            linkedEmployeeID: context.personalProfileEmployeeID
+        ) { _ in }
+    }
+
     @Test func anAccountWithoutARecordIsUnlinkedNotBroken() async throws {
         let office = try await SignedIn(.office)
-        let model = AccountModel(api: office.api, scope: office.scope) { _ in }
+        let model = try await account(office)
+        let before = await office.server.requests
         await model.load()
         #expect(model.profile.value == .unlinked)
         #expect(model.profile.problem == nil)
+        #expect(await office.server.requests == before, "Limited Work Space does not read an employee profile")
+        model.edit(.phone)
+        await model.savePhone()
+        #expect(model.editor == nil)
+        #expect(await office.server.requests == before)
+    }
+
+    @Test func managementProfileDoesNotInferAnEmployeeGrantFromAStaleIdentity() async throws {
+        let owner = try await SignedIn(.owner)
+        let management = try await owner.context(destinations: [.management(.profile)])
+        #expect(management.employeeID != nil)
+        #expect(management.personalProfileEmployeeID == nil)
+        let model = AccountModel(
+            api: owner.api,
+            scope: owner.scope,
+            linkedEmployeeID: management.personalProfileEmployeeID
+        ) { _ in }
+        let before = await owner.server.requests
+        await model.load()
+        #expect(model.profile.value == .unlinked)
+        #expect(await owner.server.requests == before)
+        let both = try await owner.context(destinations: [.management(.profile), .employee(.me)])
+        #expect(both.personalProfileEmployeeID == both.employeeID)
     }
 
     @Test func aBadPhoneIsNeverSentAndArabicDigitsAre() async throws {
         let me = try await SignedIn(.employee)
-        let model = AccountModel(api: me.api, scope: me.scope) { _ in }
+        let model = try await account(me)
         await model.load()
         model.edit(.phone)
         model.phoneDraft = "12ab"
@@ -33,19 +66,18 @@ struct AccountModelTests {
 
     @Test func aLostSaveIsOnlyCheckedWithTheSameKey() async throws {
         let me = try await SignedIn(.employee)
-        let model = AccountModel(api: me.api, scope: me.scope) { _ in }
+        let model = try await account(me)
         await model.load()
         model.edit(.emergency)
         model.emergencyDraft = EmergencyDraft(name: "Sami Sample", phone: "01000000000")
-        await me.server.failNext("/v1/profile", .answerLost)
+        await me.server.failNext("/v1/profile", .answerLost, skipping: 1)
         await model.saveEmergencyContact()
         #expect(model.contactWrite.unconfirmedDraft != nil)
         #expect(model.notice == nil)
         model.edit(.emergency)
         #expect(model.emergencyDraft.name == "Sami Sample", "the form keeps what is being checked")
-        await model.contactWrite.retry()
+        await model.retry(.emergency)
         #expect(model.contactWrite.isSaved)
-        await model.saved("emergency.done")
         #expect(model.notice == "emergency.done")
         #expect(model.linked?.emergencyContact?.name == "Sami Sample")
         let keys = await me.server.writeKeys
@@ -54,7 +86,7 @@ struct AccountModelTests {
 
     @Test func ownDetailsSendOnlyWhatChangedAndCanBeCleared() async throws {
         let me = try await SignedIn(.employee)
-        let model = AccountModel(api: me.api, scope: me.scope) { _ in }
+        let model = try await account(me)
         await model.load()
         model.edit(.details)
         await model.saveDetails()
@@ -79,6 +111,110 @@ struct AccountModelTests {
         #expect(model.detailsWrite.problem != nil)
     }
 
+    @Test func disjointProfileChangesArePreservedAfterFreshReview() async throws {
+        let me = try await SignedIn(.employee)
+        let model = try await account(me)
+        await model.load()
+        model.edit(.details)
+        model.detailsDraft.preferredName = "Mona Sample"
+        _ = try await me.api.updateProfile(me.scope, key: UUID(), change: .details(
+            ProfileDetails(homeAddress: "Remote sample address")
+        )).get()
+        await model.saveDetails()
+        #expect(model.notice == "details.done")
+        #expect(model.linked?.preferredName == "Mona Sample")
+        #expect(model.linked?.homeAddress == "Remote sample address")
+        #expect(await me.server.writeKeys.count == 2)
+    }
+
+    @Test func overlappingProfileChangesRequireExplicitReviewAndFreshConfirmation() async throws {
+        let me = try await SignedIn(.employee)
+        let model = try await account(me)
+        await model.load()
+        model.edit(.details)
+        model.detailsDraft.preferredName = "My edit"
+        _ = try await me.api.updateProfile(me.scope, key: UUID(), change: .details(
+            ProfileDetails(preferredName: "Remote edit")
+        )).get()
+        await model.saveDetails()
+        #expect(model.conflictValues == [.preferredName: "Remote edit"])
+        #expect(model.detailsDraft.preferredName == "My edit")
+        #expect(await me.server.writeKeys.count == 1, "a conflict does not write")
+        model.resolve(.preferredName, keepMine: true)
+        #expect(model.conflictValues.isEmpty && model.editor == .details)
+        #expect(await me.server.writeKeys.count == 1, "review alone does not write")
+        _ = try await me.api.updateProfile(me.scope, key: UUID(), change: .details(
+            ProfileDetails(preferredName: "Newer remote edit")
+        )).get()
+        await model.saveDetails()
+        #expect(model.conflictValues == [.preferredName: "Newer remote edit"])
+        #expect(await me.server.writeKeys.count == 2)
+        model.resolve(.preferredName, keepMine: false)
+        await model.saveDetails()
+        #expect(model.editor == nil)
+        #expect(model.linked?.preferredName == "Newer remote edit")
+        #expect(await me.server.writeKeys.count == 2)
+    }
+
+    @Test func aContactPairPreservesAnUneditedRemoteNumber() async throws {
+        let me = try await SignedIn(.employee)
+        _ = try await me.api.updateProfile(me.scope, key: UUID(), change: .emergencyContact(
+            name: "Sample contact", phone: "01000000000"
+        )).get()
+        let model = try await account(me)
+        await model.load()
+        model.edit(.emergency)
+        model.emergencyDraft.name = "Updated contact"
+        _ = try await me.api.updateProfile(me.scope, key: UUID(), change: .emergencyContact(
+            name: "Sample contact", phone: "01110000000"
+        )).get()
+        await model.saveEmergencyContact()
+        #expect(model.conflictValues.isEmpty)
+        #expect(model.linked?.emergencyContact?.name == "Updated contact")
+        #expect(model.linked?.emergencyContact?.phone == "01110000000")
+    }
+
+    @Test func aFailedFreshProfileReadDoesNotAuthorizeASave() async throws {
+        let me = try await SignedIn(.employee)
+        let model = try await account(me)
+        await model.load()
+        model.edit(.phone)
+        model.phoneDraft = "01110000000"
+        await me.server.failNext("/v1/profile", .offline)
+        await model.savePhone()
+        #expect(model.profile.problem != nil && model.editor == .phone)
+        #expect(await me.server.writeKeys.isEmpty)
+        await model.savePhone()
+        #expect(model.notice == "phone.done")
+        #expect(model.linked?.phone == "01110000000")
+        #expect(await me.server.writeKeys.count == 1)
+    }
+
+    @Test func revokedProfileAccessRetiresAnUnconfirmedWriteWithoutReplay() async throws {
+        let me = try await SignedIn(.employee)
+        let model = try await account(me)
+        await model.load()
+        model.edit(.phone)
+        model.phoneDraft = "01110000000"
+        await me.server.failNext("/v1/profile", .answerLost, skipping: 1)
+        await model.savePhone()
+        #expect(model.phoneWrite.unconfirmedDraft != nil)
+        let keys = await me.server.writeKeys
+        await me.server.failNext("/v1/profile", .refused(status: 403, code: "forbidden"))
+        await model.retry(.phone)
+        #expect(model.phoneWrite.unconfirmedDraft == nil && model.editor == nil && model.linked == nil)
+        #expect(await me.server.writeKeys == keys)
+    }
+
+    @Test func aMissingPreviouslyVerifiedEmployeeLinkIsNotLimitedWork() async throws {
+        let me = try await SignedIn(.employee)
+        let model = try await account(me)
+        await me.server.failNext("/v1/profile", .refused(status: 404, code: "not_found"))
+        await model.load()
+        #expect(model.profile.value == nil && model.profile.problem?.kind == .denied)
+        #expect(model.linked == nil)
+    }
+
     @Test func devicesAreSignedOutButNeverThisOne() async throws {
         let me = try await SignedIn(.employee)
         let model = SessionsModel(api: me.api, scope: me.scope) { _ in }
@@ -94,11 +230,34 @@ struct AccountModelTests {
         await me.server.failNext("/v1/account/sessions/sign-out-all", .answerLost)
         await model.signOutOthers()
         #expect(model.notice == nil)
-        await model.others.retry()
-        #expect(model.others.isSaved)
-        await model.othersConfirmed()
+        await model.retryOthers()
+        let keys = await me.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
         #expect(model.notice == .othersSignedOut)
         #expect(model.sessions.value?.map(\.id) == [current.id])
+    }
+
+    @Test func aDeviceThatDisappearedDuringConfirmationIsNotRevokedAgain() async throws {
+        let me = try await SignedIn(.employee)
+        let model = SessionsModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        let target = try #require(model.sessions.value?.first { !$0.isCurrent })
+        _ = try await me.api.signOutSession(me.scope, id: target.id).get()
+        let before = await me.server.requests.filter { $0.hasPrefix("DELETE") }.count
+        await model.signOut(target, name: "Sample device")
+        #expect(model.notice == .notListed(name: "Sample device"))
+        #expect(await me.server.requests.filter { $0.hasPrefix("DELETE") }.count == before)
+    }
+
+    @Test func aLostDeviceReceiptNeverClaimsThatOurRequestCausedTheSignOut() async throws {
+        let me = try await SignedIn(.employee)
+        let model = SessionsModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        let target = try #require(model.sessions.value?.first { !$0.isCurrent })
+        await me.server.failNext("/v1/account/sessions/\(target.id)", .answerLost)
+        await model.signOut(target, name: "Sample device")
+        #expect(model.sessions.value?.contains { $0.id == target.id } == false)
+        #expect(model.notice == .notListed(name: "Sample device"))
     }
 }
 
