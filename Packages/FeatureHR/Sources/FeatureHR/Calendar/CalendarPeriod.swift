@@ -66,7 +66,7 @@ struct CalendarMonthLayout {
     }
 
     var dates: [Date] {
-        slots.compactMap { $0 }
+        slots.compactMap(\.self)
     }
 }
 

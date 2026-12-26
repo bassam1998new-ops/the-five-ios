@@ -43,7 +43,7 @@ struct HiringIntakeTests {
         #expect(form.canConfirmDistinct && !form.draft.distinct)
         form.confirmDistinct()
         #expect(form.draft.distinct)
-        form.email = "sample-new@example.invalid"
+        form.email = PreviewPerson.employee.email
         #expect(!form.draft.distinct)
     }
 

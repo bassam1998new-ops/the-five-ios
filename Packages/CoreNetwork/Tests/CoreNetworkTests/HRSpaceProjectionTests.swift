@@ -27,7 +27,7 @@ struct HRSpaceProjectionTests {
         ]
         record.merge(changed) { _, replacement in replacement }
         var data: [String: Any] = [
-            "user_id": "fixture-actor", "email": "fixture@example.invalid", "session_id": "fixture-session",
+            "user_id": "fixture-actor", "email": PreviewPerson.owner.email, "session_id": "fixture-session",
             "aal": "aal2", "org_id": "fixture-org", "org_name": "Sample Company", "lifecycle": "active",
             "person_id": "fixture-person", "authority": record,
         ]

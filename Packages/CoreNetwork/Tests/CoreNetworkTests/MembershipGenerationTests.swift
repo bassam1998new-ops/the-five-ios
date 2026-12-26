@@ -12,8 +12,9 @@ struct MembershipGenerationTests {
         let member = generation.map { #""membership_generation":\#($0),"# } ?? ""
         // Supply an independently valid projection so these tests isolate the authority field.
         let own = employee == "null" ? #"{"kind":"limited"}"# : #"{"kind":"linked","employee_id":\#(employee)}"#
+        let fixtureEmail = PreviewPerson.employee.email
         let wire = #"""
-        {"user_id":"user","email":"sample@example.invalid","session_id":"session","aal":"aal1",
+        {"user_id":"user","email":"\#(fixtureEmail)","session_id":"session","aal":"aal1",
          "org_id":"org","org_name":"Sample","lifecycle":"active","person_id":"person",
          "hr_spaces":{"management_home":true,"employee_space":\#(own)},"authority":{
           \#(member)"phase":"enforced","revision":1,"role":"hr","title":null,
@@ -40,7 +41,8 @@ struct MembershipGenerationTests {
         let value = try #require(try read(generation: rawJSON))
         #expect(value.employeeID == nil)
         #expect(value.hrSpaces == HRSpaceAdmission(managementHome: true, employee: .limited))
-        #expect(value.membershipGeneration == Int(rawJSON))
+        let generation = try #require(Int(rawJSON))
+        #expect(value.membershipGeneration == generation)
     }
 
     @Test func validMembershipDoesNotOverrideActorOrganizationOrEmployeeIdentity() throws {
