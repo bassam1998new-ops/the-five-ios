@@ -75,14 +75,20 @@ final class DocumentsModel {
         // A personal page without an employee record would otherwise ask for everyone.
         guard audience == .everyone || owner != nil else { return }
         await note(documents.load { [context] in await context.api.documents(context.scope, employeeID: owner) })
+        if let presented = preview.presentedID, documents.value?.contains(where: { $0.id == presented }) != true {
+            preview.url = nil
+        }
         if audience == .everyone, documents.value != nil {
             names = await context.peopleNames()
         }
     }
 
     func open(_ document: EmployeeDocument) async {
-        await preview.open(document.id) { [context] in
-            await context.api.documentLink(context.scope, id: document.id)
+        guard documents.value?.contains(document) == true,
+              audience == .everyone || document.employeeID == context.employeeID
+        else { return }
+        await preview.openDocument(document.id) { [weak self] in
+            self?.documents.value?.contains(document) == true
         }
     }
 

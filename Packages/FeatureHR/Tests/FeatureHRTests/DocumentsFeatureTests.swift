@@ -63,6 +63,72 @@ struct DocumentsFeatureTests {
         #expect(DocumentPreviewFile.safeName("../../a:b.pdf") == "-..-a-b.pdf")
     }
 
+    @Test func aPersonalPageCannotOpenAnUnlistedDocument() async throws {
+        let employee = try await SignedIn(.employee, server: server())
+        let owner = try await SignedIn(.owner, server: employee.server)
+        let management = try await DocumentsModel(context: owner.context(features: features), audience: .everyone)
+        let own = try await DocumentsModel(context: employee.context(features: features), audience: .mine)
+        await management.load()
+        await own.load()
+        let foreign = try #require(management.rows.first { $0.employeeID != own.context.employeeID })
+        let before = await employee.server.requests
+        await own.open(foreign)
+        #expect(own.preview.url == nil)
+        #expect(await employee.server.requests == before)
+    }
+
+    @Test func openingAnotherPreviewDoesNotDeleteTheFirstOne() async throws {
+        let employee = try await SignedIn(.employee, server: server())
+        let first = try await DocumentsModel(context: employee.context(features: features), audience: .mine)
+        let second = try await DocumentsModel(context: employee.context(features: features), audience: .mine)
+        await first.load()
+        await second.load()
+        try await first.open(#require(first.rows.first))
+        let firstURL = try #require(first.preview.url)
+        try await second.open(#require(second.rows.last))
+        let secondURL = try #require(second.preview.url)
+        #expect(firstURL != secondURL)
+        #expect(FileManager.default.fileExists(atPath: firstURL.path))
+        #expect(FileManager.default.fileExists(atPath: secondURL.path))
+        first.preview.url = nil
+        #expect(!FileManager.default.fileExists(atPath: firstURL.path))
+        #expect(FileManager.default.fileExists(atPath: secondURL.path))
+    }
+
+    @Test func aRevokedListClosesItsAlreadyOpenCopy() async throws {
+        let employee = try await SignedIn(.employee, server: server())
+        let model = try await DocumentsModel(context: employee.context(features: features), audience: .mine)
+        await model.load()
+        try await model.open(#require(model.rows.first))
+        let shown = try #require(model.preview.url)
+        await employee.server.failNext("/v1/documents", .refused(status: 403, code: "forbidden"))
+        await model.load()
+        #expect(model.preview.url == nil)
+        #expect(!FileManager.default.fileExists(atPath: shown.path))
+    }
+
+    @Test func cleanupRejectsOldPreviewFoldersButLeavesExternalCopiesAlone() throws {
+        let fixture = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString,
+            isDirectory: true
+        )
+        try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        let owner = DocumentPreviewOwner(root: fixture.appendingPathComponent("preview", isDirectory: true))
+        let old = owner.folder()
+        let file = try owner.write(Data("%PDF-1.4".utf8), named: "sample.pdf", in: old)
+        let saved = fixture.appendingPathComponent("saved.pdf")
+        try FileManager.default.copyItem(at: file, to: saved)
+        owner.removeAll()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(FileManager.default.fileExists(atPath: saved.path))
+        #expect(throws: CocoaError.self) {
+            try owner.write(Data("%PDF-1.4".utf8), named: "late.pdf", in: old)
+        }
+        let current = try owner.write(Data("%PDF-1.4".utf8), named: "new.pdf", in: owner.folder())
+        #expect(FileManager.default.fileExists(atPath: current.path))
+    }
+
     @Test func anExpiryDayGivenAtUploadShowsAsExpiringSoon() async throws {
         let employee = try await SignedIn(.employee, server: server())
         let context = try await employee.context(features: features)

@@ -7,6 +7,7 @@ struct DocumentsPage: View {
     @State private var model: DocumentsModel
     @State private var upload: DocumentUploadModel?
     @State private var showsUpload = false
+    @State private var requestedDocument: EmployeeDocument?
 
     init(context: HRFeatureContext, audience: DocumentsAudience) {
         _model = State(initialValue: DocumentsModel(context: context, audience: audience))
@@ -52,6 +53,14 @@ struct DocumentsPage: View {
         .searchable(text: $model.search, prompt: copy(model.names.isEmpty ? "search" : "search.people"))
         .task { await model.load() }
         .refreshable { await model.load() }
+        .task(id: requestedDocument?.id) {
+            guard let document = requestedDocument else { return }
+            await model.open(document)
+            if !Task.isCancelled {
+                requestedDocument = nil
+            }
+        }
+        .onDisappear { requestedDocument = nil }
         .quickLookPreview(Bindable(model.preview).url)
         .sheet(isPresented: $showsUpload, onDismiss: closeUpload) {
             if let upload {
@@ -93,14 +102,14 @@ struct DocumentsPage: View {
     private func row(_ document: EmployeeDocument) -> some View {
         let expiry = model.expiry(of: document)
         return Button {
-            Task { await model.open(document) }
+            requestedDocument = document
         } label: {
             DocumentRow(
                 document: document, owner: model.names[document.employeeID], expiry: expiry,
                 isOpening: model.preview.openingID == document.id, copy: copy
             )
         }
-        .disabled(model.preview.openingID != nil)
+        .disabled(requestedDocument != nil || model.preview.openingID != nil)
         .accessibilityHint(copy("open"))
         .accessibilityIdentifier("documents-row")
     }

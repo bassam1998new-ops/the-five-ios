@@ -184,7 +184,7 @@ enum DocumentsWire {
 }
 
 extension LiveAPI {
-    private static var fileLimit: Int {
+    static var fileLimit: Int {
         20 * 1024 * 1024
     }
 
@@ -210,6 +210,15 @@ extension LiveAPI {
     func storage(
         _ method: HTTPRequest.Method, _ url: URL, body: Data?, contentType: String?
     ) async throws -> Data {
+        let (response, content) = try await storageResponse(method, url, body: body, contentType: contentType)
+        guard response.status.kind == .successful else { throw APIProblem(.unreachable) }
+        guard let content else { return Data() }
+        return try await Data(collecting: content, upTo: Self.fileLimit)
+    }
+
+    func storageResponse(
+        _ method: HTTPRequest.Method, _ url: URL, body: Data?, contentType: String?
+    ) async throws -> (HTTPResponse, HTTPBody?) {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: true), parts.scheme == "https",
               parts.host?.isEmpty == false
         else { throw APIProblem(.unreachable) }
@@ -223,11 +232,8 @@ extension LiveAPI {
             method: method, scheme: nil, authority: nil, path: parts.percentEncodedPath + query
         )
         request.headerFields[.contentType] = contentType
-        let (response, content) = try await transport.send(
+        return try await transport.send(
             request, body: body.map { HTTPBody($0) }, baseURL: base, operationID: "storage"
         )
-        guard response.status.kind == .successful else { throw APIProblem(.unreachable) }
-        guard let content else { return Data() }
-        return try await Data(collecting: content, upTo: Self.fileLimit)
     }
 }

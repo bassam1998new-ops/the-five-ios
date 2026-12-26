@@ -11,11 +11,15 @@ final class RemoteFilePreview {
     private(set) var problem: APIProblem?
     /// The file the problem is about.
     private(set) var failedID: UUID?
+    private(set) var presentedID: UUID?
     /// The temporary copy. It is removed as soon as the preview lets go of it.
     var url: URL? {
         didSet {
             if let oldValue, oldValue != url {
                 try? FileManager.default.removeItem(at: oldValue)
+            }
+            if url == nil {
+                presentedID = nil
             }
         }
     }
@@ -36,13 +40,41 @@ final class RemoteFilePreview {
     }
 
     func open(_ id: UUID, link: () async -> Result<DocumentLink, APIProblem>) async {
+        await openFile(id) { await fetch(link()) }
+    }
+
+    func openDocument(_ id: UUID, stillListed: () -> Bool) async {
+        await openFile(id) {
+            switch await api.downloadedDocument(scope, id: id) {
+            case let .success(file):
+                guard await api.documentScopeIsCurrent(scope) else { return .failure(APIProblem(.signedOut)) }
+                guard stillListed() else { return .failure(APIProblem(.notFound)) }
+                guard let copy = try? DocumentPreviewFile.write(file.data, named: file.name, in: folder) else {
+                    return .failure(APIProblem(.unreachable))
+                }
+                return .success(copy)
+            case let .failure(problem): return .failure(problem)
+            }
+        }
+    }
+
+    private func openFile(_ id: UUID, fetch: () async -> Result<URL, APIProblem>) async {
         guard openingID == nil else { return }
         openingID = id
         problem = nil
         failedID = nil
         defer { openingID = nil }
-        switch await fetch(link()) {
-        case let .success(copy): url = copy
+        let result = await fetch()
+        if Task.isCancelled {
+            if case let .success(copy) = result {
+                try? FileManager.default.removeItem(at: copy)
+            }
+            return
+        }
+        switch result {
+        case let .success(copy):
+            url = copy
+            presentedID = id
         case let .failure(failure):
             problem = failure
             failedID = id
