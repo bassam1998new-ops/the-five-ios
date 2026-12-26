@@ -113,6 +113,26 @@ can run side by side. "Server first" means the private server change ships, the 
 | Dina files and knowledge | No company knowledge and no document editing | Managers, HR, owners | Needs server work | #65 |
 | Dina files and knowledge | No salary certificate | HR, owners | Needs server work | #65 |
 
+## Next-wave Account and Employee contract boundaries (source candidate)
+
+The normalized 205-operation contract is from the published staging source. This does not
+prove deployment or a native-device journey. Account contact/profile changes, device
+sign-out, and document preview are existing supported operations; the next-wave source
+adds fresh authorization and conflict review, scoped document link recovery, and
+explicit access-safe device receipts. The profile PATCH does not carry a revision, so
+a fresh-read review reduces stale overwrites; it is not an atomic server compare-and-swap.
+
+Do not replace the following with invented screens or use an unrelated upload purpose:
+
+| Held employee/account flow | Current contract evidence / first missing dependency |
+|---|---|
+| Profile photo and sign-in email change (#26) | `GET /v1/profile` and `PATCH /v1/profile` support phone, emergency contact, preferred name, home address and relationship only. `avatar` upload signing exists but no typed profile photo registration or change-login-email operation. |
+| Cover while away, work timer, getting-started guide, recent activity and check-in record download (#21, #23, #26) | Current own attendance month/day and profile responses do not expose these workflows; no typed operations for cover, timer, onboarding/activity feed or attendance export. |
+| Leave attachments | Signing has `leave_attachment`, but the generated `CreateLeaveRequest` has no attachment reference or registration operation: type, dates, reason, workdays and revision only. |
+| Support ticket attachment (#63) | `CreateSupportTicketRequest` accepts an optional pre-signed path; current `UploadSignRequest` purposes have no support attachment purpose. Hold until an authorized support upload is supplied. |
+| Notification preferences and real push (#19) | List/read and device token registration exist; no typed preferences update. Real push requires the chosen provider/device/Apple setup; do not claim it from synthetic registration. |
+| MFA setup and Google/Apple login (#13, #14) | Existing typed factors/verify and email/password sign-in only; no setup/enroll or Google/Apple login exchange. Owner/platform decisions are separate. |
+
 ## Different on purpose
 
 - Billing shows the plan and invoices only, because of the store rules on payments.
