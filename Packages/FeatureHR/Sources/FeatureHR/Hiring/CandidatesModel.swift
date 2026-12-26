@@ -69,6 +69,7 @@ final class CandidatesModel {
     @ObservationIgnored private var indexTicket = UUID()
     @ObservationIgnored var cvModels: [UUID: CandidateCVModel] = [:]
     @ObservationIgnored var applicationInterviewModels: [UUID: ApplicationInterviewsModel] = [:]
+    @ObservationIgnored weak var activeOffer: ApplicationOfferModel?
 
     init(context: HRFeatureContext, pageSize: Int = 50, admission: HiringWriteAdmission = .held) {
         pages = HiringPages(pageSize: pageSize)
@@ -222,6 +223,7 @@ final class CandidatesModel {
 
     /// Nothing about a person stays in memory once they may not be seen.
     private func forget(_ problem: APIProblem) async {
+        activeOffer?.invalidate(problem)
         indexTicket = UUID()
         isIndexing = false
         unchecked = [:]

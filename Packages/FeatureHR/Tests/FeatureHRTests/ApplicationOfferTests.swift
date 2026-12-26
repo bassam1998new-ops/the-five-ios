@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite("Offer status on the selected application")
+@Suite("Offer status and chronology on the selected application")
 struct ApplicationOfferTests {
     private struct Setup {
         let signedIn: SignedIn
@@ -21,7 +21,7 @@ struct ApplicationOfferTests {
                 .management(.candidates),
                 .management(.hiringPipeline),
                 .management(.roles),
-            ]
+            ], space: .management
         )
         let parent = CandidatesModel(context: context)
         await parent.reload()
@@ -39,7 +39,7 @@ struct ApplicationOfferTests {
     }
 
     private func offerReadCount(_ setup: Setup) async -> Int {
-        await setup.signedIn.server.requests.filter { $0.hasSuffix("/offer-status") }.count
+        await setup.signedIn.server.requests.filter { $0.hasSuffix("/offer-timeline") }.count
     }
 
     @Test func aCurrentReadNamesOnlyTheSelectedApplicationAndNeverWrites() async throws {
@@ -53,13 +53,15 @@ struct ApplicationOfferTests {
         #expect(record.candidateName == setup.candidate.name)
         #expect(record.roleTitle == setup.parent.roleTitle(setup.application.roleID))
         #expect(record.response.offer?.status == .draft)
+        #expect(record.response.offer?.sentAt == nil && record.response.offer?.candidateSignedAt == nil)
+        #expect(record.response.offer?.expiresAt == nil)
         let candidate = setup.candidate.id.uuidString.lowercased()
         let application = setup.application.id.uuidString.lowercased()
         let requests = await setup.signedIn.server.requests
         let role = setup.application.roleID.uuidString.lowercased()
         #expect(Array(requests.dropFirst(before)) == [
             "GET /v1/hiring/candidates/\(candidate)",
-            "GET /v1/hiring/applications/\(application)/offer-status",
+            "GET /v1/hiring/applications/\(application)/offer-timeline",
             "GET /v1/hiring/roles/\(role)",
             "GET /v1/hiring/candidates/\(candidate)",
         ])
@@ -108,7 +110,7 @@ struct ApplicationOfferTests {
         let model = model(setup)
         await model.load()
         guard case .current = model.phase else { Issue.record("Expected current offer"); return }
-        await setup.signedIn.server.failNext("/offer-status", .offline)
+        await setup.signedIn.server.failNext("/offer-timeline", .offline)
         await model.load()
         #expect(model.phase == .failed(APIProblem(.unreachable)))
         await model.load()
@@ -137,5 +139,92 @@ struct ApplicationOfferTests {
         _ = await setup.signedIn.session.signOut()
         await model.load()
         #expect(model.phase == .failed(APIProblem(.signedOut)))
+    }
+
+    @Test func aSignedTimelineKeepsTheActualRecordedInstantsAndRetiresOnSharedAccessLoss() async throws {
+        let setup = try await setup(candidate: 2)
+        let model = model(setup)
+        await model.load()
+        guard case let .current(record) = model.phase else { Issue.record("Expected recorded offer"); return }
+        let offer = try #require(record.response.offer)
+        #expect(offer.status == .signed)
+        let sentAt = try #require(ServerDate.instant("2026-12-20T08:00:00Z"))
+        let signedAt = try #require(ServerDate.instant("2026-12-21T11:00:00Z"))
+        let expiresAt = try #require(ServerDate.instant("2026-12-31T23:00:00Z"))
+        #expect(offer.sentAt == sentAt)
+        #expect(offer.candidateSignedAt == signedAt)
+        #expect(offer.expiresAt == expiresAt)
+        await setup.parent.tell(APIProblem(.denied))
+        #expect(model.phase == .failed(APIProblem(.denied)))
+        #expect(setup.parent.activeOffer == nil)
+    }
+
+    @Test func aLateTimelineCannotReturnAfterParentAccessLossOrNavigation() async throws {
+        for revoke in [true, false] {
+            let setup = try await setup(candidate: 2)
+            let gate = OfferTimelineGate()
+            let model = ApplicationOfferModel(
+                parent: setup.parent, candidateID: setup.candidate.id,
+                roleID: setup.application.roleID, applicationID: setup.application.id
+            ) { id in
+                let result = await setup.signedIn.api.applicationOfferTimeline(setup.signedIn.scope, application: id)
+                await gate.hold()
+                return result
+            }
+            let load = Task { await model.load() }
+            await gate.waitForArrival()
+            if revoke { await setup.parent.tell(APIProblem(.denied)) } else { model.retire() }
+            let cleared = model.phase
+            gate.finish()
+            await load.value
+            #expect(cleared == (revoke ? .failed(APIProblem(.denied)) : .idle))
+            #expect(model.phase == cleared)
+            #expect(setup.parent.activeOffer == nil)
+        }
+    }
+
+    @Test func openingAnotherApplicationRetiresThePreviousRecord() async throws {
+        let setup = try await setup()
+        let first = model(setup)
+        await first.load()
+        guard case .current = first.phase else { Issue.record("Expected current offer"); return }
+        let candidate = try #require(setup.parent.rows.dropFirst().first)
+        let detail = try await setup.signedIn.api.hiringCandidate(setup.signedIn.scope, id: candidate.id).get()
+        let application = try #require(detail.applications.first)
+        let second = ApplicationOfferModel(
+            parent: setup.parent, candidateID: candidate.id,
+            roleID: application.roleID, applicationID: application.id
+        )
+        await second.load()
+        #expect(first.phase == .idle)
+        guard case let .current(record) = second.phase else { Issue.record("Expected selected offer"); return }
+        #expect(record.response.applicationID == application.id && record.response.offer == nil)
+        first.retire()
+        #expect(second.phase == .current(record))
+        #expect(setup.parent.activeOffer === second)
+    }
+}
+
+@MainActor
+private final class OfferTimelineGate {
+    private var release: CheckedContinuation<Void, Never>?
+    private var listeners: [CheckedContinuation<Void, Never>] = []
+
+    func hold() async {
+        await withCheckedContinuation { continuation in
+            release = continuation
+            for listener in listeners { listener.resume() }
+            listeners.removeAll()
+        }
+    }
+
+    func waitForArrival() async {
+        if release != nil { return }
+        await withCheckedContinuation { listeners.append($0) }
+    }
+
+    func finish() {
+        release?.resume()
+        release = nil
     }
 }

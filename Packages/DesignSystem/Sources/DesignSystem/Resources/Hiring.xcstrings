@@ -6138,19 +6138,104 @@
         }
       }
     },
+    "offer.timeline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسلسل الزمني للعرض"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offer timeline"
+          }
+        }
+      }
+    },
+    "offer.timeline.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تاريخ الإرسال"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent on"
+          }
+        }
+      }
+    },
+    "offer.timeline.signed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تاريخ توقيع المرشح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Candidate signed on"
+          }
+        }
+      }
+    },
+    "offer.timeline.expires": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تاريخ الانتهاء"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expiry"
+          }
+        }
+      }
+    },
+    "offer.timeline.notRecorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد تاريخ مسجّل"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not recorded"
+          }
+        }
+      }
+    },
     "offer.readOnly": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الحالة للعرض فقط. تُدار مستندات عرض العمل وإجراءاته على الويب."
+            "value": "حالة عرض العمل والتواريخ المسجّلة للعرض فقط. تُدار مستندات العرض وإجراءاته على الويب."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read-only status. Offer documents and actions are managed on the web."
+            "value": "Read-only status and recorded dates. Offer documents and actions are managed on the web."
           }
         }
       }

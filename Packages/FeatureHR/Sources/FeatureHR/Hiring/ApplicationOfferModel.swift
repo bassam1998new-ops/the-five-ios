@@ -10,7 +10,7 @@ final class ApplicationOfferModel {
     struct Record: Sendable, Equatable {
         let candidateName: String
         let roleTitle: String?
-        let response: ApplicationOfferStatus
+        let response: ApplicationOfferTimeline
     }
 
     enum Phase: Equatable {
@@ -22,22 +22,37 @@ final class ApplicationOfferModel {
     let applicationID: UUID
     private(set) var phase = Phase.idle
     @ObservationIgnored private let parent: CandidatesModel
+    @ObservationIgnored private let readTimeline: @MainActor (UUID) async -> Result<
+        ApplicationOfferTimeline,
+        APIProblem
+    >
     @ObservationIgnored private var generation = UUID()
 
-    init(parent: CandidatesModel, candidateID: UUID, roleID: UUID, applicationID: UUID) {
+    init(
+        parent: CandidatesModel, candidateID: UUID, roleID: UUID, applicationID: UUID,
+        readTimeline: (@MainActor (UUID) async -> Result<ApplicationOfferTimeline, APIProblem>)? = nil
+    ) {
         self.parent = parent
+        self.readTimeline = readTimeline ?? { [api = parent.api, scope = parent.scope] id in
+            await api.applicationOfferTimeline(scope, application: id)
+        }
         self.candidateID = candidateID
         self.roleID = roleID
         self.applicationID = applicationID
     }
 
     func load() async {
+        guard !Task.isCancelled else { return }
+        if let previous = parent.activeOffer, previous !== self {
+            previous.retire()
+        }
+        parent.activeOffer = self
         let ticket = UUID()
         generation = ticket
         phase = .loading
         guard await verifyCandidate(ticket) != nil, isCurrent(ticket) else { return }
 
-        switch await parent.api.applicationOfferStatus(parent.scope, application: applicationID) {
+        switch await readTimeline(applicationID) {
         case let .success(response):
             guard isCurrent(ticket) else { return }
             guard response.applicationID == applicationID else {
@@ -65,10 +80,17 @@ final class ApplicationOfferModel {
     func retire() {
         generation = UUID()
         phase = .idle
+        if parent.activeOffer === self { parent.activeOffer = nil }
+    }
+
+    /// Shared candidate access was withdrawn. Drop the recorded names and chronology immediately.
+    func invalidate(_ problem: APIProblem) {
+        retire()
+        phase = .failed(APIProblem(problem.kind))
     }
 
     private func isCurrent(_ ticket: UUID) -> Bool {
-        generation == ticket && !Task.isCancelled
+        generation == ticket && parent.activeOffer === self && !Task.isCancelled
     }
 
     /// A role title is optional presentation, not admission to offers. Only refresh a role that

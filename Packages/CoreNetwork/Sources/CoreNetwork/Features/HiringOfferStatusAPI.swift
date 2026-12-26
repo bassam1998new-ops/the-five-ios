@@ -35,7 +35,7 @@ public extension LiveAPI {
         // the required-null distinction before the generated Swift Optional decodes the response.
         let checked = LiveAPI(
             serverURL: serverURL, network: network, authorization: authorization,
-            transport: OfferStatusTransport(base: transport)
+            transport: OfferReadTransport(base: transport)
         )
         return await checked.read(scope) { client in
             let data = try await client.getHiringApplicationsIdOfferstatus(
@@ -57,8 +57,9 @@ public extension LiveAPI {
 /// The generated response's required nullable field can decode missing and explicit null alike.
 /// Validate presence only; all actual field decoding, operation, headers and errors stay generated.
 /// The response is small, ephemeral, and never logged or stored.
-private struct OfferStatusTransport: ClientTransport {
+struct OfferReadTransport: ClientTransport {
     let base: any ClientTransport
+    var requiredTimelineDates: Set<String> = []
 
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
@@ -72,6 +73,11 @@ private struct OfferStatusTransport: ClientTransport {
         guard let envelope = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
               let data = envelope["data"] as? [String: Any], data.keys.contains("offer")
         else { throw APIProblem(.unreachable) }
+        if !requiredTimelineDates.isEmpty, !(data["offer"] is NSNull) {
+            guard let offer = data["offer"] as? [String: Any], requiredTimelineDates.isSubset(of: offer.keys) else {
+                throw APIProblem(.unreachable)
+            }
+        }
         return (response, HTTPBody(bytes))
     }
 }
