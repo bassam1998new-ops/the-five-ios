@@ -15,6 +15,13 @@ struct ShiftTemplateFeatureTests {
                                 open: base.open, report: base.report, account: base.account)
     }
 
+    @Test func loadedPeopleShowsTheLocalizedCountsInOrder() {
+        let english = AttendanceCopy(language: .english)
+        let arabic = AttendanceCopy(language: .arabic)
+        #expect(english.loadedPeople(shown: 25, total: 26) == "People shown: 25 of 26")
+        #expect(arabic.loadedPeople(shown: 25, total: 26) == "الأشخاص المعروضون: 25 من 26")
+    }
+
     @Test func validationKeepsOvernightAndCustomDaysAndUnderstandsArabicDigits() {
         var draft = ShiftTemplateDraft()
         draft.name = "  Night  "

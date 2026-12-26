@@ -42,6 +42,10 @@ struct AttendanceCopy {
         FiveLocale.formatInteger(value, locale: language.locale)
     }
 
+    func loadedPeople(shown: Int, total: Int) -> String {
+        String(format: self("template.loadedPeople"), arguments: [number(shown), number(total)])
+    }
+
     func duration(minutes: Int?) -> String {
         guard let minutes else { return self("value.none") }
         return self("duration")

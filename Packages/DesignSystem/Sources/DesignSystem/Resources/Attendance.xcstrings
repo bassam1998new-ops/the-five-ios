@@ -3815,13 +3815,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الأشخاص المعروضون: %shown من %total"
+            "value": "الأشخاص المعروضون: %1$@ من %2$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "People shown: %shown of %total"
+            "value": "People shown: %1$@ of %2$@"
           }
         }
       }

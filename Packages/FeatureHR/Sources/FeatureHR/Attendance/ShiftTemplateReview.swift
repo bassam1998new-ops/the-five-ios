@@ -51,9 +51,7 @@ struct ShiftTemplateReview: View {
                 .accessibilityIdentifier("shift-template-person-\(person.id.uuidString.lowercased())")
             }
             if preview.nextOffset != nil {
-                Text(copy("template.loadedPeople")
-                    .replacingOccurrences(of: "%shown", with: copy.number(preview.people.count))
-                    .replacingOccurrences(of: "%total", with: copy.number(preview.impact.targetCount)))
+                Text(copy.loadedPeople(shown: preview.people.count, total: preview.impact.targetCount))
                     .font(Font.five.secondary)
                 Button(copy("template.morePeople"), action: more)
                     .frame(minHeight: CGFloat.five.minTapTarget)
