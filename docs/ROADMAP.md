@@ -8,7 +8,8 @@
 ## Takeover checkpoint
 
 Use `main` for all iOS development PRs. What is built, and what the server still has to provide, is in
-[HR-APP.md](HR-APP.md). What the website has and the app does not is in [WEB-PARITY.md](WEB-PARITY.md). The tables below are the original plan, kept for its dependencies and dates; they are not proof of
+[HR-APP.md](HR-APP.md). What the website has and the app does not is in [WEB-PARITY.md](WEB-PARITY.md), with the
+[order of work](WEB-PARITY.md#order-of-work). The tables below are the original plan, kept for its dependencies and dates; they are not proof of
 completion. Signing, TestFlight, the hosted staging server and physical devices are owner-gated and still open.
 
 ## Sprint schedule (planning estimates, not completion evidence)
