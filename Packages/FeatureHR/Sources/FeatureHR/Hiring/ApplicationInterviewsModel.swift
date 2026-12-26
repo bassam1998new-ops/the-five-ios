@@ -12,6 +12,7 @@ struct ApplicationInterviewSelection: Equatable, Sendable {
 /// Retain only the reviewed revision and action fields across an ambiguous send, not the candidate's contact data.
 struct ApplicationInterviewDraft: Equatable, Sendable {
     let id: UUID
+    let applicationID: UUID?
     let stamp: String
     let status: HiringInterview.Status
     let startsAt: Date?
@@ -21,6 +22,7 @@ struct ApplicationInterviewDraft: Equatable, Sendable {
 
     init(_ row: HiringInterview, change: HiringInterviewChange) {
         id = row.id
+        applicationID = row.applicationID
         stamp = row.stamp
         status = row.status
         startsAt = row.startsAt
@@ -30,7 +32,8 @@ struct ApplicationInterviewDraft: Equatable, Sendable {
     }
 
     func matches(_ row: HiringInterview) -> Bool {
-        id == row.id && !stamp.isEmpty && stamp == row.stamp && status == row.status
+        id == row.id && applicationID == row.applicationID && !stamp.isEmpty && stamp == row.stamp && status == row
+            .status
             && startsAt == row.startsAt && endsAt == row.endsAt && place == row.locationOrLink
     }
 
@@ -69,41 +72,43 @@ final class ApplicationInterviewsModel {
         case idle, loading, current(Snapshot), failed(APIProblem)
     }
 
-    enum Notice: Equatable {
-        case confirmed, earlierReceipt, changed, observed, unavailable
-    }
-
     let selection: ApplicationInterviewSelection
-    let write: SafeWrite<ApplicationInterviewDraft, HiringInterview>
     let pageSize: Int
     private(set) var phase = Phase.idle
     private(set) var isLoadingMore = false
-    private(set) var isChecking = false
-    private(set) var notice: Notice?
+    private(set) var isRetired = false
     @ObservationIgnored private let context: HRFeatureContext
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var displayOwner: UUID?
+    @ObservationIgnored private var visibleCount = 0
 
     init(context: HRFeatureContext, selection: ApplicationInterviewSelection, pageSize: Int = 50) {
         self.context = context
         self.selection = selection
         self.pageSize = min(100, max(1, pageSize))
-        write = SafeWrite { [context] draft, key in
-            let result = await context.api.updateHiringInterview(
-                context.scope, key: key, id: draft.id, application: selection.applicationID, draft.change
-            )
-            return result.flatMap { receipt in
-                draft.change.isApplied(to: receipt) ? .success(receipt) : .failure(APIProblem(.unreachable))
-            }
-        }
     }
+
+    var hasRetired: Bool { isRetired || context.interviewIntentStore?.isRetired == true }
+
+    var canChange: Bool { !hasRetired && context.interviewIntentStore?.admits(context) == true }
+
+    func intent(_ id: UUID) -> InterviewIntent? {
+        guard !hasRetired else { return nil }
+        return context.interviewIntentStore?.existing(id, context: context)
+    }
+
+    var hasUnloadedIntent: Bool {
+        guard let snapshot, !hasRetired else { return false }
+        return context.interviewIntentStore?.hasUnloadedIntent(
+            application: selection.applicationID, loaded: Set(snapshot.rows.map(\.id)), context: context
+        ) == true
+    }
+
+    func isLocked(_ id: UUID) -> Bool { !canChange || intent(id)?.isLocked == true }
 
     var snapshot: Snapshot? {
-        guard case let .current(value) = phase else { return nil }
+        guard !hasRetired, case let .current(value) = phase else { return nil }
         return value
-    }
-
-    var isLocked: Bool {
-        isChecking || write.isSending || write.unconfirmedDraft != nil
     }
 
     func interview(_ id: UUID) -> HiringInterview? {
@@ -111,28 +116,40 @@ final class ApplicationInterviewsModel {
     }
 
     func allows(_ draft: ApplicationInterviewDraft) -> Bool {
-        guard !isLocked, !isLoadingMore, snapshot?.editable == true, let row = interview(draft.id),
+        guard !isLocked(draft.id), !isLoadingMore, snapshot?.editable == true, let row = interview(draft.id),
               row.applicationID == selection.applicationID, draft.matches(row)
         else { return false }
         return draft.canApply(to: row)
     }
 
+    /// Each pushed page owns its own read lease. A former page disappearing cannot retire the new page.
+    func activate(owner: UUID) async {
+        displayOwner = owner
+        await load()
+    }
+
+    func deactivate(owner: UUID) {
+        guard displayOwner == owner else { return }
+        pause()
+    }
+
     func load() async {
+        guard !hasRetired else { return }
+        let wanted = visibleCount
         let ticket = UUID()
         generation = ticket
         phase = .loading
         isLoadingMore = false
-        isChecking = false
         guard let value = await readPage(offset: 0, ticket: ticket), current(ticket) else { return }
         phase = .current(value)
-        if notice == nil, write.isSaved {
-            if case .savedEarlier = write.phase { notice = .earlierReceipt } else { notice = .confirmed }
+        while let previous = snapshot, previous.rows.count < min(wanted, previous.total), current(ticket) {
+            await more()
+            guard let next = snapshot, next.rows.count > previous.rows.count else { break }
         }
     }
 
     func more() async {
-        guard let previous = snapshot, previous.rows.count < previous.total, !isLoadingMore,
-              !isChecking, !write.isSending else { return }
+        guard let previous = snapshot, previous.rows.count < previous.total, !isLoadingMore else { return }
         let ticket = generation
         isLoadingMore = true
         defer { if current(ticket) { isLoadingMore = false } }
@@ -148,82 +165,64 @@ final class ApplicationInterviewsModel {
             candidateName: next.candidateName, editable: next.editable, rows: previous.rows + next.rows,
             total: next.total
         ))
+        visibleCount = max(visibleCount, previous.rows.count + next.rows.count)
     }
 
-    /// An explicit confirmation is only good for the row reviewed. No CAS field is available in PATCH.
     func submit(_ draft: ApplicationInterviewDraft) async {
-        guard allows(draft) else { return }
-        await confirmCurrent(draft, retry: false)
-    }
-
-    /// An ambiguous action can only resend the same key and body, and only if the review is still current.
-    func retry() async {
-        guard let draft = write.unconfirmedDraft, !isChecking, !write.isSending, !isLoadingMore else { return }
-        await confirmCurrent(draft, retry: true)
-    }
-
-    private func confirmCurrent(_ draft: ApplicationInterviewDraft, retry: Bool) async {
-        guard let value = snapshot, let index = value.rows.firstIndex(where: { $0.id == draft.id }) else {
-            notice = .unavailable
-            return
-        }
+        guard allows(draft),
+              let intent = context.interviewIntentStore?.entry(draft.id, context: context) else { return }
         let ticket = generation
-        isChecking = true
-        notice = nil
-        defer { if current(ticket) { isChecking = false } }
-        let offset = index / pageSize * pageSize
-        guard let page = await readPage(offset: offset, ticket: ticket), current(ticket) else { return }
-        guard let row = page.rows.first(where: { $0.id == draft.id }) else {
-            notice = .changed
-            await load()
-            return
-        }
-        if retry, draft.change.isApplied(to: row) {
-            // A matching current state is not an acknowledgement of this request.
-            notice = .observed
-            await load()
-            return
-        }
-        guard page.editable, draft.matches(row), draft.canApply(to: row) else {
-            notice = .changed
-            await load()
-            return
-        }
-        let receipt = retry ? await write.retry() : await write.send(draft)
+        await intent.submit(draft, selection: selection) { await self.verify($0, ticket: ticket) }
+        await afterAttempt(intent, ticket: ticket)
+    }
+
+    func retry(_ id: UUID) async {
+        guard !isLoadingMore, interview(id) != nil, let intent = intent(id) else { return }
+        let ticket = generation
+        await intent.retry { await self.verify($0, ticket: ticket) }
+        await afterAttempt(intent, ticket: ticket)
+    }
+
+    private func afterAttempt(_ intent: InterviewIntent, ticket: UUID) async {
         guard current(ticket) else { return }
-        await readAfterSend(receipt, draft: draft)
-    }
-
-    private func readAfterSend(_ receipt: HiringInterview?, draft: ApplicationInterviewDraft) async {
-        if let receipt {
-            notice = receipt.applicationID == selection.applicationID && draft.change.isApplied(to: receipt)
-                ? .confirmed : .unavailable
-        } else if write.isSaved {
-            notice = .earlierReceipt
-        } else if let problem = write.problem, problem.removesAccess {
-            await report(problem)
-            return
+        if let problem = intent.write.problem, problem.removesAccess {
+            await fail(problem, ticket: ticket)
+        } else {
+            await load()
         }
-        await load()
     }
 
-    /// Navigation/background drops read data. One in-flight/uncertain key remains only in this workspace.
+    private func verify(_ draft: ApplicationInterviewDraft, ticket: UUID) async -> Result<HiringInterview, APIProblem> {
+        guard current(ticket), let value = snapshot,
+              let index = value.rows.firstIndex(where: { $0.id == draft.id })
+        else {
+            return .failure(APIProblem(.notFound))
+        }
+        let offset = index / pageSize * pageSize
+        guard let page = await readPage(offset: offset, ticket: ticket), current(ticket) else {
+            return .failure(APIProblem(.unreachable))
+        }
+        guard let row = page.rows.first(where: { $0.id == draft.id }) else { return .failure(APIProblem(.notFound)) }
+        guard page.editable else { return .failure(APIProblem(.denied)) }
+        return .success(row)
+    }
+
+    /// Navigation/background drops read data, but not the one shared in-flight/uncertain write.
     func pause() {
         generation = UUID()
+        displayOwner = nil
         phase = .idle
         isLoadingMore = false
-        isChecking = false
-        notice = nil
-        write.clear()
     }
 
     func retire() {
         pause()
-        write.retire()
+        isRetired = true
+        visibleCount = 0
     }
 
     private func current(_ ticket: UUID) -> Bool {
-        generation == ticket && !Task.isCancelled
+        generation == ticket && !hasRetired && !Task.isCancelled
     }
 
     private func readPage(offset: Int, ticket: UUID) async -> Snapshot? {
@@ -262,8 +261,6 @@ final class ApplicationInterviewsModel {
                   let application = applications.first, application.roleID == selection.roleID
             else {
                 phase = .failed(APIProblem(.notFound))
-                notice = nil
-                write.retire()
                 return nil
             }
             return (detail.candidate.name, !detail.candidate.isArchived && !application.isArchived)
@@ -276,16 +273,8 @@ final class ApplicationInterviewsModel {
     private func fail(_ problem: APIProblem, ticket: UUID) async {
         guard current(ticket) else { return }
         phase = .failed(APIProblem(problem.kind))
-        if problem.removesAccess || problem.kind == .notFound {
-            notice = nil
-            write.retire()
-        }
+        if [.signedOut, .updateRequired].contains(problem.kind) { context.interviewIntentStore?.retire() }
         if problem.concernsSession { context.report(problem) }
-    }
-
-    private func report(_ problem: APIProblem) async {
-        let ticket = generation
-        await fail(problem, ticket: ticket)
     }
 }
 
@@ -294,7 +283,9 @@ extension CandidatesModel {
         let selection = ApplicationInterviewSelection(
             candidateID: candidate, roleID: application.roleID, applicationID: application.id
         )
-        if let existing = applicationInterviewModels[application.id], existing.selection == selection {
+        if let existing = applicationInterviewModels[application.id], existing.selection == selection,
+           !existing.hasRetired
+        {
             return existing
         }
         applicationInterviewModels[application.id]?.retire()

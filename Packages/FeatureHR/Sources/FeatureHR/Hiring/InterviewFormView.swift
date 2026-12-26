@@ -89,8 +89,10 @@ struct InterviewFormView: View {
     private var sendSection: some View {
         Section {
             OnceWriteNotice(write: form.creation, language: language)
-            RepeatableWriteNotice(write: form.update, language: language)
-            if form.isSending {
+            if let update = form.update {
+                InterviewIntentNotice(intent: update, language: language, retry: form.retryUpdate)
+            }
+            if form.isSending, form.update?.isSending != true {
                 ProgressView(copy("action.saving"))
                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
             } else if form.canSave {
@@ -103,6 +105,8 @@ struct InterviewFormView: View {
                     }
                 }
                 .accessibilityIdentifier("interview-save")
+            } else if form.original != nil, !form.isLocked, !form.isSaved, !form.isSending {
+                HiringNote(copy("interview.changed"))
             }
         }
     }

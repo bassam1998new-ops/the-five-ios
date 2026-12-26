@@ -6314,13 +6314,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم يتأكد حفظ التغيير السابق. تحقّق منه قبل إرسال أي تغيير آخر."
+            "value": "التغيير السابق لهذه المقابلة غير مؤكد. تحقق منه قبل إجراء تغيير آخر على هذه المقابلة. المقابلات الأخرى لا تتأثر."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The previous change is not confirmed. Check it before sending anything else."
+            "value": "The previous change to this interview is not confirmed. Check it before making another change to this interview. Other interviews are unaffected."
           }
         }
       }
@@ -6382,13 +6382,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تظهر المقابلة التغيير المطلوب حاليًا، لكن لم يتأكد إيصال هذا الطلب. لم يُرسل شيء مرة أخرى."
+            "value": "المقابلة تعرض الآن التغيير المطلوب، لكن لا يوجد إيصال مؤكد لهذا الطلب. تظل هذه المقابلة مقفلة؛ لم يُرسل شيء مرة أخرى."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current interview shows the requested change, but this request has no confirmed receipt. Nothing was sent again."
+            "value": "The current interview shows the requested change, but this request has no confirmed receipt. This interview stays locked; nothing was sent again."
           }
         }
       }
@@ -6491,6 +6491,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a future time and a valid place or HTTPS link."
+          }
+        }
+      }
+    },
+    "applicationInterview.unloaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يزال هناك تغيير غير مؤكد لهذا الطلب الوظيفي. المقابلة ليست ضمن هذه النتائج؛ حمّل المزيد إن أمكن، أو حدّث القائمة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A change on this application is still unconfirmed. Its interview is not in these results; load more when available, or refresh."
+          }
+        }
+      }
+    },
+    "applicationInterview.pendingRow": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير سابق قيد التحقق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous change pending"
           }
         }
       }

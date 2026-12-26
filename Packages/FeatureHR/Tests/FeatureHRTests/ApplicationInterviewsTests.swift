@@ -12,13 +12,25 @@ struct ApplicationInterviewsTests {
         let candidate: UUID
         let application: HiringApplication
         let model: ApplicationInterviewsModel
+        let owner: InterviewIntentStoreOwner
+        let store: InterviewIntentStore
+        let revision: Int
     }
 
     private func setup(pageSize: Int = 50) async throws -> Setup {
         let server = PreviewServer(enabling: ["hiring", "application-interviews-fixture"])
         let signedIn = try await SignedIn(.owner, server: server)
+        let authority = try #require(await signedIn.session.authority(for: signedIn.scope))
+        let owner = InterviewIntentStoreOwner()
+        let store = owner.store(
+            scope: signedIn.scope,
+            authorityRevision: authority.revision,
+            space: .management,
+            isCurrent: true
+        )
         let context = try await signedIn.context(
-            features: [.hiring], destinations: [.management(.candidates), .management(.calendar)]
+            features: [.hiring], destinations: [.management(.candidates), .management(.hiringPipeline)],
+            space: .management, interviewIntentStore: store
         )
         let parent = CandidatesModel(context: context)
         let list = try await signedIn.api.hiringCandidates(signedIn.scope).get()
@@ -30,7 +42,8 @@ struct ApplicationInterviewsTests {
         )
         let model = ApplicationInterviewsModel(context: context, selection: selection, pageSize: pageSize)
         await model.load()
-        return Setup(signedIn: signedIn, parent: parent, candidate: candidate, application: application, model: model)
+        return Setup(signedIn: signedIn, parent: parent, candidate: candidate, application: application, model: model,
+                     owner: owner, store: store, revision: authority.revision)
     }
 
     private func scheduledPast(_ model: ApplicationInterviewsModel) throws -> HiringInterview {
@@ -69,7 +82,7 @@ struct ApplicationInterviewsTests {
         let draft = ApplicationInterviewDraft(row, change: .completed)
         #expect(setup.model.allows(draft))
         await setup.model.submit(draft)
-        #expect(setup.model.notice == .confirmed)
+        #expect(setup.model.intent(row.id)?.notice == .confirmed)
         #expect(setup.model.interview(row.id)?.status == .completed)
         #expect(await setup.signedIn.server.writeKeys.count == 1)
     }
@@ -81,7 +94,7 @@ struct ApplicationInterviewsTests {
         #expect(setup.model.allows(draft))
         await setup.signedIn.server.setReach("pipeline", "none", for: .owner)
         await setup.model.submit(draft)
-        #expect(setup.model.notice == .changed)
+        #expect(setup.model.intent(row.id)?.notice == .changed)
         #expect(await setup.signedIn.server.writeKeys.isEmpty)
 
         await setup.signedIn.server.setReach("pipeline", "all", for: .owner)
@@ -94,7 +107,7 @@ struct ApplicationInterviewsTests {
         ).get()
         let before = await setup.signedIn.server.writeKeys.count
         await setup.model.submit(ApplicationInterviewDraft(current, change: .cancel))
-        #expect(setup.model.notice == .changed)
+        #expect(setup.model.intent(current.id)?.notice == .changed)
         #expect(await setup.signedIn.server.writeKeys.count == before)
     }
 
@@ -105,12 +118,12 @@ struct ApplicationInterviewsTests {
         await setup.signedIn.server.failNext(path, .offline)
         let draft = ApplicationInterviewDraft(row, change: .completed)
         await setup.model.submit(draft)
-        #expect(setup.model.write.unconfirmedDraft == draft)
+        #expect(setup.model.intent(row.id)?.write.unconfirmedDraft == draft)
         setup.model.pause()
-        #expect(setup.model.snapshot == nil && setup.model.write.unconfirmedDraft == draft)
+        #expect(setup.model.snapshot == nil && setup.model.intent(row.id)?.write.unconfirmedDraft == draft)
         await setup.model.load()
-        await setup.model.retry()
-        #expect(setup.model.notice == .confirmed)
+        await setup.model.retry(row.id)
+        #expect(setup.model.intent(row.id)?.notice == .confirmed)
         let keys = await setup.signedIn.server.writeKeys
         #expect(keys.count == 2 && Set(keys).count == 1)
     }
@@ -121,9 +134,9 @@ struct ApplicationInterviewsTests {
         let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
         await setup.signedIn.server.failNext(path, .answerLost)
         await setup.model.submit(ApplicationInterviewDraft(row, change: .noShow))
-        #expect(setup.model.write.unconfirmedDraft != nil)
-        await setup.model.retry()
-        #expect(setup.model.notice == .observed)
+        #expect(setup.model.intent(row.id)?.write.unconfirmedDraft != nil)
+        await setup.model.retry(row.id)
+        #expect(setup.model.intent(row.id)?.notice == .observed)
         #expect(setup.model.interview(row.id)?.status == .noShow)
         #expect(await setup.signedIn.server.writeKeys.count == 1)
     }
@@ -144,7 +157,7 @@ struct ApplicationInterviewsTests {
         let draft = try #require(form.draft)
         await setup.model.submit(draft)
         let saved = try #require(setup.model.interview(row.id))
-        #expect(setup.model.notice == .confirmed)
+        #expect(setup.model.intent(row.id)?.notice == .confirmed)
         #expect(draft.change.isApplied(to: saved))
         #expect(await setup.signedIn.server.writeKeys.count == 1)
     }
@@ -155,7 +168,7 @@ struct ApplicationInterviewsTests {
         await setup.signedIn.server.setReach("calendar", "none", for: .owner)
         await setup.model.load()
         #expect(setup.model.phase == .failed(APIProblem(.denied)))
-        #expect(setup.model.snapshot == nil && setup.model.write.unconfirmedDraft == nil)
+        #expect(setup.model.snapshot == nil)
         #expect(await setup.signedIn.server.writeKeys.isEmpty)
     }
 
@@ -173,5 +186,166 @@ struct ApplicationInterviewsTests {
         #expect(second.snapshot != nil)
         await setup.parent.tell(APIProblem(.signedOut))
         #expect(second.snapshot == nil && setup.parent.applicationInterviewModels.isEmpty)
+    }
+}
+
+extension ApplicationInterviewsTests {
+    @Test func anotherEntryCannotReplaceAnUnconfirmedWriteAndRetriesItsOriginalKey() async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let global = CandidatesModel(context: setup.parent.interviews.context).interviews
+        await global.reload()
+        let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
+        await setup.signedIn.server.failNext(path, .offline)
+        let draft = ApplicationInterviewDraft(row, change: .completed)
+        await setup.model.submit(draft)
+        let intent = try #require(setup.model.intent(row.id))
+        #expect(global.intent(row.id) === intent)
+        #expect(intent.write.unconfirmedDraft == draft)
+        let old = try #require(global.interview(row.id))
+        #expect(!global.form(rescheduling: old).canSave)
+        let blocked = await global.change(ApplicationInterviewDraft(old, change: .cancel))
+        #expect(!blocked)
+        #expect(await setup.signedIn.server.writeKeys.count == 1)
+        #expect(await global.retry(row.id))
+        #expect(intent.notice == .confirmed && global.interview(row.id)?.status == .completed)
+        let keys = await setup.signedIn.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
+        await setup.model.load()
+        #expect(setup.model.interview(row.id)?.status == .completed)
+    }
+
+    @Test func aCheckingIntentBlocksConcurrentEntryAndRetirementPreventsLateSend() async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let global = CandidatesModel(context: setup.parent.interviews.context).interviews
+        await global.reload()
+        let intent = try #require(setup.store.entry(row.id, context: setup.parent.interviews.context))
+        let gate = InterviewVerificationGate()
+        let original = ApplicationInterviewDraft(row, change: .completed)
+        let running = Task { await intent.submit(original, selection: setup.model.selection) { _ in
+            await gate.hold()
+            return .success(row)
+        } }
+        await gate.waitUntilHeld()
+        #expect(intent.isLocked)
+        let competing = try #require(global.interview(row.id))
+        let blocked = await global.change(ApplicationInterviewDraft(competing, change: .cancel))
+        #expect(!blocked)
+        #expect(await setup.signedIn.server.writeKeys.isEmpty)
+        setup.owner.retire()
+        gate.finish()
+        let confirmed = await running.value
+        #expect(!confirmed && intent.isRetired)
+        #expect(await setup.signedIn.server.writeKeys.isEmpty)
+    }
+
+    @Test func globalRetryCannotBypassTheOriginalContextualCandidateAdmission() async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let global = CandidatesModel(context: setup.parent.interviews.context).interviews
+        await global.reload()
+        let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
+        await setup.signedIn.server.failNext(path, .offline)
+        await setup.model.submit(ApplicationInterviewDraft(row, change: .completed))
+        await setup.signedIn.server.setReach("candidates", "none", for: .owner)
+        await setup.signedIn.server.setReach("pipeline", "none", for: .owner)
+        await global.retry(row.id)
+        #expect(setup.model.intent(row.id)?.write.unconfirmedDraft != nil)
+        #expect(await setup.signedIn.server.writeKeys.count == 1)
+    }
+
+    @Test func oneUnconfirmedInterviewDoesNotLockAnotherOrPretendObservationIsAReceipt() async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let future = try #require(setup.model.snapshot?.rows.first {
+            $0.status == .scheduled && $0.startsAt.map { $0 > Date() } == true
+        })
+        let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
+        await setup.signedIn.server.failNext(path, .answerLost)
+        await setup.model.submit(ApplicationInterviewDraft(row, change: .noShow))
+        await setup.model.retry(row.id)
+        #expect(setup.model.intent(row.id)?.notice == .observed && setup.model.isLocked(row.id))
+        #expect(setup.model.intent(row.id)?.write.isSaved == false)
+        let draft = ApplicationInterviewDraft(future, change: .cancel)
+        #expect(setup.model.allows(draft))
+        await setup.model.submit(draft)
+        #expect(setup.model.intent(future.id)?.notice == .confirmed)
+        #expect(setup.model.intent(row.id)?.write.unconfirmedDraft != nil)
+        #expect(await setup.signedIn.server.writeKeys.count == 2)
+    }
+
+    @Test func sharedIntentOnAnUnloadedPageIsNotAFalseEmptyOrGlobalLock() async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
+        await setup.signedIn.server.failNext(path, .offline)
+        await setup.model.submit(ApplicationInterviewDraft(row, change: .completed))
+        let reopened = ApplicationInterviewsModel(
+            context: setup.parent.interviews.context, selection: setup.model.selection, pageSize: 1
+        )
+        await reopened.load()
+        #expect(reopened.snapshot?.rows.count == 1 && reopened.interview(row.id) == nil)
+        #expect(reopened.hasUnloadedIntent)
+        await reopened.more()
+        #expect(reopened.interview(row.id) != nil && !reopened.hasUnloadedIntent)
+        #expect(reopened.intent(row.id)?.write.unconfirmedDraft != nil)
+    }
+
+    @Test func authorityOrSpaceChangeRetiresSharedPendingIntentAndOldDisplay() async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
+        await setup.signedIn.server.failNext(path, .offline)
+        await setup.model.submit(ApplicationInterviewDraft(row, change: .completed))
+        let intent = try #require(setup.model.intent(row.id))
+        let same = setup.owner.store(scope: setup.signedIn.scope, authorityRevision: setup.revision,
+                                     space: .management, isCurrent: true)
+        #expect(same === setup.store && intent.write.unconfirmedDraft != nil)
+        let next = setup.owner.store(scope: setup.signedIn.scope, authorityRevision: setup.revision + 1,
+                                     space: .management, isCurrent: true)
+        #expect(next !== same && same.isRetired && intent.isRetired)
+        #expect(intent.write.unconfirmedDraft == nil && setup.model.snapshot == nil)
+        await setup.model.retry(row.id)
+        #expect(await setup.signedIn.server.writeKeys.count == 1)
+        let employee = setup.owner.store(scope: setup.signedIn.scope, authorityRevision: setup.revision + 1,
+                                         space: .employee, isCurrent: true)
+        #expect(next.isRetired && !employee.admits(setup.parent.interviews.context))
+    }
+
+    @Test func departingOldPageCannotEraseNewNavigationLease() async throws {
+        let setup = try await setup()
+        let history = UUID()
+        let detail = UUID()
+        await setup.model.activate(owner: history)
+        await setup.model.activate(owner: detail)
+        setup.model.deactivate(owner: history)
+        #expect(setup.model.snapshot != nil)
+        setup.model.deactivate(owner: detail)
+        #expect(setup.model.snapshot == nil)
+    }
+}
+
+@MainActor
+private final class InterviewVerificationGate {
+    private var release: CheckedContinuation<Void, Never>?
+    private var listeners: [CheckedContinuation<Void, Never>] = []
+
+    func hold() async {
+        await withCheckedContinuation { continuation in
+            release = continuation
+            listeners.forEach { $0.resume() }
+            listeners.removeAll()
+        }
+    }
+
+    func waitUntilHeld() async {
+        if release != nil { return }
+        await withCheckedContinuation { listeners.append($0) }
+    }
+
+    func finish() {
+        release?.resume()
+        release = nil
     }
 }

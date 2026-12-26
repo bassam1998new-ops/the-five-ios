@@ -81,6 +81,15 @@ extension AppModel {
             scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
         )
     }
+    /// Hiring pages share only the original same-space pending intent.
+    func interviewIntentStore(in workspace: Workspace, space: HRSpace) -> InterviewIntentStore {
+        let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
+            && space == .management && workspace.features.contains(.hiring)
+        return interviewIntents.store(
+            scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
+        )
+    }
+
     /// A view carrying a previous permission generation cannot navigate or expose its grants.
     /// Renewing an unchanged entitlement's expiry does not itself invalidate the view.
     private func currentWorkspace(for snapshot: Workspace) -> Workspace? {
@@ -130,6 +139,7 @@ extension AppModel {
             shiftTemplates.retire()
             personDossiers.retire()
             billing.retire()
+            interviewIntents.retire()
             deletions.retireActive()
             arrival = nil
             lifetimes.begin(workspace: workspace, space: space, destinations: destinations(in: workspace, space: space))

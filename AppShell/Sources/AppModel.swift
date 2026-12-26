@@ -41,6 +41,7 @@ final class AppModel {
             shiftTemplates.retire()
             personDossiers.retire()
             billing.retire()
+            interviewIntents.retire()
             if workspace == nil {
                 deletions.retireActive()
             } else if oldValue != nil {
@@ -114,6 +115,7 @@ final class AppModel {
     @ObservationIgnored let checkinState = CheckinWorkspaceFlow()
     @ObservationIgnored let personDossiers = PersonDossierAdmissionOwner()
     @ObservationIgnored let billing = BillingAdmissionOwner()
+    @ObservationIgnored let interviewIntents = InterviewIntentStoreOwner()
     @ObservationIgnored private var preservingCheckinIntent = false
     /// Observed: the screen follows it when the space changes.
     var chosenSpace: (account: WorkspaceAccount, space: HRSpace)?

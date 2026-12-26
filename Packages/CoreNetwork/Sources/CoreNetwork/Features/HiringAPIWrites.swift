@@ -137,9 +137,7 @@ public extension LiveAPI {
             return interview
         }
         // Do not publish a receipt after a local account/workspace retirement.
-        if application != nil {
-            guard await authorization.owns(scope) else { return .failure(.init(.signedOut)) }
-        }
+        guard await authorization.owns(scope) else { return .failure(.init(.signedOut)) }
         return result
     }
 

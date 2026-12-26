@@ -7,34 +7,42 @@ struct ApplicationInterviewsPage: View {
     let model: ApplicationInterviewsModel
     let language: FiveAppLanguage
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selected: InterviewRoute?
+    @State private var selected: UUID?
+    @State private var displayOwner = UUID()
+    @State private var isVisible = false
 
-    private var copy: HiringCopy {
-        HiringCopy(language: language)
-    }
+    private var copy: HiringCopy { HiringCopy(language: language) }
 
     var body: some View {
         List {
-            ApplicationInterviewNotice(model: model, language: language)
-            switch model.phase {
-            case .idle, .loading:
-                ProgressView(copy("applicationInterview.loading"))
-                    .frame(maxWidth: .infinity, minHeight: 160)
-                    .accessibilityIdentifier("application-interviews-loading")
-            case let .failed(problem):
-                LiveProblemView(problem: problem, language: language, retry: model.load)
-            case let .current(snapshot):
-                history(snapshot)
+            if model.hasRetired {
+                LiveProblemView(problem: APIProblem(.denied), language: language, retry: model.load)
+            } else {
+                switch model.phase {
+                case .idle, .loading:
+                    ProgressView(copy("applicationInterview.loading"))
+                        .frame(maxWidth: .infinity, minHeight: 160)
+                        .accessibilityIdentifier("application-interviews-loading")
+                case let .failed(problem):
+                    LiveProblemView(problem: problem, language: language, retry: model.load)
+                case let .current(snapshot):
+                    history(snapshot)
+                }
             }
         }
         .navigationTitle(copy("interviews.title"))
-        .task(id: scenePhase) {
-            if scenePhase == .active { await model.load() } else { model.pause() }
+        .onAppear { isVisible = true }
+        .task(id: isVisible && scenePhase != .background) {
+            if isVisible, scenePhase != .background { await model.activate(owner: displayOwner) }
+            else { model.deactivate(owner: displayOwner) }
         }
         .refreshable { await model.load() }
-        .onDisappear { if selected == nil { model.pause() } }
-        .sheet(item: $selected) { route in
-            ApplicationInterviewDetailPage(model: model, id: route.id, language: language)
+        .onDisappear {
+            isVisible = false
+            model.deactivate(owner: displayOwner)
+        }
+        .navigationDestination(item: $selected) { id in
+            ApplicationInterviewDetailPage(model: model, id: id, language: language)
         }
         .accessibilityIdentifier("application-interviews")
     }
@@ -46,6 +54,10 @@ struct ApplicationInterviewsPage: View {
                 .font(Font.five.headline)
                 .accessibilityAddTraits(.isHeader)
             HiringNote(copy("applicationInterview.scope"))
+            if model.hasUnloadedIntent {
+                HiringNote(copy("applicationInterview.unloaded"), symbol: "exclamationmark.circle")
+                    .accessibilityIdentifier("application-interview-unloaded")
+            }
         }
         if snapshot.rows.isEmpty {
             Section {
@@ -56,10 +68,11 @@ struct ApplicationInterviewsPage: View {
             Section {
                 ForEach(snapshot.rows) { row in
                     Button {
-                        selected = InterviewRoute(id: row.id)
+                        selected = row.id
                     } label: {
                         HiringRowText(title: row.title ?? copy.kind(row.kind), lines: [
                             copy.when(row.startsAt), copy.status(row.status), row.roleTitle,
+                            model.intent(row.id)?.isLocked == true ? copy("applicationInterview.pendingRow") : nil,
                         ])
                     }
                     .buttonStyle(.plain)
@@ -74,63 +87,11 @@ struct ApplicationInterviewsPage: View {
                     Button(copy(model.isLoadingMore ? "list.loadingMore" : "list.more")) {
                         Task { await model.more() }
                     }
-                    .disabled(model.isLoadingMore || model.isChecking || model.write.isSending)
+                    .disabled(model.isLoadingMore)
                     .frame(minHeight: CGFloat.five.minTapTarget)
                     .accessibilityIdentifier("application-interviews-more")
                 }
             }
         }
-    }
-
-    private struct InterviewRoute: Identifiable {
-        let id: UUID
-    }
-}
-
-/// The notice never calls SafeWrite directly: retry must first prove the same current review.
-struct ApplicationInterviewNotice: View {
-    let model: ApplicationInterviewsModel
-    let language: FiveAppLanguage
-
-    private var copy: HiringCopy {
-        HiringCopy(language: language)
-    }
-
-    var body: some View {
-        if model.isChecking || model.write.isSending {
-            Section {
-                ProgressView(copy("applicationInterview.checking"))
-                    .accessibilityIdentifier("application-interview-checking")
-            }
-        } else if model.write.unconfirmedDraft != nil {
-            Section {
-                HiringNote(copy("applicationInterview.unconfirmed"), symbol: "exclamationmark.circle")
-                    .accessibilityIdentifier("application-interview-unconfirmed")
-                if let notice = model.notice { text(notice) }
-                Button(copy("recheck.action")) { Task { await model.retry() } }
-                    .frame(minHeight: CGFloat.five.minTapTarget)
-                    .disabled(model.snapshot == nil || model.isLoadingMore)
-                    .accessibilityIdentifier("application-interview-retry")
-            }
-        } else if let notice = model.notice {
-            Section { text(notice) }
-        } else if let problem = model.write.problem {
-            Section {
-                HiringNote(LiveCopy.title(problem, language: language))
-                    .accessibilityIdentifier("application-interview-refused")
-            }
-        }
-    }
-
-    private func text(_ notice: ApplicationInterviewsModel.Notice) -> some View {
-        let key = switch notice {
-        case .confirmed: "applicationInterview.confirmed"
-        case .earlierReceipt: "applicationInterview.earlier"
-        case .changed: "applicationInterview.changed"
-        case .observed: "applicationInterview.observed"
-        case .unavailable: "applicationInterview.unavailable"
-        }
-        return HiringNote(copy(key))
-            .accessibilityIdentifier("application-interview-notice")
     }
 }

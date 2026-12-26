@@ -35,6 +35,8 @@ public struct HRFeatureContext {
     public let payslipQuestionStore: PayslipQuestionStore?
     /// In-memory original shift edit/retry scoped to the current verified space.
     public let shiftTemplateStore: ShiftTemplateStore?
+    /// One original interview PATCH intent, shared only within the verified Hiring space.
+    public let interviewIntentStore: InterviewIntentStore?
     private let admission: @MainActor () -> Bool
     private let retirement: HRFeatureRetirement?
     private let configurationRefresh: @MainActor () async -> Void
@@ -46,7 +48,7 @@ public struct HRFeatureContext {
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions,
         checkin: CheckinDevice? = nil, payslipQuestionStore: PayslipQuestionStore? = nil,
-        shiftTemplateStore: ShiftTemplateStore? = nil,
+        shiftTemplateStore: ShiftTemplateStore? = nil, interviewIntentStore: InterviewIntentStore? = nil,
         authorityRevision: Int = 0,
         admission: @escaping @MainActor () -> Bool = { true }, retirement: HRFeatureRetirement? = nil,
         refreshConfiguration: @escaping @MainActor () async -> Void = {}
@@ -68,6 +70,7 @@ public struct HRFeatureContext {
         self.checkin = checkin
         self.payslipQuestionStore = payslipQuestionStore
         self.shiftTemplateStore = shiftTemplateStore
+        self.interviewIntentStore = interviewIntentStore
         self.admission = admission
         self.retirement = retirement
         configurationRefresh = refreshConfiguration

@@ -18,7 +18,16 @@ private struct HiringSetup {
     static func open(_ person: PreviewPerson = .owner, server: PreviewServer? = nil) async throws -> HiringSetup {
         let signedIn = try await SignedIn(person, server: server ?? PreviewServer(enabling: ["hiring"]))
         let reported = Reported()
-        let context = try await signedIn.context(features: [.hiring], report: { reported.kinds.append($0.kind) })
+        let authority = try #require(await signedIn.session.authority(for: signedIn.scope))
+        let intents = InterviewIntentStore(
+            scope: signedIn.scope,
+            authorityRevision: authority.revision,
+            space: .management
+        )
+        let context = try await signedIn.context(
+            features: [.hiring], destinations: [.management(.candidates), .management(.hiringPipeline)],
+            space: .management, interviewIntentStore: intents, report: { reported.kinds.append($0.kind) }
+        )
         return HiringSetup(signedIn: signedIn, context: context, reported: reported)
     }
 
@@ -311,15 +320,14 @@ struct HiringFormTests {
         let booked = try #require(model.upcoming().first { $0.candidateName == "Mona Sample" })
         let again = model.form(rescheduling: booked)
         again.startsAt = booked.startsAt?.addingTimeInterval(7200) ?? Date()
-        await setup.server.failNext("/hiring/interviews/", .answerLost)
-        await again.save()
-        #expect(again.update.phase == .found(true))
-        #expect(model.interview(booked.id)?.startsAt == again.startsAt)
         await setup.server.failNext("/hiring/interviews/", .offline)
-        await model.change(booked.id, .cancel)
-        #expect(model.writes[booked.id]?.phase == .found(false))
-        #expect(model.interview(booked.id)?.status == .scheduled)
-        await model.change(booked.id, .cancel)
+        await again.save()
+        #expect(again.update?.write.unconfirmedDraft != nil && !again.canSave)
+        await again.retryUpdate()
+        #expect(again.isSaved && again.update?.notice == .confirmed)
+        #expect(model.interview(booked.id)?.startsAt == again.startsAt)
+        let moved = try #require(model.interview(booked.id))
+        await model.change(ApplicationInterviewDraft(moved, change: .cancel))
         #expect(model.interview(booked.id)?.status == .cancelled)
         #expect(model.past().contains { $0.id == booked.id })
         #expect(await setup.sent("PATCH", ending: booked.id.uuidString.lowercased()) == 3)

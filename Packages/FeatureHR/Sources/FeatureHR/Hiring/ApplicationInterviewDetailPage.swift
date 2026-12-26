@@ -7,7 +7,9 @@ struct ApplicationInterviewDetailPage: View {
     let model: ApplicationInterviewsModel
     let id: UUID
     let language: FiveAppLanguage
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var displayOwner = UUID()
+    @State private var isVisible = false
     @State private var review: ApplicationInterviewDraft?
     @State private var reschedule: ApplicationInterviewTimeDraft?
 
@@ -16,45 +18,52 @@ struct ApplicationInterviewDetailPage: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                ApplicationInterviewNotice(model: model, language: language)
-                if let row = model.interview(id) {
-                    facts(row)
-                    if model.snapshot?.editable == true, !model.isLocked {
-                        actions(row)
+        List {
+            if model.hasRetired {
+                LiveProblemView(problem: APIProblem(.denied), language: language, retry: model.load)
+            } else if let row = model.interview(id) {
+                if let intent = model.intent(id) {
+                    Section {
+                        InterviewIntentNotice(intent: intent, language: language, canRetry: !model.isLoadingMore) {
+                            await model.retry(id)
+                        }
                     }
-                } else if case let .failed(problem) = model.phase {
-                    LiveProblemView(problem: problem, language: language, retry: model.load)
-                } else if model.snapshot != nil {
-                    HiringNote(copy("interview.gone"))
-                } else {
-                    ProgressView(copy("applicationInterview.loading"))
                 }
-            }
-            .navigationTitle(copy("interview.title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(copy("action.close")) { dismiss() }
-                }
-            }
-            .refreshable { await model.load() }
-            .confirmationDialog(
-                copy("applicationInterview.review"), isPresented: reviewShown,
-                titleVisibility: .visible, presenting: review
-            ) { draft in
-                Button(copy(actionKey(draft.change)), role: draft.change == .cancel ? .destructive : nil) {
-                    reschedule = nil
-                    Task { await model.submit(draft) }
-                }
-                .accessibilityIdentifier("application-interview-confirm")
-                Button(copy("action.cancel"), role: .cancel) {}
-            } message: { draft in
-                Text(confirmation(draft.change))
+                facts(row)
+                if model.snapshot?.editable == true, !model.isLocked(id) { actions(row) }
+            } else if case let .failed(problem) = model.phase {
+                LiveProblemView(problem: problem, language: language, retry: model.load)
+            } else if model.snapshot != nil {
+                HiringNote(copy("interview.gone"))
+            } else {
+                ProgressView(copy("applicationInterview.loading"))
             }
         }
+        .navigationTitle(copy("interview.title"))
+        .onAppear { isVisible = true }
+        .task(id: isVisible && scenePhase != .background) {
+            if isVisible, scenePhase != .background { await model.activate(owner: displayOwner) }
+            else { model.deactivate(owner: displayOwner) }
+        }
+        .onDisappear {
+            isVisible = false
+            model.deactivate(owner: displayOwner)
+        }
+        .refreshable { await model.load() }
+        .confirmationDialog(
+            copy("applicationInterview.review"), isPresented: reviewShown,
+            titleVisibility: .visible, presenting: review
+        ) { draft in
+            Button(copy(actionKey(draft.change)), role: draft.change == .cancel ? .destructive : nil) {
+                reschedule = nil
+                Task { await model.submit(draft) }
+            }
+            .accessibilityIdentifier("application-interview-confirm")
+            Button(copy("action.cancel"), role: .cancel) {}
+        } message: { draft in
+            Text(confirmation(draft.change))
+        }
         .environment(\.layoutDirection, language.layoutDirection)
-        .interactiveDismissDisabled(model.isChecking || model.write.isSending)
         .onChange(of: model.interview(id)?.stamp) {
             if model.interview(id)?.stamp != reschedule?.original.stamp { reschedule = nil }
             if model.interview(id)?.stamp != review?.stamp { review = nil }

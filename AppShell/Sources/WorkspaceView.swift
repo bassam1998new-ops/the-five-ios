@@ -109,6 +109,8 @@ struct SpaceView: View {
                 content.id(pageContext.payslipQuestionStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.attendance) {
                 content.id(pageContext.shiftTemplateStore?.id ?? lease.id).id(lease.id)
+            } else if destination == .management(.candidates) || destination == .management(.hiringPipeline) {
+                content.id(pageContext.interviewIntentStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.people) {
                 content.id(dossier?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.settings) {
@@ -149,6 +151,7 @@ struct SpaceView: View {
             ),
             checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space),
             shiftTemplateStore: model.shiftTemplateStore(in: workspace, space: space),
+            interviewIntentStore: model.interviewIntentStore(in: workspace, space: space),
             authorityRevision: workspace.authorityRevision, admission: permits, retirement: lease,
             refreshConfiguration: { if permits() { await model.activate() } }
         )
