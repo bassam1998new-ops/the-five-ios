@@ -3,9 +3,11 @@ import Foundation
 import Observation
 
 /// Whose documents a page lists.
-enum DocumentsAudience {
+enum DocumentsAudience: Equatable {
     case mine
     case everyone
+    /// Exactly the employee on the verified People record, never a search of the company list.
+    case person(UUID)
 }
 
 enum DocumentStatusFilter: String, CaseIterable {
@@ -82,6 +84,29 @@ final class DocumentsModel {
         audience == .mine && admitsOwn && !isBackgrounded && context.has(.uploads)
     }
 
+    var personID: UUID? {
+        if case let .person(id) = audience { return id }
+        return nil
+    }
+
+    private var requestedEmployee: UUID? {
+        switch audience {
+        case .mine: context.employeeID
+        case .everyone: nil
+        case let .person(id): id
+        }
+    }
+
+    private var admitsPerson: Bool {
+        personID == nil || (context.space == .management && context.has(.documents)
+            && context.can(.management(.people)) && context.can(.management(.documents)))
+    }
+
+    /// The generated route returns at most the newest 100, without a total or continuation token.
+    var isBoundedPersonList: Bool {
+        personID != nil && (documents.value?.count ?? 0) >= 100
+    }
+
     var rows: [EmployeeDocument] {
         let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let copy = DocumentsCopy(language: context.language)
@@ -98,17 +123,25 @@ final class DocumentsModel {
     }
 
     func load() async {
-        let owner = audience == .mine ? context.employeeID : nil
+        guard admitsPerson else {
+            await documents.load(fresh: true) { .failure(APIProblem(.denied)) }
+            preview.url = nil
+            return
+        }
+        let owner = requestedEmployee
         // A personal page without an employee record would otherwise ask for everyone.
-        guard audience == .everyone || (owner != nil && admitsOwn && !isBackgrounded) else { return }
+        guard audience == .everyone || owner != nil else { return }
+        guard audience != .mine || (admitsOwn && !isBackgrounded) else { return }
+        // A new check of a person's record closes the old private copy before fetching anything.
+        if personID != nil { preview.url = nil }
         let load = documents
         let api: LiveAPI = if audience == .mine {
             context.ownAPI(.documents, requiring: [.documents]) { [weak self] in
                 self?.admitsOwn == true && self?.isBackgrounded == false
             }
         } else { context.api }
-        let problem = await load.load { await api.documents(context.scope, employeeID: owner) }
-        guard documents === load, audience != .mine || (admitsOwn && !isBackgrounded) else { return }
+        let problem = await load.load(fresh: personID != nil) { await api.documents(context.scope, employeeID: owner) }
+        guard !Task.isCancelled, documents === load, audience != .mine || (admitsOwn && !isBackgrounded) else { return }
         note(problem)
         if let presented = preview.presentedID,
            problem != nil || documents.value?.contains(where: { $0.id == presented }) != true {
@@ -120,8 +153,8 @@ final class DocumentsModel {
     }
 
     func open(_ document: EmployeeDocument) async {
-        guard documents.value?.contains(document) == true,
-              audience == .everyone || document.employeeID == context.employeeID
+        guard admitsPerson, documents.value?.contains(document) == true,
+              audience == .everyone || document.employeeID == requestedEmployee
         else { return }
         if audience == .mine {
             guard isCurrentOwn(document) else { return }

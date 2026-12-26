@@ -3,6 +3,11 @@ import CoreNetwork
 import Foundation
 import Observation
 
+/// The native record sections that have a genuinely supported, individually scoped read.
+enum PersonRecordArea: String, CaseIterable {
+    case overview, leaves, documents
+}
+
 /// One person's record and the single change that may be under way for it.
 @MainActor
 @Observable
@@ -50,9 +55,20 @@ public final class PersonModel {
         }
     }
 
-    /// Other pages of this space that hold more about staff.
+    /// The record itself admits only its verified subject and the independently allowed page.
+    var recordAreas: [PersonRecordArea] {
+        guard context.space == .management, context.can(.management(.people)),
+              record.value?.id == id, record.problem == nil
+        else { return [.overview] }
+        var areas: [PersonRecordArea] = [.overview]
+        if context.has(.leave), context.can(.management(.leaves)) { areas.append(.leaves) }
+        if context.has(.documents), context.can(.management(.documents)) { areas.append(.documents) }
+        return areas
+    }
+
+    /// The remaining links are to other modules, not the person's Leave and Documents sections.
     public var relatedPages: [HRSpaceDestination] {
-        let pages: [ManagementSpaceDestination] = [.leaves, .attendance, .documents, .assets]
+        let pages: [ManagementSpaceDestination] = [.attendance, .assets]
         return pages.map(HRSpaceDestination.management).filter(context.can)
     }
 

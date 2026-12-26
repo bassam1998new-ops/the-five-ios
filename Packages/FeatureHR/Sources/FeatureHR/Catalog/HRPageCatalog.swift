@@ -115,7 +115,7 @@ private extension ManagementSpaceDestination {
         case .documents:
             HRPageEntry(
                 "space.route.documents", "folder", tab: .people, group: .work, feature: .documents,
-                need: .beyondSelf([.documents])
+                need: .everyone(.documents)
             )
         case .assets:
             HRPageEntry(

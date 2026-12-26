@@ -6,6 +6,7 @@ import SwiftUI
 struct PersonDocumentUpload: View {
     let model: PersonModel
     let person: PersonRecord
+    var uploaded: () async -> Void = {}
     @State private var isShown = false
 
     private var copy: DocumentsCopy {
@@ -21,7 +22,7 @@ struct PersonDocumentUpload: View {
         .sheet(isPresented: $isShown, onDismiss: model.endDocumentUpload) {
             if let upload = model.documentUpload {
                 DocumentUploadSheet(
-                    model: upload, copy: copy, personName: person.name, uploaded: {}, close: { isShown = false }
+                    model: upload, copy: copy, personName: person.name, uploaded: uploaded, close: { isShown = false }
                 )
                 .environment(\.layoutDirection, copy.language.layoutDirection)
             }

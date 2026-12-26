@@ -9,8 +9,10 @@ struct DocumentsPage: View {
     @State private var showsUpload = false
     @State private var requestedDocument: EmployeeDocument?
     @Environment(\.scenePhase) private var scenePhase
+    private let person: PersonModel?
 
-    init(context: HRFeatureContext, audience: DocumentsAudience) {
+    init(context: HRFeatureContext, audience: DocumentsAudience, person: PersonModel? = nil) {
+        self.person = person
         _model = State(initialValue: DocumentsModel(context: context, audience: audience))
     }
 
@@ -20,6 +22,17 @@ struct DocumentsPage: View {
 
     var body: some View {
         List {
+            if let person, let record = person.record.value, record.id == model.personID {
+                Section {
+                    Text(record.name)
+                        .font(Font.five.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("person-documents-subject")
+                    if person.canUploadDocument {
+                        PersonDocumentUpload(model: person, person: record, uploaded: model.load)
+                    }
+                }
+            }
             if model.canUpload, model.documents.value != nil {
                 Section {
                     Button {
@@ -44,6 +57,12 @@ struct DocumentsPage: View {
                             .accessibilityIdentifier("documents-open-failed")
                     }
                     if model.isBoundedOwnList { EmployeeNote(text: copy("list.boundedOwn")) }
+                    if model.isBoundedPersonList {
+                        Text(PeopleCopy(language: copy.language).text("record.documentsBound"))
+                            .font(Font.five.secondary)
+                            .foregroundStyle(Color.five.inkSecondary)
+                            .accessibilityIdentifier("person-documents-bounded")
+                    }
                     if model.rows.isEmpty {
                         FiveEmptyRow(systemName: "folder", text: copy(all.isEmpty ? "empty" : "noMatch"))
                             .accessibilityIdentifier("documents-empty")

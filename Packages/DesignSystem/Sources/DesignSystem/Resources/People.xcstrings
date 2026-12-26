@@ -1395,6 +1395,108 @@
         }
       }
     },
+    "record.balanceNotReturned": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم إرجاع أرصدة إجازات هذا الموظف. قد تكون خارج نطاق صلاحياتك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave balances for this employee were not provided. They may be outside your access."
+          }
+        }
+      }
+    },
+    "record.documentsBound": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتم عرض أحدث 100 مستند متاح. قد لا تظهر المستندات الأقدم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the newest 100 available documents. Older documents may not be included."
+          }
+        }
+      }
+    },
+    "record.historyEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم إرجاع طلبات إجازة لهذا الموظف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No leave requests were returned for this employee."
+          }
+        }
+      }
+    },
+    "record.historyNotReturned": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم إرجاع طلبات إجازة. قد لا توجد طلبات أو قد تكون خارج نطاق صلاحياتك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No leave requests were returned. This may mean there are none or they are outside your access."
+          }
+        }
+      }
+    },
+    "record.overview": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نظرة عامة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overview"
+          }
+        }
+      }
+    },
+    "record.section": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقسام سجل الموظف"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Employee record sections"
+          }
+        }
+      }
+    },
     "saved.active": {
       "extractionState": "manual",
       "localizations": {
