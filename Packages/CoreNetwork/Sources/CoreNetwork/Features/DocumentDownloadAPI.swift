@@ -39,10 +39,7 @@ private extension LiveAPI {
 
         let (response, body) = try await storageResponse(.get, url, body: nil, contentType: nil)
         guard await documentScopeIsCurrent(scope) else { throw APIProblem(.signedOut) }
-        if [400, 401].contains(response.status.code), let body,
-           let data = try? await Data(collecting: body, upTo: 4096),
-           SignedDocumentLinkRejection.isExpired(data)
-        {
+        if [400, 401].contains(response.status.code), await SignedDocumentLinkRejection.isExpired(body) {
             throw SignedDocumentLinkRejection.expired
         }
         guard response.status.code == 200, let body,
@@ -81,8 +78,10 @@ private enum SignedDocumentLinkRejection: Error {
         let error: String?
     }
 
-    static func isExpired(_ data: Data) -> Bool {
-        guard let rejection = try? JSONDecoder().decode(StorageError.self, from: data),
+    static func isExpired(_ body: HTTPBody?) async -> Bool {
+        guard let body,
+              let data = try? await Data(collecting: body, upTo: 4096),
+              let rejection = try? JSONDecoder().decode(StorageError.self, from: data),
               let code = rejection.code ?? rejection.error
         else { return false }
         return ["InvalidJWT", "ExpiredToken"].contains(code) && rejection.error != "AccessDenied"
@@ -118,9 +117,9 @@ enum DocumentDownloadType {
         case "webp":
             return head.starts(with: "RIFF".utf8) && head.dropFirst(8).starts(with: "WEBP".utf8)
         case "heic", "heif":
+            let brands = ["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]
             return head.dropFirst(4).starts(with: "ftyp".utf8)
-                && ["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]
-                .contains(String(decoding: head.dropFirst(8), as: UTF8.self))
+                && brands.contains { head.dropFirst(8).elementsEqual($0.utf8) }
         case "doc", "xls":
             return head.starts(with: [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])
         case "docx", "xlsx": return head.starts(with: [0x50, 0x4B, 0x03, 0x04])

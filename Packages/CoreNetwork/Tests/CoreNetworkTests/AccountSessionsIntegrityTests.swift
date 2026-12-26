@@ -26,15 +26,20 @@ struct AccountSessionsIntegrityTests {
         #expect(await setup.transport.revocations == 0)
     }
 
-    private func fixture(_ scenario: String) async throws -> (
-        signedIn: SignedIn, transport: DeviceFixture, api: LiveAPI
-    ) {
+    private struct Setup {
+        let signedIn: SignedIn
+        let transport: DeviceFixture
+        let api: LiveAPI
+    }
+
+    private func fixture(_ scenario: String) async throws -> Setup {
         let signedIn = try await SignedIn(.employee)
         let transport = DeviceFixture(server: signedIn.server, scope: signedIn.scope, scenario: scenario)
-        return (signedIn, transport, LiveAPI(
+        let api = LiveAPI(
             serverURL: signedIn.api.serverURL, network: signedIn.api.network, authorization: signedIn.session,
             transport: transport
-        ))
+        )
+        return Setup(signedIn: signedIn, transport: transport, api: api)
     }
 }
 

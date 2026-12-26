@@ -214,7 +214,11 @@ struct AccountModelTests {
         #expect(model.profile.value == nil && model.profile.problem?.kind == .denied)
         #expect(model.linked == nil)
     }
+}
 
+@MainActor
+@Suite("Account sessions")
+struct AccountSessionsModelTests {
     @Test func devicesAreSignedOutButNeverThisOne() async throws {
         let me = try await SignedIn(.employee)
         let model = SessionsModel(api: me.api, scope: me.scope) { _ in }

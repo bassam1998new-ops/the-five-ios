@@ -144,9 +144,13 @@ struct DocumentDownloadTests {
         #expect(DocumentDownloadType.fileExtension("text/html") == nil)
     }
 
-    private func fixture(
-        _ replies: [StorageReply], retireDuringStorage: Bool = false
-    ) async throws -> (employee: SignedIn, storage: DocumentStorageFixture, api: LiveAPI) {
+    private struct Setup {
+        let employee: SignedIn
+        let storage: DocumentStorageFixture
+        let api: LiveAPI
+    }
+
+    private func fixture(_ replies: [StorageReply], retireDuringStorage: Bool = false) async throws -> Setup {
         let employee = try await SignedIn(.employee, server: PreviewServer(enabling: ["documents"]))
         let storage = DocumentStorageFixture(
             server: employee.server, replies: replies, retire: retireDuringStorage ? employee.session : nil
@@ -155,7 +159,7 @@ struct DocumentDownloadTests {
             serverURL: employee.api.serverURL, network: employee.api.network, authorization: employee.session,
             transport: storage
         )
-        return (employee, storage, api)
+        return Setup(employee: employee, storage: storage, api: api)
     }
 
     private func linkCalls(_ server: PreviewServer) async -> Int {

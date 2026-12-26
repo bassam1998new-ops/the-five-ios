@@ -118,7 +118,7 @@ struct CalendarPage: View {
             RecordRows(
                 load: model.dayRange,
                 language: copy.language,
-                retry: { await model.loadSelectedDay(force: true) }
+                retry: retryFocusedDay
             ) { day in
                 if day.isTruncated {
                     Text(copy("month.day.stillIncomplete"))
@@ -133,6 +133,10 @@ struct CalendarPage: View {
                 .frame(maxWidth: .infinity, minHeight: 160)
                 .accessibilityIdentifier("calendar-day-loading")
         }
+    }
+
+    private func retryFocusedDay() async {
+        await model.loadSelectedDay(force: true)
     }
 
     @ViewBuilder

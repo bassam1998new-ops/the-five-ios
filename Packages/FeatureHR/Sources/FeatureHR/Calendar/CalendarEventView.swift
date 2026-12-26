@@ -35,9 +35,7 @@ struct CalendarEventView: View {
                     language: copy.language,
                     retry: { await model.loadSelectedDay(force: true) }
                 )
-            } else if !model.isCurrentQuestion || model.range.isLoading
-                || (model.dayQuestion != nil && (!model.isCurrentDayQuestion || model.dayRange.isLoading))
-            {
+            } else if isLoadingEvent {
                 ProgressView(FiveLocalization.text("common.loading", language: copy.language))
                     .accessibilityIdentifier("live-loading")
             } else {
@@ -63,6 +61,11 @@ struct CalendarEventView: View {
         } message: {
             Text(copy("delete.body"))
         }
+    }
+
+    private var isLoadingEvent: Bool {
+        !model.isCurrentQuestion || model.range.isLoading
+            || (model.dayQuestion != nil && (!model.isCurrentDayQuestion || model.dayRange.isLoading))
     }
 
     private func details(_ event: CalendarEvent) -> some View {
