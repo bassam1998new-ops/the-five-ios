@@ -79,9 +79,8 @@ private struct MalformedDinaMemory: ClientTransport {
         let original = try await Data(collecting: content, upTo: 1 << 20)
         guard var envelope = try JSONSerialization.jsonObject(with: original) as? [String: Any],
               var data = envelope["data"] as? [String: Any] else { throw APIProblem(.unreachable) }
-        if operationID == "listDinaMemories",
-           var rows = data["memories"] as? [[String: Any]], let first = rows.first
-        {
+        let memories = data["memories"] as? [[String: Any]]
+        if operationID == "listDinaMemories", var rows = memories, let first = rows.first {
             switch mode {
             case .duplicate: rows.append(first)
             case .wrongScope: rows[0]["scope"] = "company"

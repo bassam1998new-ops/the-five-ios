@@ -206,7 +206,11 @@ struct DinaFeatureTests {
         #expect(chat.limits == nil && chat.entries.count == 2 && chat.entries.last?.state == .complete)
         #expect(reports.kinds.isEmpty)
     }
+}
 
+// MARK: File library and rendering regressions
+
+extension DinaFeatureTests {
     @Test func filesSearchAndSortOnlyReturnedRecordsWithoutAnotherRequest() async throws {
         let (owner, context) = try await setup()
         let model = DinaFilesModel(context: context)
