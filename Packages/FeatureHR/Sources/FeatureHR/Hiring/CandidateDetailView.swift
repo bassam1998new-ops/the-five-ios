@@ -1,5 +1,6 @@
 import CoreNetwork
 import DesignSystem
+import QuickLook
 import SwiftUI
 
 struct CandidateDetailView: View {
@@ -10,12 +11,14 @@ struct CandidateDetailView: View {
     @State private var scheduling: InterviewFormModel?
     @State private var record: CandidateRecordModel
     @State private var editing: CandidateEditModel?
+    @State private var cv: CandidateCVModel
 
     init(model: CandidatesModel, id: UUID, language: FiveAppLanguage) {
         self.model = model
         self.id = id
         self.language = language
         _record = State(initialValue: CandidateRecordModel(candidates: model, candidate: id))
+        _cv = State(initialValue: model.cvModel(for: id))
     }
 
     private var copy: HiringCopy {
@@ -45,6 +48,7 @@ struct CandidateDetailView: View {
                     )
                 }
                 contact(detail.candidate)
+                CandidateCVSection(model: cv, language: language)
                 pay(detail.candidate)
                 applications(detail)
                 if !detail.candidate.isArchived {
@@ -57,8 +61,14 @@ struct CandidateDetailView: View {
         .task {
             await model.open(id)
             await record.load()
+            await cv.activate()
         }
-        .refreshable { await model.open(id, fresh: false) }
+        .refreshable {
+            await model.open(id, fresh: false)
+            await cv.activate()
+        }
+        .quickLookPreview(Bindable(cv).previewURL)
+        .onDisappear { model.pauseCV(id) }
         .sheet(item: $editing) { form in
             CandidateEditView(form: form, language: language) { editing = nil }
         }
@@ -164,7 +174,7 @@ struct CandidateDetailView: View {
         if !application.isArchived, !candidate.isArchived {
             if model.isBusy(application.id) {
                 HiringNote(copy("move.busy"))
-            } else {
+            } else if model.admission.stageMoves.contains(application.id) {
                 Button(copy("move.title")) {
                     moving = StageMoveTarget(candidate: candidate, application: application)
                 }

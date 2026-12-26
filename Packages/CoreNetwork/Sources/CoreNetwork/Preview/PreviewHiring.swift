@@ -15,7 +15,12 @@ enum PreviewHiring {
               let pieces = call.pieces(after: "/v1/hiring"), let area = pieces.first
         else { return nil }
         let rest = Array(pieces.dropFirst())
-        guard allowed(area, call.method, person, state) else {
+        if area == "candidate-abilities", call.method == "GET", rest.isEmpty {
+            return .success(["canAdd": .bool(PreviewHiringIntake.canAdd(person, state))])
+        }
+        let candidateIntake = area == "candidates" && call.method == "POST" && rest.isEmpty
+        let candidateCV = area == "candidates" && rest.count >= 2 && rest[1] == "cv"
+        guard candidateIntake || candidateCV || allowed(area, call.method, person, state) else {
             return .refusal(403, "forbidden", "Hiring authority required.")
         }
         switch area {
@@ -107,6 +112,9 @@ enum PreviewHiring {
             return row
         }
         let rows = state.rows(candidateTable, seed: PreviewHiringSeed.candidates)
+        if call.method == "POST", rest.isEmpty {
+            return PreviewHiringIntake.create(call, rows, person, &state)
+        }
         if call.method == "GET", rest.isEmpty {
             let archived = call.query["archived"] == "true"
             if archived, reach("archive", person, state) != "all" {
@@ -133,6 +141,9 @@ enum PreviewHiring {
                 "canEditPay": .bool(may("candidates", person, state) && !hidesPay),
             ])
         }
+        if rest.count >= 2, rest[1] == "cv" {
+            return PreviewHiringIntake.cv(call, rest, candidate, person, &state)
+        }
         if PreviewHiringChanges.writes(call, rest) {
             return PreviewHiringChanges.handle(call, rest, candidate, person, &state)
         }
@@ -150,7 +161,9 @@ enum PreviewHiring {
         guard let index = applications.firstIndex(where: {
             $0["candidateId"] == candidate["id"] && (wanted == nil || $0["id"].text == wanted)
         }) else { return notFound() }
-        guard let stage = call.body["toStage"].text, (call.body["reason"].text?.count ?? 0) <= 500 else {
+        guard let stage = call.body["toStage"].text, (call.body["reason"].text?.count ?? 0) <= 500,
+              call.body["notifyCandidate"] == false || call.body["notifyCandidate"] == true
+        else {
             return invalid()
         }
         var application = applications[index]
