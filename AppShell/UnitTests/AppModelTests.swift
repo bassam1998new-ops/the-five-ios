@@ -373,6 +373,33 @@ extension AppModelTests {
         #expect(replacement.isRetired && model.workspace == nil)
     }
 
+    @Test func shiftEditorPageIdentityChangesOnlyWhenItsStoreIsRetired() async throws {
+        let server = PreviewServer(enabling: ["attendance_team"])
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let initial = try #require(model.workspace)
+        #expect(model.destinations(in: initial, space: .management).contains(.management(.attendance)))
+        let original = model.shiftTemplateStore(in: initial, space: .management)
+        #expect(!original.isRetired)
+        await model.confirmAccess()
+        let refreshed = try #require(model.workspace)
+        let unchanged = model.shiftTemplateStore(in: refreshed, space: .management)
+        #expect(unchanged === original && unchanged.id == original.id)
+        // A feature-level refused token retires its page store even when the server confirms
+        // the same scope and authority again. The new store must change the SwiftUI page identity.
+        model.report(APIProblem(.signedOut))
+        #expect(original.isRetired)
+        await model.confirmAccess()
+        let recovered = try #require(model.workspace)
+        #expect(recovered.scope == refreshed.scope && recovered.authorityRevision == refreshed.authorityRevision)
+        let replacement = model.shiftTemplateStore(in: recovered, space: .management)
+        #expect(!replacement.isRetired && replacement !== original && replacement.id != original.id)
+        #expect(model.shiftTemplateStore(in: recovered, space: .management).id == replacement.id)
+        model.signOut()
+        #expect(replacement.isRetired && model.workspace == nil)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

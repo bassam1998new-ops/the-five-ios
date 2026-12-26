@@ -7,6 +7,7 @@ import Observation
 @MainActor
 @Observable
 public final class ShiftTemplateStore {
+    public let id = UUID()
     private let scope: SessionScope
     private let revision: Int
     private let space: HRSpace

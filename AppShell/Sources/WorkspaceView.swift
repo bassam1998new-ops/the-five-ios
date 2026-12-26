@@ -96,6 +96,9 @@ struct SpaceView: View {
             if destination == .management(.requests) || destination == .management(.home) {
                 // Recreate only question-bearing page models when their scope-bound store is retired.
                 content.id(context.payslipQuestionStore?.id ?? context.scope.generation)
+            } else if destination == .management(.attendance) {
+                // A retired store must not remain captured by the team's stateful page.
+                content.id(context.shiftTemplateStore?.id ?? context.scope.generation)
             } else {
                 content
             }
