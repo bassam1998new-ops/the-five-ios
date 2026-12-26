@@ -61,6 +61,13 @@ struct ReportsPage: View {
             .padding(CGFloat.five.screenMargin)
         }
         .background(Color.five.grouped)
+        .toolbar {
+            if charts.isPaidPayrollOffered {
+                ToolbarItem(placement: .primaryAction) {
+                    AmountPrivacyButton(copy: PayslipsCopy(language: language))
+                }
+            }
+        }
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("reports-page")

@@ -1,24 +1,24 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "deductions" : {
+    "paid.cairo" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الخصومات"
+            "value" : "الشهر الحالي بتوقيت القاهرة. يشمل الرواتب المدفوعة فقط."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deductions"
+            "value" : "Current month in Cairo time. Only paid payroll is included."
           }
         }
       }
     },
-    "employerCost" : {
+    "paid.employerCost" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
@@ -35,58 +35,41 @@
         }
       }
     },
-    "gross" : {
+    "paid.empty" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إجمالي الرواتب"
+            "value" : "لا توجد قسائم رواتب مدفوعة لهذا الشهر."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gross pay"
+            "value" : "No paid payslips for this month."
           }
         }
       }
     },
-    "month.empty" : {
+    "paid.hidden" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا توجد رواتب مدفوعة في هذا الشهر."
+            "value" : "مبالغ الرواتب مخفية."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No paid payroll for this month."
+            "value" : "Payroll amounts are hidden."
           }
         }
       }
     },
-    "month.shown" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الشهر المعروض"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Month shown"
-          }
-        }
-      }
-    },
-    "month.title" : {
+    "paid.month" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
@@ -103,41 +86,24 @@
         }
       }
     },
-    "net" : {
+    "paid.net" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "صافي الرواتب"
+            "value" : "صافي المدفوع"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Net pay"
+            "value" : "Net paid"
           }
         }
       }
     },
-    "payroll.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إجماليات الرواتب"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payroll totals"
-          }
-        }
-      }
-    },
-    "payslips.count" : {
+    "paid.payslips" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
@@ -154,36 +120,53 @@
         }
       }
     },
-    "runs.latestPaid" : {
+    "paid.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "آخر شهر مصروف"
+            "value" : "الرواتب المدفوعة"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Latest paid month"
+            "value" : "Paid payroll"
           }
         }
       }
     },
-    "runs.nonePaid" : {
+    "paid.unavailable.message" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لم يُصرف شيء بعد"
+            "value" : "تقرير الرواتب المدفوعة غير متاح لمساحة العمل أو حسب صلاحياتك. لا يمكن التحقق من المبالغ."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing paid yet"
+            "value" : "The paid payroll report is unavailable for your workspace or access. Amounts cannot be verified."
+          }
+        }
+      }
+    },
+    "paid.unavailable.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرواتب المدفوعة غير متاحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid payroll unavailable"
           }
         }
       }

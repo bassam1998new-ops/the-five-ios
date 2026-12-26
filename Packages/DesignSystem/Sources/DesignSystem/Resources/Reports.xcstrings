@@ -24,13 +24,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "المالية"
+            "value" : "تقارير الرواتب"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finance"
+            "value" : "Payroll reports"
           }
         }
       }

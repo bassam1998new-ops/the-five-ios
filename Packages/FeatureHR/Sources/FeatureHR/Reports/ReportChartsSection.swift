@@ -2,7 +2,7 @@ import CoreNetwork
 import DesignSystem
 import SwiftUI
 
-/// The Reports page's charts. Paid payroll is drawn on Finance, as on the website.
+/// The Reports page's charts, including paid payroll only with separate payroll access.
 struct ReportChartsSection: View {
     let model: ReportChartsModel
 
@@ -40,6 +40,9 @@ struct ReportChartsSection: View {
                 }
             }
             .accessibilityIdentifier("report-open-roles")
+        }
+        if model.isPaidPayrollOffered {
+            PaidPayrollCharts(charts: charts, language: model.context.language)
         }
         ForEach([ReportCharts.Kind.attendance, .hiringFunnel, .openRoles], id: \.self) { kind in
             if charts.unavailable.contains(kind) {

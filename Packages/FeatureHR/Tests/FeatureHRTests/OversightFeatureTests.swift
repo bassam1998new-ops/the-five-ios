@@ -14,27 +14,6 @@ struct OversightFeatureTests {
         return try await (signedIn, signedIn.context(features: features, destinations: destinations))
     }
 
-    @Test func losingAccessClearsTheAmounts() async throws {
-        let (signedIn, context) = try await page([.finance])
-        let model = FinanceModel(context: context)
-        await model.load()
-        #expect(model.summary.value != nil)
-        await signedIn.server.setReach("finance", "none", for: .owner)
-        await model.load()
-        #expect(model.summary.value == nil)
-        #expect(model.summary.problem?.kind == .denied)
-    }
-
-    @Test func aLostConnectionKeepsTheAmountsAndSaysSo() async throws {
-        let (signedIn, context) = try await page([.finance])
-        let model = FinanceModel(context: context)
-        await model.load()
-        await signedIn.server.failNext("finance", .offline)
-        await model.load()
-        #expect(model.summary.value != nil)
-        #expect(model.summary.problem?.kind == .unreachable)
-    }
-
     @Test func onlyOfferedReportsAreListed() async throws {
         let (_, context) = try await page([.reports, .payroll], destinations: [.management(.payrollOverview)])
         let model = ReportsModel(context: context)
