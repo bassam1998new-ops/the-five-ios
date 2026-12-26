@@ -11,6 +11,9 @@ enum PreviewPayroll {
         guard PreviewPeople.reach("payroll", person, state) == "all" else {
             return .refusal(403, "forbidden", "You do not have permission to manage payroll.")
         }
+        if pieces.count >= 5, pieces[0] == "runs", pieces[2] == "people", pieces[4] == "pay-items" {
+            return payItems(call, pieces, &state)
+        }
         switch (call.method, pieces.count, pieces.first) {
         case ("GET", 1, "hub"): return hub(&state)
         case ("GET", 1, "runs"): return list(call, &state)
