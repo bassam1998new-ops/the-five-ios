@@ -35,6 +35,17 @@ enum PreviewNotifications {
         ]
     }
 
+    /// Only synthetic bell cards, in the same recipient table as its normal five sample notices.
+    static func append(to person: PreviewPerson, title: String, link: String, state: inout PreviewState) {
+        var all = rows(person, &state)
+        all.insert([
+            "id": .string(UUID().uuidString.lowercased()), "type": "operational", "title": .string(title),
+            "body": nil, "readAt": nil, "createdAt": .string(PreviewClock.now),
+            "targetId": nil, "targetSection": .string(link),
+        ], at: 0)
+        state.tables["notifications-\(person.rawValue)"] = all
+    }
+
     private static func list(
         _ call: PreviewRequest, _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply {

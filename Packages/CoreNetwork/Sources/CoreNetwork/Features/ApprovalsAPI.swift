@@ -57,12 +57,14 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
     case correction(WaitingCorrection)
     case details(DetailsRequest)
     case service(ServiceRequest)
+    case payslipQuestion(PayslipQuestionSummary)
 
     public enum Kind: String, CaseIterable, Sendable {
         case leave
         case attendance
         case details
         case service
+        case payslipQuestion
 
         /// The server takes a question back to the employee for these two only.
         public var canAsk: Bool {
@@ -87,6 +89,7 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         case let .correction(request): ID(kind: .attendance, id: request.id)
         case let .details(request): ID(kind: .details, id: request.id)
         case let .service(request): ID(kind: .service, id: request.id)
+        case let .payslipQuestion(question): ID(kind: .payslipQuestion, id: question.id)
         }
     }
 
@@ -96,6 +99,7 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         case let .correction(request): request.employeeName
         case let .details(request): request.employeeName
         case let .service(request): request.employeeName
+        case let .payslipQuestion(question): question.employeeName
         }
     }
 
@@ -105,6 +109,7 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         case let .correction(request): request.createdAt
         case let .details(request): request.sentAt
         case let .service(request): request.sentAt
+        case let .payslipQuestion(question): question.askedAt
         }
     }
 
@@ -115,6 +120,8 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
         case .correction: true
         case let .details(request): request.canDecide
         case let .service(request): request.canDecide
+        // Payroll answers have their own permission and endpoint, never a generic approval.
+        case .payslipQuestion: false
         }
     }
 
@@ -128,7 +135,12 @@ public enum ApprovalItem: Equatable, Sendable, Identifiable {
     /// The same short number every surface shows, derived from the record's own id.
     public var number: String {
         let head = id.id.uuidString.filter { $0.isLetter || $0.isNumber }.prefix(6).uppercased()
-        return (id.kind == .leave ? "LV-" : "REQ-") + head
+        let prefix = switch id.kind {
+        case .leave: "LV-"
+        case .payslipQuestion: "PAY-"
+        default: "REQ-"
+        }
+        return prefix + head
     }
 }
 
@@ -146,16 +158,28 @@ public struct DecisionReceipt: Equatable, Sendable {
 
 public extension LiveAPI {
     /// Everything this person can decide now, newest first.
-    func approvalInbox(_ scope: SessionScope) async -> Result<[ApprovalItem], APIProblem> {
+    func approvalInbox(
+        _ scope: SessionScope, includePayslipQuestions: Bool = false
+    ) async -> Result<[ApprovalItem], APIProblem> {
         let decisions = await read(scope) { client in
             try await client.listApprovals().ok.body.json.data.items.map(ApprovalItem.init)
         }
-        // A list that cannot be read fails the whole inbox, so it never looks complete when it is not.
-        switch await (decisions, peopleHR(waitingDetailsRequests(scope)), peopleHR(waitingServiceRequests(scope))) {
-        case let (.success(items), .success(details), .success(services)):
+        // The new source joins the already authorized inbox. A failed source never looks empty.
+        guard case .success = decisions else { return decisions }
+        let questions: Result<[PayslipQuestionSummary], APIProblem> = includePayslipQuestions
+            ? await payslipQuestions(scope) : .success([])
+        switch await (
+            decisions,
+            peopleHR(waitingDetailsRequests(scope)),
+            peopleHR(waitingServiceRequests(scope)),
+            questions
+        ) {
+        case let (.success(items), .success(details), .success(services), .success(questions)):
             let requests = details.map(ApprovalItem.details) + services.map(ApprovalItem.service)
-            return .success((items + requests.filter(\.canDecide)).sorted { $0.createdAt > $1.createdAt })
-        case let (.failure(problem), _, _), let (_, .failure(problem), _), let (_, _, .failure(problem)):
+            let all = items + requests.filter(\.canDecide) + questions.map(ApprovalItem.payslipQuestion)
+            return .success(all.sorted { $0.createdAt > $1.createdAt })
+        case let (.failure(problem), _, _, _), let (_, .failure(problem), _, _),
+             let (_, _, .failure(problem), _), let (_, _, _, .failure(problem)):
             return .failure(problem)
         }
     }

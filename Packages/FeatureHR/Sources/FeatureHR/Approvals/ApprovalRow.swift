@@ -40,7 +40,11 @@ struct ApprovalRow: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("approval-row-\(item.number.lowercased())")
+        .accessibilityIdentifier(
+            item.id.kind == .payslipQuestion
+                ? "payslip-question-row-\(item.id.id.uuidString.lowercased())"
+                : "approval-row-\(item.number.lowercased())"
+        )
     }
 
     private var name: some View {
@@ -53,6 +57,11 @@ struct ApprovalRow: View {
     private var badge: some View {
         if case let .leave(request) = item {
             FiveStatusBadge(kind: request.status.badge, label: copy.status(request.status))
+        } else if case let .payslipQuestion(question) = item {
+            FiveStatusBadge(
+                kind: question.canReply ? .pending : .draft,
+                label: copy(question.canReply ? "question.badge.open" : "question.badge.readOnly")
+            )
         }
     }
 }
