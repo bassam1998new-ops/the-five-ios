@@ -1,0 +1,15 @@
+/* The sentences a push message names by `loc-key`. They carry no names or amounts. */
+"push_leave_requested" = "A leave request is waiting for you.";
+"push_leave_withdrawn" = "A leave request was withdrawn.";
+"push_leave_approved" = "Your leave request was approved.";
+"push_leave_rejected" = "Your leave request was not approved.";
+"push_attendance_approved" = "Your attendance correction was approved.";
+"push_attendance_rejected" = "Your attendance correction was not approved.";
+"push_leave_question" = "HR asked a question about your leave request.";
+"push_leave_replied" = "An employee answered your question on a leave request.";
+"push_attendance_question" = "HR asked for more information about your attendance correction.";
+"push_hiring" = "There is a hiring update.";
+"push_payroll" = "A payroll run was updated.";
+"push_leave" = "There is a leave update.";
+"push_attendance" = "There is an attendance update.";
+"push_approval" = "There is an approval update.";

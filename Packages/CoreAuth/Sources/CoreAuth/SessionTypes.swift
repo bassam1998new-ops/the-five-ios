@@ -30,7 +30,17 @@ public enum SessionState: Sendable, Equatable {
     case authorized(SessionScope)
     case needsMFA
     case needsTerms
+    /// The server answered and refused this account. Trying again changes nothing by itself.
+    case refused(SessionRefusal)
     case unavailable
+}
+
+/// Why the server does not open a workspace for a signed-in account.
+public enum SessionRefusal: Sendable, Equatable {
+    case workspaceSuspended
+    case workspaceDenied
+    case signupIncomplete
+    case updateRequired
 }
 
 public enum SessionError: Error, Sendable, Equatable {
@@ -116,16 +126,53 @@ public struct SessionChallengeCredential: Sendable, CustomStringConvertible, Cus
     }
 }
 
+/// Names one signed-in account whose workspace is suspended. Only the session owner can make one, and
+/// it stops working on sign-out, another account or a later successful sign-in.
+public struct SuspendedAccountLease: Sendable, Equatable {
+    let id: UUID
+}
+
+/// The access token of a suspended account, for deleting that account and nothing else. It carries
+/// no scope, so no other request can be made with it.
+public struct SuspendedDeletionCredential: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public let lease: SuspendedAccountLease
+    public let accessToken: String
+    let revision: UUID
+
+    public var description: String {
+        "SuspendedDeletionCredential(redacted)"
+    }
+
+    public var debugDescription: String {
+        description
+    }
+}
+
+public protocol SuspendedAccountAuthorizing: Sendable {
+    func deletionCredential(for lease: SuspendedAccountLease) async throws -> SuspendedDeletionCredential
+    func refreshDeletionCredential(
+        after rejected: SuspendedDeletionCredential
+    ) async throws -> SuspendedDeletionCredential
+    func holds(_ lease: SuspendedAccountLease) async -> Bool
+}
+
 /// CoreNetwork consumes this narrow seam, with no dependency cycle.
 public protocol SessionAuthorizationProviding: Sendable {
     func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential
     func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential
     func isCurrent(_ scope: SessionScope) async -> Bool
+    /// The same account and generation still own the session, even if the access token just expired.
+    /// An answer that already arrived belongs to this scope; a new request needs `authorizedCredential`.
+    func owns(_ scope: SessionScope) async -> Bool
     func prepareRead(for scope: SessionScope) async -> Bool
     func rejectCredential(_ rejected: SessionCredential) async
 }
 
 public extension SessionAuthorizationProviding {
+    func owns(_ scope: SessionScope) async -> Bool {
+        await isCurrent(scope)
+    }
+
     func prepareRead(for scope: SessionScope) async -> Bool {
         await isCurrent(scope)
     }
@@ -138,13 +185,19 @@ public struct SessionContext: Sendable, Equatable, CustomStringConvertible, Cust
     public let organizationID: String
     public let personID: String
     public let isActive: Bool
+    /// Nil when the server's permission record could not be read. That grants nothing.
+    public let authority: SessionAuthority?
 
-    public init(userID: String, sessionID: String, organizationID: String, personID: String, isActive: Bool) {
+    public init(
+        userID: String, sessionID: String, organizationID: String, personID: String, isActive: Bool,
+        authority: SessionAuthority? = nil
+    ) {
         self.userID = userID
         self.sessionID = sessionID
         self.organizationID = organizationID
         self.personID = personID
         self.isActive = isActive
+        self.authority = authority
     }
 
     public var description: String {
@@ -181,6 +234,7 @@ public enum SessionTransportFailure: Error, Sendable, Equatable {
     case needsMFA
     case needsTerms
     case forbidden
+    case refused(SessionRefusal)
     case rateLimited
     case unavailable
     case invalidResponse

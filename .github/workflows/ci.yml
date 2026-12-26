@@ -17,12 +17,17 @@ concurrency:
 
 jobs:
   ci:
+    # One job on purpose: free Macs are scarce, and four jobs each waited for their own.
+    # Apple silicon on purpose: the UI tests did not finish in three and a half hours on the free Intel Mac.
+    # When GitHub has no Mac to give, re-run the job.
     name: Lint, test, and build
-    runs-on: macos-26-intel
-    timeout-minutes: 75
+    runs-on: macos-26
+    timeout-minutes: 240
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Secret and public-repo hygiene scan
         run: |
@@ -173,9 +178,9 @@ jobs:
             Packages/FeatureWorkplace/.build
             ~/Library/Caches/org.swift.swiftpm
             ~/Library/org.swift.swiftpm
-          key: ${{ runner.os }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            ${{ runner.os }}-${{ runner.arch }}-spm-
 
       - name: Module boundary unit tests
         run: |
@@ -193,6 +198,7 @@ jobs:
           set -euo pipefail
           ./scripts/sync-openapi.sh --check
           ./scripts/test-sync-openapi.sh
+          python3 -m unittest scripts/test_compose_openapi.py
 
       - name: CoreNetwork OpenAPI build
         run: |
@@ -202,7 +208,7 @@ jobs:
       - name: Install SwiftLint
         run: |
           set -euo pipefail
-          # macos-26-intel preinstalls SwiftLint. Homebrew bottles ship only the
+          # macos-26 preinstalls SwiftLint. Homebrew bottles ship only the
           # current formula; versioned swiftlint formulae are not available.
           if ! command -v swiftlint >/dev/null 2>&1; then
             brew install swiftlint
@@ -217,12 +223,14 @@ jobs:
       - name: Install SwiftFormat
         run: |
           set -euo pipefail
-          # macos-26-intel preinstalls SwiftFormat. Homebrew bottles ship only the
-          # current formula; versioned swiftformat formulae are not available.
-          if ! command -v swiftformat >/dev/null 2>&1; then
-            brew install swiftformat
-          fi
-          swiftformat --version
+          # One version everywhere: each release adds rules that would fail untouched files.
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/swiftformat.zip" \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.8/swiftformat.zip
+          echo "0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b  $RUNNER_TEMP/swiftformat.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/tools"
+          unzip -qo "$RUNNER_TEMP/swiftformat.zip" -d "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/swiftformat" --version
 
       - name: SwiftFormat
         run: |
@@ -234,60 +242,26 @@ jobs:
         run: ./scripts/test-packages.sh
 
       - name: Simulator evidence unit tests
-        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_employee_journey_evidence.py
+        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_app_evidence.py
 
-  simulator_qa:
-    name: Simulator launch and UI smoke
-    runs-on: macos-26-intel
-    # Cold simulator boot and the pinned OpenAPI toolchain can take longer than the tests.
-    timeout-minutes: 75
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - name: Select Xcode with Swift 6.2 or newer
-        run: |
-          set -euo pipefail
-          selected=""
-          best_version="0"
-          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
-            [ -d "$app" ] || continue
-            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
-            [ -n "$version" ] || continue
-            major="${version%%.*}"
-            if [ "$major" -ge 26 ]; then
-              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
-                best_version="$version"
-                selected="$app"
-              fi
-            fi
-          done
-          if [ -z "$selected" ]; then
-            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
-            for app in /Applications/Xcode*.app; do
-              [ -e "$app" ] && echo "$app"
-            done
-            exit 1
-          fi
-          sudo xcode-select -s "$selected/Contents/Developer"
-          echo "Selected $selected"
-          xcodebuild -version
-          swift --version
-
-      - name: Boot, install, launch, and run the AppShell UI test
+      # The two steps below also run after a failure above, so one wait for a Mac reports everything.
+      - name: Boot, install, launch, and run the AppShell UI tests
+        if: ${{ !cancelled() }}
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
         run: bash scripts/ci-simulator-qa.sh
 
-      - name: Deliver only bounded synthetic employee checkpoints
-        if: always() && !github.event.repository.private
+      - name: Deliver only named preview screenshots
+        if: ${{ !cancelled() && !github.event.repository.private }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-employee-journey-previews
-          path: ${{ runner.temp }}/employee-journey-previews
+          name: native-app-previews
+          path: ${{ runner.temp }}/app-previews
           if-no-files-found: ignore
           retention-days: 1
           compression-level: 0
+
+      - name: Build the unsigned release configuration
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci-release-build.sh

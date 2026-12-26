@@ -1,0 +1,112 @@
+import CoreNetwork
+import DesignSystem
+import SwiftUI
+
+/// The workspace change history. Nothing here can be edited.
+struct AuditLogPage: View {
+    @State private var model: AuditModel
+    @State private var opened: AuditEntry?
+
+    init(context: HRFeatureContext) {
+        _model = State(initialValue: AuditModel(context: context))
+    }
+
+    private var language: FiveAppLanguage {
+        model.context.language
+    }
+
+    private var copy: AuditCopy {
+        AuditCopy(language: language)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: CGFloat.five.space16) {
+                filters
+                LiveStateView(
+                    model.log, language: language, retry: { await model.load() }, content: { list($0) }
+                )
+            }
+            .padding(CGFloat.five.screenMargin)
+        }
+        .background(Color.five.grouped)
+        // Coming back from an entry must not throw away the older pages already shown.
+        .task {
+            if model.log.value == nil {
+                await model.load()
+            }
+        }
+        .refreshable { await model.load() }
+        .navigationDestination(item: $opened) { entry in
+            AuditEntryView(entry: entry, copy: copy) { action in
+                opened = nil
+                Task { await model.apply(AuditFilter(entity: model.filter.entity, action: action)) }
+            }
+        }
+        .accessibilityIdentifier("audit-page")
+    }
+
+    private var entityChoice: Binding<String?> {
+        Binding(
+            get: { model.filter.entity },
+            set: { entity in
+                Task { await model.apply(AuditFilter(entity: entity, action: model.filter.action)) }
+            }
+        )
+    }
+
+    private var filters: some View {
+        EmployeeCard(title: nil) {
+            EmployeeNote(text: copy.text("appendOnly"))
+            Picker(copy.text("filter.entity"), selection: entityChoice) {
+                Text(copy.text("filter.all")).tag(String?.none)
+                ForEach(AuditCopy.entities, id: \.self) { code in
+                    Text(copy.entity(code)).tag(String?.some(code))
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityIdentifier("audit-entity-filter")
+            if model.filter.action != nil {
+                EmployeeNote(text: copy.text("filter.action.on"))
+                button("filter.action.clear", identifier: "audit-action-clear") {
+                    await model.apply(AuditFilter(entity: model.filter.entity))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func list(_ page: AuditPage) -> some View {
+        if page.entries.isEmpty {
+            EmployeeCard(title: nil) {
+                EmployeeNote(text: copy.text("empty"))
+                    .accessibilityIdentifier("audit-empty")
+            }
+        } else {
+            ForEach(page.entries) { entry in
+                EmployeeCard(title: nil) {
+                    AuditRow(entry: entry, copy: copy) { opened = entry }
+                }
+            }
+            if let problem = model.moreProblem {
+                EmployeeNote(text: problem.message ?? copy.text("more.failed"))
+            }
+            if model.isLoadingMore {
+                ProgressView(copy.text("more.loading"))
+            } else if page.hasMore {
+                button("more", identifier: "audit-load-more") { await model.loadMore() }
+            }
+        }
+    }
+
+    private func button(_ key: String, identifier: String, action: @escaping () async -> Void) -> some View {
+        Button(copy.text(key)) {
+            Task { await action() }
+        }
+        .font(Font.five.button)
+        .foregroundStyle(Color.five.ink)
+        .frame(minHeight: CGFloat.five.minTapTarget)
+        .accessibilityIdentifier(identifier)
+    }
+}

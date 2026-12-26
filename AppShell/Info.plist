@@ -10,19 +10,38 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ar</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>FIVE_API_BASE_URL</key>
+	<string>$(FIVE_API_BASE_URL)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>The Five uses the camera for the face check, to scan the office code when you check in or out, and to take proof HR asks for.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>The Five uses Face ID to unlock the app when screen lock is on.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The Five reads your location when you check in or out, or when HR asks for it, to confirm you are at your workplace.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The Five records sound when you record a video as proof HR asks for.</string>
 	<key>POSTHOG_HOST</key>
 	<string>$(POSTHOG_HOST)</string>
 	<key>POSTHOG_PROJECT_KEY</key>
 	<string>$(POSTHOG_PROJECT_KEY)</string>
 	<key>SENTRY_DSN</key>
 	<string>$(SENTRY_DSN)</string>
+	<key>SENTRY_ENVIRONMENT</key>
+	<string>$(SENTRY_ENVIRONMENT)</string>
 </dict>
 </plist>

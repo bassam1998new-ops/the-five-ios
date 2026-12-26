@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "1600"
+   LastUpgradeVersion = "1430"
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
       buildImplicitDependencies = "YES"
-      buildArchitectures = "Automatic"
       runPostActionsOnFailure = "NO">
       <BuildActionEntries>
          <BuildActionEntry
@@ -19,20 +18,6 @@
                BlueprintIdentifier = "C2F642E93F5095CBFB0CB5D2"
                BuildableName = "AppShell.app"
                BlueprintName = "AppShell"
-               ReferencedContainer = "container:AppShell.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "NO"
-            buildForProfiling = "NO"
-            buildForArchiving = "NO"
-            buildForAnalyzing = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "F50100000000000000000007"
-               BuildableName = "AppShellUITests.xctest"
-               BlueprintName = "AppShellUITests"
                ReferencedContainer = "container:AppShell.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -59,13 +44,26 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "F50100000000000000000007"
+               BlueprintIdentifier = "FFE1F634FA18A6CCB014C35C"
+               BuildableName = "AppShellTests.xctest"
+               BlueprintName = "AppShellTests"
+               ReferencedContainer = "container:AppShell.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "9F7F180B8B32BF5B3C82D3C8"
                BuildableName = "AppShellUITests.xctest"
                BlueprintName = "AppShellUITests"
                ReferencedContainer = "container:AppShell.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

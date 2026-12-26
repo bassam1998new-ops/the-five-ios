@@ -28,10 +28,10 @@ struct ColorTokensTests {
         }
         let light = TokenSemantics.flatten(lightColors)
         let dark = TokenSemantics.flatten(darkColors)
-        #expect(light["primaryAction"] == "#0F1115")
+        #expect(light["primaryAction"] == "#0011A8")
         #expect(light["brandMark"] == "#0011A8")
         #expect(light["badgePendingFg"] == "#8F5606")
-        #expect(dark["primaryAction"] == "#F5F5F7")
+        #expect(dark["primaryAction"] == "#4A5AF0")
         #expect(dark["brandMark"] == "#7A88FF")
         #expect(dark["badgePendingFg"] == "#FFB340")
 

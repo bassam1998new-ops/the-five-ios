@@ -1,0 +1,91 @@
+import CoreNetwork
+import DesignSystem
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class ReportsModel {
+    let context: HRFeatureContext
+    let reports = LiveLoad<[ReportEntry]>()
+
+    init(context: HRFeatureContext) {
+        self.context = context
+    }
+
+    func load() async {
+        await context.noteEmployeeProblem(reports.load { await context.api.reports(context.scope) })
+    }
+
+    /// Only reports the server offers, grouped in a fixed order.
+    static func groups(_ reports: [ReportEntry]) -> [(category: ReportEntry.Category, entries: [ReportEntry])] {
+        ReportEntry.Category.allCases.compactMap { category in
+            let entries = reports.filter { $0.category == category && $0.isAvailable }
+            return entries.isEmpty ? nil : (category, entries)
+        }
+    }
+}
+
+/// The website's charts, then how many records each report covers.
+struct ReportsPage: View {
+    @State private var model: ReportsModel
+    @State private var charts: ReportChartsModel
+
+    init(context: HRFeatureContext) {
+        _model = State(initialValue: ReportsModel(context: context))
+        _charts = State(initialValue: ReportChartsModel(context: context))
+    }
+
+    private var language: FiveAppLanguage {
+        model.context.language
+    }
+
+    private func copy(_ key: String) -> String {
+        FiveFeatureLocalization.text(key, language: language, table: "Reports")
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: CGFloat.five.space16) {
+                if charts.isOffered {
+                    ReportChartsSection(model: charts)
+                }
+                LiveStateView(model.reports, language: language, retry: { await model.load() }, content: { list($0) })
+            }
+            .padding(CGFloat.five.screenMargin)
+        }
+        .background(Color.five.grouped)
+        .task { await load() }
+        .refreshable { await load() }
+        .accessibilityIdentifier("reports-page")
+    }
+
+    private func load() async {
+        await model.load()
+        await charts.load()
+    }
+
+    @ViewBuilder
+    private func list(_ reports: [ReportEntry]) -> some View {
+        let groups = ReportsModel.groups(reports)
+        if groups.isEmpty {
+            EmployeeCard(title: nil) {
+                EmployeeNote(text: copy("empty"))
+                    .accessibilityIdentifier("reports-empty")
+            }
+        } else {
+            ForEach(groups, id: \.category) { group in
+                EmployeeCard(title: copy("category.\(group.category.rawValue)")) {
+                    ForEach(group.entries) { entry in
+                        FinanceFact(
+                            label: copy("report.\(entry.key.rawValue)"),
+                            value: entry.records.map { "\($0)" } ?? copy("count.unknown")
+                        )
+                        .accessibilityIdentifier("reports-row")
+                    }
+                }
+            }
+            EmployeeNote(text: copy("counts.note"))
+        }
+    }
+}

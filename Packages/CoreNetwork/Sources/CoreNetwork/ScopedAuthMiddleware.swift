@@ -3,19 +3,20 @@ import CoreObservability
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
-import OpenAPIURLSession
 
 extension NetworkClient {
     /// Internal generated client for anonymous configuration and explicit auth-only operations.
     func generatedClient(
         serverURL: URL,
         accessToken: String? = nil,
-        transport: any ClientTransport = URLSessionTransport()
+        transport: any ClientTransport = LiveTransport.shared,
+        middlewares: [any ClientMiddleware] = []
     ) -> Client {
         Client(
             serverURL: serverURL,
             transport: transport,
-            middlewares: [
+            middlewares: middlewares + [
+                AppIdentityMiddleware(identity: identity),
                 GeneratedBearerMiddleware(accessToken: accessToken),
                 GeneratedTransportOutcomes(observability: observability),
             ]
@@ -27,12 +28,14 @@ extension NetworkClient {
         serverURL: URL,
         scope: SessionScope,
         authorization: any SessionAuthorizationProviding,
-        transport: any ClientTransport = URLSessionTransport()
+        transport: any ClientTransport = LiveTransport.shared,
+        middlewares: [any ClientMiddleware] = []
     ) -> Client {
         Client(
             serverURL: serverURL,
             transport: transport,
-            middlewares: [
+            middlewares: middlewares + [
+                AppIdentityMiddleware(identity: identity),
                 ScopedAuthMiddleware(scope: scope, authorization: authorization),
                 GeneratedTransportOutcomes(observability: observability),
             ]
@@ -65,6 +68,26 @@ private enum GeneratedRequestHeaders {
         var request = request
         request.headerFields[.authorization] = nil
         return try prepare(request, baseURL: baseURL, token: token)
+    }
+}
+
+private struct AppIdentityMiddleware: ClientMiddleware {
+    let identity: AppClientIdentity?
+
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        for (name, value) in identity?.headers ?? [] {
+            if let field = HTTPField.Name(name) {
+                request.headerFields[field] = value
+            }
+        }
+        return try await next(request, body, baseURL)
     }
 }
 
@@ -108,7 +131,11 @@ struct ScopedAuthMiddleware: ClientMiddleware {
         let prepared = try GeneratedRequestHeaders.prepare(request, baseURL: baseURL, token: credential.accessToken)
         let response = try await next(prepared, body, baseURL)
         if response.0.status != .unauthorized {
-            try await requireCurrent(credential)
+            // Only a write's own workflow may decide what a late confirmation means. Reads must
+            // still belong to the account on screen; an access token expiring meanwhile is fine.
+            if request.method == .get || request.method == .head {
+                guard await authorization.owns(scope), !Task.isCancelled else { throw SessionError.staleSession }
+            }
             return response
         }
 

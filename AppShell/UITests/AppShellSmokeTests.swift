@@ -3,7 +3,7 @@ import XCTest
 
 final class AppShellSmokeTests: XCTestCase {
     @MainActor
-    func testLaunchShowsShellHeader() {
+    func testWithoutAServerAddressNothingIsPretended() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -11,7 +11,7 @@ final class AppShellSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["app-availability-title"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["auth-sign-in"].exists)
         XCTAssertFalse(app.tabBars.firstMatch.exists)
-        XCTAssertFalse(app.staticTexts["employee-fixture-label"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["preview-label"].exists)
         XCTAssertEqual(app.state, .runningForeground)
     }
 

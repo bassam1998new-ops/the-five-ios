@@ -1,0 +1,166 @@
+import XCTest
+
+/// The main management jobs behind server features: approve pay, add a task, ask Dina.
+final class ManagementJourneyUITests: XCTestCase {
+    private static let peopleTab = 1
+    private static let hiringTab = 2
+    private static let payrollTab = 3
+    private static let moreTab = 4
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor func testApprovePayrollShowsTheFiguresFirst() {
+        let journey = open("en", tab: Self.payrollTab, page: "payrollRuns")
+        let waiting = journey.app.buttons.matching(identifier: "payroll-run-row").element(boundBy: 1)
+        journey.expect(waiting)
+        waiting.tap()
+        journey.settle("payroll run")
+        journey.capture("payroll-run")
+        journey.tap("payroll-action-approve")
+        journey.expect(journey.button("payroll-confirm"))
+        journey.capture("payroll-confirm")
+        journey.tap("payroll-confirm")
+        journey.expect(journey.element("payroll-step-done"))
+    }
+
+    @MainActor func testPutAReviewedRunBackToDraft() {
+        let journey = open("en", tab: Self.payrollTab, page: "payrollRuns")
+        let reviewed = journey.app.buttons.matching(identifier: "payroll-run-row").element(boundBy: 1)
+        journey.expect(reviewed)
+        reviewed.tap()
+        journey.settle("payroll run")
+        journey.tap("payroll-reopen")
+        journey.confirm("Back to draft")
+        journey.expect(journey.element("payroll-change-done"))
+    }
+
+    @MainActor func testAddTask() {
+        let journey = open("en", tab: Self.moreTab, page: "tasks")
+        journey.tap("tasks-add")
+        journey.type("Call the insurance office", into: "task-form-title")
+        journey.capture("task-form")
+        journey.tap("task-form-save")
+        journey.expect(journey.element("tasks-row"))
+        XCTAssertFalse(journey.element("task-form-title").exists, "The form closes once the task is saved")
+    }
+
+    @MainActor func testAskDinaAR() {
+        let journey = open("ar", tab: Self.moreTab, page: "dina")
+        journey.tap("dina-new-chat")
+        journey.type("How many people are on leave today?", into: "dina-input")
+        journey.tap("dina-send")
+        journey.expect(journey.element("dina-message-answer"))
+        journey.capture("dina-answer")
+    }
+
+    @MainActor func testReportChartsEN() {
+        reportCharts("en")
+    }
+
+    @MainActor func testReportChartsAR() {
+        reportCharts("ar")
+    }
+
+    @MainActor
+    private func reportCharts(_ language: String) {
+        let journey = open(language, tab: Self.moreTab, page: "reports")
+        journey.expect(journey.element("report-attendance"))
+        journey.capture("report-charts")
+        journey.app.navigationBars.buttons.firstMatch.tap()
+        journey.tap("hr-space-page-space.route.finance")
+        journey.settle("finance")
+        journey.reach("report-payroll-EGP")
+        journey.capture("report-payroll")
+    }
+
+    @MainActor func testEveryonesAttendanceOpensAPersonsMonth() {
+        let journey = open("en", tab: Self.peopleTab, page: "attendance")
+        journey.tap("team-attendance-row")
+        journey.expect(journey.element("team-person-month-title"))
+        journey.expect(journey.element("team-person-day-row"))
+    }
+
+    @MainActor func testDeletingAPlaceInUseSaysWhy() {
+        let journey = open("en", tab: Self.peopleTab, page: "workplaces")
+        journey.tap("places-row")
+        journey.tap("place-delete")
+        journey.confirm("Delete place")
+        journey.expect(journey.element("place-refused"))
+    }
+
+    @MainActor func testChangingTheWorkingWeekIsPreviewedFirst() {
+        let journey = open("en", tab: Self.peopleTab, page: "attendance")
+        journey.tap("team-week")
+        journey.tap("week-sat")
+        journey.app.buttons["Working"].firstMatch.tap()
+        journey.tap("week-preview")
+        journey.expect(journey.element("schedule-target-count"))
+        journey.tap("schedule-confirm")
+        journey.expect(journey.element("schedule-saved"))
+    }
+
+    @MainActor func testWhoIsAwayOpensFromTeamLeave() {
+        let journey = open("en", tab: Self.peopleTab, page: "leaves", route: "shell.leave")
+        journey.tap("team-leave-away")
+        journey.expect(journey.element("away-row"))
+    }
+
+    @MainActor func testEditingACandidate() {
+        let journey = openFirstCandidate()
+        journey.tap("candidate-edit")
+        journey.type(" Lead", into: "candidate-edit-title")
+        journey.capture("candidate-edit")
+        journey.tap("candidate-edit-save")
+        journey.expect(journey.element("candidate-edit"))
+        XCTAssertFalse(journey.element("candidate-edit-title").exists, "The form closes once the change is saved")
+    }
+
+    @MainActor func testArchivingThenRestoringACandidate() {
+        let journey = openFirstCandidate()
+        journey.tap("candidate-archive")
+        journey.confirm("Archive candidate")
+        journey.expect(journey.element("candidate-restore"))
+        journey.app.navigationBars.buttons.firstMatch.tap()
+        journey.tap("candidate-archived-filter")
+        journey.app.buttons["Archived"].firstMatch.tap()
+        journey.settle("archived candidates")
+        journey.capture("candidates-archived")
+        journey.tap("candidate-row")
+        journey.tap("candidate-restore")
+        journey.confirm("Restore candidate")
+        journey.expect(journey.element("candidate-archive"))
+    }
+
+    @MainActor func testSendingAScorecard() {
+        let journey = openFirstCandidate()
+        journey.tap("candidate-scorecards")
+        journey.tap("scorecard-add")
+        journey.tap("scorecard-score-communication")
+        journey.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "4")).firstMatch.tap()
+        journey.capture("scorecard-form")
+        journey.tap("scorecard-send")
+        journey.expect(journey.element("scorecard-add"))
+        XCTAssertFalse(journey.element("scorecard-send").exists, "The form closes once the card is sent")
+    }
+
+    @MainActor
+    private func openFirstCandidate() -> AppJourney {
+        let journey = open("en", tab: Self.hiringTab, page: "candidates")
+        journey.tap("candidate-row")
+        journey.settle("candidate")
+        return journey
+    }
+
+    @MainActor
+    private func open(_ language: String, tab: Int, page: String, route: String? = nil) -> AppJourney {
+        let journey = AppJourney(self, language, person: "owner", features: AppJourney.everyFeature)
+        let bar = journey.app.tabBars.firstMatch
+        journey.expect(bar)
+        bar.buttons.element(boundBy: tab).tap()
+        journey.tap("hr-space-page-\(route ?? "space.route.\(page)")")
+        journey.settle(page)
+        return journey
+    }
+}

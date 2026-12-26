@@ -1,0 +1,175 @@
+import CoreNetwork
+import DesignSystem
+import SwiftUI
+
+/// The requests inbox and the team leave list.
+struct ApprovalsPage: View {
+    private let language: FiveAppLanguage
+    private let context: HRFeatureContext
+    @State private var showsAway = false
+    @State private var recordsLeave = false
+    @State private var showsBalances = false
+    @State private var model: ApprovalsModel
+    @State private var selected: ApprovalItem.ID?
+
+    init(source: ApprovalsModel.Source, context: HRFeatureContext) {
+        language = context.language
+        self.context = context
+        _model = State(initialValue: ApprovalsModel(source: source, context: context))
+    }
+
+    private var copy: ApprovalsCopy {
+        ApprovalsCopy(language: language)
+    }
+
+    private var isTeam: Bool {
+        model.source == .teamLeave
+    }
+
+    var body: some View {
+        List {
+            ApprovalNotices(model: model, language: language)
+            unconfirmed
+            away
+            filters
+            results
+        }
+        .searchable(text: $model.query, prompt: copy("search"))
+        .refreshable { await model.reload() }
+        .task { await model.reload() }
+        .onChange(of: model.status) { Task { await model.reload(fresh: true) } }
+        .onChange(of: model.notice) {
+            // A question keeps a row that is still listed open, so what was asked stays in view.
+            if case let .asked(id) = model.notice, model.item(id) != nil {
+                return
+            }
+            // A withdrawn approval is said on the page it was withdrawn from.
+            if case .withdrawn = model.notice {
+                return
+            }
+            if model.notice != nil {
+                selected = nil
+            }
+        }
+        .navigationDestination(item: $selected) { id in
+            ApprovalDetailView(model: model, id: id, language: language)
+        }
+        .navigationDestination(isPresented: $showsAway) {
+            AwayPage(context: context)
+        }
+        .navigationDestination(isPresented: $showsBalances) {
+            TeamBalancesPage(context: context)
+        }
+        .sheet(isPresented: $recordsLeave) {
+            RecordLeaveSheet(context: context) { await model.reload() }
+        }
+        .accessibilityIdentifier(isTeam ? "team-leave" : "requests-inbox")
+    }
+
+    /// Offered on team leave only, and not to someone the server has just refused.
+    @ViewBuilder
+    private var away: some View {
+        if isTeam, model.load.problem?.kind != .denied {
+            Section {
+                Button {
+                    showsAway = true
+                } label: {
+                    Label(copy("away.title"), systemImage: "person.badge.clock")
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                }
+                .accessibilityIdentifier("team-leave-away")
+                if context.has(.leaveTeam) {
+                    Button {
+                        recordsLeave = true
+                    } label: {
+                        Label(LeaveCopy(language: language).text("record.button"), systemImage: "plus")
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .accessibilityIdentifier("team-leave-record")
+                    Button {
+                        showsBalances = true
+                    } label: {
+                        Label(LeaveCopy(language: language).text("team.balances"), systemImage: "chart.bar")
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .accessibilityIdentifier("team-leave-balances")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var unconfirmed: some View {
+        if !model.unconfirmed.isEmpty {
+            Section(copy("list.unconfirmed")) {
+                ForEach(model.unconfirmed) { row($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var filters: some View {
+        if isTeam, model.load.problem?.kind != .denied {
+            Section {
+                Picker(copy("status.filter"), selection: $model.status) {
+                    Text(copy("status.all")).tag(TeamLeaveRequest.Status?.none)
+                    ForEach(TeamLeaveRequest.Status.allCases, id: \.self) { status in
+                        Text(copy.status(status)).tag(TeamLeaveRequest.Status?.some(status))
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("approvals-status-filter")
+            }
+        } else if !isTeam, model.load.value != nil {
+            Section {
+                Picker(copy("filter.type"), selection: $model.kind) {
+                    Text(filterTitle("filter.all", nil)).tag(ApprovalItem.Kind?.none)
+                    Text(filterTitle("filter.attendance", .attendance)).tag(ApprovalItem.Kind?.some(.attendance))
+                    Text(filterTitle("filter.leave", .leave)).tag(ApprovalItem.Kind?.some(.leave))
+                    Text(filterTitle("filter.details", .details)).tag(ApprovalItem.Kind?.some(.details))
+                    Text(filterTitle("filter.service", .service)).tag(ApprovalItem.Kind?.some(.service))
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("approvals-type-filter")
+            }
+        }
+    }
+
+    private var results: some View {
+        Section {
+            if model.load.value == nil || model.load.problem != nil {
+                LiveStateView(model.load, language: language, retry: { await model.reload() }, content: { _ in
+                    EmptyView()
+                })
+            }
+            if model.load.value != nil {
+                if model.rows.isEmpty {
+                    FiveEmptyRow(systemName: "checkmark.circle", text: emptyText)
+                        .accessibilityIdentifier("approvals-empty")
+                } else {
+                    ForEach(model.rows) { row($0) }
+                }
+            }
+        }
+    }
+
+    private var emptyText: String {
+        if model.load.value?.isEmpty == false {
+            return copy("list.noMatch")
+        }
+        return copy(isTeam ? "team.empty" : "inbox.empty")
+    }
+
+    private func filterTitle(_ key: String, _ kind: ApprovalItem.Kind?) -> String {
+        copy.format(key, copy.number(model.count(kind)))
+    }
+
+    private func row(_ item: ApprovalItem) -> some View {
+        Button {
+            selected = item.id
+        } label: {
+            ApprovalRow(item: item, language: language, marksDecision: isTeam)
+        }
+        .buttonStyle(.plain)
+    }
+}

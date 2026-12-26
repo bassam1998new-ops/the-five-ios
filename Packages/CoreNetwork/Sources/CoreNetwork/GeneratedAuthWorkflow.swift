@@ -1,7 +1,6 @@
 import CoreAuth
 import Foundation
 import OpenAPIRuntime
-import OpenAPIURLSession
 
 public struct AuthSignInReceipt: Sendable {
     public let tokens: SessionTokens
@@ -30,7 +29,13 @@ public enum AuthWorkflowFailure: Error, Equatable, Sendable {
     case accessDenied
     case validation
     case rateLimited
+    case updateRequired
     case unavailable
+}
+
+/// The terms text the person sees and accepts. The server refuses any other version.
+public enum TermsOfService {
+    public static let version = "2026-08-29"
 }
 
 public protocol AuthWorkflowServing: Sendable {
@@ -38,6 +43,7 @@ public protocol AuthWorkflowServing: Sendable {
     func factors(challenge: SessionChallengeCredential) async throws -> [AuthMFAFactor]
     func verify(challenge: SessionChallengeCredential, factorID: String, code: String) async throws -> SessionTokens
     func requestPasswordReset(email: String) async throws
+    func acceptTerms(challenge: SessionChallengeCredential) async throws
 }
 
 /// All requests are generated from the pinned OpenAPI snapshot.
@@ -47,7 +53,11 @@ public struct GeneratedAuthWorkflow: AuthWorkflowServing {
     private let serverURL: URL
     private let transport: any ClientTransport
 
-    public init(network: NetworkClient, serverURL: URL, transport: any ClientTransport = URLSessionTransport()) {
+    public init(network: NetworkClient, serverURL: URL) {
+        self.init(network: network, serverURL: serverURL, transport: LiveTransport.shared)
+    }
+
+    init(network: NetworkClient, serverURL: URL, transport: any ClientTransport) {
         self.network = network
         self.serverURL = serverURL
         self.transport = transport
@@ -74,12 +84,12 @@ public struct GeneratedAuthWorkflow: AuthWorkflowServing {
             case .badRequest: throw AuthWorkflowFailure.validation
             case let .unauthorized(response):
                 let code = try response.body.json.error.code
-                if code == .mfa_required || code == .terms_required {
+                if code == "mfa_required" || code == "terms_required" {
                     // A gate without an issued token is not a usable challenge.
                     throw AuthWorkflowFailure.accessDenied
                 }
                 throw AuthWorkflowFailure.invalidCredentials
-            case .forbidden: throw AuthWorkflowFailure.accessDenied
+            case .upgradeRequired: throw AuthWorkflowFailure.updateRequired
             case .tooManyRequests: throw AuthWorkflowFailure.rateLimited
             default: throw AuthWorkflowFailure.unavailable
             }
@@ -149,6 +159,22 @@ public struct GeneratedAuthWorkflow: AuthWorkflowServing {
                     throw AuthWorkflowFailure.unavailable
                 }
             case .badRequest: throw AuthWorkflowFailure.validation
+            case .tooManyRequests: throw AuthWorkflowFailure.rateLimited
+            default: throw AuthWorkflowFailure.unavailable
+            }
+        }
+    }
+
+    public func acceptTerms(challenge: SessionChallengeCredential) async throws {
+        try await safe {
+            let output = try await client(accessToken: challenge.accessToken)
+                .acceptTerms(.init(body: .json(.init(version: TermsOfService.version))))
+            switch output {
+            case let .ok(response):
+                guard try response.body.json.ok else { throw AuthWorkflowFailure.unavailable }
+            case .badRequest: throw AuthWorkflowFailure.updateRequired
+            case .unauthorized, .forbidden: throw AuthWorkflowFailure.accessDenied
+            case .upgradeRequired: throw AuthWorkflowFailure.updateRequired
             case .tooManyRequests: throw AuthWorkflowFailure.rateLimited
             default: throw AuthWorkflowFailure.unavailable
             }

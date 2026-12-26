@@ -1,0 +1,135 @@
+import CoreNetwork
+import DesignSystem
+import QuickLook
+import SwiftUI
+
+struct PayslipDetailView: View {
+    let model: PayslipsModel
+    let id: UUID
+
+    private var copy: PayslipsCopy {
+        PayslipsCopy(language: model.context.language)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: CGFloat.five.space16) {
+                if model.detail.problem?.kind == .notFound {
+                    notAvailable
+                } else {
+                    LiveStateView(
+                        model.detail, language: model.context.language, retry: { await model.loadDetail(id) },
+                        content: { detail in
+                            if detail.summary.id == id {
+                                content(detail)
+                                PayslipProblemSection(model: model.problemModel(for: id))
+                            }
+                        }
+                    )
+                }
+            }
+            .padding(CGFloat.five.screenMargin)
+        }
+        .background(Color.five.grouped)
+        .navigationTitle(copy.text("detail.title"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
+        }
+        .task(id: id) { await model.loadDetail(id) }
+        .refreshable {
+            await model.loadDetail(id)
+            await model.problemModel(for: id).load()
+        }
+        .quickLookPreview(pdfSelection)
+        .onDisappear {
+            if model.pdfURL == nil {
+                model.removePDF()
+            }
+        }
+    }
+
+    private var pdfSelection: Binding<URL?> {
+        Binding(get: { model.pdfURL }, set: { url in
+            if url == nil {
+                model.removePDF()
+            }
+        })
+    }
+
+    private var notAvailable: some View {
+        EmployeeCard(title: copy.text("detail.missing.title")) {
+            EmployeeNote(text: copy.text("detail.missing.detail"))
+        }
+        .accessibilityIdentifier("payslip-missing")
+    }
+
+    @ViewBuilder
+    private func content(_ detail: PayslipDetail) -> some View {
+        header(detail)
+        lines(
+            copy.text("detail.earnings"), detail.earnings,
+            total: (copy.text("detail.totalEarnings"), detail.totalEarnings), currency: detail.summary.currency
+        )
+        lines(
+            copy.text("detail.deductions"), detail.deductions,
+            total: (copy.text("detail.totalDeductions"), detail.totalDeductions), currency: detail.summary.currency
+        )
+        if model.canOpenPDF {
+            pdfButton
+        }
+    }
+
+    private func header(_ detail: PayslipDetail) -> some View {
+        EmployeeCard(title: copy.month(detail.summary.period)) {
+            if let company = detail.companyName {
+                EmployeeNote(text: company)
+            }
+            if let name = detail.employeeName {
+                EmployeeNote(text: name)
+            }
+            AmountRow(
+                label: copy.text("detail.net"), amount: detail.summary.net, currency: detail.summary.currency,
+                copy: copy
+            )
+            EmployeeNote(text: copy.status(detail.summary.paidAt))
+            if let payment = payment(detail) {
+                EmployeeNote(text: payment)
+            }
+        }
+        .accessibilityIdentifier("payslip-detail")
+    }
+
+    private func payment(_ detail: PayslipDetail) -> String? {
+        let parts = [detail.paymentMethod.map(copy.method), detail.account.map { "\u{2066}\($0)\u{2069}" }]
+            .compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func lines(
+        _ title: String, _ lines: [PayslipLine], total: (label: String, amount: Decimal), currency: String
+    ) -> some View {
+        EmployeeCard(title: title) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                AmountRow(label: label(line), amount: line.amount, currency: currency, copy: copy)
+            }
+            Divider()
+            AmountRow(label: total.label, amount: total.amount, currency: currency, copy: copy)
+        }
+    }
+
+    private func label(_ line: PayslipLine) -> String {
+        model.context.isArabic && !line.arabicLabel.isEmpty ? line.arabicLabel : line.label
+    }
+
+    private var pdfButton: some View {
+        VStack(spacing: CGFloat.five.space8) {
+            FiveButton(copy.text("pdf.open"), role: .secondary, isLoading: model.isOpeningPDF) {
+                Task { await model.openPDF(id) }
+            }
+            .accessibilityIdentifier("payslip-pdf")
+            if model.pdfProblem != nil {
+                EmployeeNote(text: model.pdfProblem?.message ?? copy.text("pdf.failed"))
+            }
+        }
+    }
+}

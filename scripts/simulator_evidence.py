@@ -30,20 +30,21 @@ def choose_simulator(payload):
     return runtime, device["name"], device["udid"], device["state"]
 
 
-def verify_summary(summary, expected_count=1):
-    if type(expected_count) is not int or expected_count < 1:
+def verify_summary(summary, minimum=1):
+    """Every test ran and passed. `minimum` stops a silently shrunken suite."""
+    if type(minimum) is not int or minimum < 1:
         raise ValueError("Expected positive XCTest count.")
-    expected = {
-        "totalTestCount": expected_count,
-        "passedTests": expected_count,
-        "failedTests": 0,
-        "skippedTests": 0,
-        "expectedFailures": 0,
-    }
-    for field, count in expected.items():
-        if type(summary.get(field)) is not int or summary[field] != count:
-            raise ValueError(f"Unexpected XCTest count for {field}: {summary.get(field)!r} (expected {count}).")
-    return f"XCTest result: {expected_count} executed, {expected_count} passed, 0 failed, 0 skipped, 0 expected failures."
+    counts = {field: summary.get(field) for field in (
+        "totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures"
+    )}
+    if any(type(value) is not int for value in counts.values()):
+        raise ValueError(f"Unreadable XCTest counts: {counts}")
+    total = counts["totalTestCount"]
+    if total < minimum or counts["passedTests"] != total or any(
+        counts[field] for field in ("failedTests", "skippedTests", "expectedFailures")
+    ):
+        raise ValueError(f"Unexpected XCTest counts: {counts} (expected at least {minimum}, all passed).")
+    return f"XCTest result: {total} executed, {total} passed, 0 failed, 0 skipped, 0 expected failures."
 
 
 def main():

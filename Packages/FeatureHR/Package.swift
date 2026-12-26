@@ -40,6 +40,7 @@ let package = Package(
                 .product(name: "CoreAuth", package: "CoreAuth"),
                 .product(name: "CoreEntitlements", package: "CoreEntitlements"),
                 .product(name: "CoreNetwork", package: "CoreNetwork"),
+                .product(name: "DesignSystem", package: "DesignSystem"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

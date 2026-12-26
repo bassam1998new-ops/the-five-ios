@@ -114,6 +114,8 @@ actor FakeAuthWorkflow: AuthWorkflowServing {
         return Self.receipt
     }
 
+    func acceptTerms(challenge: SessionChallengeCredential) async throws {}
+
     func factors(challenge: SessionChallengeCredential) async throws -> [AuthMFAFactor] {
         factorCount += 1
         if holdFactors {

@@ -34,6 +34,20 @@ import those types.
 ./scripts/sync-openapi.sh --source /path/to/approved-openapi.json
 ```
 
+## Where the contract comes from
+
+The server's export describes what it answers today. `scripts/compose-openapi.py` names its operations and types with the
+ones the committed contract already uses, and keeps the committed typed shape for anything the server still marks
+`x-not-available`. Every operation carries `x-live: true` or `false`; a screen for an operation that is not live must stay
+behind its `/v1/config` feature flag.
+
+```bash
+python3 scripts/compose-openapi.py --live live.json \
+  --previous Packages/CoreNetwork/Sources/CoreNetwork/OpenAPI/openapi.json \
+  --out composed.json
+./scripts/sync-openapi.sh --source composed.json
+```
+
 Public CI does not fetch private sources. Its snapshot check alone cannot
 detect a newer upstream export or prove that a server is deployed. Run the
 source comparison in a trusted workspace at handoff and whenever the source

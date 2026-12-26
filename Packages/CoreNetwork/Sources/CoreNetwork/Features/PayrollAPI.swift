@@ -1,0 +1,187 @@
+import CoreAuth
+import Foundation
+import OpenAPIRuntime
+
+public extension LiveAPI {
+    func payrollHub(_ scope: SessionScope) async -> Result<PayrollHub, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getHrPayrollHub().ok.body.json.data
+            let kpis = data.kpis
+            return try PayrollHub(
+                currency: payrollCurrency(data.currency), payDay: data.payDay.map(payrollDayOfMonth),
+                enrolled: payrollCount(kpis.enrolledEmployees),
+                waitingForReview: payrollCount(kpis.pendingReviewCount),
+                waitingForApproval: payrollCount(kpis.pendingApprovalCount),
+                latestPaidNet: kpis.latestPaidNetMinor.map(payrollAmount),
+                activeRun: data.activeRun.map { row in
+                    try PayrollRunSummary(
+                        row.id, row.period, row.status.rawValue, row.currency, row.itemCount, row.netMinor
+                    )
+                },
+                recent: data.recentRuns.map { row in
+                    try PayrollRunSummary(
+                        row.id, row.period, row.status.rawValue, row.currency, row.itemCount, row.netMinor
+                    )
+                }
+            )
+        }
+    }
+
+    func payrollRuns(
+        _ scope: SessionScope, status: PayrollStatus?, page: Int, limit: Int = 25
+    ) async -> Result<PayrollRunsPage, APIProblem> {
+        await read(scope) { client in
+            typealias Filter = Operations.listHrPayrollRuns.Input.Query.statusPayload
+            let filter = status.flatMap { Filter(rawValue: $0.rawValue) }
+            let data = try await client.listHrPayrollRuns(query: .init(status: filter, page: page, limit: limit))
+                .ok.body.json.data
+            guard data.page == page else { throw APIProblem(.unreachable) }
+            return try PayrollRunsPage(
+                items: data.items.map { row in
+                    try PayrollRunSummary(
+                        row.id, row.period, row.status.rawValue, row.currency, row.itemCount, row.netMinor
+                    )
+                },
+                page: page, hasMore: data.hasMore
+            )
+        }
+    }
+
+    func payrollRun(_ scope: SessionScope, id: UUID) async -> Result<PayrollRunDetail, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getHrPayrollRunDetail(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json.data
+            guard try employeeUUID(data.id) == id, ServerDate.isMonth(data.period),
+                  let status = PayrollStatus(rawValue: data.status.rawValue),
+                  data.totals.itemCount == data.items.count
+            else { throw APIProblem(.unreachable) }
+            let totals = data.totals
+            return try PayrollRunDetail(
+                id: id, period: data.period, status: status, currency: payrollCurrency(data.currency),
+                createdBy: data.createdBy.map(employeeUUID), reviewedBy: data.reviewedBy.map(employeeUUID),
+                approvedBy: data.approvedBy.map(employeeUUID), reviewedAt: data.reviewedAt.map(employeeInstant),
+                approvedAt: data.approvedAt.map(employeeInstant), paidAt: data.paidAt.map(employeeInstant),
+                calculationVersion: data.calculationVersion, people: totals.itemCount,
+                totals: PayrollAmounts(
+                    gross: payrollAmount(totals.grossMinor), incomeTax: payrollAmount(totals.incomeTaxMinor),
+                    employeeInsurance: payrollAmount(totals.employeeInsuranceMinor),
+                    employerInsurance: payrollAmount(totals.employerInsuranceMinor),
+                    martyrsFund: payrollAmount(totals.martyrsFundMinor),
+                    totalDeductions: payrollAmount(totals.totalDeductionsMinor), net: payrollAmount(totals.netMinor),
+                    employerCost: payrollAmount(totals.employerCostMinor)
+                ),
+                lines: data.items.map { row in
+                    try PayrollLine(
+                        id: employeeUUID(row.id), employeeID: employeeUUID(row.employeeId),
+                        name: peopleOptional(row.employeeName), code: peopleOptional(row.empCode),
+                        jobTitle: peopleOptional(row.jobTitle), branch: peopleOptional(row.branch),
+                        method: peopleOptional(row.paymentMethod).map(PayslipPaymentMethod.init(_:)),
+                        amounts: PayrollAmounts(
+                            gross: payrollAmount(row.grossMinor), incomeTax: payrollAmount(row.incomeTaxMinor),
+                            employeeInsurance: payrollAmount(row.employeeInsuranceMinor),
+                            employerInsurance: payrollAmount(row.employerInsuranceMinor),
+                            martyrsFund: payrollAmount(row.martyrsFundMinor),
+                            totalDeductions: payrollAmount(row.totalDeductionsMinor),
+                            net: payrollAmount(row.netMinor), employerCost: payrollAmount(row.employerCostMinor)
+                        ),
+                        note: peopleOptional(row.note)
+                    )
+                }
+            )
+        }
+    }
+
+    func payrollDelivery(_ scope: SessionScope, id: UUID) async -> Result<PayrollDelivery, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getHrPayrollRunDelivery(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json.data
+            guard try employeeUUID(data.runId) == id else { throw APIProblem(.unreachable) }
+            return try PayrollDelivery(
+                total: payrollCount(data.counts.total), sent: payrollCount(data.counts.sent),
+                pending: payrollCount(data.counts.pending), failed: payrollCount(data.counts.failed),
+                items: data.items.map { row in
+                    try PayrollDelivery.Item(
+                        id: employeeUUID(row.itemId), employeeID: employeeUUID(row.employeeId),
+                        name: peopleOptional(row.employeeName),
+                        status: PayrollDeliveryStatus(row.emailStatus), sentAt: row.emailedAt.map(employeeInstant)
+                    )
+                }
+            )
+        }
+    }
+
+    func payrollEmployees(
+        _ scope: SessionScope, page: Int, limit: Int = 50
+    ) async -> Result<PayrollEmployeesPage, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.listHrPayrollEmployees(query: .init(page: page, limit: limit))
+                .ok.body.json.data
+            guard data.page == page else { throw APIProblem(.unreachable) }
+            return try PayrollEmployeesPage(
+                items: data.items.map { row in
+                    let confirmed: Bool? = switch row.enrollmentStatus {
+                    case "confirmed": true
+                    case "pending": false
+                    default: nil
+                    }
+                    return try PayrollEmployee(
+                        id: employeeUUID(row.id), employeeID: employeeUUID(row.employeeId), confirmed: confirmed,
+                        active: row.active, baseSalary: payrollAmount(payrollCount(row.baseSalaryMinor)),
+                        currency: payrollCurrency(row.currency),
+                        method: PayslipPaymentMethod(row.paymentMethod)
+                    )
+                },
+                page: page, hasMore: data.hasMore
+            )
+        }
+    }
+
+    func payrollSettings(_ scope: SessionScope) async -> Result<PayrollSettings, APIProblem> {
+        await read(scope) { client in
+            let data = try await client.getHrPayrollSettings().ok.body.json.data
+            return try PayrollSettings(
+                calcMode: employeeText(data.calcMode), workingDaysBasis: employeeText(data.workingDaysBasis),
+                dailyHours: payrollHours(data.dailyHours),
+                requiredMonthlyHours: data.requiredMonthlyHours.map(payrollHours),
+                payDay: data.payDay.map(payrollDayOfMonth), attendanceSource: employeeText(data.attendanceSource),
+                attendanceClosingDay: data.attendanceClosingDay.map(payrollDayOfMonth),
+                autoUnpaidLeave: data.autoUnpaidLeave, paymentMethods: data.paymentMethodsEnabled,
+                payslipLanguage: peopleOptional(data.payslipLanguage)
+            )
+        }
+    }
+}
+
+extension PayrollRunSummary {
+    init(
+        _ id: String, _ period: String, _ status: String, _ currency: String, _ people: Int, _ netMinor: Int
+    ) throws {
+        guard ServerDate.isMonth(period), let status = PayrollStatus(rawValue: status) else {
+            throw APIProblem(.unreachable)
+        }
+        try self.init(
+            id: employeeUUID(id), period: period, status: status, currency: payrollCurrency(currency),
+            people: payrollCount(people), net: payrollAmount(netMinor)
+        )
+    }
+}
+
+private func payrollCount(_ value: Int) throws -> Int {
+    guard value >= 0 else { throw APIProblem(.unreachable) }
+    return value
+}
+
+private func payrollDayOfMonth(_ value: Int) throws -> Int {
+    guard (1 ... 31).contains(value) else { throw APIProblem(.unreachable) }
+    return value
+}
+
+private func payrollHours(_ value: Double) throws -> Decimal {
+    guard value > 0, value.isFinite, let hours = Decimal(string: "\(value)") else { throw APIProblem(.unreachable) }
+    return hours
+}
+
+private func payrollCurrency(_ text: String) throws -> String {
+    guard text.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else { throw APIProblem(.unreachable) }
+    return text
+}
