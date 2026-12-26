@@ -59,9 +59,9 @@ enum SessionAuthorityProjection {
     private static func linkedID(_ text: String) -> UUID? {
         guard let id = UUID(uuidString: text), id.uuidString.lowercased() == text.lowercased() else { return nil }
         let groups = text.lowercased().split(separator: "-")
-        if id.uuidString == "00000000-0000-0000-0000-000000000000" ||
-            id.uuidString == "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
-        {
+        let isBoundaryID = id.uuidString == "00000000-0000-0000-0000-000000000000"
+            || id.uuidString == "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
+        if isBoundaryID {
             return id
         }
         guard groups.count == 5, let version = groups[2].first, "12345678".contains(version),

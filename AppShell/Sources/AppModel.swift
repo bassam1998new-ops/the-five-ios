@@ -8,21 +8,6 @@ import FeatureHR
 import Foundation
 import Observation
 
-/// What one signed-in account may see now. A new account or new permissions make a new workspace, and
-/// the shell throws away every page of the old one.
-struct Workspace: Identifiable, Equatable {
-    let scope: SessionScope
-    let organizationName: String
-    let employeeID: UUID?
-    let authorityRevision: Int
-    let features: Set<HRServerFeature>
-    let entitlements: EntitlementSession
-
-    var id: UUID {
-        scope.generation
-    }
-}
-
 /// Starts the app, follows the session, and decides which screen a person is on.
 @MainActor
 @Observable
@@ -115,9 +100,11 @@ final class AppModel {
             save: { preferences.screenLock = $0 }
         )
     }
+}
 
-    // MARK: Launch and foreground
+// MARK: Launch and foreground
 
+extension AppModel {
     /// Called when the app opens and every time it comes back.
     func activate() async {
         guard !isChecking else { return }
@@ -277,21 +264,8 @@ final class AppModel {
         }
         accessUnverified = false
         let features = updatesScope == scope ? features : features.subtracting([.releaseNotes])
-        workspace = Workspace(
-            scope: scope, organizationName: record.organizationName, employeeID: record.employeeID,
-            authorityRevision: record.revision, features: features,
-            entitlements: EntitlementSession(
-                scope: EntitlementScope(
-                    userID: scope.userID, sessionID: scope.sessionID, organizationID: scope.organizationID,
-                    personID: scope.personID, generation: scope.generation
-                ),
-                validUntil: now().addingTimeInterval(Self.accessLifetime),
-                products: [EntitlementProductGrant(product: .hr, visibility: .enabled)],
-                capabilities: Set(
-                    HRWorkspaceAccess.capabilities(authority: record, features: features).map(\.rawValue)
-                ),
-                hrSpaceGrants: HRWorkspaceAccess.grants(authority: record, features: features)
-            )
+        workspace = Workspace.admitted(
+            scope: scope, record: record, features: features, validUntil: now().addingTimeInterval(Self.accessLifetime)
         )
         await lookForUpdates(scope)
     }
@@ -365,12 +339,8 @@ extension AppModel {
     /// A view carrying a previous permission generation cannot navigate or expose its grants.
     /// Renewing an unchanged entitlement's expiry does not itself invalidate the view.
     private func currentWorkspace(for snapshot: Workspace) -> Workspace? {
-        guard let current = workspace, current.scope == snapshot.scope, current.features == snapshot.features,
-              current.authorityRevision == snapshot.authorityRevision,
-              current.employeeID == snapshot.employeeID, current.organizationName == snapshot.organizationName,
-              current.entitlements.isValid(at: now())
-        else { return nil }
-        return current
+        guard let current = workspace, current.hasSameAuthority(as: snapshot) else { return nil }
+        return current.entitlements.isValid(at: now()) ? current : nil
     }
 
     func isCurrentWorkspace(_ workspace: Workspace) -> Bool {
