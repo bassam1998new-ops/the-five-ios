@@ -15,7 +15,12 @@ struct OversightFeatureTests {
     }
 
     @Test func onlyOfferedReportsAreListed() async throws {
-        let (_, context) = try await page([.reports, .payroll], destinations: [.management(.payrollOverview)])
+        let (_, context) = try await page(
+            [.reports, .finance, .payroll, .reportCharts], destinations: [
+                .management(.finance),
+                .management(.payrollOverview),
+            ]
+        )
         let model = ReportsModel(context: context)
         await model.load()
         let groups = ReportsModel.groups(model.reports.value ?? [])

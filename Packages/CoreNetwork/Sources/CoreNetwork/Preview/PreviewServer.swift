@@ -64,9 +64,11 @@ public actor PreviewServer: ClientTransport {
     public private(set) var writeKeys: [String] = []
 
     /// `enabling` switches on features the real server still answers with `not_available`.
-    public init(enabling features: Set<String> = [], maintenance: Bool = false) {
+    /// Tests may pin only the paid-report clock; a normal preview uses the current Cairo month.
+    public init(enabling features: Set<String> = [], maintenance: Bool = false, paidReportNow: Date? = nil) {
         state.features.formUnion(features)
         state.maintenance = maintenance
+        state.paidReportNow = paidReportNow
     }
 
     /// Fails the next request whose path contains `path`, after letting `skipping` of them through.
@@ -251,6 +253,7 @@ struct PreviewState: Sendable {
     var features: Set<String> = ["leave", "payslips"]
     var checkin = PreviewCheckinScenario()
     var maintenance = false
+    var paidReportNow: Date?
     var reachChanges: [PreviewPerson: [String: String]] = [:]
     var missingHRSpaces: Set<PreviewPerson> = []
     var staleEmployeeLinks: Set<PreviewPerson> = []

@@ -9,6 +9,8 @@ public struct HRPageEntry: Sendable {
     let group: HRHomeGroup?
     /// The server feature it needs. Nil needs none.
     let feature: HRServerFeature?
+    /// Narrow extra feature gates where a page depends on more than one available service.
+    let additionalFeatures: Set<HRServerFeature>
     let need: HRPageNeed
 
     /// A short name for screen tests.
@@ -18,13 +20,14 @@ public struct HRPageEntry: Sendable {
 
     fileprivate init(
         _ titleKey: String, _ symbol: String, tab: HRSpaceTab, group: HRHomeGroup? = nil,
-        feature: HRServerFeature? = nil, need: HRPageNeed
+        feature: HRServerFeature? = nil, additionalFeatures: Set<HRServerFeature> = [], need: HRPageNeed
     ) {
         self.titleKey = titleKey
         self.symbol = symbol
         self.tab = tab
         self.group = group
         self.feature = feature
+        self.additionalFeatures = additionalFeatures
         self.need = need
     }
 }
@@ -176,7 +179,7 @@ private extension ManagementSpaceDestination {
         case .finance:
             HRPageEntry(
                 "space.route.finance", "banknote", tab: .more, group: .company, feature: .finance,
-                need: .beyondSelf([.finance])
+                additionalFeatures: [.payroll, .reportCharts], need: .everyoneIn([.finance, .payroll])
             )
         case .reports:
             HRPageEntry(

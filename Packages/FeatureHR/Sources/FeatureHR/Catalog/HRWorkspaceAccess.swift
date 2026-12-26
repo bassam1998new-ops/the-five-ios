@@ -35,7 +35,8 @@ public enum HRWorkspaceAccess {
     ) -> Set<HRSpaceDestination> {
         Set(HRSpaceDestination.ordered(for: space).filter { page in
             let entry = page.entry
-            return (entry.feature.map(features.contains) ?? true) && entry.need.isMet(by: authority)
+            return (entry.feature.map(features.contains) ?? true) && features.isSuperset(of: entry.additionalFeatures)
+                && entry.need.isMet(by: authority)
                 && ownSectionAllowed(page, authority: authority)
         })
     }

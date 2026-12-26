@@ -54,7 +54,12 @@ public final class AccessRequestsModel {
     }
 
     private func opensPage(_ section: HRSection) -> Bool {
-        context.destinations.contains { [.everyone(section), .beyondSelf([section])].contains($0.entry.need) }
+        context.destinations.contains {
+            if case let .everyoneIn(sections) = $0.entry.need {
+                return sections.contains(section)
+            }
+            return [.everyone(section), .beyondSelf([section])].contains($0.entry.need)
+        }
     }
 
     public var isLocked: Bool {

@@ -109,11 +109,15 @@ final class ManagementJourneyUITests: XCTestCase {
         let journey = open(language, tab: Self.moreTab, page: "reports")
         journey.expect(journey.element("report-attendance"))
         journey.capture("report-charts")
+        journey.expect(journey.reach("report-payroll-EGP"))
+        journey.capture("report-payroll")
         journey.app.navigationBars.buttons.firstMatch.tap()
         journey.tap("hr-space-page-space.route.finance")
         journey.settle("finance")
-        journey.reach("report-payroll-EGP")
-        journey.capture("report-payroll")
+        journey.expect(journey.element("finance-page"))
+        // The synthetic current month is empty, not a fabricated zero or a previous month's totals.
+        journey.expect(journey.element("finance-payroll-empty"))
+        XCTAssertFalse(journey.element("paid-payroll-unavailable").exists)
     }
 
     @MainActor func testEveryonesAttendanceOpensAPersonsMonth() {

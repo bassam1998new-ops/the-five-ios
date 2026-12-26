@@ -2,6 +2,7 @@ import CoreContracts
 import CoreNetwork
 @testable import DesignSystem
 @testable import FeatureHR
+import Foundation
 import Testing
 
 @MainActor
@@ -11,10 +12,12 @@ struct ReportChartsFeatureTests {
 
     private func model(
         _ person: PreviewPerson,
-        _ features: Set<HRServerFeature> = [.reportCharts, .payroll],
-        destinations: Set<HRSpaceDestination> = [.management(.payrollOverview)]
+        _ features: Set<HRServerFeature> = [.reportCharts, .finance, .payroll],
+        destinations: Set<HRSpaceDestination> = [.management(.finance), .management(.payrollOverview)]
     ) async throws -> (SignedIn, ReportChartsModel) {
-        let signedIn = try await SignedIn(person, server: PreviewServer(enabling: features))
+        let fixed = try #require(ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z"))
+        let server = PreviewServer(enabling: Set(features.map(\.rawValue)), paidReportNow: fixed)
+        let signedIn = try await SignedIn(person, server: server)
         return try await (
             signedIn,
             ReportChartsModel(context: signedIn.context(features: features, destinations: destinations))
@@ -43,10 +46,27 @@ struct ReportChartsFeatureTests {
         #expect(await signedIn.server.requests.allSatisfy { !$0.contains("/finance/summary") })
     }
 
+    @Test func eachSingleDestinationWithoutTheOtherCannotExposePayrollCharts() async throws {
+        for destination in [HRSpaceDestination.management(.finance), .management(.payrollOverview)] {
+            let (_, model) = try await model(.owner, destinations: [destination])
+            await model.load()
+            #expect(!model.isPaidPayrollOffered && model.charts.value?.paidPayroll == nil)
+        }
+    }
+
     @Test func payrollDestinationWithoutPublishedPayrollFeatureDoesNotExposeCharts() async throws {
         let (_, model) = try await model(.owner, [.reportCharts])
         await model.load()
         #expect(!model.isPaidPayrollOffered && model.charts.value?.paidPayroll == nil)
+    }
+
+    @Test func aFailedPaidChartRefreshCannotRetainPreviouslyVisibleSalaryAmounts() async throws {
+        let (signedIn, model) = try await model(.owner)
+        await model.load()
+        #expect(model.charts.value?.paidPayroll != nil)
+        await signedIn.server.failNext("/v1/reports/charts", .offline)
+        await model.load()
+        #expect(model.charts.value == nil && model.charts.problem?.kind == .unreachable)
     }
 
     @Test func nothingIsAskedWhileTheServerHasNoCharts() async throws {

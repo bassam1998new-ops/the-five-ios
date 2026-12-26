@@ -17,7 +17,11 @@ private struct ReportsCredential: RefreshCredentialStore {
 @Suite("Report charts adapter")
 struct ReportChartsAPITests {
     private func charts(_ person: PreviewPerson) async throws -> ReportCharts {
-        let connection = try #require(ServerConnection.preview(PreviewServer(enabling: ["report_charts"])))
+        let fixed = try #require(ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z"))
+        let connection = try #require(ServerConnection.preview(PreviewServer(
+            enabling: ["report_charts"],
+            paidReportNow: fixed
+        )))
         let session = AuthSession(
             store: ReportsCredential(person: person), transport: connection.sessionTransport
         )

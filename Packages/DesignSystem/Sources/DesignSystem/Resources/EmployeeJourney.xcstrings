@@ -3135,13 +3135,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finance"
+            "value": "Paid payroll"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "المالية"
+            "value": "الرواتب المدفوعة"
           }
         }
       }

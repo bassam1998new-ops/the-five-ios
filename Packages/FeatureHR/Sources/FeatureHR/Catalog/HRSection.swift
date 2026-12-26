@@ -38,6 +38,8 @@ enum HRPageNeed: Equatable {
     case beyondSelf([HRSection])
     /// Everyone's records. The server refuses a team reach.
     case everyone(HRSection)
+    /// Company-wide reach in every listed section, not one or a team reach.
+    case everyoneIn([HRSection])
 
     func isMet(by authority: SessionAuthority) -> Bool {
         switch self {
@@ -46,6 +48,7 @@ enum HRPageNeed: Equatable {
         case let .any(section): authority.reach(section) != .none
         case let .beyondSelf(sections): sections.contains { [.all, .team].contains(authority.reach($0)) }
         case let .everyone(section): authority.reach(section) == .all
+        case let .everyoneIn(sections): !sections.isEmpty && sections.allSatisfy { authority.reach($0) == .all }
         }
     }
 }

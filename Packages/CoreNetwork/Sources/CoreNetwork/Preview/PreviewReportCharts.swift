@@ -1,4 +1,6 @@
 #if DEBUG
+import Foundation
+
 /// Invented reports. Each part follows the reach the sample person has into its page.
 enum PreviewReportCharts {
     @Sendable
@@ -13,8 +15,12 @@ enum PreviewReportCharts {
         if reaches("fingerprint") {
             parts["attendance"] = attendance
         }
-        if reaches("finance") {
-            parts["paidPayroll"] = paidPayroll
+        if reaches("finance"), reaches("payroll") {
+            if let payroll = paidPayroll(now: state.paidReportNow ?? Date()) {
+                parts["paidPayroll"] = payroll
+            } else {
+                parts["unavailable"] = ["paidPayroll"]
+            }
         }
         if reaches("reports") {
             parts["hiringFunnel"] = funnel
@@ -42,13 +48,23 @@ enum PreviewReportCharts {
         number < 10 ? "0\(number)" : "\(number)"
     }
 
-    /// A month with nothing paid has no entry.
-    private static var paidPayroll: PreviewJSON {
-        let periods: [String] = (1 ... 12).map { "2026-\(twoDigits($0))" }
+    /// This fake history rolls with Cairo time. The third and current periods have no pay.
+    private static func paidPayroll(now: Date) -> PreviewJSON? {
+        guard let zone = TimeZone(identifier: "Africa/Cairo") else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        guard let current = calendar.dateInterval(of: .month, for: now)?.start else { return nil }
+        let periods = (-11 ... 0).compactMap { offset -> String? in
+            guard let date = calendar.date(byAdding: .month, value: offset, to: current) else { return nil }
+            let parts = calendar.dateComponents([.year, .month], from: date)
+            guard let year = parts.year, let month = parts.month else { return nil }
+            return String(format: "%04d-%02d", year, month)
+        }
+        guard periods.count == 12 else { return nil }
         let pounds: [PreviewJSON] = periods.indices.filter { $0 != 2 && $0 < 11 }.map { index in
             paidMonth(periods[index], 90_000_000 + index * 1_000_000)
         }
-        let dollars: [PreviewJSON] = [paidMonth("2026-10", 1_250_000), paidMonth("2026-11", 1_300_000)]
+        let dollars: [PreviewJSON] = [paidMonth(periods[9], 1_250_000), paidMonth(periods[10], 1_300_000)]
         return [
             "periods": .array(periods.map { .string($0) }),
             "currencies": [

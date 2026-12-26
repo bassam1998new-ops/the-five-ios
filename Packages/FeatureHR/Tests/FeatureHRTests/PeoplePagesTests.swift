@@ -205,6 +205,13 @@ struct PeopleAccessAndSearchTests {
         #expect(await page.server.requests.count { $0 == "POST /v1/access-requests" } == 1)
     }
 
+    @Test func aDualAdmittedPaidPayrollRouteDoesNotOfferDuplicateAccessRequests() async throws {
+        let owner = try await SignedIn(.owner)
+        let context = try await owner.context(destinations: [.management(.finance), .management(.payrollOverview)])
+        let model = AccessRequestsModel(context: context)
+        #expect(!model.choices.contains("finance") && !model.choices.contains("payroll"))
+    }
+
     @Test func theCardHidesWhenTheServerRefuses() async throws {
         let page = try await StaffPage()
         await page.server.failNext("/v1/access-requests/pending", .refused(status: 403, code: "forbidden"))

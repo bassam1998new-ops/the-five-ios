@@ -54,6 +54,25 @@ struct HRWorkspaceAccessTests {
         #expect(try #require(pages(company, .management, features: [.attendance, .checkin])).isDisjoint(with: whole))
     }
 
+    @Test func paidPayrollFinanceNeedsBothCompanyWideReachesAndEveryFeature() throws {
+        let finance = HRSpaceDestination.management(.finance)
+        let features: Set<HRServerFeature> = [.finance, .payroll, .reportCharts]
+        let both = authority(["home": .all, "finance": .all, "payroll": .all], management: true)
+        #expect(try #require(pages(both, .management, features: features)).contains(finance))
+        for missing in features {
+            #expect(try !#require(pages(both, .management, features: features.subtracting([missing])))
+                .contains(finance))
+        }
+        for weaker in [SectionReach.none, .mine, .team] {
+            let weakFinance = authority(["home": .all, "finance": weaker, "payroll": .all], management: true)
+            let weakPayroll = authority(["home": .all, "finance": .all, "payroll": weaker], management: true)
+            #expect(try !#require(pages(weakFinance, .management, features: features)).contains(finance))
+            #expect(try !#require(pages(weakPayroll, .management, features: features)).contains(finance))
+        }
+        let absent = authority(["home": .all, "finance": .all], management: true)
+        #expect(try !#require(pages(absent, .management, features: features)).contains(finance))
+    }
+
     @Test func aClosedManagementHomeDoesNotCloseAnIndependentlyAdmittedEmployeeSpace() {
         let record = authority(["home": .none, "people": .all], management: false)
         #expect(pages(record, .management) == nil)

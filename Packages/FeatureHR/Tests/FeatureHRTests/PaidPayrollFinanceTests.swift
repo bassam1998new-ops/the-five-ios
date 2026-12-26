@@ -14,7 +14,9 @@ struct PaidPayrollFinanceTests {
         features: Set<HRServerFeature> = [.finance, .payroll, .reportCharts]
     ) async throws -> (SignedIn, PaidPayrollFinanceModel) {
         let now = try #require(ISO8601DateFormatter().date(from: date))
-        let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: features))
+        let fixed = try #require(ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z"))
+        let server = PreviewServer(enabling: Set(features.map(\.rawValue)), paidReportNow: fixed)
+        let signedIn = try await SignedIn(.owner, server: server)
         let context = try await signedIn.context(features: features, destinations: destinations)
         return (signedIn, PaidPayrollFinanceModel(context: context, now: { now }))
     }
@@ -51,13 +53,26 @@ struct PaidPayrollFinanceTests {
         #expect(model.summary.value == nil && model.summary.problem?.kind == .unreachable)
     }
 
-    @Test func omittedProtectedPayrollPartClearsPreviouslyVerifiedRead() async throws {
+    @Test(arguments: ["finance", "payroll"])
+    func omittedProtectedPayrollPartClearsPreviouslyVerifiedRead(revoked: String) async throws {
         let (signedIn, model) = try await setup(dual)
         await model.load()
         #expect(model.summary.value != nil)
-        await signedIn.server.setReach("finance", "none", for: .owner)
+        await signedIn.server.setReach(revoked, "none", for: .owner)
         await model.load()
         #expect(model.summary.value == nil && model.summary.problem?.kind == .notAvailable)
         #expect(await signedIn.server.requests.allSatisfy { !$0.contains("/finance/summary") })
+    }
+
+    @Test func aDifferentFixtureMonthUsesItsOwnCurrentCairoPeriod() async throws {
+        let date = try #require(ISO8601DateFormatter().date(from: "2027-01-01T00:30:00Z"))
+        let features: Set<HRServerFeature> = [.finance, .payroll, .reportCharts]
+        let server = PreviewServer(enabling: Set(features.map(\.rawValue)), paidReportNow: date)
+        let signedIn = try await SignedIn(.owner, server: server)
+        let context = try await signedIn.context(features: features, destinations: dual)
+        let model = PaidPayrollFinanceModel(context: context, now: { date })
+        await model.load()
+        let summary = try #require(model.summary.value)
+        #expect(summary.period == "2027-01" && summary.rows.isEmpty)
     }
 }
