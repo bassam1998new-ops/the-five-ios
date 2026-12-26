@@ -149,7 +149,12 @@ struct ApplicationInterviewsTests {
         let form = ApplicationInterviewTimeDraft(row)
         form.place = "http://meet.example.invalid"
         #expect(form.draft == nil)
-        form.place = "https://name:password@meet.example.invalid"
+        var embeddedUserInfo = URLComponents()
+        embeddedUserInfo.scheme = "https"
+        embeddedUserInfo.host = "meet.example.invalid"
+        embeddedUserInfo.user = "sample-user"
+        embeddedUserInfo.password = "sample-password"
+        form.place = try #require(embeddedUserInfo.url?.absoluteString)
         #expect(form.draft == nil)
         form.place = "https://meet.example.invalid/synthetic"
         form.start = Date().addingTimeInterval(7 * 86400)
