@@ -29,6 +29,11 @@ public struct DinaLimits: Sendable, Equatable {
     }
 }
 
+/// The generated list endpoint's documented query values. No new access is granted by choosing a filter.
+public enum DinaMemoryScope: String, CaseIterable, Hashable, Sendable {
+    case all, personal, company
+}
+
 public struct DinaMemory: Sendable, Equatable, Identifiable {
     public enum Owner: Sendable, Equatable { case personal, company }
 
@@ -37,6 +42,7 @@ public struct DinaMemory: Sendable, Equatable, Identifiable {
     public let kind: String
     public let text: String
     public let expiresAt: Date
+    public let updatedAt: Date
 }
 
 public struct DinaAutomation: Sendable, Equatable, Identifiable {
@@ -161,15 +167,23 @@ public extension LiveAPI {
         }
     }
 
-    func dinaMemories(_ scope: SessionScope) async -> Result<[DinaMemory], APIProblem> {
+    func dinaMemories(
+        _ scope: SessionScope, filter: DinaMemoryScope = .all
+    ) async -> Result<[DinaMemory], APIProblem> {
         await read(scope) { client in
-            let data = try await client.listDinaMemories().ok.body.json.data
-            return try data.memories.map { item in
+            let data = try await client.listDinaMemories(query: .init(scope: filter.rawValue)).ok.body.json.data
+            let memories = try data.memories.map { item in
                 try DinaMemory(
                     id: employeeUUID(item.id), owner: item.scope == .company ? .company : .personal,
-                    kind: item.kind, text: employeeText(item.content), expiresAt: employeeInstant(item.expiresAt)
+                    kind: employeeText(item.kind), text: employeeText(item.content),
+                    expiresAt: employeeInstant(item.expiresAt), updatedAt: employeeInstant(item.updatedAt)
                 )
             }
+            guard Set(memories.map(\.id)).count == memories.count,
+                  memories.allSatisfy({ filter == .all || (filter == .personal && $0.owner == .personal)
+                          || (filter == .company && $0.owner == .company) })
+            else { throw APIProblem(.unreachable) }
+            return memories
         }
     }
 
@@ -180,6 +194,7 @@ public extension LiveAPI {
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(content: text, scope: .personal))
             ).ok.body.json.data
+            guard data.scope == .personal, data.content == text else { throw APIProblem(.outcomeUnknown) }
             return try employeeUUID(data.id)
         }
     }
@@ -187,6 +202,7 @@ public extension LiveAPI {
     func deleteDinaMemory(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<UUID, APIProblem> {
         await write(scope, key: key) { client, _ in
             let data = try await client.deleteDinaMemory(path: .init(id: DinaWire.text(id))).ok.body.json.data
+            guard data.deleted else { throw APIProblem(.outcomeUnknown) }
             return try DinaWire.same(data.id, id)
         }
     }

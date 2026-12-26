@@ -55,6 +55,47 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.capture("dina-answer")
     }
 
+    @MainActor func testDinaMemoryCenterEN() {
+        memoryCenter("en")
+    }
+
+    @MainActor func testDinaMemoryCenterAR() {
+        memoryCenter("ar")
+    }
+
+    @MainActor
+    private func memoryCenter(_ language: String) {
+        let journey = open(language, tab: Self.moreTab, page: "dina")
+        journey.tap("dina-memory-link")
+        journey.settle("Dina memories")
+        journey.tap("dina-memory-scope")
+        let company = journey.app.buttons[language == "ar" ? "الشركة" : "Company"].firstMatch
+        journey.expect(company)
+        company.tap()
+        journey.settle("company memories")
+        let row = journey.app.staticTexts.matching(identifier: "dina-memory-row")
+            .matching(NSPredicate(format: "label == %@", "The work week starts on Sunday.")).firstMatch
+        journey.expect(row)
+        XCTAssertFalse(journey.element("dina-memory-input").exists)
+        XCTAssertFalse(journey.button("dina-memory-forget").exists)
+
+        journey.tap("dina-memory-scope")
+        let personal = journey.app.buttons[language == "ar" ? "الشخصية" : "Personal"].firstMatch
+        journey.expect(personal)
+        personal.tap()
+        journey.settle("personal memories")
+        let instruction = "Prefer short QA reports"
+        journey.type(instruction, into: "dina-memory-input")
+        journey.tap("dina-memory-add")
+        let reviewed = journey.element("dina-memory-reviewed-text")
+        journey.expect(reviewed)
+        XCTAssertEqual(reviewed.label, instruction)
+        journey.tap("dina-memory-add-confirm")
+        let notice = journey.reach("dina-memory-notice")
+        journey.expect(notice)
+        XCTAssertEqual(notice.label, language == "ar" ? "تمت إضافة الذكرى." : "Memory added.")
+    }
+
     @MainActor func testReportChartsEN() {
         reportCharts("en")
     }

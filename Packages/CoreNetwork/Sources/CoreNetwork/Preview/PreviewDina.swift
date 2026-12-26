@@ -27,7 +27,7 @@ enum PreviewDina {
                 return .refusal(403, "forbidden", "Only the owner and HR can see Dina usage.")
             }
             return .success(limits(state))
-        case "memories": return memories(call, rest, &state)
+        case "memories": return memories(call, rest, person, &state)
         case "automations": return automations(call, rest, reach == "all", &state)
         case "artifacts": return files(rest, &state)
         default: return nil
@@ -117,31 +117,37 @@ enum PreviewDina {
     }
 
     private static func memories(
-        _ call: PreviewRequest, _ rest: [String], _ state: inout PreviewState
+        _ call: PreviewRequest, _ rest: [String], _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply {
-        var rows = state.rows("dina.memories") {
-            [
-                memory(7201, "personal", "note", "Prefers short answers."),
-                memory(7202, "company", "policy", "The work week starts on Sunday."),
-            ]
-        }
+        let personalTable = "dina.memories.personal.\(person.rawValue)"
+        var rows = state.rows(personalTable) { [
+            memory(7800 + person.number, "personal", "note", "Prefers short answers."),
+        ] }
+        let company = [memory(7202, "company", "policy", "The work week starts on Sunday.")]
         if call.method == "POST" {
             guard call.key != nil, let text = call.body["content"].text, (1 ... 2000).contains(text.utf16.count),
                   call.body["scope"].text == "personal"
             else { return .refusal(400, "validation_error", "Invalid request body.") }
-            let row = memory(7300 + rows.count, "personal", "note", text)
-            state.tables["dina.memories"] = [row] + rows
+            let sequence = state.tables["dina.memory.sequence", default: []].count
+            let row = memory(7900 + sequence, "personal", "note", text)
+            state.tables["dina.memory.sequence", default: []].append(.bool(true))
+            state.tables[personalTable] = [row] + rows
             return .success(row)
         }
         if call.method == "DELETE", let id = rest.first {
             guard rows.contains(where: { $0["id"].text == id }) else {
-                return .refusal(404, "not_found", "Memory not found.")
+                return .refusal(404, "not_found", "Personal memory not found.")
             }
             rows.removeAll { $0["id"].text == id }
-            state.tables["dina.memories"] = rows
+            state.tables[personalTable] = rows
             return .success(["id": .string(id), "deleted": true])
         }
-        return .success(["memories": .array(rows)])
+        switch call.query["scope"] ?? "all" {
+        case "all": return .success(["memories": .array(rows + company)])
+        case "personal": return .success(["memories": .array(rows)])
+        case "company": return .success(["memories": .array(company)])
+        default: return .refusal(400, "validation_error", "Invalid memory scope.")
+        }
     }
 
     private static func automations(

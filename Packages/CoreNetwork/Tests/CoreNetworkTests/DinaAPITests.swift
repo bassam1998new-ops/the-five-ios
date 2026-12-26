@@ -59,6 +59,44 @@ private struct DuplicateDinaArtifacts: ClientTransport {
     }
 }
 
+/// Supplies malformed synthetic memory responses without changing the real generated request.
+private struct MalformedDinaMemory: ClientTransport {
+    enum Mode: Sendable, Equatable {
+        case duplicate, wrongScope, wrongReceipt
+    }
+
+    let server: PreviewServer
+    let mode: Mode
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, content) = try await server.send(
+            request, body: body, baseURL: baseURL, operationID: operationID
+        )
+        guard ["listDinaMemories", "createDinaMemory"].contains(operationID),
+              response.status == .ok, let content else { return (response, content) }
+        let original = try await Data(collecting: content, upTo: 1 << 20)
+        guard var envelope = try JSONSerialization.jsonObject(with: original) as? [String: Any],
+              var data = envelope["data"] as? [String: Any] else { throw APIProblem(.unreachable) }
+        if operationID == "listDinaMemories",
+           var rows = data["memories"] as? [[String: Any]], let first = rows.first
+        {
+            switch mode {
+            case .duplicate: rows.append(first)
+            case .wrongScope: rows[0]["scope"] = "company"
+            case .wrongReceipt: break
+            }
+            data["memories"] = rows
+        } else if operationID == "createDinaMemory", mode == .wrongReceipt {
+            data["content"] = "Different instruction"
+        }
+        envelope["data"] = data
+        return try (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]),
+                    HTTPBody(JSONSerialization.data(withJSONObject: envelope)))
+    }
+}
+
 @Suite("Dina adapter")
 struct DinaAPITests {
     private func signedIn(_ person: PreviewPerson = .owner) async throws -> SignedIn {
@@ -160,6 +198,51 @@ struct DinaAPITests {
         #expect(checked.problemKind == .savedEarlier)
         let rows = try await setup.api.dinaMemories(setup.scope).get()
         #expect(rows.filter { $0.text == "Likes tables" }.count == 1)
+    }
+
+    @Test func memoryScopeQueryReturnsOnlyTheRequestedOwner() async throws {
+        let setup = try await signedIn()
+        let personal = try await setup.api.dinaMemories(setup.scope, filter: .personal).get()
+        let company = try await setup.api.dinaMemories(setup.scope, filter: .company).get()
+        let all = try await setup.api.dinaMemories(setup.scope, filter: .all).get()
+        #expect(personal.count == 1 && personal.allSatisfy { $0.owner == .personal })
+        #expect(company.count == 1 && company.allSatisfy { $0.owner == .company })
+        #expect(Set(all.map(\.id)) == Set((personal + company).map(\.id)))
+    }
+
+    @Test func personalMemoryIDsAreIsolatedBetweenAuthorizedPreviewPeople() async throws {
+        let owner = try await signedIn()
+        let office = try await SignedIn(.office, server: owner.server)
+        let text = "Owner-only synthetic memory"
+        let id = try await owner.api.addDinaMemory(owner.scope, key: UUID(), text: text).get()
+        let other = try await office.api.dinaMemories(office.scope, filter: .personal).get()
+        #expect(other.allSatisfy { $0.id != id && $0.text != text })
+        #expect(await office.api.deleteDinaMemory(office.scope, key: UUID(), id: id).problemKind == .notFound)
+        let actual = try await owner.api.dinaMemories(owner.scope, filter: .personal).get()
+        #expect(actual.contains { $0.id == id && $0.text == text })
+    }
+
+    @Test(arguments: [true, false])
+    func malformedScopedMemoryCannotBecomeAnActionableList(duplicate: Bool) async throws {
+        let setup = try await signedIn()
+        let connection = try #require(ServerConnection.preview(setup.server))
+        let api = LiveAPI(
+            serverURL: connection.serverURL, network: connection.network, authorization: setup.session,
+            transport: MalformedDinaMemory(server: setup.server, mode: duplicate ? .duplicate : .wrongScope)
+        )
+        let result = await api.dinaMemories(setup.scope, filter: .personal)
+        #expect(result.problemKind == .unreachable)
+    }
+
+    @Test func memoryReceiptForDifferentTextIsNotConfirmation() async throws {
+        let setup = try await signedIn()
+        let connection = try #require(ServerConnection.preview(setup.server))
+        let api = LiveAPI(
+            serverURL: connection.serverURL, network: connection.network, authorization: setup.session,
+            transport: MalformedDinaMemory(server: setup.server, mode: .wrongReceipt)
+        )
+        let result = await api.addDinaMemory(setup.scope, key: UUID(), text: "Remember this exact text")
+        #expect(result.problemKind == .outcomeUnknown)
     }
 
     @Test(arguments: [

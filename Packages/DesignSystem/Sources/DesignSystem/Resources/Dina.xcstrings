@@ -1378,6 +1378,23 @@
         }
       }
     },
+    "memory.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّرت هذه الذاكرة أو لم تعد متاحة. راجع القائمة المحدّثة قبل المحاولة مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That memory has changed or is no longer available. Review the refreshed list before trying again."
+          }
+        }
+      }
+    },
     "memory.company": {
       "extractionState": "manual",
       "localizations": {
@@ -1446,6 +1463,23 @@
         }
       }
     },
+    "memory.filteredEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد ذكريات تطابق بحثك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No memories match your search."
+          }
+        }
+      }
+    },
     "memory.forget": {
       "extractionState": "manual",
       "localizations": {
@@ -1480,6 +1514,23 @@
         }
       }
     },
+    "memory.forget.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقق من قائمة الذكريات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check memory list"
+          }
+        }
+      }
+    },
     "memory.forget.title": {
       "extractionState": "manual",
       "localizations": {
@@ -1493,6 +1544,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forget this memory?"
+          }
+        }
+      }
+    },
+    "memory.forget.uncertain": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم تأكيد الإزالة. تحقّق من القائمة الحالية دون إرسال طلب إزالة آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The removal was not confirmed. Check the current list without sending another removal."
           }
         }
       }
@@ -1565,6 +1633,23 @@
         }
       }
     },
+    "memory.noLongerListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تعد هذه الذاكرة في القائمة الحالية. لم يتم تأكيد طلب الإزالة الأصلي."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory is no longer in the current list. The original removal was not confirmed."
+          }
+        }
+      }
+    },
     "memory.personal": {
       "extractionState": "manual",
       "localizations": {
@@ -1595,6 +1680,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add something about how you work"
+          }
+        }
+      }
+    },
+    "memory.removedNotRefreshed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم الإزالة. حدّث القائمة للتحقق من الذكريات الحالية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed removal. Refresh to check the current list."
+          }
+        }
+      }
+    },
+    "memory.savedNotListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم الحفظ، لكن لم يتم تأكيد ظهور هذه الذاكرة في القائمة المحدّثة. حدّث القائمة قبل أن تقرر إضافة شيء آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed the save, but this memory is not confirmed in the refreshed list. Refresh before deciding whether to add anything else."
+          }
+        }
+      }
+    },
+    "memory.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نطاق الذاكرة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory scope"
+          }
+        }
+      }
+    },
+    "memory.scope.all": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل الذكريات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All memories"
+          }
+        }
+      }
+    },
+    "memory.scope.company": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشركة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Company"
+          }
+        }
+      }
+    },
+    "memory.scope.personal": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشخصية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal"
+          }
+        }
+      }
+    },
+    "memory.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث في الذكريات المعروضة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search returned memories"
+          }
+        }
+      }
+    },
+    "memory.stillListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تزال هذه الذاكرة في القائمة. راجعها مرة أخرى قبل طلب نسيانها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory is still listed. Review it again before asking to forget it."
+          }
+        }
+      }
+    },
+    "memory.tooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن أن تحتوي الذاكرة على ما يصل إلى 2000 حرف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A memory may contain up to 2,000 characters."
           }
         }
       }
