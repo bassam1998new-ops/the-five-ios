@@ -33,6 +33,32 @@ private struct PiecedAnswers: ClientTransport {
     }
 }
 
+/// Duplicates the first server record to exercise malformed list handling, without any live service.
+private struct DuplicateDinaArtifacts: ClientTransport {
+    let server: PreviewServer
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, content) = try await server.send(
+            request, body: body, baseURL: baseURL, operationID: operationID
+        )
+        guard operationID == "listDinaArtifacts", response.status == .ok, let content else {
+            return (response, content)
+        }
+        let original = try await Data(collecting: content, upTo: 1 << 20)
+        guard var envelope = try JSONSerialization.jsonObject(with: original) as? [String: Any],
+              var data = envelope["data"] as? [String: Any],
+              var artifacts = data["artifacts"] as? [[String: Any]], let first = artifacts.first
+        else { throw APIProblem(.unreachable) }
+        artifacts.append(first)
+        data["artifacts"] = artifacts
+        envelope["data"] = data
+        let bytes = try JSONSerialization.data(withJSONObject: envelope)
+        return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(bytes))
+    }
+}
+
 @Suite("Dina adapter")
 struct DinaAPITests {
     private func signedIn(_ person: PreviewPerson = .owner) async throws -> SignedIn {
@@ -136,10 +162,42 @@ struct DinaAPITests {
         #expect(rows.filter { $0.text == "Likes tables" }.count == 1)
     }
 
+    @Test(arguments: [
+        ("text/csv", DinaFile.Kind.spreadsheet),
+        ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", .spreadsheet),
+        ("Application/PDF; charset=UTF-8", .document),
+        ("image/png", .image),
+        ("audio/mpeg", .audio),
+        ("video/mp4", .video),
+        ("application/octet-stream", .other),
+        ("", .other),
+    ])
+    func fileTypeIsDerivedFromTheServerMimeNotTheExtension(mime: String, kind: DinaFile.Kind) {
+        let file = DinaFile(
+            id: UUID(), name: "misleading.pdf", mimeType: mime, mediaKind: "unknown",
+            byteSize: 10, state: "quarantined", createdAt: .now
+        )
+        #expect(file.kind == kind && !file.isReady)
+    }
+
+    @Test func duplicateArtifactIDsNeverBecomeTwoSelectableRows() async throws {
+        let setup = try await signedIn()
+        let connection = try #require(ServerConnection.preview(setup.server))
+        let api = LiveAPI(
+            serverURL: connection.serverURL, network: connection.network, authorization: setup.session,
+            transport: DuplicateDinaArtifacts(server: setup.server)
+        )
+        let result = await api.dinaFiles(setup.scope)
+        #expect(result.problemKind == .unreachable)
+    }
+
     @Test func onlyACheckedFileIsReadyAndItsBytesArrive() async throws {
         let setup = try await signedIn()
         let files = try await setup.api.dinaFiles(setup.scope).get()
         #expect(files.map(\.isReady) == [true, false])
+        #expect(files.map(\.mimeType) == ["application/pdf", "application/pdf"])
+        #expect(files.map(\.mediaKind) == ["pdf", "pdf"])
+        #expect(files.map(\.kind) == [.document, .document])
         let link = try await setup.api.dinaFileLink(setup.scope, id: files[0].id).get()
         #expect(try await setup.api.documentData(setup.scope, link).get().starts(with: Data("%PDF".utf8)))
     }

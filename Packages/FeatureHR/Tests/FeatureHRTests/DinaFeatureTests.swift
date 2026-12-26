@@ -207,6 +207,89 @@ struct DinaFeatureTests {
         #expect(reports.kinds.isEmpty)
     }
 
+    @Test func filesSearchAndSortOnlyReturnedRecordsWithoutAnotherRequest() async throws {
+        let (owner, context) = try await setup()
+        let model = DinaFilesModel(context: context)
+        await model.load()
+        let files = try #require(model.files.value)
+        #expect(files.count == 2)
+        let ready = try #require(files.first(where: \.isReady))
+        let blocked = try #require(files.first { !$0.isReady })
+        let requests = await owner.server.requests
+        #expect(model.visible(files).map(\.id) == [ready.id, blocked.id])
+        model.order = .oldest
+        #expect(model.visible(files).map(\.id) == [blocked.id, ready.id])
+        model.order = .name
+        #expect(model.visible(files).map(\.id) == [ready.id, blocked.id])
+        model.query = " HEADCOUNT "
+        #expect(model.hasFilter && model.visible(files).map(\.id) == [ready.id])
+        model.kind = .image
+        #expect(model.visible(files).isEmpty)
+        model.kind = .document
+        #expect(model.visible(files).map(\.id) == [ready.id])
+        model.clearFilter()
+        #expect(!model.hasFilter && model.visible(files).count == 2)
+        #expect(await owner.server.requests == requests)
+        #expect(await owner.server.writeKeys.isEmpty)
+    }
+
+    @Test func blockedOrStaleFileCannotOpenAndRefreshRestoresOnlyTheCurrentList() async throws {
+        let (owner, context) = try await setup()
+        let model = DinaFilesModel(context: context)
+        await model.load()
+        let files = try #require(model.files.value)
+        let ready = try #require(files.first(where: \.isReady))
+        let blocked = try #require(files.first { !$0.isReady })
+        #expect(model.canOpen(ready) && !model.canOpen(blocked))
+        let before = await owner.server.requests
+        await model.open(blocked)
+        #expect(model.previewURL == nil)
+        #expect(await owner.server.requests == before)
+
+        await owner.server.failNext("/v1/dina/artifacts", .offline)
+        await model.load()
+        #expect(model.files.value == files && model.files.problem != nil && !model.canOpen(ready))
+        let staleRequests = await owner.server.requests
+        await model.open(ready)
+        #expect(model.previewURL == nil)
+        #expect(await owner.server.requests == staleRequests)
+        await model.load()
+        #expect(model.files.problem == nil && model.canOpen(ready))
+    }
+
+    @Test func filePreviewIsTemporaryAndDeniedLinkClearsTheOldCatalog() async throws {
+        let reports = Reports()
+        let (owner, context) = try await setup(reports: reports)
+        let model = DinaFilesModel(context: context)
+        await model.load()
+        let ready = try #require(model.files.value?.first(where: \.isReady))
+        await model.open(ready)
+        let url = try #require(model.previewURL)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        model.previewURL = nil
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+
+        model.query = "headcount"
+        await owner.server.setReach("ai", "none", for: .owner)
+        await model.open(ready)
+        #expect(model.previewURL == nil && model.files.value == nil && !model.canOpen(ready))
+        #expect(model.query.isEmpty && reports.kinds.contains(.denied))
+    }
+
+    @Test func anotherSignedInButDeniedPersonCannotReadTheOwnersFileCatalog() async throws {
+        let (owner, ownerContext) = try await setup()
+        let model = DinaFilesModel(context: ownerContext)
+        await model.load()
+        #expect(model.files.value?.isEmpty == false)
+        let refused = try await SignedIn(.employee, server: owner.server)
+        let reports = Reports()
+        let context = try await refused.context(features: [.dina], report: { reports.kinds.append($0.kind) })
+        let denied = DinaFilesModel(context: context)
+        await denied.load()
+        #expect(denied.files.value == nil && denied.previewURL == nil)
+        #expect(reports.kinds.contains(.denied))
+    }
+
     @Test func answerTextCanOnlyLinkToSecurePages() {
         let unsafe = "![seen](https://tracker.example.invalid/p.png) [run](javascript:alert(1)) "
             + "[old](http://example.invalid) [![x](http://a.invalid/x)](file:///etc) [ok](https://example.invalid)"

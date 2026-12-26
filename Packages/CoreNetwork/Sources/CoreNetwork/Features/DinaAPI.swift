@@ -62,11 +62,45 @@ public struct DinaAutomations: Sendable, Equatable {
 }
 
 public struct DinaFile: Sendable, Equatable, Identifiable {
+    public enum Kind: String, CaseIterable, Sendable {
+        case document, spreadsheet, image, audio, video, other
+    }
+
     public let id: UUID
     public let name: String
+    public let mimeType: String
+    public let mediaKind: String
     public let byteSize: Int
     public let state: String
     public let createdAt: Date
+
+    /// A display category from server-provided MIME metadata, never from a user-controlled extension.
+    public var kind: Kind {
+        let type = mimeType.components(separatedBy: ";")[0].trimmingCharacters(in: .whitespaces).lowercased()
+        switch type {
+        case "text/csv", "text/tab-separated-values", "application/vnd.ms-excel",
+             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+             "application/vnd.oasis.opendocument.spreadsheet":
+            return .spreadsheet
+        case "application/pdf", "application/msword", "text/plain",
+             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+             "application/vnd.ms-powerpoint",
+             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+             "application/vnd.oasis.opendocument.text", "application/rtf", "text/rtf":
+            return .document
+        default:
+            if type.hasPrefix("image/") {
+                return .image
+            }
+            if type.hasPrefix("audio/") {
+                return .audio
+            }
+            if type.hasPrefix("video/") {
+                return .video
+            }
+            return .other
+        }
+    }
 
     /// Only files that passed the server's checks may be opened; anything unknown stays closed.
     public var isReady: Bool {
@@ -191,12 +225,15 @@ public extension LiveAPI {
     func dinaFiles(_ scope: SessionScope) async -> Result<[DinaFile], APIProblem> {
         await read(scope) { client in
             let data = try await client.listDinaArtifacts().ok.body.json.data
-            return try data.artifacts.map { item in
+            let files = try data.artifacts.map { item in
                 try DinaFile(
-                    id: employeeUUID(item.id), name: employeeText(item.name), byteSize: item.byteSize,
+                    id: employeeUUID(item.id), name: employeeText(item.name), mimeType: item.mimeType,
+                    mediaKind: item.mediaKind, byteSize: item.byteSize,
                     state: item.state, createdAt: employeeInstant(item.createdAt)
                 )
             }
+            guard Set(files.map(\.id)).count == files.count else { throw APIProblem(.unreachable) }
+            return files
         }
     }
 

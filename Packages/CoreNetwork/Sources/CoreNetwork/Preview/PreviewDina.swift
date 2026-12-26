@@ -177,7 +177,10 @@ enum PreviewDina {
 
     private static func files(_ rest: [String], _ state: inout PreviewState) -> PreviewReply {
         let rows = state.rows("dina.files") {
-            [file(7601, "Sample headcount.pdf", "accepted"), file(7602, "Sample scan.pdf", "quarantined")]
+            [
+                file(7601, "Sample headcount.pdf", "accepted", created: PreviewClock.now),
+                file(7602, "Sample scan.pdf", "quarantined", created: PreviewClock.instant(-7)),
+            ]
         }
         guard let id = rest.first else { return .success(["artifacts": .array(rows)]) }
         guard let row = rows.first(where: { $0["id"].text == id }) else {
@@ -224,11 +227,11 @@ enum PreviewDina {
         ]
     }
 
-    private static func file(_ number: Int, _ name: String, _ status: String) -> PreviewJSON {
+    private static func file(_ number: Int, _ name: String, _ status: String, created: String) -> PreviewJSON {
         [
             "id": .string(PreviewClock.id(number)), "name": .string(name), "mimeType": "application/pdf",
             "byteSize": 2048, "mediaKind": "pdf", "state": .string(status), "runId": nil,
-            "createdAt": .string(PreviewClock.now),
+            "createdAt": .string(created),
         ]
     }
 }
