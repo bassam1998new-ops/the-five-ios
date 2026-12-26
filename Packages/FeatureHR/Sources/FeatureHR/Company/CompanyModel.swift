@@ -20,9 +20,30 @@ final class CompanyModel {
         }
     }
 
+    private(set) var conflicts: Set<CompanyField> = []
+    private var needsRefresh = true
+    private var conflictedStamp: String?
+
+    /// These fields have a web-specific workflow the current mobile PATCH does not represent.
+    static func holdReason(_ field: CompanyField) -> String? {
+        switch field {
+        case .currency: "held.currency"
+        case .financialYearStart: "held.year"
+        case .emailFromName, .emailReplyTo: "held.sender"
+        default: nil
+        }
+    }
+
+    var canWrite: Bool {
+        guard let base, let current = settings.value else { return false }
+        return base.canManage && current.canManage && base.stamp == current.stamp
+            && !needsRefresh && !settings.isLoading && settings.problem == nil && !write.isSending
+    }
+
     var changes: [CompanyField: String] {
-        guard let base else { return [:] }
+        guard let base, base.canManage else { return [:] }
         return draft.reduce(into: [:]) { result, entry in
+            guard Self.holdReason(entry.key) == nil else { return }
             let value = entry.value.trimmingCharacters(in: .whitespacesAndNewlines)
             if value != base[entry.key] {
                 result[entry.key] = value
@@ -36,38 +57,77 @@ final class CompanyModel {
     }
 
     func load() async {
+        guard !write.isSending else { return }
         await context.noteEmployeeProblem(
             settings.load { [context] in await context.api.companySettings(context.scope) }
         )
+        guard !Task.isCancelled, !settings.isLoading else { return }
         adopt()
     }
 
-    /// Takes the newest values unless the person has unsaved edits to the same version.
     private func adopt() {
-        guard let value = settings.value else {
-            base = nil
+        guard let value = settings.value, value.canManage else {
+            // A denied read or a read-only grant retires the draft, including an unresolved send.
+            base = settings.value
             draft = [:]
+            conflicts = []
+            errors = [:]
+            conflictedStamp = nil
+            needsRefresh = true
+            write.retire()
             return
         }
-        guard value.stamp != base?.stamp else { return }
+        guard settings.problem == nil else { return }
+        needsRefresh = value.stamp == conflictedStamp
+        if !needsRefresh { conflictedStamp = nil }
+        guard value.stamp != base?.stamp || base?.canManage != true else { return }
         let edits = changes
+        let previous = base
+        // Preserve disjoint edits, but never silently overwrite another writer's change.
+        conflicts = Set(edits.compactMap { field, edit in
+            guard edit != value[field] else { return nil }
+            return conflicts.contains(field) || (previous != nil && previous?[field] != value[field]) ? field : nil
+        })
         base = value
         draft = Dictionary(uniqueKeysWithValues: CompanyField.allCases.map { ($0, edits[$0] ?? value[$0]) })
+        errors = [:]
+    }
+
+    func resolve(_ field: CompanyField, keepMine: Bool) {
+        guard canWrite, write.unconfirmedDraft == nil, conflicts.contains(field), let base else { return }
+        if !keepMine { draft[field] = base[field] }
+        conflicts.remove(field)
+        errors[field] = nil
     }
 
     func save() async {
-        guard let base, !changes.isEmpty || write.unconfirmedDraft != nil else { return }
-        let changed = changes
-        errors = Self.validate(changed)
-        guard errors.isEmpty else { return }
-        let change = write.unconfirmedDraft ?? CompanyChange(values: changed, stamp: base.stamp)
+        guard !write.isSending, !settings.isLoading else { return }
+        if write.unconfirmedDraft != nil {
+            // Check the current grant before replaying the exact pending request with its original key.
+            await load()
+        }
+        guard canWrite, let base else { return }
+        let change: CompanyChange
+        if let pending = write.unconfirmedDraft {
+            change = pending
+        } else {
+            let changed = changes
+            guard conflicts.isEmpty, !changed.isEmpty else { return }
+            errors = Self.validate(changed)
+            guard errors.isEmpty else { return }
+            change = CompanyChange(values: changed, stamp: base.stamp)
+        }
         await write.send(change)
         if write.isSaved {
             await saved()
         } else if let problem = write.problem {
             context.noteEmployeeProblem(problem)
             if problem.kind == .conflict {
-                // Their edits stay, now compared with the newer version.
+                conflictedStamp = change.stamp
+                needsRefresh = true
+                await load()
+            } else if [.denied, .signedOut, .notAvailable, .notFound, .updateRequired].contains(problem.kind) {
+                needsRefresh = true
                 await load()
             }
         }
@@ -77,6 +137,10 @@ final class CompanyModel {
     func saved() async {
         draft = [:]
         base = nil
+        conflicts = []
+        errors = [:]
+        conflictedStamp = nil
+        needsRefresh = true
         await load()
     }
 
