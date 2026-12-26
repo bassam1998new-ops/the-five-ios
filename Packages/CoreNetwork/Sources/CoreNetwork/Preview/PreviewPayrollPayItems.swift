@@ -19,7 +19,7 @@ extension PreviewPayroll {
              "blocked": blocked ? "not_draft" : .null, "items": .array(rows)]
         }
         if call.method == "GET", path.count == 5 {
-            return .success(saved[2])
+            return .success(page(version))
         }
         guard let key = call.key, let actor = call.person else { return .refusal(400, "invalid", "A key is required.") }
         let keyTable = table + "-" + actor.userID + "-" + key
@@ -27,7 +27,7 @@ extension PreviewPayroll {
             guard saved[0] == call.body, saved[1] == .string(call.method + call.path) else {
                 return .refusal(409, "idempotency_conflict")
             }
-            return page(version)
+            return .success(saved[2])
         }
         guard !blocked, call.body["inputVersion"].double == version else { return .refusal(409, "conflict") }
         if let refusal = mutatePayItem(call, path, currency: run["currency"], rows: &rows) {

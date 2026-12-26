@@ -93,7 +93,7 @@ struct PreviewReplays: Sendable {
         "postPayrollRunsIdReopen",
         // Safe to run again: the handler sees that the location already arrived.
         "postAttendanceCorrectionsIdLocation",
-        // A repeated key answers with the person's pay items as they are now.
+        // A repeated key returns the original saved per-person pay-item receipt.
         "postPayrollRunsIdPeopleEmployeeIdPayitems",
         "patchPayrollRunsIdPeopleEmployeeIdPayitemsItemId",
         "postPayrollRunsIdPeopleEmployeeIdPayitemsItemIdRemove",
