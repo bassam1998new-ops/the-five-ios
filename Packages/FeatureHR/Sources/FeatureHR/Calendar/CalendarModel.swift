@@ -192,7 +192,7 @@ final class CalendarModel {
             if problem.kind == .denied || problem.kind == .signedOut {
                 await range.load(fresh: true) { .failure(problem) }
             }
-            await context.noteEmployeeProblem(problem)
+            context.noteEmployeeProblem(problem)
         }
     }
 
