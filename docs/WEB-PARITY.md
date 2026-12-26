@@ -61,7 +61,7 @@ can run side by side. "Server first" means the private server change ships, the 
 | Finance, reports, audit | Charts cannot be exported, and the attendance chart shows only this month | Managers, HR, owners, finance | Needs server work | #61 |
 | Company settings and access | No members, invites, roles or permissions | Owners, HR | Needs server work | #62 |
 | Support | A support request cannot be given a file | Everyone | Needs server work | #63 |
-| Crash reports | The app sends no crash or error reports. Needs an owner decision, because reports go to an outside service | Everyone | App only | #6 |
+| Crash reports | Built, and approved by the owner on 26 December 2026. Off until a build is given the report address, and not yet seen arriving from a real build | Everyone | App only | #6 |
 | Hiring | No screen to add a candidate, or open or upload a CV. The server is ready | Recruiters, HR, owners | App only | #64 |
 | Hiring | Moving a candidate to a new stage has no choice to email them. The server is ready | Recruiters, HR, owners | App only | #64 |
 | Hiring | Candidates can be edited, archived and restored in the app, and notes and roles added. No candidate merge | Recruiters, HR, owners | Needs server work | #64 |

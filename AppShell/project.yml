@@ -30,13 +30,18 @@ packages:
     path: ../Packages/FeatureFinance
   FaceCheckAWS:
     path: ../Integrations/FaceCheckAWS
+  CrashReportsSentry:
+    path: ../Integrations/CrashReportsSentry
 settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    # Crash reports are off while this is empty. The address comes from a private xcconfig or a build
+    # secret, never from here. SENTRY_ENVIRONMENT is one lowercase word, such as staging.
     SENTRY_DSN: ""
+    SENTRY_ENVIRONMENT: ""
     POSTHOG_PROJECT_KEY: ""
     POSTHOG_HOST: ""
     # The server origin for this build, for example from a private xcconfig. Empty means the app
@@ -63,6 +68,7 @@ targets:
       - package: FeatureWorkplace
       - package: FeatureFinance
       - package: FaceCheckAWS
+      - package: CrashReportsSentry
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: space.thefive.app
@@ -90,6 +96,7 @@ targets:
         NSLocationWhenInUseUsageDescription: "The Five reads your location when you check in or out, or when HR asks for it, to confirm you are at your workplace."
         NSFaceIDUsageDescription: "The Five uses Face ID to unlock the app when screen lock is on."
         SENTRY_DSN: "$(SENTRY_DSN)"
+        SENTRY_ENVIRONMENT: "$(SENTRY_ENVIRONMENT)"
         POSTHOG_PROJECT_KEY: "$(POSTHOG_PROJECT_KEY)"
         POSTHOG_HOST: "$(POSTHOG_HOST)"
   AppShellUITests:
