@@ -20,7 +20,7 @@ final class PayslipQuestionModel {
     @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
-    @ObservationIgnored private let changed: @MainActor () async -> Void
+    @ObservationIgnored var changed: @MainActor () async -> Void
 
     init(
         id: UUID, api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void,
@@ -56,6 +56,13 @@ final class PayslipQuestionModel {
         guard target === detail, !isRetired else { return }
         if let problem {
             handle(problem)
+        } else if let value = detail.value, let first = value.thread.messages.first {
+            // A notification may create the action before the inbox has ever loaded. Keep its
+            // verified row for a possible unanswered receipt, not a guessed notice title.
+            queueRow = PayslipQuestionSummary(
+                id: id, employeeName: value.employeeName, period: value.period, category: value.thread.category,
+                askedAt: first.sentAt, canReply: value.canReply
+            )
         }
     }
 

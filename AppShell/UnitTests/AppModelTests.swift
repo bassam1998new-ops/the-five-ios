@@ -287,6 +287,34 @@ struct AppModelTests {
 }
 
 extension AppModelTests {
+    @Test func questionStoreSurvivesIdenticalRefreshButRetiresWithSpaceAccessAndLogout() async throws {
+        let server = PreviewServer(enabling: ["payroll"])
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let initial = try #require(model.workspace)
+        let management = model.payslipQuestionStore(in: initial, space: .management)
+        #expect(model.payslipQuestionStore(in: initial, space: .management) === management)
+        await model.confirmAccess()
+        let refreshed = try #require(model.workspace)
+        #expect(model.payslipQuestionStore(in: refreshed, space: .management) === management)
+        model.choose(.employee, in: refreshed)
+        #expect(management.isRetired)
+        let employee = model.payslipQuestionStore(in: refreshed, space: .employee)
+        #expect(employee !== management && !employee.isRetired)
+        model.choose(.management, in: refreshed)
+        #expect(employee.isRetired)
+        let prior = model.payslipQuestionStore(in: refreshed, space: .management)
+        await server.setReach("payroll", "none", for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { prior.isRetired && model.workspace != nil })
+        let latest = try #require(model.workspace)
+        let replacement = model.payslipQuestionStore(in: latest, space: .management)
+        #expect(replacement !== prior && !replacement.isRetired)
+        model.signOut()
+        #expect(replacement.isRetired && model.workspace == nil)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

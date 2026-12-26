@@ -9,6 +9,18 @@ public struct PayslipQuestionSummary: Equatable, Sendable, Identifiable {
     public let category: PayslipProblem.Category?
     public let askedAt: Date
     public let canReply: Bool
+
+    public init(
+        id: UUID, employeeName: String?, period: String, category: PayslipProblem.Category?,
+        askedAt: Date, canReply: Bool
+    ) {
+        self.id = id
+        self.employeeName = employeeName
+        self.period = period
+        self.category = category
+        self.askedAt = askedAt
+        self.canReply = canReply
+    }
 }
 
 public struct PayslipQuestionMessage: Equatable, Sendable, Identifiable {

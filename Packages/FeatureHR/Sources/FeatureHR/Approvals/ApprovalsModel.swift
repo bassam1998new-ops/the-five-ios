@@ -1,4 +1,5 @@
 import CoreAuth
+import CoreContracts
 import CoreNetwork
 import Foundation
 import Observation
@@ -54,18 +55,23 @@ final class ApprovalsModel {
     /// The server offers the photos and videos sent for a correction.
     @ObservationIgnored let opensProof: Bool
     let opensPayslipQuestions: Bool
-    private var questionModels: [UUID: PayslipQuestionModel] = [:]
+    private let questionStore: PayslipQuestionStore
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored let report: @MainActor (APIProblem) -> Void
 
     init(
         source: Source, api: LiveAPI, scope: SessionScope, opensProof: Bool = false,
-        opensPayslipQuestions: Bool = false,
+        opensPayslipQuestions: Bool = false, questionStore: PayslipQuestionStore? = nil,
         report: @escaping @MainActor (APIProblem) -> Void
     ) {
         self.opensProof = opensProof
         self.opensPayslipQuestions = opensPayslipQuestions
+        self.questionStore = questionStore ?? PayslipQuestionStore(
+            scope: scope,
+            authorityRevision: 0,
+            space: .management
+        )
         self.source = source
         self.api = api
         self.scope = scope
@@ -80,7 +86,7 @@ final class ApprovalsModel {
             opensProof: context.has(.correctionProof),
             opensPayslipQuestions: source == .inbox && context.has(.payroll)
                 && context.can(.management(.requests)) && context.can(.management(.payrollOverview)),
-            report: context.report
+            questionStore: context.payslipQuestionStore, report: context.report
         )
     }
 
@@ -95,7 +101,8 @@ final class ApprovalsModel {
     var unconfirmed: [ApprovalItem] {
         let waiting = held.values
             .filter { writes[$0.id]?.unconfirmedDraft != nil || asks[$0.id]?.unconfirmedDraft != nil }
-        return (waiting + questionModels.values.compactMap(\.waitingRow)).sorted { $0.createdAt > $1.createdAt }
+        let questions = opensPayslipQuestions ? questionStore.activeModels.compactMap(\.waitingRow) : []
+        return (waiting + questions).sorted { $0.createdAt > $1.createdAt }
     }
 
     /// The rows under the filters, newest first, without the ones waiting to be checked.
@@ -131,8 +138,8 @@ final class ApprovalsModel {
             // A row absent after refresh might be closed, or no longer visible to this person.
             // Check the exact question before keeping a previously unconfirmed row in the queue.
             let listed = Set((load.value ?? []).filter { $0.id.kind == .payslipQuestion }.map(\.id.id))
-            for question in questionModels.values where question.write.unconfirmedDraft != nil
-                && !listed.contains(question.id)
+            for question in questionStore.activeModels where opensPayslipQuestions
+                && question.write.unconfirmedDraft != nil && !listed.contains(question.id)
             {
                 await question.load()
             }
@@ -146,16 +153,11 @@ final class ApprovalsModel {
 
     /// Both a refreshed queue and the question page keep the same action while it is being checked.
     func questionModel(_ id: UUID) -> PayslipQuestionModel {
-        if let existing = questionModels[id] {
-            return existing
-        }
-        let model = PayslipQuestionModel(id: id, api: api, scope: scope, report: report) { [weak self] in
-            await self?.reload()
-        }
-        if case let .payslipQuestion(row) = item(ApprovalItem.ID(kind: .payslipQuestion, id: id)) {
+        let model = questionStore.model(id: id, api: api, scope: scope, report: report)
+        model.changed = { [weak self] in await self?.reload() }
+        if !model.isRetired, case let .payslipQuestion(row) = item(ApprovalItem.ID(kind: .payslipQuestion, id: id)) {
             model.queueRow = row
         }
-        questionModels[id] = model
         return model
     }
 
@@ -296,8 +298,9 @@ final class ApprovalsModel {
         asks.values.forEach { $0.retire() }
         asks = [:]
         held = [:]
-        questionModels.values.forEach { $0.retire() }
-        questionModels = [:]
+        if opensPayslipQuestions {
+            questionStore.retire()
+        }
         payrollMonths = []
         notice = nil
     }

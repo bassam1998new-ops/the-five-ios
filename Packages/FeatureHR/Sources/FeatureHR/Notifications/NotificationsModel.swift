@@ -28,13 +28,17 @@ final class NotificationsModel {
     /// Counts refused taps, so the message is brought back into view for each one.
     private(set) var refusals = 0
 
-    private var questionModels: [UUID: PayslipQuestionModel] = [:]
+    private let questionStore: PayslipQuestionStore
     private var writes: [NotificationReadTarget: SafeWrite<NotificationReadTarget, NotificationReadReceipt>] = [:]
     @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
-    init(api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void) {
+    init(
+        api: LiveAPI, scope: SessionScope, questionStore: PayslipQuestionStore? = nil,
+        report: @escaping @MainActor (APIProblem) -> Void
+    ) {
+        self.questionStore = questionStore ?? PayslipQuestionStore(scope: scope, authorityRevision: 0, space: .employee)
         self.api = api
         self.scope = scope
         self.report = report
@@ -53,8 +57,7 @@ final class NotificationsModel {
         let problem = await list.load(fresh: fresh) { await api.notifications(scope, filter: asked) }
         if let problem {
             if problem.affectsAccount {
-                questionModels.values.forEach { $0.retire() }
-                questionModels = [:]
+                questionStore.retire()
                 report(problem)
             }
         } else if let value = list.value, !list.isLoading {
@@ -99,12 +102,7 @@ final class NotificationsModel {
     }
 
     func payslipQuestionModel(_ id: UUID) -> PayslipQuestionModel {
-        if let existing = questionModels[id] {
-            return existing
-        }
-        let model = PayslipQuestionModel(id: id, api: api, scope: scope, report: report)
-        questionModels[id] = model
-        return model
+        questionStore.model(id: id, api: api, scope: scope, report: report)
     }
 
     private func setRefusal(_ refused: Bool) {

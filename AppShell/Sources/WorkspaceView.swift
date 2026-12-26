@@ -87,9 +87,17 @@ struct SpaceView: View {
         }
     }
 
+    @ViewBuilder
     private func page(_ destination: HRSpaceDestination) -> some View {
-        HRFeaturePages.page(destination, context: context)
+        let context = context
+        let content = HRFeaturePages.page(destination, context: context)
             .navigationTitle(copy(destination.entry.titleKey))
+        if destination == .management(.requests) || destination == .management(.home) {
+            // Recreate only question-bearing page models when their scope-bound store is retired.
+            content.id(context.payslipQuestionStore?.id ?? context.scope.generation)
+        } else {
+            content
+        }
     }
 
     private var context: HRFeatureContext {
@@ -104,7 +112,7 @@ struct SpaceView: View {
                 appearance: model.appearance, setAppearance: { model.appearance = $0 },
                 screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) }
             ),
-            checkin: model.checkinDevice
+            checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space)
         )
     }
 

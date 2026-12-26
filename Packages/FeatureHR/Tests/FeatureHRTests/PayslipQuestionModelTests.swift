@@ -131,3 +131,55 @@ struct PayslipQuestionModelTests {
         #expect(english.contains("question.review.resolve"))
     }
 }
+
+extension PayslipQuestionModelTests {
+    @Test func bothEntryPointsShareAnUnconfirmedAnswerAndRetirementClearsIt() async throws {
+        let session = try await session()
+        let owner = session.owner
+        let store = PayslipQuestionStore(scope: owner.scope, authorityRevision: 1, space: .management)
+        let inbox = ApprovalsModel(
+            source: .inbox, api: owner.api, scope: owner.scope, opensPayslipQuestions: true, questionStore: store
+        ) { _ in }
+        let bell = NotificationsModel(api: owner.api, scope: owner.scope, questionStore: store) { _ in }
+
+        // Start in the notification before opening Requests.
+        let fromBell = bell.payslipQuestionModel(session.question)
+        await fromBell.load()
+        let reviewed = try #require(fromBell.detail.value)
+        let answer = try #require(PayslipQuestionAnswer(action: .reply, message: "Reply once"))
+        await owner.server.failNext("/answer", .answerLost)
+        await fromBell.submit(answer, reviewed: reviewed)
+        #expect(fromBell.write.unconfirmedDraft == answer)
+        await inbox.reload()
+
+        let fromInbox = inbox.questionModel(session.question)
+        #expect(fromInbox === fromBell)
+        #expect(inbox.unconfirmed.map(\.id.id) == [session.question])
+        let conflicting = try #require(PayslipQuestionAnswer(action: .resolve, message: "No second intent"))
+        let before = await owner.server.writeKeys.count
+        await fromInbox.submit(conflicting, reviewed: reviewed)
+        #expect(await owner.server.writeKeys.count == before && !fromInbox.canCompose)
+        await fromInbox.retry()
+        #expect(fromBell.confirmedAction == .reply)
+        let keys = await owner.server.writeKeys
+        #expect(keys.suffix(2).count == 2 && Set(keys.suffix(2)).count == 1)
+
+        let other = try await SignedIn(.lead, server: owner.server)
+        #expect(!store.matches(scope: other.scope, authorityRevision: 1, space: .management))
+        #expect(!store.matches(scope: owner.scope, authorityRevision: 2, space: .management))
+        #expect(!store.matches(scope: owner.scope, authorityRevision: 1, space: .employee))
+        let wrongScope = store.model(id: session.question, api: other.api, scope: other.scope) { _ in }
+        #expect(wrongScope.isRetired && wrongScope.detail.value == nil)
+        let current = try #require(fromBell.detail.value)
+        await owner.server.failNext("/answer", .answerLost)
+        await fromBell.submit(conflicting, reviewed: current)
+        #expect(fromBell.write.unconfirmedDraft == conflicting)
+
+        store.retire()
+        #expect(fromBell.isRetired && fromInbox.detail.value == nil && fromBell.write.unconfirmedDraft == nil)
+        #expect(bell.payslipQuestionModel(session.question).isRetired)
+        let last = await owner.server.writeKeys.count
+        await fromInbox.retry()
+        #expect(await owner.server.writeKeys.count == last)
+    }
+}

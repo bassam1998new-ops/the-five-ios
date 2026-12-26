@@ -14,6 +14,7 @@ struct Workspace: Identifiable, Equatable {
     let scope: SessionScope
     let organizationName: String
     let employeeID: UUID?
+    let authorityRevision: Int
     let features: Set<HRServerFeature>
     let entitlements: EntitlementSession
 
@@ -41,7 +42,19 @@ final class AppModel {
     let api: LiveAPI
     private(set) var phase: Phase = .starting
     private(set) var session: SessionState = .validating
-    private(set) var workspace: Workspace?
+    private(set) var workspace: Workspace? {
+        didSet {
+            // AuthSession rotates scope for any changed permission record; also fence revision
+            // and launch features explicitly. Ordinary identical access refreshes retain the key.
+            let replaced = workspace == nil || oldValue?.scope != workspace?.scope
+                || oldValue?.authorityRevision != workspace?.authorityRevision
+                || oldValue?.features != workspace?.features
+            if replaced {
+                payslipQuestions.retire()
+            }
+        }
+    }
+
     /// Signed in, but the permission record is missing or could not be confirmed for too long.
     private(set) var accessUnverified = false
     private(set) var isChecking = false
@@ -75,6 +88,7 @@ final class AppModel {
     @ObservationIgnored private var sawAccount = false
     @ObservationIgnored private var deletionLease: SuspendedAccountLease?
     @ObservationIgnored private var arrival: HRSpaceDestination?
+    @ObservationIgnored private let payslipQuestions = PayslipQuestionStoreOwner()
     /// Observed: the screen follows it when the space changes.
     private var chosenSpace: (account: String, space: HRSpace)?
 
@@ -260,7 +274,7 @@ final class AppModel {
         let features = updatesScope == scope ? features : features.subtracting([.releaseNotes])
         workspace = Workspace(
             scope: scope, organizationName: record.organizationName, employeeID: record.employeeID,
-            features: features,
+            authorityRevision: record.revision, features: features,
             entitlements: EntitlementSession(
                 scope: EntitlementScope(
                     userID: scope.userID, sessionID: scope.sessionID, organizationID: scope.organizationID,
@@ -309,10 +323,25 @@ final class AppModel {
     /// The server just told a page something about the account itself.
     func report(_ problem: APIProblem) {
         switch problem.kind {
-        case .signedOut, .denied: Task { await confirmAccess() }
-        case .updateRequired: Task { await activate() }
+        case .signedOut:
+            payslipQuestions.retire()
+            Task { await confirmAccess() }
+        case .denied: Task { await confirmAccess() }
+        case .updateRequired:
+            payslipQuestions.retire()
+            Task { await activate() }
         default: break
         }
+    }
+
+    /// Keep draft/retry keys shared across the inbox and bell only in this active authority.
+    func payslipQuestionStore(in workspace: Workspace, space: HRSpace) -> PayslipQuestionStore {
+        let current = self.workspace
+        let isCurrent = current?.scope == workspace.scope && current?.authorityRevision == workspace.authorityRevision
+            && current?.features == workspace.features && current.flatMap { self.space(in: $0) } == space
+        return payslipQuestions.store(
+            scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
+        )
     }
 }
 
@@ -342,6 +371,9 @@ extension AppModel {
 
     func choose(_ space: HRSpace, in workspace: Workspace) {
         guard spaces(in: workspace).contains(space) else { return }
+        if space != self.space(in: workspace) {
+            payslipQuestions.retire()
+        }
         chosenSpace = (account(workspace), space)
     }
 
