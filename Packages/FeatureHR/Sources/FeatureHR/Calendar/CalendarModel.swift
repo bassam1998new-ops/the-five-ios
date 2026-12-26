@@ -24,37 +24,89 @@ final class CalendarModel {
     let context: HRFeatureContext
     let range = LiveLoad<CalendarRange>()
     let write = OnceWrite()
-    var period: CalendarPeriod
+    var period: CalendarPeriod {
+        didSet {
+            if period.interval != oldValue.interval || period.span != oldValue.span {
+                selectedDay = nil
+            }
+        }
+    }
+
+    /// Nil shows every date and unscheduled event in the current period.
+    private(set) var selectedDay: String?
     /// Nil shows every status.
     var status: CalendarEventStatus?
     private let now: () -> Date
-    @ObservationIgnored private var loaded: CalendarQuestion?
+    private var loaded: CalendarQuestion?
 
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.now = now
-        period = CalendarPeriod(span: .week, anchor: now())
+        period = CalendarPeriod(span: .month, anchor: now())
     }
 
     var question: CalendarQuestion {
         CalendarQuestion(interval: period.interval, status: status)
     }
 
+    /// Do not display records (or write authority) from the previous question while a new read starts.
+    var isCurrentQuestion: Bool {
+        loaded == question
+    }
+
+    var currentRange: CalendarRange? {
+        isCurrentQuestion ? range.value : nil
+    }
+
+    /// A failed refresh must not keep exposing a stale write grant.
+    var canManage: Bool {
+        currentRange?.canManage == true && range.problem == nil
+    }
+
+    var today: String {
+        WorkplaceTime.day(of: now())
+    }
+
     var days: [CalendarDay] {
-        let events = (range.value?.events ?? []).sorted {
-            ($0.start ?? .distantFuture, $0.title) < ($1.start ?? .distantFuture, $1.title)
+        let events = (currentRange?.events ?? []).filter {
+            $0.start.map(period.contains) ?? true
+        }.sorted {
+            ($0.start ?? .distantFuture, $0.title, $0.id.uuidString) <
+                ($1.start ?? .distantFuture, $1.title, $1.id.uuidString)
         }
         let grouped = Dictionary(grouping: events) { $0.start.map(WorkplaceTime.day(of:)) }
         return grouped.keys.sorted { ($0 ?? "9999") < ($1 ?? "9999") }
             .map { CalendarDay(day: $0, events: grouped[$0] ?? []) }
     }
 
+    var visibleDays: [CalendarDay] {
+        guard let selectedDay else { return days }
+        return days.filter { $0.day == selectedDay }
+    }
+
+    var dayCounts: [String: Int] {
+        Dictionary(uniqueKeysWithValues: days.compactMap { day in
+            day.day.map { ($0, day.events.count) }
+        })
+    }
+
     func event(_ id: UUID) -> CalendarEvent? {
-        range.value?.events.first { $0.id == id }
+        days.flatMap(\.events).first { $0.id == id }
     }
 
     func canChange(_ event: CalendarEvent) -> Bool {
-        range.value?.canManage == true && event.applicationID == nil
+        canManage && self.event(event.id) == event && event.applicationID == nil
+    }
+
+    func selectDay(_ day: String) {
+        guard period.span == .month, let date = WorkplaceTime.noon(of: day), period.contains(date) else { return }
+        // Switching to Week should keep the chosen date in view without making another month read.
+        period.anchor = date
+        selectedDay = day
+    }
+
+    func showAllDays() {
+        selectedDay = nil
     }
 
     func load() async {
@@ -68,14 +120,22 @@ final class CalendarModel {
         })
     }
 
+    func move(by step: Int) {
+        period = period.moved(by: step)
+    }
+
     func showToday() {
         period.anchor = now()
+        selectDay(today)
     }
 
     /// Keeps a saved event on screen when it was moved to another period.
     func show(_ date: Date) {
         if !period.contains(date) {
             period.anchor = date
+        }
+        if selectedDay != nil {
+            selectDay(WorkplaceTime.day(of: date))
         }
     }
 
@@ -87,15 +147,16 @@ final class CalendarModel {
     }
 
     func delete(_ event: CalendarEvent) async -> Bool {
-        await write.run(context, reload: load) { [context] in
+        guard canChange(event) else { return false }
+        return await write.run(context, reload: load) { [context] in
             await context.api.deleteCalendarEvent(context.scope, id: event.id)
         } != nil
     }
 
-    /// A new event starts at 10:00 today, or on the first day on screen when today is not shown.
+    /// A new event starts at 10:00 on the selected date, today or the first day of the period.
     func form(_ event: CalendarEvent?) -> CalendarFormModel {
         write.clear()
-        let day = WorkplaceTime.day(of: period.contains(now()) ? now() : period.interval.start)
+        let day = selectedDay ?? WorkplaceTime.day(of: period.contains(now()) ? now() : period.interval.start)
         let start = WorkplaceTime.instant(day: day, clock: "10:00") ?? now()
         return CalendarFormModel(context: context, event: event, start: start) { [weak self] saved, status in
             if let saved {
