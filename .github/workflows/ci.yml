@@ -258,7 +258,7 @@ jobs:
         with:
           name: native-app-previews
           path: ${{ runner.temp }}/app-previews
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 1
           compression-level: 0
 
