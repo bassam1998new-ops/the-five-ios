@@ -32,6 +32,8 @@ public struct HRFeatureContext {
     public let checkin: CheckinDevice?
     /// One current-space store, shared by Requests and the notification toolbar.
     public let payslipQuestionStore: PayslipQuestionStore?
+    /// In-memory original shift edit/retry scoped to the current verified space.
+    public let shiftTemplateStore: ShiftTemplateStore?
 
     public init(
         scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
@@ -39,7 +41,8 @@ public struct HRFeatureContext {
         features: Set<HRServerFeature>, capabilities: Set<HRCapability> = [], language: FiveAppLanguage,
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions,
-        checkin: CheckinDevice? = nil, payslipQuestionStore: PayslipQuestionStore? = nil
+        checkin: CheckinDevice? = nil, payslipQuestionStore: PayslipQuestionStore? = nil,
+        shiftTemplateStore: ShiftTemplateStore? = nil
     ) {
         self.scope = scope
         self.api = api
@@ -56,6 +59,7 @@ public struct HRFeatureContext {
         self.account = account
         self.checkin = checkin
         self.payslipQuestionStore = payslipQuestionStore
+        self.shiftTemplateStore = shiftTemplateStore
     }
 
     public var isArabic: Bool {

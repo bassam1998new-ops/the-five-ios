@@ -51,6 +51,7 @@ final class AppModel {
                 || oldValue?.features != workspace?.features
             if replaced {
                 payslipQuestions.retire()
+                shiftTemplates.retire()
             }
         }
     }
@@ -89,6 +90,7 @@ final class AppModel {
     @ObservationIgnored private var deletionLease: SuspendedAccountLease?
     @ObservationIgnored private var arrival: HRSpaceDestination?
     @ObservationIgnored private let payslipQuestions = PayslipQuestionStoreOwner()
+    @ObservationIgnored private let shiftTemplates = ShiftTemplateStoreOwner()
     /// Observed: the screen follows it when the space changes.
     private var chosenSpace: (account: String, space: HRSpace)?
 
@@ -328,10 +330,12 @@ final class AppModel {
         switch problem.kind {
         case .signedOut:
             payslipQuestions.retire()
+            shiftTemplates.retire()
             Task { await confirmAccess() }
         case .denied: Task { await confirmAccess() }
         case .updateRequired:
             payslipQuestions.retire()
+            shiftTemplates.retire()
             Task { await activate() }
         default: break
         }
@@ -341,6 +345,15 @@ final class AppModel {
     func payslipQuestionStore(in workspace: Workspace, space: HRSpace) -> PayslipQuestionStore {
         let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
         return payslipQuestions.store(
+            scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
+        )
+    }
+
+    /// Keep an unresolved confirmed shift edit across route changes, but never across authority or active space
+    /// changes.
+    func shiftTemplateStore(in workspace: Workspace, space: HRSpace) -> ShiftTemplateStore {
+        let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
+        return shiftTemplates.store(
             scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
         )
     }
@@ -390,6 +403,7 @@ extension AppModel {
         guard spaces(in: workspace).contains(space) else { return }
         if space != self.space(in: workspace) {
             payslipQuestions.retire()
+            shiftTemplates.retire()
         }
         chosenSpace = (account(workspace), space)
     }

@@ -118,7 +118,8 @@ struct SpaceView: View {
                 appearance: model.appearance, setAppearance: { model.appearance = $0 },
                 screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) }
             ),
-            checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space)
+            checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space),
+            shiftTemplateStore: model.shiftTemplateStore(in: workspace, space: space)
         )
     }
 
