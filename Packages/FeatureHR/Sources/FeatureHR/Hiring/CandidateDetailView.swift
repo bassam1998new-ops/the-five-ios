@@ -163,6 +163,17 @@ struct CandidateDetailView: View {
             application.matchScore.map { copy.format("candidate.match", copy.amount($0)) },
             application.isArchived ? copy("candidate.isArchived") : nil,
         ])
+        if model.detail.problem == nil, !model.detail.isLoading {
+            NavigationLink(copy("offer.title")) {
+                ApplicationOfferPage(
+                    parent: model, candidateID: candidate.id, roleID: application.roleID,
+                    applicationID: application.id, language: language
+                )
+            }
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityLabel(copy.format("offer.openRole", role))
+            .accessibilityIdentifier("candidate-offer-\(application.id.uuidString.lowercased())")
+        }
         NavigationLink(copy("scorecards.title")) {
             ScorecardsPage(
                 model: model, candidate: candidate.id, application: application.id, language: language
