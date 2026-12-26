@@ -2,13 +2,15 @@ import CoreAuth
 import Foundation
 import OpenAPIRuntime
 
-/// Reads the server's permission record with the same strictness as the website. A record that
+/// Reads the fields of the server's permission record used by the iOS workspace. A record that
 /// does not match grants nothing. The role name inside it is ignored on purpose.
 enum SessionAuthorityProjection {
     static func authority(_ data: Components.Schemas.SessionResponse.dataPayload) -> SessionAuthority? {
         let record = data.authority.additionalProperties
         guard string(record["actor_id"]) == data.user_id, string(record["org_id"]) == data.org_id,
               let phase = string(record["phase"]), ["expand", "enforced"].contains(phase),
+              let membership = record["membership_generation"]?.value as? Int,
+              (0 ... 9_007_199_254_740_991).contains(membership), // The web validator requires a JS-safe integer.
               let revision = record["revision"]?.value as? Int, revision >= 0,
               let sections = strings(record["effective_sections"]),
               record.keys.contains("employee_id"),
