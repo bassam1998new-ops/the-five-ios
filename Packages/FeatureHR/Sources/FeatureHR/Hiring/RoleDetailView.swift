@@ -1,3 +1,4 @@
+import CoreContracts
 import CoreNetwork
 import DesignSystem
 import SwiftUI
@@ -8,6 +9,7 @@ struct RoleDetailView: View {
     let language: FiveAppLanguage
     @State private var confirming: RoleAction?
     @State private var form: RoleFormModel?
+    @State private var canReviewCandidates = false
 
     private var copy: HiringCopy {
         HiringCopy(language: language)
@@ -32,12 +34,29 @@ struct RoleDetailView: View {
             }
             if let detail {
                 facts(detail)
+                if canReviewCandidates, model.detail.problem == nil, detail.role.status != .archived {
+                    Section {
+                        NavigationLink {
+                            RoleCandidateReviewPage(context: model.context, roleID: id)
+                        } label: {
+                            Label(copy("compare.roleCandidates"), systemImage: "person.2")
+                                .frame(minHeight: CGFloat.five.minTapTarget)
+                        }
+                        .accessibilityIdentifier("role-review-candidates")
+                    }
+                }
                 actions(detail.role)
             }
         }
         .navigationTitle(copy("role.title"))
-        .task { await model.open(id) }
-        .refreshable { await model.open(id, fresh: false) }
+        .task {
+            await model.open(id)
+            await checkCandidateRead()
+        }
+        .refreshable {
+            await model.open(id, fresh: false)
+            await checkCandidateRead()
+        }
         .confirmationDialog(
             confirmTitle, isPresented: Binding(get: { confirming != nil }, set: {
                 if !$0 {
@@ -61,6 +80,21 @@ struct RoleDetailView: View {
             if let form {
                 RoleFormView(form: form, language: language) { self.form = nil }
             }
+        }
+    }
+
+    /// A role count or its visibility is not permission to read candidates. Offer the route only
+    /// after the current candidate-section grant and exact role-filtered read both succeed.
+    private func checkCandidateRead() async {
+        canReviewCandidates = false
+        guard model.context.can(.management(.roles)), model.context.can(.management(.candidates)),
+              let detail, detail.role.status != .archived,
+              model.detail.problem == nil else { return }
+        switch await model.api.hiringCandidates(model.scope, roleID: id, limit: 1) {
+        case .success:
+            if !Task.isCancelled { canReviewCandidates = true }
+        case let .failure(problem):
+            if problem.concernsSession { model.context.report(problem) }
         }
     }
 

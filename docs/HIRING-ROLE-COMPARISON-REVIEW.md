@@ -1,0 +1,9 @@
+# Hiring: role candidate comparison
+
+A read-only native journey uses the exact generated role read, role-filtered candidate list, and candidate detail operations. It offers role review only when both management destinations are permitted and an actual role-filtered read succeeds. Two distinct, active candidates are selected within one role. Comparison refresh independently checks role authority and both candidate records, and publishes neither column unless each has exactly one current application for the chosen role. No data persists outside the current screen or is exported.
+
+The web phone comparison uses two finalists with blind and differences-only controls. This native slice shows only recorded application stage, match, notice, experience, skills, and expected salary where both fresh candidate details explicitly grant pay authority. A missing value stays missing; there is no invented currency, score, ranking or automated recommendation. Blind view hides names, not all identifying characteristics, and states this limit. No contact data, CV, current salary, free-form notes or addresses are retained by the comparison.
+
+Existing backend gaps remain held: Dina voice results, offer or pass actions, shortlist sharing, saved searches, and other richer compare features. The exact generated contract supplies no separate salary-read capability, so comparison withholds both salary values unless both candidate details grant the stronger pay capability. The display does not claim complete web parity. No backend changes or new permission rules.
+
+Synthetic tests exercise role membership, duplicate and unrelated selections, revoked scope, absent pay authority, missing versus available values, and no additional writes during comparison. Native compilation and signed-in device evidence are separate gates.
