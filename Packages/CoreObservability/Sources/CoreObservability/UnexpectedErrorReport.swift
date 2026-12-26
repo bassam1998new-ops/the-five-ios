@@ -27,7 +27,8 @@ public struct UnexpectedErrorReport: Sendable, Equatable {
             method: metadata["method"], statusCode: status, requestID: requestId
         )
         if let route = metadata["routeTemplate"].flatMap(SafeHTTPFailureMetadata.safeTemplate),
-           ObservabilitySanitizer.sanitize(route) == route {
+           ObservabilitySanitizer.sanitize(route) == route
+        {
             tags["routeTemplate"] = route
         }
         if let id = tags["requestId"], ObservabilitySanitizer.sanitize(id) != id {
