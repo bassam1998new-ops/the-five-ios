@@ -79,7 +79,9 @@ struct BillingLifecycleTests {
         let file = try #require(model.previewURL)
         #expect(model.presentedID == notShown.id)
         #expect(file.lastPathComponent == "invoice.pdf")
-        #expect(try Data(contentsOf: file).starts(with: Data("%PDF-".utf8)))
+        let bytes = try Data(contentsOf: file)
+        #expect(bytes.starts(with: Data("%PDF-".utf8)))
+        #expect(bytes.suffix(1024).range(of: Data("%%EOF".utf8)) != nil)
         #expect(await pdfCalls(signedIn) == ["GET /v1/billing/invoices/\(notShown.id.uuidString.lowercased())/pdf"])
         model.previewURL = nil
         #expect(model.presentedID == nil && !FileManager.default.fileExists(atPath: file.path))
@@ -202,13 +204,15 @@ struct BillingLifecycleTests {
         let (signedIn, model) = try await setup()
         let first = try #require(model.invoices.value)
         let older = try await signedIn.api.billingInvoices(signedIn.scope, offset: 24).get()
-        var pagination = BillingPagination()
-        let visible = pagination.first(first)
-        #expect(pagination.nextOffset == 24)
-        let repeated = pagination.append(BillingInvoicePage(invoices: Array(first.invoices.prefix(4)), hasMore: true),
-                                         to: visible)
-        #expect(repeated.invoices.count == 24 && repeated.hasMore && pagination.nextOffset == 28)
-        let complete = pagination.append(older, to: repeated)
-        #expect(complete.invoices.count == 26 && !complete.hasMore && pagination.nextOffset == 30)
+        #expect(first.invoices.count == 24 && first.nextOffset == 24)
+        let repeated = BillingPagination.append(
+            BillingInvoicePage(invoices: Array(first.invoices.prefix(4)), nextOffset: 48), to: first
+        )
+        #expect(repeated.invoices.count == 24 && repeated.hasMore && repeated.nextOffset == 48)
+        let empty = BillingPagination.append(BillingInvoicePage(invoices: [], nextOffset: 72), to: repeated)
+        #expect(empty.invoices.count == 24 && empty.hasMore && empty.nextOffset == 72)
+        // The final two visible rows can follow several partially mapped raw slices.
+        let complete = BillingPagination.append(older, to: empty)
+        #expect(complete.invoices.count == 26 && !complete.hasMore && complete.nextOffset == nil)
     }
 }

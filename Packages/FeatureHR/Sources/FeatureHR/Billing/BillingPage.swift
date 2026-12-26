@@ -105,8 +105,8 @@ struct BillingPage: View {
             }
         }
         if page.invoices.isEmpty {
-            FiveEmptyRow(systemName: "doc.text", text: copy("invoices.empty"))
-                .accessibilityIdentifier("billing-empty")
+            FiveEmptyRow(systemName: "doc.text", text: copy(page.hasMore ? "invoices.partial" : "invoices.empty"))
+                .accessibilityIdentifier(page.hasMore ? "billing-partial-empty" : "billing-empty")
         }
         ForEach(page.invoices) { invoice in
             InvoiceRow(

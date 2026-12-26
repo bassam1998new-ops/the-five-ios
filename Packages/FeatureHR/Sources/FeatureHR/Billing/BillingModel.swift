@@ -3,18 +3,10 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// Page offsets count server rows consumed, not how many unique invoices are visible. If an
-/// invoice appears twice after a newer issue shifts the history, prefer its latest confirmed row.
-struct BillingPagination {
-    private(set) var nextOffset = 0
-
-    mutating func first(_ page: BillingInvoicePage) -> BillingInvoicePage {
-        nextOffset = 0
-        return append(page, to: BillingInvoicePage(invoices: [], hasMore: true))
-    }
-
-    mutating func append(_ page: BillingInvoicePage, to shown: BillingInvoicePage) -> BillingInvoicePage {
-        nextOffset += page.invoices.count
+/// Merge authorized rows without changing the next server offset, even when all rows in a raw
+/// slice were unmappable or already shown. Prefer the latest confirmed copy of a repeated invoice.
+enum BillingPagination {
+    static func append(_ page: BillingInvoicePage, to shown: BillingInvoicePage) -> BillingInvoicePage {
         var rows = shown.invoices
         var indexes: [UUID: Int] = [:]
         for (index, invoice) in rows.enumerated() { indexes[invoice.id] = index }
@@ -26,7 +18,7 @@ struct BillingPagination {
                 rows.append(invoice)
             }
         }
-        return BillingInvoicePage(invoices: rows, hasMore: page.hasMore && !page.invoices.isEmpty)
+        return BillingInvoicePage(invoices: rows, nextOffset: page.nextOffset)
     }
 }
 
@@ -45,7 +37,6 @@ final class BillingModel {
     private(set) var failedID: UUID?
     /// Unavailable documents require a fresh invoice list before another attempt.
     private var blocked = Set<UUID>()
-    @ObservationIgnored private var pagination = BillingPagination()
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var previewTicket: UUID?
     @ObservationIgnored private var presentedInvoice: BillingInvoice?
@@ -84,7 +75,6 @@ final class BillingModel {
         generation = UUID()
         summary = LiveLoad()
         invoices = LiveLoad()
-        pagination = BillingPagination()
         blocked.removeAll()
         moreProblem = nil
         isLoadingMore = false
@@ -132,7 +122,7 @@ final class BillingModel {
         }
         let planLoad = LiveLoad<BillingSummary>()
         let invoiceLoad = LiveLoad<BillingInvoicePage>()
-        let normalized = page.map { pagination.first($0) }.mapError { APIProblem($0.kind) }
+        let normalized = page.mapError { APIProblem($0.kind) }
         await planLoad.load { plan.mapError { APIProblem($0.kind) } }
         await invoiceLoad.load { normalized }
         // Publish both local results only after the last suspension has rechecked the session.
@@ -147,7 +137,7 @@ final class BillingModel {
     }
 
     func loadMore() async {
-        guard admitted, let shown = invoices.value, shown.hasMore, invoices.problem == nil,
+        guard admitted, let shown = invoices.value, let offset = shown.nextOffset, invoices.problem == nil,
               !isRefreshing, !isLoadingMore, !invoices.isLoading else { return }
         let asked = generation
         isLoadingMore = true
@@ -155,7 +145,7 @@ final class BillingModel {
         defer {
             if asked == generation { isLoadingMore = false }
         }
-        let result = await context.api.billingInvoices(context.scope, offset: pagination.nextOffset)
+        let result = await context.api.billingInvoices(context.scope, offset: offset)
         let current = await context.api.billingScopeIsCurrent(context.scope)
         guard asked == generation, !Task.isCancelled else { return }
         guard current else {
@@ -164,7 +154,7 @@ final class BillingModel {
         }
         switch result {
         case let .success(page):
-            invoices.replace(pagination.append(page, to: shown))
+            invoices.replace(BillingPagination.append(page, to: shown))
             if let presentedInvoice, !stillListed(presentedInvoice) { closePreview() }
         case let .failure(problem):
             if Self.losesAccess(problem) {
@@ -175,6 +165,9 @@ final class BillingModel {
         }
     }
 
+    /// Exact current cached authorized row, not a server revision or atomic PDF metadata fingerprint.
+    /// The generated PDF request independently rechecks authority for this invoice ID; there is no
+    /// separate invoice revision/readback endpoint.
     private func stillListed(_ invoice: BillingInvoice) -> Bool {
         admitted && !isRefreshing && invoices.problem == nil && !invoices.isLoading && invoice.hasPDF
             && !blocked.contains(invoice.id) && invoices.value?.invoices.contains(invoice) == true

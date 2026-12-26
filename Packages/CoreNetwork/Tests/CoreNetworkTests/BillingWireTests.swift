@@ -39,14 +39,14 @@ struct BillingWireTests {
         """
     }
 
-    @Test func wrongPageIdentityDuplicateIDsAndAnEmptyMorePageFailClosed() async throws {
+    @Test func wrongPageIdentityDuplicateIDsAndOversizedPageFailClosed() async throws {
         let me = try await SignedIn(.owner)
         let invoice = row()
         let valid = try await page(me, rows: [invoice], offset: 24).billingInvoices(me.scope, offset: 24).get()
-        #expect(valid.invoices.count == 1 && !valid.hasMore)
+        #expect(valid.invoices.count == 1 && !valid.hasMore && valid.nextOffset == nil)
         for invalid in [
             page(me, rows: [invoice], offset: 0), page(me, rows: [invoice], limit: 23, offset: 24),
-            page(me, rows: [invoice, invoice], offset: 24), page(me, rows: [], offset: 24, more: true),
+            page(me, rows: [invoice, invoice], offset: 24),
             page(me, rows: (0 ..< 25).map { _ in row() }, offset: 24),
         ] {
             guard case let .failure(problem) = await invalid.billingInvoices(me.scope, offset: 24) else {
@@ -57,15 +57,37 @@ struct BillingWireTests {
         }
     }
 
-    @Test func PDFSignatureMustMatchTheGeneratedPDFBody() async throws {
+    @Test func shortAndEmptyMappedPagesAdvanceByTheEchoedRawLimit() async throws {
+        let me = try await SignedIn(.owner)
+        let short = try await page(me, rows: (0 ..< 4).map { _ in row() }, more: true)
+            .billingInvoices(me.scope, offset: 0).get()
+        #expect(short.invoices.count == 4 && short.hasMore && short.nextOffset == 24)
+        let empty = try await page(me, rows: [], offset: 24, more: true)
+            .billingInvoices(me.scope, offset: 24).get()
+        #expect(empty.invoices.isEmpty && empty.hasMore && empty.nextOffset == 48)
+        let exhausted = try await page(me, rows: [], offset: 48)
+            .billingInvoices(me.scope, offset: 48).get()
+        #expect(exhausted.invoices.isEmpty && !exhausted.hasMore && exhausted.nextOffset == nil)
+
+        // A positive continuation must fit the generated response's safe integer range.
+        let lastOffset = 9_007_199_254_740_991 - 23
+        let overflow = await page(me, rows: [], offset: lastOffset, more: true)
+            .billingInvoices(me.scope, offset: lastOffset)
+        #expect(overflow == .failure(APIProblem(.unreachable)))
+    }
+
+    @Test func PDFSignatureAndTailMustMatchTheGeneratedPDFBody() async throws {
         let me = try await SignedIn(.owner)
         let id = UUID()
-        let pdf = Data("%PDF-1.4\n% Synthetic invoice\n".utf8)
+        let pdf = PreviewHelp.sampleInvoicePDF()
         let valid = api(me, contentType: "application/pdf", bytes: pdf)
         #expect(try await valid.billingInvoicePDF(me.scope, id: id).get() == pdf)
-        for (type, data) in [("application/pdf", Data("%PDFx not a PDF".utf8)),
-                             ("application/pdf", Data()), ("text/html", pdf)]
-        {
+        for (type, data) in [
+            ("application/pdf", Data("%PDFx not a PDF".utf8)),
+            ("application/pdf", Data("%PDF-1.4\n% Truncated invoice\n".utf8)),
+            ("application/pdf", pdf + Data(repeating: 0, count: 1024)),
+            ("application/pdf", Data()), ("text/html", pdf),
+        ] {
             let invalid = api(me, contentType: type, bytes: data)
             guard case let .failure(problem) = await invalid.billingInvoicePDF(me.scope, id: id) else {
                 Issue.record("Non-PDF response accepted")

@@ -126,13 +126,30 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا توجد فواتير بعد"
+            "value": "لا توجد فواتير متاحة"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No invoices yet"
+            "value": "No invoices available"
+          }
+        }
+      }
+    },
+    "invoices.partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد فواتير متاحة هنا. قد تجد المزيد في السجل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No invoices available here. More history may be available."
           }
         }
       }
