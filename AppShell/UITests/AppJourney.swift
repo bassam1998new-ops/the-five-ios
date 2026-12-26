@@ -142,7 +142,30 @@ struct AppJourney {
         XCTAssertGreaterThan(colours(picture), 2, "\(id) is blank", file: file, line: line)
     }
 
+    /// The tab bar changes look with an animation, so it is given time to become dark, and fails if it never does.
+    func expectDarkTabBar(file: StaticString = #filePath, line: UInt = #line) {
+        let bar = app.tabBars.firstMatch
+        expect(bar, file: file, line: line)
+        let deadline = Date().addingTimeInterval(15)
+        while brightness(bar) > 90, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        XCTAssertLessThanOrEqual(brightness(bar), 90, "The tab bar is not dark", file: file, line: line)
+    }
+
+    /// The average of the red, green and blue values, from 0 (black) to 255 (white).
+    private func brightness(_ picture: XCUIElement) -> Int {
+        let values = pixels(picture)
+        guard !values.isEmpty else { return 255 }
+        let total = values.reduce(0) { $0 + Int($1 & 0xFF) + Int($1 >> 8 & 0xFF) + Int($1 >> 16 & 0xFF) }
+        return total / (values.count * 3)
+    }
+
     private func colours(_ picture: XCUIElement) -> Int {
+        Set(pixels(picture)).count
+    }
+
+    private func pixels(_ picture: XCUIElement) -> [UInt32] {
         let side = 16
         var pixels = [UInt32](repeating: 0, count: side * side)
         guard let image = picture.screenshot().image.cgImage,
@@ -150,9 +173,9 @@ struct AppJourney {
                   data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
               )
-        else { return 0 }
+        else { return [] }
         context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return Set(pixels).count
+        return pixels
     }
 
     /// Names listed in scripts/app_checkpoints/ are delivered for review.

@@ -30,6 +30,7 @@ final class AccountJourneyUITests: XCTestCase {
         let journey = openAccount()
         journey.tap("appearance-dark")
         XCTAssertTrue(journey.button("appearance-dark").isSelected)
+        journey.expectDarkTabBar()
         journey.capture("appearance-dark")
     }
 
