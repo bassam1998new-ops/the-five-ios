@@ -18,10 +18,10 @@ concurrency:
 jobs:
   ci:
     # One job on purpose: free Macs are scarce, and four jobs each waited for their own.
-    # Apple silicon on purpose: the UI tests did not finish in three and a half hours on the free Intel Mac.
-    # When GitHub has no Mac to give, re-run the job.
+    # The standard free Intel runner: the Apple silicon allocation failed before tests.
+    # Intel may be slower, and runner availability is not guaranteed.
     name: Lint, test, and build
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 240
     steps:
       - name: Checkout
