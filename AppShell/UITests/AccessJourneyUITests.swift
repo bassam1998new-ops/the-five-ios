@@ -51,6 +51,40 @@ final class AccessJourneyUITests: XCTestCase {
         journey.capture("employee-space")
     }
 
+    @MainActor func testManualHybridThenEmployeeSignInRetiresManagementPages() {
+        // One process and one in-memory company: this is an account switch, not a tenant switch.
+        let journey = AppJourney(self, "en")
+        journey.expect(journey.button("auth-sign-in"))
+        signIn(journey, "lead")
+        journey.expect(journey.button("hr-space-switch"))
+        journey.expect(journey.element("management-open-requests"))
+        journey.tap("hr-space-switch")
+        journey.tap("hr-space-employee")
+        journey.expect(journey.reach("home-request-leave"))
+        journey.tap("hr-space-switch")
+        journey.tap("hr-space-management")
+        journey.expect(journey.element("management-open-requests"))
+        journey.tap("management-open-requests")
+        journey.expect(journey.element("requests-inbox"))
+        let previousRow = journey.reach("approval-row-lv-a1f3c2")
+        journey.expect(previousRow)
+        journey.app.navigationBars.buttons.firstMatch.tap()
+        journey.expect(journey.element("management-open-requests"))
+        journey.tap("hr-space-account")
+        journey.tap("shell-sign-out")
+        journey.expect(journey.button("auth-sign-in"))
+        XCTAssertFalse(journey.app.tabBars.firstMatch.exists)
+
+        signIn(journey, "employee")
+        journey.expect(journey.reach("home-request-leave"))
+        XCTAssertFalse(journey.button("hr-space-switch").exists)
+        XCTAssertFalse(journey.element("management-open-requests").exists)
+        XCTAssertFalse(journey.element("requests-inbox").exists)
+        XCTAssertFalse(previousRow.exists)
+        journey.tap("home-request-leave")
+        journey.expect(journey.element("leave-quote"))
+    }
+
     @MainActor func testLimitedStaffAndUnlinkedEmployeeEN() {
         limitedAndDenied("en")
     }

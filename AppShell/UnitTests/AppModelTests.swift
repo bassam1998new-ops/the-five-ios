@@ -91,6 +91,41 @@ struct AppModelTests {
         #expect(workspace.entitlements.hrSpaceGrant(for: .employee)?.destinations.contains(.employee(.leave)) == true)
     }
 
+    @Test func oldManagementScopeCannotReadOrNavigateAfterAnotherAccountSignsIn() async throws {
+        let server = PreviewServer(enabling: ["payroll"])
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let before = try #require(model.workspace)
+        let oldQuestions = model.payslipQuestionStore(in: before, space: .management)
+        model.signOut()
+        #expect(oldQuestions.isRetired && model.workspace == nil)
+        #expect(await wait { model.session == .signedOut })
+        _ = await model.auth.synchronizeSession()
+        model.auth.email = PreviewPerson.employee.email
+        model.auth.password = PreviewPerson.password
+        guard case .authorized = await model.auth.signIn() else {
+            Issue.record("Expected the sample employee to sign in")
+            return
+        }
+        #expect(await wait { model.workspace != nil })
+        let after = try #require(model.workspace)
+        #expect(after.scope.userID != before.scope.userID && after.scope.generation != before.scope.generation)
+        #expect(after.scope.organizationID == before.scope.organizationID, "The preview has one company")
+        #expect(model.spaces(in: after) == [.employee])
+        #expect(model.destinations(in: before, space: .management).isEmpty)
+        model.open(.management(.requests), in: before)
+        #expect(model.takeArrival() == nil)
+        let callsBefore = await server.requests.filter { $0 == "GET /v1/approvals" }.count
+        guard case let .failure(problem) = await model.api.approvalInbox(before.scope) else {
+            Issue.record("A retired management scope returned data")
+            return
+        }
+        #expect(problem.kind == .signedOut)
+        let callsAfter = await server.requests.filter { $0 == "GET /v1/approvals" }.count
+        #expect(callsAfter == callsBefore, "No old-scoped request reaches the preview server")
+    }
+
     @Test func limitedStaffGetsOnlyHomeAndMeButAnUnlinkedEmployeeGetsNoSpace() async throws {
         let office = try app(person: .office)
         await office.activate()
