@@ -38,8 +38,7 @@ public struct SentryCrashReporter: CrashReporter {
     static func event(for report: UnexpectedErrorReport) -> Event {
         let event = Event(level: .error)
         event.exceptions = [Exception(value: SentryEventScrubber.hidden, type: report.name)]
-        event.tags = report.tags
-        event.fingerprint = report.fingerprint
+        SentryEventScrubber.remember(report, for: event)
         return event
     }
 }

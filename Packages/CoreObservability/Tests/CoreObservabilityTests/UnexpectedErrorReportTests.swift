@@ -38,6 +38,19 @@ struct UnexpectedErrorReportTests {
         #expect(!made.fingerprint.contains("synthetic-id"))
     }
 
+    @Test func aCallerCannotPutFreeTextIntoAllowedTransportValues() throws {
+        let note = "Fictional employee asked for family leave"
+        #expect(UnexpectedErrorReport(failure, requestId: note, metadata: ["statusCode": note]) == nil)
+        #expect(report(["statusCode": "700"]) == nil)
+        let made = try #require(UnexpectedErrorReport(
+            failure, requestId: note, metadata: [
+                "method": note, "routeTemplate": note, "domain": note, "code": note, "requestId": note,
+            ]
+        ))
+        #expect(made.tags == ["domain": failure.domain, "code": "0"])
+        #expect(!made.fingerprint.joined().contains(note))
+    }
+
     @Test func theEnvironmentIsOnePlainWord() {
         func environment(_ value: String) -> String? {
             ObservabilityConfiguration.load(from: ["SENTRY_ENVIRONMENT": value]).environment

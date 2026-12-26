@@ -16,15 +16,26 @@ public struct UnexpectedErrorReport: Sendable, Equatable {
     }
 
     public init?(_ error: SanitizedError, requestId: String?, metadata: [String: String]) {
-        if let status = metadata["statusCode"].flatMap(Int.init) {
-            guard status >= 500 else { return nil }
+        let status = metadata["statusCode"].flatMap(Int.init)
+        if metadata["statusCode"] != nil {
+            guard let status, (500 ... 599).contains(status) else { return nil }
         } else if error.domain == NSURLErrorDomain || error.typeName == "CancellationError" {
             return nil
         }
-        var tags = metadata.filter { Self.tagNames.contains($0.key) }
+        // Re-validate the typed transport values even if a caller bypasses Observability.
+        var tags = SafeHTTPFailureMetadata.fields(
+            method: metadata["method"], statusCode: status, requestID: requestId
+        )
+        if let route = metadata["routeTemplate"].flatMap(SafeHTTPFailureMetadata.safeTemplate),
+           ObservabilitySanitizer.sanitize(route) == route
+        {
+            tags["routeTemplate"] = route
+        }
+        if let id = tags["requestId"], ObservabilitySanitizer.sanitize(id) != id {
+            tags["requestId"] = nil
+        }
         tags["domain"] = error.domain
         tags["code"] = String(error.code)
-        tags["requestId"] = requestId
         name = error.typeName
         self.tags = tags
     }
