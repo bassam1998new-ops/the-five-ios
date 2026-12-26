@@ -1,11 +1,13 @@
 import CoreNetwork
 import DesignSystem
+import Foundation
 import SwiftUI
 
 /// The workspace change history. Nothing here can be edited.
 struct AuditLogPage: View {
     @State private var model: AuditModel
-    @State private var opened: AuditEntry?
+    @State private var opened: String?
+    @State private var search = ""
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: AuditModel(context: context))
@@ -37,10 +39,16 @@ struct AuditLogPage: View {
             }
         }
         .refreshable { await model.load() }
-        .navigationDestination(item: $opened) { entry in
-            AuditEntryView(entry: entry, copy: copy) { action in
-                opened = nil
-                Task { await model.apply(AuditFilter(entity: model.filter.entity, action: action)) }
+        .searchable(text: $search, prompt: copy.text("search.prompt"))
+        .navigationDestination(item: $opened) { id in
+            if let entry = model.entry(id) {
+                AuditEntryView(entry: entry, copy: copy) { action in
+                    opened = nil
+                    Task { await model.apply(AuditFilter(entity: model.filter.entity, action: action)) }
+                }
+            } else {
+                ContentUnavailableView(copy.text("detail.unavailable"), systemImage: "doc.text.magnifyingglass")
+                    .accessibilityIdentifier("audit-detail-unavailable")
             }
         }
         .accessibilityIdentifier("audit-page")
@@ -78,25 +86,45 @@ struct AuditLogPage: View {
 
     @ViewBuilder
     private func list(_ page: AuditPage) -> some View {
+        let shown = model.rows(page, search: search)
+        let isSearching = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if isSearching {
+            EmployeeCard(title: nil) {
+                EmployeeNote(text: copy.text(page.hasMore ? "search.partial" : "search.loaded"))
+                FinanceFact(
+                    label: copy.text("search.matches"),
+                    value: FiveLocale.formatInteger(shown.count, locale: language.locale)
+                )
+            }
+            .accessibilityIdentifier("audit-search-scope")
+        }
         if page.entries.isEmpty {
             EmployeeCard(title: nil) {
                 EmployeeNote(text: copy.text("empty"))
                     .accessibilityIdentifier("audit-empty")
             }
+        } else if shown.isEmpty {
+            EmployeeCard(title: nil) {
+                EmployeeNote(text: copy.text("search.noMatch"))
+                    .accessibilityIdentifier("audit-no-matches")
+            }
         } else {
-            ForEach(page.entries) { entry in
+            ForEach(shown) { entry in
                 EmployeeCard(title: nil) {
-                    AuditRow(entry: entry, copy: copy) { opened = entry }
+                    AuditRow(entry: entry, copy: copy) {
+                        if model.entry(entry.id) != nil { opened = entry.id }
+                    }
+                    .disabled(model.entry(entry.id) == nil)
                 }
             }
-            if let problem = model.moreProblem {
-                EmployeeNote(text: problem.message ?? copy.text("more.failed"))
-            }
-            if model.isLoadingMore {
-                ProgressView(copy.text("more.loading"))
-            } else if page.hasMore {
-                button("more", identifier: "audit-load-more") { await model.loadMore() }
-            }
+        }
+        if let problem = model.moreProblem {
+            EmployeeNote(text: problem.message ?? copy.text("more.failed"))
+        }
+        if model.isLoadingMore {
+            ProgressView(copy.text("more.loading"))
+        } else if page.hasMore, model.log.problem == nil {
+            button("more", identifier: "audit-load-more") { await model.loadMore() }
         }
     }
 

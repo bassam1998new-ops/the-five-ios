@@ -22,6 +22,7 @@ struct AuditRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .privacySensitive()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("audit-row")
@@ -52,6 +53,7 @@ struct AuditEntryView: View {
                     .accessibilityIdentifier("audit-filter-action")
             }
         }
+        .privacySensitive()
         .navigationTitle(copy.title(entry))
     }
 }

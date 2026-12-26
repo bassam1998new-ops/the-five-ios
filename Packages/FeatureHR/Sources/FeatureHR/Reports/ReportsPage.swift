@@ -14,7 +14,13 @@ final class ReportsModel {
     }
 
     func load() async {
-        await context.noteEmployeeProblem(reports.load { await context.api.reports(context.scope) })
+        let includePayroll = context.canViewPaidPayrollReports
+        await context.noteEmployeeProblem(reports.load {
+            let result = await context.api.reports(context.scope)
+            return result.map { entries in
+                entries.filter { includePayroll || $0.key != .payrollSummary }
+            }
+        })
     }
 
     /// Only reports the server offers, grouped in a fixed order.

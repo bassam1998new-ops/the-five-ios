@@ -1,3 +1,4 @@
+import CoreContracts
 import CoreNetwork
 @testable import DesignSystem
 @testable import FeatureHR
@@ -10,10 +11,14 @@ struct ReportChartsFeatureTests {
 
     private func model(
         _ person: PreviewPerson,
-        _ features: Set<HRServerFeature> = [.reportCharts]
+        _ features: Set<HRServerFeature> = [.reportCharts, .payroll],
+        destinations: Set<HRSpaceDestination> = [.management(.payrollOverview)]
     ) async throws -> (SignedIn, ReportChartsModel) {
         let signedIn = try await SignedIn(person, server: PreviewServer(enabling: features))
-        return try await (signedIn, ReportChartsModel(context: signedIn.context(features: features)))
+        return try await (
+            signedIn,
+            ReportChartsModel(context: signedIn.context(features: features, destinations: destinations))
+        )
     }
 
     @Test func theOwnerGetsEveryReport() async throws {
@@ -22,6 +27,26 @@ struct ReportChartsFeatureTests {
         let charts = try #require(model.charts.value)
         #expect(charts.attendance != nil && charts.paidPayroll != nil)
         #expect(charts.hiringFunnel != nil && charts.openRoles?.recruiters != nil)
+    }
+
+    @Test func reportsOnlyDoesNotRetainPayrollFiguresWithoutIndependentAccess() async throws {
+        let (signedIn, model) = try await model(
+            .owner,
+            [.reportCharts, .payroll],
+            destinations: [.management(.reports)]
+        )
+        await model.load()
+        #expect(!model.isPaidPayrollOffered)
+        #expect(model.charts.value?.attendance != nil)
+        #expect(model.charts.value?.paidPayroll == nil)
+        #expect(model.charts.value?.unavailable.contains(.paidPayroll) == false)
+        #expect(await signedIn.server.requests.allSatisfy { !$0.contains("/finance/summary") })
+    }
+
+    @Test func payrollDestinationWithoutPublishedPayrollFeatureDoesNotExposeCharts() async throws {
+        let (_, model) = try await model(.owner, [.reportCharts])
+        await model.load()
+        #expect(!model.isPaidPayrollOffered && model.charts.value?.paidPayroll == nil)
     }
 
     @Test func nothingIsAskedWhileTheServerHasNoCharts() async throws {

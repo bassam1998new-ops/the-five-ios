@@ -22,7 +22,7 @@ struct ReportChartsAPITests {
             store: ReportsCredential(person: person), transport: connection.sessionTransport
         )
         guard case let .authorized(scope) = await session.restore() else { throw SessionError.signedOut }
-        return try await connection.api(authorization: session).reportCharts(scope).get()
+        return try await connection.api(authorization: session).reportCharts(scope, includePaidPayroll: true).get()
     }
 
     @Test func amountsStayExactAndCurrenciesApart() async throws {

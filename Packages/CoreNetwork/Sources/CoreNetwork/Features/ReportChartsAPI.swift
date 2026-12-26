@@ -87,7 +87,9 @@ private func reportMonth(_ value: String) throws -> String {
 }
 
 public extension LiveAPI {
-    func reportCharts(_ scope: SessionScope) async -> Result<ReportCharts, APIProblem> {
+    func reportCharts(
+        _ scope: SessionScope, includePaidPayroll: Bool
+    ) async -> Result<ReportCharts, APIProblem> {
         await read(scope) { client in
             let data = try await client.getReportsCharts().ok.body.json.data
             let attendance = try data.attendance?.days.map { day in
@@ -98,18 +100,25 @@ public extension LiveAPI {
                     expected: day.expected.map(reportCount)
                 )
             }
-            let paidPayroll = try data.paidPayroll.map { report in
-                try ReportCharts.Payroll(
-                    periods: report.periods.map(reportMonth),
-                    series: report.currencies.map { row in
-                        try ReportCharts.PaySeries(currency: row.currency, months: row.months.map { paid in
-                            try ReportCharts.PayMonth(
-                                period: reportMonth(paid.period), net: reportPay(paid.netMinor),
-                                employerCost: reportPay(paid.employerCostMinor), payslips: reportCount(paid.payslips)
-                            )
-                        })
-                    }
-                )
+            // The combined response may contain payroll figures for a different authorized purpose.
+            // A reports-only page must not retain them without its independent payroll grant.
+            let paidPayroll: ReportCharts.Payroll? = if includePaidPayroll {
+                try data.paidPayroll.map { report in
+                    try ReportCharts.Payroll(
+                        periods: report.periods.map(reportMonth),
+                        series: report.currencies.map { row in
+                            try ReportCharts.PaySeries(currency: row.currency, months: row.months.map { paid in
+                                try ReportCharts.PayMonth(
+                                    period: reportMonth(paid.period), net: reportPay(paid.netMinor),
+                                    employerCost: reportPay(paid.employerCostMinor),
+                                    payslips: reportCount(paid.payslips)
+                                )
+                            })
+                        }
+                    )
+                }
+            } else {
+                nil
             }
             let hiringFunnel = try data.hiringFunnel?.stages.map { stage in
                 try ReportCharts.Stage(key: stage.key, label: stage.label, count: reportCount(stage.count))
@@ -124,7 +133,11 @@ public extension LiveAPI {
             }
             return ReportCharts(
                 attendance: attendance, paidPayroll: paidPayroll, hiringFunnel: hiringFunnel, openRoles: openRoles,
-                unavailable: Set(data.unavailable.compactMap { ReportCharts.Kind(rawValue: $0.rawValue) })
+                unavailable: Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
+                    guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
+                          includePaidPayroll || kind != .paidPayroll else { return nil }
+                    return kind
+                })
             )
         }
     }
