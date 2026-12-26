@@ -93,6 +93,23 @@ final class PayrollRunModel {
         await note(problem)
     }
 
+    /// Refresh the run's authoritative roster before showing its delivery snapshot.
+    /// The delivery endpoint can return only part of a large run.
+    func refreshDelivery() async {
+        let runProblem = await detail.load { await context.api.payrollRun(context.scope, id: id) }
+        guard !Task.isCancelled else { return }
+        await note(runProblem)
+        guard detail.value != nil, detail.problem == nil else {
+            await delivery.load(fresh: true) { .failure(detail.problem ?? APIProblem(.unreachable)) }
+            return
+        }
+        let problem = await delivery.load(fresh: true) {
+            await context.api.payrollDelivery(context.scope, id: id)
+        }
+        guard !Task.isCancelled else { return }
+        await note(problem)
+    }
+
     func ask(_ action: PayrollAction) {
         guard let run = detail.value, !isBusy, actions.contains(action) else { return }
         stop = nil

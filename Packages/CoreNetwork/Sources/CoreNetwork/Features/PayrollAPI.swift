@@ -95,17 +95,25 @@ public extension LiveAPI {
         await read(scope) { client in
             let data = try await client.getHrPayrollRunDelivery(path: .init(id: id.uuidString.lowercased()))
                 .ok.body.json.data
-            guard try employeeUUID(data.runId) == id else { throw APIProblem(.unreachable) }
-            return try PayrollDelivery(
-                total: payrollCount(data.counts.total), sent: payrollCount(data.counts.sent),
-                pending: payrollCount(data.counts.pending), failed: payrollCount(data.counts.failed),
-                items: data.items.map { row in
-                    try PayrollDelivery.Item(
-                        id: employeeUUID(row.itemId), employeeID: employeeUUID(row.employeeId),
-                        name: peopleOptional(row.employeeName),
-                        status: PayrollDeliveryStatus(row.emailStatus), sentAt: row.emailedAt.map(employeeInstant)
-                    )
-                }
+            guard try employeeUUID(data.runId) == id, ServerDate.isMonth(data.period) else {
+                throw APIProblem(.unreachable)
+            }
+            let items = try data.items.map { row in
+                try PayrollDelivery.Item(
+                    id: employeeUUID(row.itemId), employeeID: employeeUUID(row.employeeId),
+                    name: peopleOptional(row.employeeName),
+                    status: PayrollDeliveryStatus(row.emailStatus), sentAt: row.emailedAt.map(employeeInstant)
+                )
+            }
+            let sent = items.count { [.sent, .delivered].contains($0.status) }
+            let failed = items.count { [.failed, .bounced].contains($0.status) }
+            let pending = items.count - sent - failed
+            guard Set(items.map(\.id)).count == items.count, data.counts.total == items.count,
+                  data.counts.sent == sent, data.counts.failed == failed, data.counts.pending == pending
+            else { throw APIProblem(.unreachable) }
+            return PayrollDelivery(
+                runID: id, period: data.period, total: items.count, sent: sent,
+                pending: pending, failed: failed, items: items
             )
         }
     }

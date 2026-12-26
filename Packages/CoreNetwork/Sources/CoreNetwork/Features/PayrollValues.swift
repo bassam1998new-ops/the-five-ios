@@ -130,8 +130,12 @@ public struct PayrollDelivery: Sendable, Equatable {
         public let sentAt: Date?
     }
 
+    public let runID: UUID
+    public let period: String
+    /// The delivery service counts only the rows it returned, not necessarily the whole run.
     public let total: Int
     public let sent: Int
+    /// The server includes all unrecognized statuses in this bucket.
     public let pending: Int
     public let failed: Int
     public let items: [Item]

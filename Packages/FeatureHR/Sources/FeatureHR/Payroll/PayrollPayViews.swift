@@ -115,22 +115,21 @@ struct PayrollPersonView: View {
 struct PayrollDeliverySection: View {
     let model: PayrollRunModel
     let copy: PayrollCopy
+    let open: () -> Void
 
     var body: some View {
         Section(copy("delivery.title")) {
-            if model.delivery.value == nil || model.delivery.problem != nil {
-                LiveStateView(model.delivery, language: copy.language, retry: { await model.load() }, content: { _ in
-                    EmptyView()
-                })
+            if let snapshot = model.currentDeliveryTriage {
+                PayrollDeliveryCounts(snapshot: snapshot, copy: PayrollDeliveryCopy(language: copy.language))
+            } else if model.delivery.isLoading {
+                ProgressView()
+            } else {
+                EmployeeNote(text: PayrollDeliveryCopy(language: copy.language)("unverified"))
             }
-            if let delivery = model.delivery.value {
-                FinanceFact(label: copy("delivery.sent"), value: copy.number(delivery.sent))
-                FinanceFact(label: copy("delivery.pending"), value: copy.number(delivery.pending))
-                FinanceFact(label: copy("delivery.failed"), value: copy.number(delivery.failed))
-                ForEach(delivery.items) { item in
-                    FinanceFact(label: item.name ?? copy("name.unknown"), value: copy.delivery(item.status))
-                }
+            Button(action: open) {
+                Label(PayrollDeliveryCopy(language: copy.language)("open"), systemImage: "list.bullet")
             }
+            .accessibilityIdentifier("payroll-delivery-open")
         }
     }
 }

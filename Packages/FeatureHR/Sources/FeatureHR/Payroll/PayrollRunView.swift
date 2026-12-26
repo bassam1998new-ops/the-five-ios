@@ -5,6 +5,7 @@ import SwiftUI
 struct PayrollRunView: View {
     @State private var model: PayrollRunModel
     @State private var person: UUID?
+    @State private var deliveryOpened = false
 
     init(context: HRFeatureContext, id: UUID) {
         _model = State(initialValue: PayrollRunModel(context: context, id: id))
@@ -27,7 +28,7 @@ struct PayrollRunView: View {
                 totals(run)
                 history(run)
                 PayrollRowsSection(model: model, copy: copy) { person = $0 }
-                PayrollDeliverySection(model: model, copy: copy)
+                PayrollDeliverySection(model: model, copy: copy) { deliveryOpened = true }
                 PayrollExportSection(model: model, copy: copy)
             }
         }
@@ -42,6 +43,9 @@ struct PayrollRunView: View {
         .refreshable { await model.load() }
         .navigationDestination(item: $person) { id in
             PayrollPersonView(model: model, lineID: id, copy: copy)
+        }
+        .navigationDestination(isPresented: $deliveryOpened) {
+            PayrollDeliveryTriagePage(model: model)
         }
         .sheet(isPresented: Binding(get: { model.asking != nil }, set: {
             if !$0 {
