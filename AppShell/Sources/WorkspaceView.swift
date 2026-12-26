@@ -17,7 +17,7 @@ struct WorkspaceView: View {
             )
             .id(space)
         } else {
-            AccessUnverifiedView(model: model)
+            AccessUnverifiedView(model: model, knownDenial: model.isCurrentWorkspace(workspace))
         }
     }
 }
@@ -87,9 +87,23 @@ struct SpaceView: View {
         }
     }
 
+    @ViewBuilder
     private func page(_ destination: HRSpaceDestination) -> some View {
-        HRFeaturePages.page(destination, context: context)
-            .navigationTitle(copy(destination.entry.titleKey))
+        if model.destinations(in: workspace, space: space).contains(destination) {
+            let context = context
+            let content = HRFeaturePages.page(destination, context: context)
+                .navigationTitle(copy(destination.entry.titleKey))
+            if destination == .management(.requests) || destination == .management(.home) {
+                // Recreate only question-bearing page models when their scope-bound store is retired.
+                content.id(context.payslipQuestionStore?.id ?? context.scope.generation)
+            } else {
+                content
+            }
+        } else if model.isCurrentWorkspace(workspace) {
+            LiveProblemView(problem: APIProblem(.denied), language: model.language, retry: model.confirmAccess)
+        } else {
+            AccessUnverifiedView(model: model)
+        }
     }
 
     private var context: HRFeatureContext {
@@ -104,7 +118,7 @@ struct SpaceView: View {
                 appearance: model.appearance, setAppearance: { model.appearance = $0 },
                 screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) }
             ),
-            checkin: model.checkinDevice
+            checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space)
         )
     }
 
@@ -113,7 +127,7 @@ struct SpaceView: View {
     }
 
     private func open(_ destination: HRSpaceDestination) {
-        guard destinations.contains(destination) else {
+        guard model.destinations(in: workspace, space: space).contains(destination) else {
             model.open(destination, in: workspace)
             return
         }

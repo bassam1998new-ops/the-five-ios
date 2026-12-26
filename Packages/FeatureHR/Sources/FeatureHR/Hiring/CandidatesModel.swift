@@ -45,6 +45,9 @@ final class CandidatesModel {
     /// Only for role names. A person without it still sees candidates.
     let rolePages = HiringPages<HiringNoQuestion, HiringRoleList>()
     let interviews: InterviewsModel
+    let admission: HiringWriteAdmission
+    let uploadsEnabled: Bool
+    let intakeAbility = LiveLoad<Bool>()
     var query = ""
     var showsArchived = false
     /// The server answers the archived list to this person.
@@ -64,9 +67,12 @@ final class CandidatesModel {
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
     @ObservationIgnored private var indexTicket = UUID()
+    @ObservationIgnored var cvModels: [UUID: CandidateCVModel] = [:]
 
-    init(context: HRFeatureContext, pageSize: Int = 50) {
+    init(context: HRFeatureContext, pageSize: Int = 50, admission: HiringWriteAdmission = .held) {
         pages = HiringPages(pageSize: pageSize)
+        self.admission = admission
+        uploadsEnabled = context.has(.uploads)
         api = context.api
         scope = context.scope
         report = context.report
@@ -170,8 +176,9 @@ final class CandidatesModel {
     /// The request names no expected stage, so the stage is read again just before sending.
     func move(_ move: HiringStageMove) async {
         let id = move.applicationID
-        guard !isBusy(id), move.to != move.from, HiringStage.known.contains(move.to),
-              (move.reason?.utf16.count ?? 0) <= 500
+        guard admission.stageMoves.contains(id), !isBusy(id), move.to != move.from,
+              HiringStage.known.contains(move.to), (move.reason?.utf16.count ?? 0) <= 500,
+              !move.notifyCandidate || (admission.stageEmails.contains(id) && move.expectedEmail != nil)
         else { return }
         checking.insert(id)
         defer { checking.remove(id) }
@@ -198,6 +205,10 @@ final class CandidatesModel {
             }
             guard application.stage == move.from else {
                 notice = .stale(current.candidate.name, now: application.stage)
+                return false
+            }
+            if move.notifyCandidate, current.candidate.email != move.expectedEmail {
+                notice = .notSent(nil)
                 return false
             }
             return true
@@ -302,8 +313,11 @@ final class CandidatesModel {
         showsArchived = false
         seesArchived = false
         await pages.refuse(problem)
+        for cv in cvModels.values { cv.retire() }
+        cvModels = [:]
         await detail.refuse(problem)
         await rolePages.refuse(problem)
+        await intakeAbility.refuse(problem)
         await interviews.forget(problem)
     }
 }

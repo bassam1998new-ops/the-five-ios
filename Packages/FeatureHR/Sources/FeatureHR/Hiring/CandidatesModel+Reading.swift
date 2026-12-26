@@ -34,6 +34,7 @@ extension CandidatesModel {
             await tell(problem)
         }
         if list.value != nil {
+            await checkIntake()
             let all = HiringPages<HiringNoQuestion, HiringRoleList>.everything
             _ = await rolePages.reload(HiringNoQuestion(), atLeast: all) { [api, scope] in
                 await api.hiringRoles(scope, limit: $1, offset: $2)

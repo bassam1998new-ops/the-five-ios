@@ -7,6 +7,7 @@ struct NotificationsSheet: View {
     let context: HRFeatureContext
 
     @Environment(\.dismiss) private var dismiss
+    @State private var openedQuestion: NotificationQuestionLink?
 
     private var language: FiveAppLanguage {
         context.language
@@ -30,6 +31,14 @@ struct NotificationsSheet: View {
             .accountInlineTitle()
             .toolbar { toolbar }
             .refreshable { await model.load() }
+            .navigationDestination(item: $openedQuestion) { link in
+                switch link {
+                case let .management(id):
+                    PayslipQuestionPage(model: model.payslipQuestionModel(id), language: language)
+                case let .employee(itemID):
+                    OwnPayslipQuestionPage(itemID: itemID, context: context)
+                }
+            }
         }
         .task { await model.load() }
     }
@@ -179,6 +188,13 @@ struct NotificationsSheet: View {
     private func open(_ item: NotificationItem) {
         Task { await model.markRead(item) }
         let allowed = context.everywhere
+        if NotificationQuestionLink.match(item.targetSection) != .unrelated {
+            openedQuestion = model.openQuestion(item, features: context.features, allowed: allowed.contains)
+            if model.isPageRefused {
+                AccessibilityNotification.Announcement(copy("page.refused")).post()
+            }
+            return
+        }
         if let destination = model.open(item, features: context.features, allowed: allowed.contains) {
             dismiss()
             context.open(destination)

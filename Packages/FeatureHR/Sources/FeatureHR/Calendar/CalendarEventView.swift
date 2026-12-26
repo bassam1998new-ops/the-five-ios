@@ -14,6 +14,11 @@ struct CalendarEventView: View {
     var body: some View {
         List {
             if let event = model.event(id) {
+                if let problem = model.range.problem {
+                    Label(LiveCopy.stale(problem, language: copy.language), systemImage: "exclamationmark.circle")
+                        .foregroundStyle(Color.five.inkSecondary)
+                        .accessibilityIdentifier("live-stale")
+                }
                 details(event)
                 if model.canChange(event) {
                     actions(event)
@@ -22,6 +27,11 @@ struct CalendarEventView: View {
                         .foregroundStyle(Color.five.inkSecondary)
                         .accessibilityIdentifier("calendar-interview-note")
                 }
+            } else if model.isCurrentQuestion, let problem = model.range.problem {
+                LiveProblemView(problem: problem, language: copy.language, retry: model.load)
+            } else if !model.isCurrentQuestion || model.range.isLoading {
+                ProgressView(FiveLocalization.text("common.loading", language: copy.language))
+                    .accessibilityIdentifier("live-loading")
             } else {
                 Text(copy("gone"))
                     .foregroundStyle(Color.five.inkSecondary)

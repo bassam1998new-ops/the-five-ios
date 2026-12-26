@@ -61,6 +61,20 @@ final class PayrollSession {
     private var changes: [UUID: ChangeWrite] = [:]
     /// What was last sent for a run. Its answer does not say.
     private(set) var changeKinds: [UUID: PayrollRunChange.Kind] = [:]
+    private var payItemWrites: [PayItemSubject: SafeWrite<PayItemIntent, Int>] = [:]
+
+    func payItemWrite(for subject: PayItemSubject) -> SafeWrite<PayItemIntent, Int> {
+        if let existing = payItemWrites[subject] {
+            return existing
+        }
+        let write = SafeWrite<PayItemIntent, Int> { [api, scope] intent, key in
+            guard intent.subject == subject else { return .failure(APIProblem(.invalid)) }
+            return await api.changePayItem(scope, key: key, intent)
+        }
+        payItemWrites[subject] = write
+        return write
+    }
+
     let create: SafeWrite<PayrollNewRun, PayrollRunReceipt>
     let settings: SafeWrite<PayrollSettingsChange, Bool>
 
@@ -104,6 +118,8 @@ final class PayrollSession {
 
     /// Access was lost: nothing about an earlier change may be shown again.
     func retire() {
+        payItemWrites.values.forEach { $0.retire() }
+        payItemWrites = [:]
         actions.values.forEach { $0.retire() }
         actions = [:]
         changes.values.forEach { $0.retire() }

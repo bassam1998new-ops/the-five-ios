@@ -28,12 +28,17 @@ final class NotificationsModel {
     /// Counts refused taps, so the message is brought back into view for each one.
     private(set) var refusals = 0
 
+    private let questionStore: PayslipQuestionStore
     private var writes: [NotificationReadTarget: SafeWrite<NotificationReadTarget, NotificationReadReceipt>] = [:]
     @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
-    init(api: LiveAPI, scope: SessionScope, report: @escaping @MainActor (APIProblem) -> Void) {
+    init(
+        api: LiveAPI, scope: SessionScope, questionStore: PayslipQuestionStore? = nil,
+        report: @escaping @MainActor (APIProblem) -> Void
+    ) {
+        self.questionStore = questionStore ?? PayslipQuestionStore(scope: scope, authorityRevision: 0, space: .employee)
         self.api = api
         self.scope = scope
         self.report = report
@@ -52,6 +57,7 @@ final class NotificationsModel {
         let problem = await list.load(fresh: fresh) { await api.notifications(scope, filter: asked) }
         if let problem {
             if problem.affectsAccount {
+                questionStore.retire()
                 report(problem)
             }
         } else if let value = list.value, !list.isLoading {
@@ -70,14 +76,40 @@ final class NotificationsModel {
         _ item: NotificationItem, features: Set<HRServerFeature>, allowed: (HRSpaceDestination) -> Bool
     ) -> HRSpaceDestination? {
         let target = HRLinks.target(for: item.targetSection, features: features, allowed: allowed)
-        isPageRefused = target == .refused
-        if isPageRefused {
-            refusals += 1
-        }
+        setRefusal(target == .refused)
         if case let .page(destination) = target {
             return destination
         }
         return nil
+    }
+
+    /// Exact record destinations stay within the notification navigation stack. The recipient's
+    /// current scope is checked again by the detail API, including after opening an older notice.
+    func openQuestion(
+        _ item: NotificationItem, features: Set<HRServerFeature>, allowed: (HRSpaceDestination) -> Bool
+    ) -> NotificationQuestionLink? {
+        switch NotificationQuestionLink.match(item.targetSection) {
+        case .unrelated:
+            return nil
+        case .invalid:
+            setRefusal(true)
+            return nil
+        case let .question(link):
+            let permitted = link.isAllowed(features: features, allowed: allowed)
+            setRefusal(!permitted)
+            return permitted ? link : nil
+        }
+    }
+
+    func payslipQuestionModel(_ id: UUID) -> PayslipQuestionModel {
+        questionStore.model(id: id, api: api, scope: scope, report: report)
+    }
+
+    private func setRefusal(_ refused: Bool) {
+        isPageRefused = refused
+        if refused {
+            refusals += 1
+        }
     }
 
     func markRead(_ item: NotificationItem) async {

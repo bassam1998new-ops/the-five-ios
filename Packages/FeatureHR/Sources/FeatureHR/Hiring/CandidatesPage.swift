@@ -7,6 +7,9 @@ struct CandidatesPage: View {
     @State private var model: CandidatesModel
     @State private var selected: UUID?
     @State private var showsInterviews = false
+    @State private var intake: CandidateIntakeModel?
+    @State private var showsIntake = false
+    @State private var intakeRecord: UUID?
 
     init(context: HRFeatureContext) {
         language = context.language
@@ -35,12 +38,36 @@ struct CandidatesPage: View {
         .navigationDestination(isPresented: $showsInterviews) {
             InterviewsView(model: model.interviews, language: language)
         }
+        .sheet(isPresented: $showsIntake, onDismiss: closeIntake) {
+            if let intake {
+                CandidateIntakeView(form: intake, language: language, close: { showsIntake = false }) { id in
+                    intakeRecord = id
+                    showsIntake = false
+                }
+            }
+        }
         .accessibilityIdentifier("hiring-candidates")
+    }
+
+    private func closeIntake() {
+        if intake?.write.unconfirmedDraft == nil { intake = nil }
+        if let intakeRecord {
+            selected = intakeRecord
+            self.intakeRecord = nil
+        }
     }
 
     private var filters: some View {
         Section {
             InterviewsLink(model: model, copy: copy) { showsInterviews = true }
+            if model.mayAddCandidate, model.list.value != nil, !model.showsArchived {
+                Button(copy(intake?.write.unconfirmedDraft == nil ? "intake.title" : "intake.resume")) {
+                    intake = intake ?? CandidateIntakeModel(parent: model)
+                    showsIntake = true
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("candidate-new")
+            }
             if model.seesArchived {
                 Picker(copy("candidates.show"), selection: $model.showsArchived) {
                     Text(copy("candidates.active")).tag(false)

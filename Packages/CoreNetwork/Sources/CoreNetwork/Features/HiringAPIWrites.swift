@@ -1,7 +1,7 @@
 import CoreAuth
 import Foundation
 
-/// No hiring write takes an idempotency key, so none of these may be sent again after a lost answer.
+/// Each new action gets a key; after a lost stage answer, read the application rather than sending a new action.
 public extension LiveAPI {
     func moveCandidate(
         _ scope: SessionScope, _ move: HiringStageMove
@@ -13,11 +13,15 @@ public extension LiveAPI {
             let data = try await client.transitionHiringCandidateStage(
                 path: .init(id: move.candidateID.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
-                    applicationId: move.applicationID.uuidString.lowercased(), toStage: stage, reason: move.reason
+                    applicationId: move.applicationID.uuidString.lowercased(), toStage: stage, reason: move.reason,
+                    notifyCandidate: move.notifyCandidate
                 ))
             ).ok.body.json.data
             let application = try AttendanceWire.id(data.applicationId)
-            guard application == move.applicationID, data.toStage.rawValue == move.to.wireValue else {
+            let candidate = try AttendanceWire.id(data.candidateId)
+            guard candidate == move.candidateID, application == move.applicationID,
+                  data.toStage.rawValue == move.to.wireValue, data.fromStage == move.from.wireValue
+            else {
                 throw APIProblem(.unreachable)
             }
             return HiringStageReceipt(applicationID: application, from: HiringStage(data.fromStage), to: move.to)

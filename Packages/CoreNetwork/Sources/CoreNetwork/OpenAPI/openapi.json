@@ -3,7 +3,7 @@
   "info": {
     "title": "The Five HR API",
     "version": "1.0.0",
-    "x-live-sha256": "38a2009745413accaad321b9b6881dc38f6e6c1df5ec5af0c9c4328b66b17531"
+    "x-live-sha256": "c665676a6dc0ad3104153075e95a46ce9ed536f0b3c95782247cc6ee5b38c01e"
   },
   "paths": {
     "/health/live": {
@@ -45113,6 +45113,74 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "hr_spaces": {
+                "type": "object",
+                "properties": {
+                  "management_home": {
+                    "type": "boolean"
+                  },
+                  "employee_space": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "linked"
+                            ]
+                          },
+                          "employee_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "employee_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "limited"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "none"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "management_home",
+                  "employee_space"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [

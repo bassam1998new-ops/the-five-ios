@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "access.noSpace.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صلاحياتك الحالية لا تشمل مساحة الإدارة أو مساحة الموظف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your current access does not include Management Space or Employee Space."
+          }
+        }
+      }
+    },
+    "access.noSpace.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مساحة موارد بشرية متاحة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No HR space available"
+          }
+        }
+      }
+    },
     "access.signOut": {
       "extractionState": "manual",
       "localizations": {

@@ -116,7 +116,7 @@ struct PipelinePage: View {
         .accessibilityIdentifier("pipeline-row")
         if model.isBusy(entry.id) {
             HiringNote(copy("move.busy"))
-        } else {
+        } else if model.admission.stageMoves.contains(entry.id) {
             Button(copy("move.title")) {
                 moving = StageMoveTarget(candidate: entry.candidate, application: entry.application)
             }

@@ -27,7 +27,10 @@ private struct HiringSetup {
     }
 
     func candidates() async -> CandidatesModel {
-        let model = CandidatesModel(context: context)
+        let ids = (7201 ... 7204).compactMap {
+            UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", $0))
+        }
+        let model = CandidatesModel(context: context, admission: .init(stageMoves: Set(ids)))
         await model.reload()
         await model.loadStages()
         return model

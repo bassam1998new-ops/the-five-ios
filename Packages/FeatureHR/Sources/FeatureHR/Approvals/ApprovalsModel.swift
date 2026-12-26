@@ -1,4 +1,5 @@
 import CoreAuth
+import CoreContracts
 import CoreNetwork
 import Foundation
 import Observation
@@ -53,15 +54,24 @@ final class ApprovalsModel {
 
     /// The server offers the photos and videos sent for a correction.
     @ObservationIgnored let opensProof: Bool
+    let opensPayslipQuestions: Bool
+    private let questionStore: PayslipQuestionStore
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored let report: @MainActor (APIProblem) -> Void
 
     init(
         source: Source, api: LiveAPI, scope: SessionScope, opensProof: Bool = false,
+        opensPayslipQuestions: Bool = false, questionStore: PayslipQuestionStore? = nil,
         report: @escaping @MainActor (APIProblem) -> Void
     ) {
         self.opensProof = opensProof
+        self.opensPayslipQuestions = opensPayslipQuestions
+        self.questionStore = questionStore ?? PayslipQuestionStore(
+            scope: scope,
+            authorityRevision: 0,
+            space: .management
+        )
         self.source = source
         self.api = api
         self.scope = scope
@@ -73,7 +83,10 @@ final class ApprovalsModel {
     convenience init(source: Source, context: HRFeatureContext) {
         self.init(
             source: source, api: context.api, scope: context.scope,
-            opensProof: context.has(.correctionProof), report: context.report
+            opensProof: context.has(.correctionProof),
+            opensPayslipQuestions: source == .inbox && context.has(.payroll)
+                && context.can(.management(.requests)) && context.can(.management(.payrollOverview)),
+            questionStore: context.payslipQuestionStore, report: context.report
         )
     }
 
@@ -81,13 +94,15 @@ final class ApprovalsModel {
         switch kind {
         case .leave, .service: 1000
         case .attendance: 500
-        case .details: 300
+        case .details, .payslipQuestion: 300
         }
     }
 
     var unconfirmed: [ApprovalItem] {
-        held.values.filter { writes[$0.id]?.unconfirmedDraft != nil || asks[$0.id]?.unconfirmedDraft != nil }
-            .sorted { $0.createdAt > $1.createdAt }
+        let waiting = held.values
+            .filter { writes[$0.id]?.unconfirmedDraft != nil || asks[$0.id]?.unconfirmedDraft != nil }
+        let questions = opensPayslipQuestions ? questionStore.activeModels.compactMap(\.waitingRow) : []
+        return (waiting + questions).sorted { $0.createdAt > $1.createdAt }
     }
 
     /// The rows under the filters, newest first, without the ones waiting to be checked.
@@ -112,22 +127,44 @@ final class ApprovalsModel {
     func reload(fresh: Bool = false) async {
         let source = source
         let status = status
+        let opensPayslipQuestions = opensPayslipQuestions
         let problem = await load.load(fresh: fresh) { [api, scope] in
             switch source {
-            case .inbox: await api.approvalInbox(scope)
+            case .inbox: await api.approvalInbox(scope, includePayslipQuestions: opensPayslipQuestions)
             case .teamLeave: await api.teamLeave(scope, status: status)
             }
         }
-        guard let problem else { return }
+        guard let problem else {
+            // A row absent after refresh might be closed, or no longer visible to this person.
+            // Check the exact question before keeping a previously unconfirmed row in the queue.
+            let listed = Set((load.value ?? []).filter { $0.id.kind == .payslipQuestion }.map(\.id.id))
+            for question in questionStore.activeModels where opensPayslipQuestions
+                && question.write.unconfirmedDraft != nil && !listed.contains(question.id)
+            {
+                await question.load()
+            }
+            return
+        }
         tell(problem)
         if problem.kind == .denied || problem.kind == .signedOut {
             forget()
         }
     }
 
+    /// Both a refreshed queue and the question page keep the same action while it is being checked.
+    func questionModel(_ id: UUID) -> PayslipQuestionModel {
+        let model = questionStore.model(id: id, api: api, scope: scope, report: report)
+        model.changed = { [weak self] in await self?.reload() }
+        if !model.isRetired, case let .payslipQuestion(row) = item(ApprovalItem.ID(kind: .payslipQuestion, id: id)) {
+            model.queueRow = row
+        }
+        return model
+    }
+
     /// Does nothing when the person may not decide this row or a decision on it is already open.
     func decide(_ id: ApprovalItem.ID, _ verdict: ApprovalVerdict, note: String = "") async {
-        guard let item = item(id), item.canDecide, verdict == .reject || !item.needsWitness,
+        guard id.kind != .payslipQuestion, let item = item(id), item.canDecide,
+              verdict == .reject || !item.needsWitness,
               asks[id]?.isSending != true, asks[id]?.unconfirmedDraft == nil
         else { return }
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -202,6 +239,8 @@ final class ApprovalsModel {
                 await api.decideDetails(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
             case .service:
                 await api.decideService(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+            case .payslipQuestion:
+                Result<DecisionReceipt, APIProblem>.failure(APIProblem(.invalid))
             }
             // Handled here so that a first send and a later status check behave the same.
             await self?.settle(id, draft.verdict, result)
@@ -259,6 +298,9 @@ final class ApprovalsModel {
         asks.values.forEach { $0.retire() }
         asks = [:]
         held = [:]
+        if opensPayslipQuestions {
+            questionStore.retire()
+        }
         payrollMonths = []
         notice = nil
     }

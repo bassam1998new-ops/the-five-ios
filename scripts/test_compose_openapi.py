@@ -77,6 +77,31 @@ class ComposeTests(unittest.TestCase):
         document = compose.Composer(live, previous).compose()
         self.assertEqual(document["paths"]["/v1/leave/{id}"]["post"]["operationId"], "answerLeave")
 
+    def test_session_navigation_retains_strict_variants_but_other_shapes_stay_additive(self):
+        live, previous = inputs()
+        variants = [
+            {"type": "object", "properties": {"kind": {"type": "string", "const": kind}},
+             "required": ["kind"], "additionalProperties": False}
+            for kind in ("linked", "limited", "none")
+        ]
+        projection = {
+            "type": "object", "properties": {"employee_space": {"oneOf": variants}}, "additionalProperties": False,
+        }
+        session_data = {
+            "type": "object", "properties": {"hr_spaces": projection}, "additionalProperties": False,
+        }
+        live["paths"]["/v1/session"] = {"get": {"responses": {"200": body(session_data)}}}
+        composed = compose.Composer(live, previous).compose()
+        schema = composed["components"]["schemas"]["GetSessionResponse"]
+        self.assertNotIn("additionalProperties", schema)
+        strict = schema["properties"]["hr_spaces"]
+        self.assertIs(strict["additionalProperties"], False)
+        for item, kind in zip(strict["properties"]["employee_space"]["oneOf"], ("linked", "limited", "none")):
+            self.assertIs(item["additionalProperties"], False)
+            self.assertEqual(item["properties"]["kind"]["enum"], [kind])
+        self.assertEqual(composed["components"]["schemas"]["PostLeaveIdResponse"], {"type": "object"})
+        self.assertEqual(compose.Composer(live, composed).compose(), composed)
+
     def test_composing_again_from_the_result_changes_nothing(self):
         live, _ = inputs()
         again = compose.Composer(live, self.document).compose()

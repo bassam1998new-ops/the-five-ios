@@ -73,6 +73,7 @@ struct ApprovalsCopy {
         case .correction: callAsFunction("kind.attendance")
         case let .details(request): requests("field.\(request.field.rawValue)")
         case let .service(request): request.title(requests)
+        case .payslipQuestion: callAsFunction("question.title")
         }
     }
 
@@ -86,6 +87,10 @@ struct ApprovalsCopy {
             request.value
         case let .service(request):
             range(request.startDay, request.endDay)
+        case let .payslipQuestion(question):
+            [month(question.period), question.category.map {
+                PayslipsCopy(language: language).text("problem.category.\($0.rawValue)")
+            }].compactMap(\.self).joined(separator: " · ")
         }
     }
 

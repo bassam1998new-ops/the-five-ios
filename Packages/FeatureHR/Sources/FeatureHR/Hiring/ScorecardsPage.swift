@@ -5,12 +5,15 @@ import SwiftUI
 /// What each interviewer marked for one application.
 struct ScorecardsPage: View {
     let model: CandidatesModel
+    let candidate: UUID
     let application: UUID
-    /// The server's answer for this application.
-    let canScore: Bool
     let language: FiveAppLanguage
     @State private var cards = LiveLoad<[Scorecard]>()
     @State private var scoring: ScorecardFormModel?
+    @State private var permission = LiveLoad<Bool>()
+    @State private var showsScoring = false
+    @State private var savedReceipt: UUID?
+    @State private var savedEarlier = false
 
     private var copy: HiringCopy {
         HiringCopy(language: language)
@@ -18,14 +21,31 @@ struct ScorecardsPage: View {
 
     var body: some View {
         List {
-            if canScore {
-                Button(copy("scorecard.add")) {
-                    scoring = ScorecardFormModel(candidates: model, application: application)
+            if permission.value == true, permission.problem == nil, cards.value != nil, cards.problem == nil {
+                Button(copy(scoring?.write.unconfirmedDraft == nil ? "scorecard.add" : "scorecard.resume")) {
+                    scoring = scoring ?? ScorecardFormModel(
+                        candidates: model, candidate: candidate, application: application
+                    )
+                    showsScoring = true
                 }
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("scorecard-add")
             }
+            if let problem = permission.problem, cards.value != nil, !problem.removesAccess {
+                LiveProblemView(problem: problem, language: language, retry: load)
+            }
             if let value = cards.value {
+                if let savedReceipt {
+                    let found = cards.problem == nil && !cards.isLoading
+                        && value.contains { $0.id == savedReceipt && $0.isMine }
+                    HiringNote(
+                        copy(found ? "scorecard.savedVerified" : "scorecard.savedRefresh"), symbol: "checkmark.circle"
+                    )
+                    .accessibilityIdentifier(found ? "scorecard-receipt-verified" : "scorecard-receipt")
+                } else if savedEarlier {
+                    HiringNote(copy("scorecard.savedEarlier"))
+                        .accessibilityIdentifier("scorecard-receipt")
+                }
                 if value.isEmpty {
                     HiringNote(copy("scorecards.empty"))
                         .accessibilityIdentifier("scorecards-empty")
@@ -41,17 +61,43 @@ struct ScorecardsPage: View {
         .navigationTitle(copy("scorecards.title"))
         .task { await load() }
         .refreshable { await load() }
-        .sheet(item: $scoring) { form in
-            ScorecardFormView(form: form, language: language) { saved in
-                scoring = nil
-                if saved {
-                    Task { await load() }
+        .sheet(isPresented: $showsScoring, onDismiss: closeForm) {
+            if let scoring {
+                ScorecardFormView(form: scoring, language: language) { saved in
+                    if saved {
+                        savedReceipt = scoring.receiptID
+                        savedEarlier = scoring.receiptID == nil
+                    }
+                    showsScoring = false
                 }
             }
         }
     }
 
+    private func closeForm() {
+        let saved = scoring?.write.isSaved == true
+        if scoring?.write.unconfirmedDraft == nil { scoring = nil }
+        if saved { Task { await load() } }
+    }
+
     private func load() async {
+        if let problem = await permission.load(fresh: true, { [model, candidate, application] in
+            await model.scorecardPermission(candidate: candidate, application: application)
+        }), problem.removesAccess || problem.kind == .notFound {
+            await model.tell(problem)
+            await cards.refuse(problem)
+            await scoring?.retire(problem)
+            scoring = nil
+            showsScoring = false
+            savedReceipt = nil
+            savedEarlier = false
+            return
+        }
+        if permission.problem == nil, permission.value == false {
+            await scoring?.retire(APIProblem(.denied))
+            scoring = nil
+            showsScoring = false
+        }
         if let problem = await cards.load({ [api = model.api, scope = model.scope, application] in
             await api.applicationScorecards(scope, application: application)
         }) {

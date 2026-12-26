@@ -65,11 +65,17 @@ struct ManagementHomePage: View {
                 }
             }
             if let items = requests.load.value {
-                Text(items.isEmpty ? copy("inbox.empty") : copy.waiting(items.count))
+                let actionable = items.filter { item in
+                    if case let .payslipQuestion(question) = item {
+                        return question.canReply
+                    }
+                    return true
+                }
+                Text(actionable.isEmpty ? copy("inbox.empty") : copy.waiting(actionable.count))
                     .font(Font.five.headline)
                     .foregroundStyle(Color.five.ink)
                     .accessibilityIdentifier("management-needs-you-count")
-                ForEach(items.prefix(3)) { item in
+                ForEach(actionable.prefix(3)) { item in
                     Button {
                         context.open(.management(.requests))
                     } label: {

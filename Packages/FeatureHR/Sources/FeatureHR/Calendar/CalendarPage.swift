@@ -18,21 +18,14 @@ struct CalendarPage: View {
     var body: some View {
         List {
             header
-            RecordRows(load: model.range, language: copy.language, retry: model.load) { range in
-                if range.isTruncated {
-                    Text(copy.shared("truncated", copy.number(range.events.count)))
-                        .foregroundStyle(Color.five.inkSecondary)
-                        .accessibilityIdentifier("calendar-truncated")
+            if model.isCurrentQuestion {
+                RecordRows(load: model.range, language: copy.language, retry: model.load) { range in
+                    agenda(range)
                 }
-                if range.events.isEmpty {
-                    FiveEmptyRow(systemName: "calendar", text: copy(model.status == nil ? "empty" : "empty.filtered"))
-                        .accessibilityIdentifier("calendar-empty")
-                }
-                ForEach(model.days) { day in
-                    Section(day.day.map(copy.day) ?? copy("untimed")) {
-                        ForEach(day.events) { row($0) }
-                    }
-                }
+            } else {
+                ProgressView(FiveLocalization.text("common.loading", language: copy.language))
+                    .frame(maxWidth: .infinity, minHeight: 160)
+                    .accessibilityIdentifier("live-loading")
             }
         }
         .task(id: model.question) { await model.load() }
@@ -50,6 +43,7 @@ struct CalendarPage: View {
             Picker(copy("span"), selection: $model.period.span) {
                 ForEach(CalendarSpan.allCases, id: \.self) { Text(copy("span.\($0.rawValue)")).tag($0) }
             }
+            .pickerStyle(.segmented)
             .accessibilityIdentifier("calendar-span")
             Picker(copy("status"), selection: $model.status) {
                 Text(copy("filter.all")).tag(CalendarEventStatus?.none)
@@ -62,23 +56,95 @@ struct CalendarPage: View {
                 title: model.period.title(copy.language), previous: copy("previous"), next: copy("next"),
                 canNext: true, identifier: "calendar-period"
             ) { step in
-                model.period = model.period.moved(by: step)
+                model.move(by: step)
             }
-            Button(copy("today")) { model.showToday() }
-                .frame(minHeight: CGFloat.five.minTapTarget)
-                .accessibilityIdentifier("calendar-today")
-            if model.range.value?.canManage == true {
-                Button {
-                    form = model.form(nil)
-                } label: {
-                    Label(copy("add"), systemImage: "plus")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
+            HStack(spacing: CGFloat.five.space8) {
+                Button(copy("today")) { model.showToday() }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("calendar-today")
+                Spacer(minLength: 0)
+                if model.canManage {
+                    Button {
+                        form = model.form(nil)
+                    } label: {
+                        Label(copy("add"), systemImage: "plus")
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .accessibilityIdentifier("calendar-add")
                 }
-                .accessibilityIdentifier("calendar-add")
             }
+            .buttonStyle(.borderless)
         } footer: {
             Text(copy("cairo"))
         }
+    }
+
+    @ViewBuilder
+    private func agenda(_ range: CalendarRange) -> some View {
+        let incomplete = range.isTruncated || model.range.problem != nil
+        if let problem = model.range.problem, LiveCopy.canRetry(problem) {
+            Button(LiveCopy.retry(copy.language)) {
+                Task { await model.load() }
+            }
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityIdentifier("live-retry")
+        }
+        if range.isTruncated {
+            Text(copy.shared("truncated", copy.number(range.events.count)))
+                .foregroundStyle(Color.five.inkSecondary)
+                .accessibilityIdentifier("calendar-truncated")
+        }
+        if model.period.span == .month {
+            monthSection(incomplete: incomplete)
+        }
+        if model.visibleDays.isEmpty {
+            emptyAgenda(incomplete: incomplete)
+        }
+        ForEach(model.visibleDays) { day in
+            Section(day.day.map(copy.day) ?? copy("untimed")) {
+                ForEach(day.events) { row($0) }
+            }
+        }
+    }
+
+    private func monthSection(incomplete: Bool) -> some View {
+        Section {
+            CalendarMonthView(
+                period: model.period, counts: model.dayCounts, today: model.today,
+                selected: model.selectedDay, incomplete: incomplete, copy: copy, select: model.selectDay
+            )
+            .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
+            if model.selectedDay != nil {
+                Button(copy("month.allDays")) { model.showAllDays() }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("calendar-all-days")
+            }
+        } footer: {
+            Text(copy("month.hint"))
+        }
+    }
+
+    @ViewBuilder
+    private func emptyAgenda(incomplete: Bool) -> some View {
+        if let day = model.selectedDay {
+            Section(copy.day(day)) {
+                FiveEmptyRow(
+                    systemName: "calendar",
+                    text: copy(incomplete ? "month.emptyDay.incomplete" : "month.emptyDay")
+                )
+                .accessibilityIdentifier("calendar-day-empty")
+            }
+        } else {
+            FiveEmptyRow(
+                systemName: "calendar",
+                text: copy(incomplete ? "month.emptyPeriod.incomplete" : emptyKey)
+            )
+            .accessibilityIdentifier("calendar-empty")
+        }
+    }
+
+    private var emptyKey: String {
+        model.status == nil ? "empty" : "empty.filtered"
     }
 
     private func row(_ event: CalendarEvent) -> some View {

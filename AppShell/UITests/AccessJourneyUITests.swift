@@ -51,6 +51,31 @@ final class AccessJourneyUITests: XCTestCase {
         journey.capture("employee-space")
     }
 
+    @MainActor func testLimitedStaffAndUnlinkedEmployeeEN() {
+        limitedAndDenied("en")
+    }
+
+    @MainActor func testLimitedStaffAndUnlinkedEmployeeAR() {
+        limitedAndDenied("ar")
+    }
+
+    @MainActor
+    private func limitedAndDenied(_ language: String) {
+        let staff = AppJourney(self, language, person: "office")
+        staff.expect(staff.button("hr-space-switch"))
+        staff.tap("hr-space-switch")
+        staff.tap("hr-space-employee")
+        staff.expect(staff.element("home-unlinked"))
+        XCTAssertEqual(staff.app.tabBars.firstMatch.buttons.count, 2)
+        XCTAssertFalse(staff.element("home-request-leave").exists)
+        staff.app.terminate()
+
+        let unlinked = AppJourney(self, language, person: "unlinked")
+        unlinked.expect(unlinked.element("access-denied"))
+        XCTAssertFalse(unlinked.app.tabBars.firstMatch.exists)
+        XCTAssertFalse(unlinked.button("hr-space-switch").exists)
+    }
+
     @MainActor func testAnEmployeeHasNoManagementSpace() {
         let journey = AppJourney(self, "en", person: "employee")
         journey.expect(journey.app.tabBars.firstMatch)
