@@ -134,6 +134,8 @@ struct ApprovalDetailView: View {
                 optionalFact("detail.reason", request.reason)
             case let .service(request):
                 ForEach(request.lines(copy.requests), id: \.self) { Text($0).font(Font.five.body) }
+            case .payslipQuestion:
+                EmptyView() // The dedicated question page is the only detail/answer route.
             }
             fact("detail.received", copy.received(item.createdAt))
             if case let .service(request) = item {
@@ -213,6 +215,7 @@ struct ApprovalDetailView: View {
         case .leave, .service: "action.approve"
         case .attendance: "action.accept"
         case .details: "action.markDone"
+        case .payslipQuestion: "question.title"
         }
     }
 

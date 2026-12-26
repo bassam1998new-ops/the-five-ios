@@ -5,7 +5,11 @@ import Foundation
 enum PreviewPayslips {
     @Sendable
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
-        guard let pieces = call.pieces(after: "/v1/payslips/me"), let person = call.person else { return nil }
+        guard let person = call.person else { return nil }
+        if let pieces = call.pieces(after: "/v1/payslips/questions") {
+            return PreviewPayslipQuestions.handle(call, pieces: pieces, person: person, state: &state)
+        }
+        guard let pieces = call.pieces(after: "/v1/payslips/me") else { return nil }
         let own = person.employeeID == nil ? [] : payslips(person)
         if pieces.isEmpty {
             return .success(["payslips": .array(own.map(summary))])
@@ -14,7 +18,7 @@ enum PreviewPayslips {
             return .refusal(404, "not_found", "This payslip was not found.")
         }
         if pieces.count == 2, pieces[1] == "problem" {
-            return problem(call, pieces[0], isOlder: payslip == own.last, &state)
+            return problem(call, pieces[0], person: person, isOlder: payslip == own.last, &state)
         }
         guard call.method == "GET" else { return nil }
         if pieces.count == 1 {
@@ -28,23 +32,37 @@ enum PreviewPayslips {
 
     /// The older sample payslip already has an answered question.
     private static func problem(
-        _ call: PreviewRequest, _ id: String, isOlder: Bool, _ state: inout PreviewState
+        _ call: PreviewRequest, _ id: String, person: PreviewPerson, isOlder: Bool, _ state: inout PreviewState
     ) -> PreviewReply {
-        let table = "payslip-problem-\(id)"
-        var report = state.rows(table) { isOlder ? [answered] : [unasked] }.first ?? unasked
+        let table = problemTable(id)
+        var report = state.rows(table) {
+            isOlder ? [answered(person: person, itemID: id)] : [unasked]
+        }.first ?? unasked
         if call.method == "GET" {
             return .success(report)
         }
         guard let category = call.body["category"].text, let text = call.body["message"].text, !text.isEmpty,
               text.count <= 500
         else { return .refusal(400, "validation_error", "Invalid request body.") }
+        guard let key = call.key, UUID(uuidString: key) != nil else {
+            return .refusal(400, "validation_error", "An operation key is required.")
+        }
         if report["requestId"] == .null {
-            report["requestId"] = .string(PreviewClock.id(900))
+            report["requestId"] = .string(requestID(person: person, itemID: id))
         }
         report["status"] = "pending"
         report["category"] = .string(category)
-        report["messages"] = .array(report["messages"].items + [message("ask", text, 0)])
+        report["messages"] = .array(report["messages"].items + [message("ask", text, 0, id: key)])
         state.tables[table] = [report]
+        if let request = report["requestId"].text {
+            for recipient in [PreviewPerson.owner, .office] where recipient != person
+                && PreviewPayslipQuestions.canManage(recipient, state)
+            {
+                PreviewNotifications.append(
+                    to: recipient, title: "Sample payslip question", link: "/requests/payroll/\(request)", state: &state
+                )
+            }
+        }
         return .success(["requestId": report["requestId"]])
     }
 
@@ -52,21 +70,38 @@ enum PreviewPayslips {
         "requestId": nil, "status": nil, "category": nil, "canAsk": true, "messages": [],
     ]
 
-    private static var answered: PreviewJSON {
+    private static func answered(person: PreviewPerson, itemID: String) -> PreviewJSON {
         [
-            "requestId": .string(PreviewClock.id(901)), "status": "done", "category": "deduction", "canAsk": true,
+            "requestId": .string(requestID(person: person, itemID: itemID)), "status": "done", "category": "deduction",
+            "canAsk": true,
             "messages": [
-                message("ask", "What is the tax line?", -20),
-                message("resolve", "It is this month's income tax.", -19),
+                message("ask", "What is the tax line?", -20, id: PreviewClock.id(10000 + person.number * 10 + 1)),
+                message(
+                    "resolve",
+                    "It is this month's income tax.",
+                    -19,
+                    id: PreviewClock.id(10000 + person.number * 10 + 2)
+                ),
             ],
         ]
     }
 
-    private static func message(_ action: String, _ text: String, _ days: Int) -> PreviewJSON {
+    static func message(_ action: String, _ text: String, _ days: Int, id: String) -> PreviewJSON {
         [
-            "id": .string(PreviewClock.id(910 - days)), "action": .string(action), "message": .string(text),
+            "id": .string(id), "action": .string(action), "message": .string(text),
             "at": .string(PreviewClock.instant(days)),
         ]
+    }
+
+    static func problemTable(_ itemID: String) -> String {
+        "payslip-problem-\(itemID)"
+    }
+
+    /// Distinct from the item UUID and from every other invented employee request.
+    private static func requestID(person: PreviewPerson, itemID: String) -> String {
+        let back = itemID.hasSuffix("2") ? 2 : 1
+        let sequence = 10000 + person.number * 10 + back
+        return String(format: "%06X00-0000-4000-8000-%012d", sequence, sequence).lowercased()
     }
 
     /// A one-page PDF the system viewer can open.
@@ -104,7 +139,7 @@ enum PreviewPayslips {
         ["label": .string(label), "labelAr": .string(arabic), "amount": .number(amount)]
     }
 
-    private static func payslips(_ person: PreviewPerson) -> [PreviewJSON] {
+    static func payslips(_ person: PreviewPerson) -> [PreviewJSON] {
         [1, 2].map { back in
             let period = String(PreviewClock.day(-30 * back).prefix(7))
             return [

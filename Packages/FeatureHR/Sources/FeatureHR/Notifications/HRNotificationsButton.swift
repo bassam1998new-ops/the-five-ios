@@ -12,7 +12,7 @@ public struct HRNotificationsButton: View {
 
     public var body: some View {
         NotificationsBell(context: context)
-            .id(context.scope.generation)
+            .id(context.payslipQuestionStore?.id ?? context.scope.generation)
     }
 }
 
@@ -26,7 +26,7 @@ private struct NotificationsBell: View {
     init(context: HRFeatureContext) {
         self.context = context
         _model = State(initialValue: NotificationsModel(
-            api: context.api, scope: context.scope, report: context.report
+            api: context.api, scope: context.scope, questionStore: context.payslipQuestionStore, report: context.report
         ))
     }
 

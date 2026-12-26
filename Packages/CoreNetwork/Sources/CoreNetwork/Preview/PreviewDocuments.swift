@@ -21,6 +21,9 @@ enum PreviewDocuments {
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
         guard let person = call.person else { return nil }
         if call.path == "/v1/uploads/sign", state.features.contains("uploads") {
+            if call.body["purpose"] == "candidate_cv" {
+                return PreviewHiringIntake.sign(call, person, &state)
+            }
             return sign(call, person, &state)
         }
         guard state.features.contains("documents"), let pieces = call.pieces(after: "/v1/documents") else {

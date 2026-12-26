@@ -83,19 +83,25 @@ struct GateView: View {
     }
 }
 
-/// Signed in, but the server has not confirmed what this person may open.
+/// Signed in, but there is either no verified access or a current refusal of both spaces.
 struct AccessUnverifiedView: View {
     let model: AppModel
+    let knownDenial: Bool
+
+    init(model: AppModel, knownDenial: Bool = false) {
+        self.model = model
+        self.knownDenial = knownDenial
+    }
 
     var body: some View {
         VStack(spacing: CGFloat.five.space16) {
             FiveWebsiteWordmark(product: .hr, height: 24)
-            Text(copy("access.unverified.title"))
+            Text(copy(knownDenial ? "access.noSpace.title" : "access.unverified.title"))
                 .font(Font.five.headline)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("access-unverified")
-            Text(copy("access.unverified.detail"))
+                .accessibilityIdentifier(knownDenial ? "access-denied" : "access-unverified")
+            Text(copy(knownDenial ? "access.noSpace.detail" : "access.unverified.detail"))
                 .font(Font.five.secondary)
                 .foregroundStyle(Color.five.inkSecondary)
                 .multilineTextAlignment(.center)

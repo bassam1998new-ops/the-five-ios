@@ -902,6 +902,329 @@
         }
       }
     },
+    "cv.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرفاق هذا الملف بملف المرشح؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach this file to the candidate’s record?"
+          }
+        }
+      }
+    },
+    "cv.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تكتمل العملية الخاصة بالسيرة الذاتية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The CV action did not complete."
+          }
+        }
+      }
+    },
+    "cv.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف PDF أو DOCX بحجم لا يزيد عن 4 ميجابايت."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF or DOCX, up to 4 MB."
+          }
+        }
+      }
+    },
+    "cv.invalidType": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر ملف PDF أو DOCX."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a PDF or DOCX file."
+          }
+        }
+      }
+    },
+    "cv.noActions": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تتوفر إجراءات للسيرة الذاتية في هذا الملف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No CV actions are available for this record."
+          }
+        }
+      }
+    },
+    "cv.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح السيرة الذاتية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open CV"
+          }
+        }
+      }
+    },
+    "cv.pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار ملف السيرة الذاتية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a CV file"
+          }
+        }
+      }
+    },
+    "cv.rightsFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر التحقق من صلاحية الوصول للسيرة الذاتية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CV access could not be checked."
+          }
+        }
+      }
+    },
+    "cv.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم إرفاق السيرة الذاتية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed the CV attachment."
+          }
+        }
+      }
+    },
+    "cv.savedEarlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الإقرار بالحفظ السابق دون تأكيد الملف. تحقق من صلاحية الوصول الحالية قبل رفع ملف آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The earlier save was acknowledged without a record receipt. Check current CV access before another upload."
+          }
+        }
+      }
+    },
+    "cv.savedUnchecked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم الإرفاق، لكن تعذر تحديث صلاحية الوصول الحالية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed attachment, but current CV access could not be refreshed."
+          }
+        }
+      }
+    },
+    "cv.selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف المختار"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected file"
+          }
+        }
+      }
+    },
+    "cv.serverInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رفض الخادم الملف. اختر ملف PDF أو DOCX صالحاً."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server rejected the file. Choose a valid PDF or DOCX."
+          }
+        }
+      }
+    },
+    "cv.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السيرة الذاتية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CV"
+          }
+        }
+      }
+    },
+    "cv.tooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجب ألا يتجاوز حجم السيرة الذاتية 4 ميجابايت."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The CV must be 4 MB or smaller."
+          }
+        }
+      }
+    },
+    "cv.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتأكد إرفاق الملف. أعد التحقق من نفس الطلب ولا ترفع ملفاً جديداً."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachment is not confirmed. Retry the same request, not a new upload."
+          }
+        }
+      }
+    },
+    "cv.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذرت قراءة هذا الملف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file could not be read."
+          }
+        }
+      }
+    },
+    "cv.upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رفع السيرة الذاتية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload CV"
+          }
+        }
+      }
+    },
+    "cv.working": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحقق من السيرة الذاتية…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the candidate’s CV…"
+          }
+        }
+      }
+    },
     "edit.action": {
       "extractionState": "manual",
       "localizations": {
@@ -1340,6 +1663,261 @@
           "stringUnit": {
             "state": "translated",
             "value": "Openings"
+          }
+        }
+      }
+    },
+    "intake.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ بيانات هذا المرشح؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save this candidate?"
+          }
+        }
+      }
+    },
+    "intake.distinct": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا شخص آخر"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a different person"
+          }
+        }
+      }
+    },
+    "intake.distinctAccepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد أن هذا شخص آخر. يمكنك الحفظ الآن."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different person confirmed. You can save now."
+          }
+        }
+      }
+    },
+    "intake.distinctConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد فقط إذا كان هذا شخصاً آخر يحمل الاسم نفسه. لا يمكن تجاوز تطابق البريد الإلكتروني أو الهاتف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm only if this is a different person with the same name. A matching email or phone cannot be overridden."
+          }
+        }
+      }
+    },
+    "intake.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر حفظ المرشح."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save the candidate."
+          }
+        }
+      }
+    },
+    "intake.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راجع الاسم والبريد الإلكتروني والحقول الأخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the name, email and other fields."
+          }
+        }
+      }
+    },
+    "intake.noRole": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدون وظيفة حالياً"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No role yet"
+          }
+        }
+      }
+    },
+    "intake.openRecord": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح ملف المرشح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open candidate record"
+          }
+        }
+      }
+    },
+    "intake.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة الطلب السابق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check previous candidate save"
+          }
+        }
+      }
+    },
+    "intake.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ المرشح."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Candidate saved."
+          }
+        }
+      }
+    },
+    "intake.savedEarlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم الحفظ السابق لكنه لم يرجع الملف. راجع القائمة قبل إضافة شخص آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server confirmed the earlier save, but did not return the record. Check the list before adding another person."
+          }
+        }
+      }
+    },
+    "intake.savedRoleFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ المرشح ولكن لم يتم ربطه بالوظيفة. افتح الملف للمراجعة. لا تضف المرشح مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Candidate saved, but the role assignment did not succeed. Open the record to review it. Do not create the candidate again."
+          }
+        }
+      }
+    },
+    "intake.savedWithRole": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ المرشح وطلب التوظيف."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Candidate and application saved."
+          }
+        }
+      }
+    },
+    "intake.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة مرشح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add candidate"
+          }
+        }
+      }
+    },
+    "intake.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتأكد الحفظ. تحقق من الطلب نفسه بدلاً من إضافة مرشح آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The save is not confirmed. Check the same request instead of creating another candidate."
           }
         }
       }
@@ -2704,6 +3282,74 @@
         }
       }
     },
+    "move.email": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب إرسال بريد إلكتروني أيضاً للمرشح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also request a candidate email"
+          }
+        }
+      }
+    },
+    "move.emailOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن يتم طلب إرسال بريد إلكتروني للمرشح."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No candidate email will be requested."
+          }
+        }
+      }
+    },
+    "move.emailOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيتم طلب إرسال بريد إلكتروني للمرشح. لا يتم تأكيد وصوله هنا."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The candidate email will be requested. Delivery is not confirmed here."
+          }
+        }
+      }
+    },
+    "move.emailResult": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يؤكد هذا الإجراء تغيير المرحلة فقط، وليس وصول البريد الإلكتروني."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This action confirms only the stage change, not email delivery."
+          }
+        }
+      }
+    },
     "move.found": {
       "extractionState": "manual",
       "localizations": {
@@ -3928,6 +4574,40 @@
         }
       }
     },
+    "scorecard.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحقق من صلاحية التقييم…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking application access…"
+          }
+        }
+      }
+    },
+    "scorecard.chooseTemplate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر نموذجاً"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a template"
+          }
+        }
+      }
+    },
     "scorecard.needOne": {
       "extractionState": "manual",
       "localizations": {
@@ -4013,6 +4693,23 @@
         }
       }
     },
+    "scorecard.noteNeedsScore": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر درجة لهذه الملاحظة قبل الإرسال."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a score for this note before sending."
+          }
+        }
+      }
+    },
     "scorecard.noteTooLong": {
       "extractionState": "manual",
       "localizations": {
@@ -4026,6 +4723,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep the note under 500 characters."
+          }
+        }
+      }
+    },
+    "scorecard.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة إرسال بطاقة التقييم السابقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check previous scorecard send"
+          }
+        }
+      }
+    },
+    "scorecard.savedEarlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم الإرسال السابق دون معرّف البطاقة. راجع القائمة قبل إرسال بطاقة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server acknowledged the earlier send without a card ID. Check the list before sending another card."
+          }
+        }
+      }
+    },
+    "scorecard.savedRefresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد حفظ بطاقة التقييم. حدّث الصفحة لرؤية البطاقة المحفوظة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorecard receipt confirmed. Refresh to see the saved card."
+          }
+        }
+      }
+    },
+    "scorecard.savedVerified": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ بطاقة التقييم وظهرت في طلب التوظيف الحالي."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorecard saved and found on this application."
           }
         }
       }
@@ -4183,6 +4948,108 @@
         }
       }
     },
+    "scorecard.sendConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال بطاقة التقييم باستخدام %@؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this scorecard using %@?"
+          }
+        }
+      }
+    },
+    "scorecard.sendFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تأكيد بطاقة التقييم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm this scorecard."
+          }
+        }
+      }
+    },
+    "scorecard.switchConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيؤدي تغيير النموذج إلى مسح الدرجات والملاحظات والتوصية الحالية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the template clears the current ratings, notes and recommendation."
+          }
+        }
+      }
+    },
+    "scorecard.switchTemplate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير النموذج"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change template"
+          }
+        }
+      }
+    },
+    "scorecard.template": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نموذج المقابلة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interview template"
+          }
+        }
+      }
+    },
+    "scorecard.templateChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغير النموذج. اختر النموذج الحالي وراجع الدرجات مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The template changed. Choose the current template and review your ratings again."
+          }
+        }
+      }
+    },
     "scorecard.title": {
       "extractionState": "manual",
       "localizations": {
@@ -4196,6 +5063,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scorecard"
+          }
+        }
+      }
+    },
+    "scorecard.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتأكد الإرسال. تحقق من الطلب نفسه دون إنشاء بطاقة تقييم أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The send is not confirmed. Check the same request without creating another scorecard."
           }
         }
       }

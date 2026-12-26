@@ -5,14 +5,18 @@ import CoreEntitlements
 import Foundation
 import Testing
 
-@Suite("Spaces and pages from the server's permission record")
+@Suite("Spaces and pages from the exact session navigation projection")
 struct HRWorkspaceAccessTests {
     private let employeeID = UUID()
 
-    private func authority(_ reaches: [String: SectionReach], linked: Bool = true) -> SessionAuthority {
-        SessionAuthority(
-            organizationName: "Sample", employeeID: linked ? employeeID : nil,
-            sections: Set(reaches.keys), reaches: reaches, revision: 1
+    private func authority(
+        _ reaches: [String: SectionReach], management: Bool, employee: HREmployeeSpaceAdmission? = nil
+    ) -> SessionAuthority {
+        let access = employee ?? .linked(employeeID)
+        return SessionAuthority(
+            organizationName: "Sample", employeeID: access.linkedEmployeeID,
+            sections: Set(reaches.keys), reaches: reaches, revision: 1,
+            hrSpaces: HRSpaceAdmission(managementHome: management, employee: access)
         )
     }
 
@@ -23,8 +27,8 @@ struct HRWorkspaceAccessTests {
         return grants.first { $0.space == space }?.destinations
     }
 
-    @Test func someoneWhoOnlySeesTheirOwnDataHasNoManagementSpace() {
-        let own = authority(["home": .mine, "leaves": .mine, "payroll": .mine])
+    @Test func anEmployeeGrantNeverInheritsManagementFromEvenAWideReach() {
+        let own = authority(["home": .mine, "leaves": .mine, "payroll": .all], management: false)
         #expect(pages(own, .management) == nil)
         #expect(pages(own, .employee) == [
             .employee(.home), .employee(.attendance), .employee(.payslips), .employee(.leave), .employee(.requests),
@@ -32,8 +36,10 @@ struct HRWorkspaceAccessTests {
         ])
     }
 
-    @Test func aTeamReachOpensManagementWithOnlyThatWork() {
-        let lead = authority(["home": .team, "leaves": .team, "people": .team, "payroll": .none])
+    @Test func managementHomeNeedsNoWideReachButOtherPagesStillDo() {
+        let homeOnly = authority(["home": .mine], management: true, employee: .limited)
+        #expect(pages(homeOnly, .management) == [.management(.home), .management(.profile)])
+        let lead = authority(["home": .team, "leaves": .team, "people": .team, "payroll": .none], management: true)
         #expect(pages(lead, .management) == [
             .management(.home), .management(.requests), .management(.leaves), .management(.profile),
         ])
@@ -41,35 +47,60 @@ struct HRWorkspaceAccessTests {
 
     @Test func everyonesAttendanceAndThePlacesNeedACompanyWideReach() throws {
         let whole: Set<HRSpaceDestination> = [.management(.attendance), .management(.workplaces)]
-        let team = authority(["home": .team, "fingerprint": .team])
+        let team = authority(["home": .team, "fingerprint": .team], management: true)
         #expect(try #require(pages(team, .management, features: [.attendanceTeam])).isDisjoint(with: whole))
-        let company = authority(["home": .all, "fingerprint": .all])
+        let company = authority(["home": .all, "fingerprint": .all], management: true)
         #expect(try #require(pages(company, .management, features: [.attendanceTeam])).isSuperset(of: whole))
         #expect(try #require(pages(company, .management, features: [.attendance, .checkin])).isDisjoint(with: whole))
     }
 
-    @Test func aClosedHomeKeepsManagementClosed() {
-        #expect(pages(authority(["home": .none, "people": .all]), .management) == nil)
-        #expect(pages(authority(["people": .all]), .management) == nil)
+    @Test func aClosedManagementHomeDoesNotCloseAnIndependentlyAdmittedEmployeeSpace() {
+        let record = authority(["home": .none, "people": .all], management: false)
+        #expect(pages(record, .management) == nil)
+        #expect(pages(record, .employee)?.contains(.employee(.home)) == true)
     }
 
-    @Test func aReachWithoutTheSectionGrantsNothing() {
+    @Test func aMissingProjectionNeverInfersAnySpaceOrAction() {
+        let record = SessionAuthority(
+            organizationName: "Sample", employeeID: employeeID, sections: ["home", "people", "documents"],
+            reaches: ["home": .all, "people": .all, "documents": .all], revision: 1
+        )
+        #expect(HRWorkspaceAccess.grants(authority: record, features: [.people]).isEmpty)
+        #expect(HRWorkspaceAccess.capabilities(authority: record, features: [.documents, .uploads]).isEmpty)
+    }
+
+    @Test func aReachWithoutTheSectionGrantsNoPagePastHome() {
         let record = SessionAuthority(
             organizationName: "Sample", employeeID: nil, sections: ["home"],
-            reaches: ["home": .all, "people": .all], revision: 1
+            reaches: ["home": .all, "people": .all], revision: 1,
+            hrSpaces: HRSpaceAdmission(managementHome: true, employee: .none)
         )
-        #expect(pages(record, .management) == nil)
+        #expect(pages(record, .management, features: [.people]) == [.management(.home), .management(.profile)])
+        #expect(pages(record, .employee) == nil)
     }
 
-    @Test func anUnlinkedPersonGetsOnlyHomeAndMe() {
-        let office = authority(["home": .all, "people": .all], linked: false)
-        #expect(pages(office, .employee) == [.employee(.home), .employee(.me)])
+    @Test func limitedIsOnlyHomeAndMeAndNoneHasNoEmployeeSpace() {
+        let office = authority(["home": .all, "people": .all], management: true, employee: .limited)
+        #expect(pages(office, .employee, features: Set(HRServerFeature.allCases)) == [.employee(.home), .employee(.me)])
         #expect(pages(office, .management) != nil)
+        let none = authority(["home": .all, "people": .all], management: true, employee: HREmployeeSpaceAdmission.none)
+        #expect(pages(none, .employee) == nil)
+        let denied = authority(["home": .all, "me": .none], management: true, employee: .limited)
+        #expect(pages(denied, .employee) == nil)
     }
 
-    @Test func aFeatureTheServerHasNotTurnedOnHasNoPage() throws {
-        let owner = authority(["home": .all, "people": .all, "finance": .all])
-        #expect(try !#require(pages(owner, .management)).contains(.management(.people)))
-        #expect(try #require(pages(owner, .management, features: [.people])).contains(.management(.people)))
+    @Test func personalDenialsAndDisabledFeaturesRemainSeparateFromSpaceEntry() throws {
+        let denied = authority(
+            ["home": .mine, "payroll": .none, "payslips-mine": .none, "leave-mine": .none, "me": .none],
+            management: false
+        )
+        let own = try #require(pages(denied, .employee, features: [.leave, .payslips]))
+        #expect(!own.contains(.employee(.payslips)))
+        #expect(!own.contains(.employee(.leave)))
+        #expect(!own.contains(.employee(.me)))
+        #expect(own.contains(.employee(.home)))
+        let permitted = authority(["home": .all, "people": .all, "finance": .all], management: true)
+        #expect(try !#require(pages(permitted, .management)).contains(.management(.people)))
+        #expect(try #require(pages(permitted, .management, features: [.people])).contains(.management(.people)))
     }
 }

@@ -52,7 +52,11 @@ struct ApprovalsPage: View {
             }
         }
         .navigationDestination(item: $selected) { id in
-            ApprovalDetailView(model: model, id: id, language: language)
+            if id.kind == .payslipQuestion {
+                PayslipQuestionPage(model: model.questionModel(id.id), language: language)
+            } else {
+                ApprovalDetailView(model: model, id: id, language: language)
+            }
         }
         .navigationDestination(isPresented: $showsAway) {
             AwayPage(context: context)
@@ -128,6 +132,10 @@ struct ApprovalsPage: View {
                     Text(filterTitle("filter.leave", .leave)).tag(ApprovalItem.Kind?.some(.leave))
                     Text(filterTitle("filter.details", .details)).tag(ApprovalItem.Kind?.some(.details))
                     Text(filterTitle("filter.service", .service)).tag(ApprovalItem.Kind?.some(.service))
+                    if model.count(.payslipQuestion) > 0 || model.kind == .payslipQuestion {
+                        Text(filterTitle("filter.payslip", .payslipQuestion))
+                            .tag(ApprovalItem.Kind?.some(.payslipQuestion))
+                    }
                 }
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("approvals-type-filter")

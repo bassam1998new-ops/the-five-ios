@@ -88,6 +88,15 @@ struct PayrollPersonView: View {
                 Section {
                     PayrollAmountRows(amounts: line.amounts, currency: run.currency, copy: copy)
                 }
+                Section {
+                    NavigationLink {
+                        PayrollPayItemsPage(context: model.context, personName: line.name ?? copy("name.unknown"),
+                                            subject: PayItemSubject(run: run.id, employee: line.employeeID))
+                    } label: {
+                        Label(copy("items.title"), systemImage: "list.bullet.rectangle")
+                    }
+                    .accessibilityIdentifier("payroll-pay-items-open")
+                }
             }
         }
         .navigationTitle(model.line(lineID).map { $0.name ?? copy("name.unknown") } ?? "")

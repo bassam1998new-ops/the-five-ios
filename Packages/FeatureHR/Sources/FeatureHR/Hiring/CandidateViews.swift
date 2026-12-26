@@ -80,6 +80,7 @@ struct StageMoveSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var stage: HiringStage?
     @State private var reason = ""
+    @State private var notifyCandidate = false
     @State private var confirming = false
 
     private var copy: HiringCopy {
@@ -111,6 +112,14 @@ struct StageMoveSheet: View {
                     HiringFieldError(text: reason.utf16.count > 500 ? copy("form.error.tooLong") : nil)
                 }
                 Section {
+                    if mayNotify {
+                        Toggle(copy("move.email"), isOn: $notifyCandidate)
+                            .accessibilityIdentifier("move-notify")
+                        HiringFact(copy("candidate.email"), target.candidate.email)
+                    }
+                    HiringNote(copy("move.emailResult"))
+                }
+                Section {
                     FiveButton(copy("move.action"), isDisabled: stage == nil || reason.utf16.count > 500) {
                         confirming = true
                     }
@@ -133,7 +142,14 @@ struct StageMoveSheet: View {
 
     private var question: String {
         guard let stage else { return "" }
-        return copy.format("move.confirm", target.candidate.name, copy.stage(from), copy.stage(stage))
+        let confirmation = copy.format("move.confirm", target.candidate.name, copy.stage(from), copy.stage(stage))
+        return confirmation + "\n" + copy(mayNotify && notifyCandidate ? "move.emailOn" : "move.emailOff")
+    }
+
+    private var mayNotify: Bool {
+        model.admission.stageMoves.contains(target.application.id)
+            && model.admission.stageEmails.contains(target.application.id)
+            && target.candidate.email.flatMap(ContactLink.mail) != nil
     }
 
     private func send() {
@@ -141,7 +157,8 @@ struct StageMoveSheet: View {
         let text = HiringInput.clean(reason)
         let move = HiringStageMove(
             candidateID: target.candidate.id, applicationID: target.application.id, from: from, to: stage,
-            reason: text.isEmpty ? nil : text
+            reason: text.isEmpty ? nil : text, notifyCandidate: mayNotify && notifyCandidate,
+            expectedEmail: mayNotify && notifyCandidate ? target.candidate.email : nil
         )
         dismiss()
         Task { await model.move(move) }

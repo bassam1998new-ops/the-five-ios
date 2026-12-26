@@ -65,6 +65,9 @@ struct AppModelTests {
         let workspace = try #require(model.workspace)
         #expect(workspace.organizationName == "Sample Company")
         #expect(workspace.employeeID != nil)
+        #expect(model.space(in: workspace) == .management)
+        model.choose(.employee, in: workspace)
+        #expect(model.space(in: workspace) == .employee)
         let granted = workspace.entitlements.hrSpaceGrant(for: .management)
         #expect(granted?.destinations.contains(.management(.requests)) == true)
         #expect(granted?.destinations.contains(.management(.finance)) == false, "finance is off on this server")
@@ -88,12 +91,58 @@ struct AppModelTests {
         #expect(workspace.entitlements.hrSpaceGrant(for: .employee)?.destinations.contains(.employee(.leave)) == true)
     }
 
-    @Test func someoneWithoutAnEmployeeRecordGetsNoPersonalPages() async throws {
-        let model = try app(person: .unlinked)
+    @Test func limitedStaffGetsOnlyHomeAndMeButAnUnlinkedEmployeeGetsNoSpace() async throws {
+        let office = try app(person: .office)
+        await office.activate()
+        #expect(await wait { office.workspace != nil })
+        let workspace = try #require(office.workspace)
+        #expect(office.space(in: workspace) == .management)
+        office.choose(.employee, in: workspace)
+        #expect(office.space(in: workspace) == .employee)
+        #expect(Set(office.destinations(in: workspace, space: .employee)) == [.employee(.home), .employee(.me)])
+        #expect(workspace.employeeID == nil)
+
+        let unlinked = try app(person: .unlinked)
+        await unlinked.activate()
+        #expect(await wait { unlinked.workspace != nil })
+        let denied = try #require(unlinked.workspace)
+        #expect(unlinked.spaces(in: denied).isEmpty && unlinked.space(in: denied) == nil)
+    }
+
+    @Test func anOlderOrUnverifiedProjectionDoesNotOpenEitherSpaceAndCanRecover() async throws {
+        let server = PreviewServer()
+        await server.omitHRSpaces(true, for: .owner)
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(await wait { model.accessUnverified && model.workspace == nil })
+        await server.omitHRSpaces(false, for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { model.workspace != nil })
+        let before = try #require(model.workspace)
+        #expect(model.space(in: before) == .management)
+        await server.omitHRSpaces(true, for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { model.accessUnverified && model.workspace == nil })
+        #expect(model.spaces(in: before).isEmpty && model.capabilities(in: before).isEmpty)
+    }
+
+    @Test func retiringTheEmployeeLinkClearsTheOldSpaceWithoutInventingLimitedAccess() async throws {
+        let server = PreviewServer()
+        let model = try app(server, person: .owner)
         await model.activate()
         #expect(await wait { model.workspace != nil })
-        let grant = model.workspace?.entitlements.hrSpaceGrant(for: .employee)
-        #expect(grant?.destinations == [.employee(.home), .employee(.me)])
+        let before = try #require(model.workspace)
+        model.choose(.employee, in: before)
+        #expect(model.space(in: before) == .employee)
+        await server.retireEmployeeLink(for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { model.workspace != nil && model.workspace?.id != before.id })
+        let after = try #require(model.workspace)
+        #expect(after.employeeID == nil && model.spaces(in: after) == [.management])
+        #expect(model.space(in: after) == .management)
+        #expect(model.destinations(in: before, space: .employee).isEmpty)
+        model.choose(.employee, in: before)
+        #expect(model.space(in: after) == .management)
     }
 
     @Test func maintenanceClosesTheAppWithTheServersOwnWords() async throws {
@@ -147,7 +196,16 @@ struct AppModelTests {
         }
         await model.confirmAccess()
         #expect(await wait { model.workspace != nil && model.workspace?.id != before })
-        #expect(model.workspace?.entitlements.hrSpaceGrant(for: .management) == nil)
+        let homeOnly = try #require(model.workspace)
+        #expect(model.space(in: homeOnly) == .management, "Management Home is independently admitted")
+        #expect(Set(model.destinations(in: homeOnly, space: .management)) == [
+            .management(.home), .management(.profile),
+        ])
+        await server.setReach("home", "none", for: .lead)
+        await model.confirmAccess()
+        #expect(await wait { model.workspace != nil && model.workspace?.id != homeOnly.id })
+        let after = try #require(model.workspace)
+        #expect(model.spaces(in: after) == [.employee], "Employee admission remains independent")
     }
 
     @Test func signingOutClearsTheWorkspaceAndTheSavedCredential() async throws {
@@ -287,6 +345,34 @@ struct AppModelTests {
 }
 
 extension AppModelTests {
+    @Test func questionStoreSurvivesIdenticalRefreshButRetiresWithSpaceAccessAndLogout() async throws {
+        let server = PreviewServer(enabling: ["payroll"])
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let initial = try #require(model.workspace)
+        let management = model.payslipQuestionStore(in: initial, space: .management)
+        #expect(model.payslipQuestionStore(in: initial, space: .management) === management)
+        await model.confirmAccess()
+        let refreshed = try #require(model.workspace)
+        #expect(model.payslipQuestionStore(in: refreshed, space: .management) === management)
+        model.choose(.employee, in: refreshed)
+        #expect(management.isRetired)
+        let employee = model.payslipQuestionStore(in: refreshed, space: .employee)
+        #expect(employee !== management && !employee.isRetired)
+        model.choose(.management, in: refreshed)
+        #expect(employee.isRetired)
+        let prior = model.payslipQuestionStore(in: refreshed, space: .management)
+        await server.setReach("payroll", "none", for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { prior.isRetired && model.workspace != nil })
+        let latest = try #require(model.workspace)
+        let replacement = model.payslipQuestionStore(in: latest, space: .management)
+        #expect(replacement !== prior && !replacement.isRetired)
+        model.signOut()
+        #expect(replacement.isRetired && model.workspace == nil)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

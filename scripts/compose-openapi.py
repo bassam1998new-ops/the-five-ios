@@ -39,10 +39,18 @@ def walk(node):
 
 
 def soften(node):
-    """Accept additive server fields, and let the generator check literals."""
+    """Accept additive server fields, except for the strict session navigation projection."""
+    # Keep the exported closed shapes of hr_spaces and its employee_space variants.
+    # The generated Codable decoders must refuse unexpected access fields (e.g. a
+    # limited/none variant carrying an employee_id). All other schemas stay additive.
+    strict = set()
+    for item in walk(node):
+        properties = item.get("properties")
+        if isinstance(properties, dict) and "hr_spaces" in properties:
+            strict.update(id(child) for child in walk(properties["hr_spaces"]))
     for item in walk(node):
         item.pop("$schema", None)
-        if item.get("additionalProperties") is False:
+        if item.get("additionalProperties") is False and id(item) not in strict:
             del item["additionalProperties"]
         if isinstance(item.get("const"), str) and item.get("type") == "string":
             item["enum"] = [item.pop("const")]

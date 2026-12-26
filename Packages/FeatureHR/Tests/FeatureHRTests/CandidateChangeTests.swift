@@ -111,8 +111,11 @@ struct CandidateChangeTests {
         let opened = try await opened()
         let application = try #require(opened.detail.applications.first)
         #expect(application.canScore)
-        let form = ScorecardFormModel(candidates: opened.candidates, application: application.id)
+        let form = ScorecardFormModel(
+            candidates: opened.candidates, candidate: opened.detail.candidate.id, application: application.id
+        )
         await form.load()
+        try form.select(#require(form.templates.value?.first).id)
         let competencies = try #require(form.template?.competencies)
         #expect(form.draft == nil)
         form.scores[competencies[0].key] = 5
@@ -134,8 +137,11 @@ struct CandidateChangeTests {
     @Test func aNoteThatIsTooLongHoldsTheCardBack() async throws {
         let opened = try await opened()
         let application = try #require(opened.detail.applications.first)
-        let form = ScorecardFormModel(candidates: opened.candidates, application: application.id)
+        let form = ScorecardFormModel(
+            candidates: opened.candidates, candidate: opened.detail.candidate.id, application: application.id
+        )
         await form.load()
+        try form.select(#require(form.templates.value?.first).id)
         let key = try #require(form.template?.competencies.first?.key)
         form.scores[key] = 3
         form.notes[key] = String(repeating: "a", count: ScorecardDraft.noteLimit + 1)

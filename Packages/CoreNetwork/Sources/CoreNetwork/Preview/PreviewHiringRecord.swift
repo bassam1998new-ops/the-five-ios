@@ -62,10 +62,22 @@ enum PreviewHiringRecord {
             }
             return .success(["scorecards": .array(own)])
         }
-        guard call.body["templateId"] == template["id"] else {
+        let candidateRows = state.rows(PreviewHiring.candidateTable, seed: PreviewHiringSeed.candidates)
+        guard let person = call.person, PreviewHiring.may("pipeline", person, state),
+              let app = applications.first(where: { $0["id"].text == id }), app["archivedAt"] == .null,
+              candidateRows.contains(where: { $0["id"] == app["candidateId"] && $0["archivedAt"] == .null })
+        else { return .refusal(403, "forbidden") }
+        guard let template = allTemplates.first(where: { $0["id"] == call.body["templateId"] }) else {
             return .refusal(409, "conflict", "The interview template is unavailable. Reload and try again.")
         }
-        guard case let .array(marks) = call.body["ratings"], !marks.isEmpty else {
+        let keys = Set(template["competencies"].items.compactMap { $0["key"].text })
+        guard case let .array(marks) = call.body["ratings"], !marks.isEmpty,
+              Set(marks.compactMap { $0["competency"].text }).count == marks.count,
+              marks.allSatisfy({ mark in
+                  guard let key = mark["competency"].text, let score = mark["score"].double else { return false }
+                  return keys.contains(key) && (1 ... 5).contains(score)
+              })
+        else {
             return PreviewHiring.invalid("Score at least one competency")
         }
         let ratings = marks.map { mark -> PreviewJSON in
@@ -93,7 +105,17 @@ enum PreviewHiringRecord {
 
     /// `GET /v1/hiring/scorecard-templates`.
     static func templates(_: inout PreviewState) -> PreviewReply {
-        .success(["templates": [template]])
+        .success(["templates": .array(allTemplates)])
+    }
+
+    private static var allTemplates: [PreviewJSON] {
+        [template, [
+            "id": .string(PreviewClock.id(7802)), "name": "Sample technical interview",
+            "competencies": [
+                ["key": "communication", "label": "Technical communication", "labelAr": "التواصل التقني"],
+                ["key": "problem_solving", "label": "Problem solving", "labelAr": "حل المشكلات"],
+            ],
+        ]]
     }
 
     private static var template: PreviewJSON {

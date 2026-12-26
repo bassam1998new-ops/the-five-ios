@@ -14,6 +14,7 @@ struct Workspace: Identifiable, Equatable {
     let scope: SessionScope
     let organizationName: String
     let employeeID: UUID?
+    let authorityRevision: Int
     let features: Set<HRServerFeature>
     let entitlements: EntitlementSession
 
@@ -41,7 +42,19 @@ final class AppModel {
     let api: LiveAPI
     private(set) var phase: Phase = .starting
     private(set) var session: SessionState = .validating
-    private(set) var workspace: Workspace?
+    private(set) var workspace: Workspace? {
+        didSet {
+            // AuthSession rotates scope for any changed permission record; also fence revision
+            // and launch features explicitly. Ordinary identical access refreshes retain the key.
+            let replaced = workspace == nil || oldValue?.scope != workspace?.scope
+                || oldValue?.authorityRevision != workspace?.authorityRevision
+                || oldValue?.features != workspace?.features
+            if replaced {
+                payslipQuestions.retire()
+            }
+        }
+    }
+
     /// Signed in, but the permission record is missing or could not be confirmed for too long.
     private(set) var accessUnverified = false
     private(set) var isChecking = false
@@ -75,6 +88,7 @@ final class AppModel {
     @ObservationIgnored private var sawAccount = false
     @ObservationIgnored private var deletionLease: SuspendedAccountLease?
     @ObservationIgnored private var arrival: HRSpaceDestination?
+    @ObservationIgnored private let payslipQuestions = PayslipQuestionStoreOwner()
     /// Observed: the screen follows it when the space changes.
     private var chosenSpace: (account: String, space: HRSpace)?
 
@@ -191,6 +205,8 @@ final class AppModel {
     private func apply(_ next: SessionState) async {
         switch next {
         case .signedOut where sawAccount:
+            chosenSpace = nil
+            arrival = nil
             sawAccount = false
             screenLock.reset()
             PrivateCopies.removeAll()
@@ -200,6 +216,7 @@ final class AppModel {
         if case let .authorized(scope) = next {
             if workspace?.scope != scope {
                 workspace = nil
+                arrival = nil
             }
             session = next
             await rebuild()
@@ -260,7 +277,7 @@ final class AppModel {
         let features = updatesScope == scope ? features : features.subtracting([.releaseNotes])
         workspace = Workspace(
             scope: scope, organizationName: record.organizationName, employeeID: record.employeeID,
-            features: features,
+            authorityRevision: record.revision, features: features,
             entitlements: EntitlementSession(
                 scope: EntitlementScope(
                     userID: scope.userID, sessionID: scope.sessionID, organizationID: scope.organizationID,
@@ -309,27 +326,56 @@ final class AppModel {
     /// The server just told a page something about the account itself.
     func report(_ problem: APIProblem) {
         switch problem.kind {
-        case .signedOut, .denied: Task { await confirmAccess() }
-        case .updateRequired: Task { await activate() }
+        case .signedOut:
+            payslipQuestions.retire()
+            Task { await confirmAccess() }
+        case .denied: Task { await confirmAccess() }
+        case .updateRequired:
+            payslipQuestions.retire()
+            Task { await activate() }
         default: break
         }
+    }
+
+    /// Keep draft/retry keys shared across the inbox and bell only in this active authority.
+    func payslipQuestionStore(in workspace: Workspace, space: HRSpace) -> PayslipQuestionStore {
+        let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
+        return payslipQuestions.store(
+            scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
+        )
     }
 }
 
 // MARK: Spaces
 
 extension AppModel {
+    /// A view carrying a previous permission generation cannot navigate or expose its grants.
+    /// Renewing an unchanged entitlement's expiry does not itself invalidate the view.
+    private func currentWorkspace(for snapshot: Workspace) -> Workspace? {
+        guard let current = workspace, current.scope == snapshot.scope, current.features == snapshot.features,
+              current.authorityRevision == snapshot.authorityRevision,
+              current.employeeID == snapshot.employeeID, current.organizationName == snapshot.organizationName,
+              current.entitlements.isValid(at: now())
+        else { return nil }
+        return current
+    }
+
+    func isCurrentWorkspace(_ workspace: Workspace) -> Bool {
+        currentWorkspace(for: workspace) != nil
+    }
+
     /// Management first: someone who runs work lands on it, and can switch to their own space.
     func spaces(in workspace: Workspace) -> [HRSpace] {
-        workspace.entitlements.hrSpaces(at: now())
+        currentWorkspace(for: workspace)?.entitlements.hrSpaces(at: now()) ?? []
     }
 
     func destinations(in workspace: Workspace, space: HRSpace) -> [HRSpaceDestination] {
-        workspace.entitlements.hrPages(in: space, at: now())
+        currentWorkspace(for: workspace)?.entitlements.hrPages(in: space, at: now()) ?? []
     }
 
     func capabilities(in workspace: Workspace) -> Set<HRCapability> {
-        Set(HRCapability.allCases.filter { workspace.entitlements.can($0.rawValue, at: now()) })
+        guard let grants = currentWorkspace(for: workspace)?.entitlements else { return [] }
+        return Set(HRCapability.allCases.filter { grants.can($0.rawValue, at: now()) })
     }
 
     func space(in workspace: Workspace) -> HRSpace? {
@@ -342,6 +388,9 @@ extension AppModel {
 
     func choose(_ space: HRSpace, in workspace: Workspace) {
         guard spaces(in: workspace).contains(space) else { return }
+        if space != self.space(in: workspace) {
+            payslipQuestions.retire()
+        }
         chosenSpace = (account(workspace), space)
     }
 
@@ -360,6 +409,7 @@ extension AppModel {
     }
 
     private func account(_ workspace: Workspace) -> String {
-        workspace.scope.userID + "/" + workspace.scope.organizationID
+        [workspace.scope.userID, workspace.scope.organizationID, workspace.scope.personID, workspace.scope.sessionID]
+            .joined(separator: "/")
     }
 }

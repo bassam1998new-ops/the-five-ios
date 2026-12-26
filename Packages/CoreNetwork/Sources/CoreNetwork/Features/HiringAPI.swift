@@ -136,13 +136,21 @@ public struct HiringStageMove: Equatable, Sendable {
     public let from: HiringStage
     public let to: HiringStage
     public let reason: String?
+    public let notifyCandidate: Bool
+    /// Email seen at confirmation, never sent to the stage endpoint.
+    public let expectedEmail: String?
 
-    public init(candidateID: UUID, applicationID: UUID, from: HiringStage, to: HiringStage, reason: String?) {
+    public init(
+        candidateID: UUID, applicationID: UUID, from: HiringStage, to: HiringStage, reason: String?,
+        notifyCandidate: Bool = false, expectedEmail: String? = nil
+    ) {
         self.candidateID = candidateID
         self.applicationID = applicationID
         self.from = from
         self.to = to
         self.reason = reason
+        self.notifyCandidate = notifyCandidate
+        self.expectedEmail = expectedEmail
     }
 }
 

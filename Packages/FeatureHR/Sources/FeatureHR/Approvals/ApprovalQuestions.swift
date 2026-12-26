@@ -52,7 +52,7 @@ extension ApprovalsModel {
                     await api.askAboutLeave(scope, key: key, id: id.id, message: draft.note)
                 case .attendance:
                     await api.askForProof(scope, key: key, id: id.id, note: draft.note, proof: draft.proof)
-                case .details, .service:
+                case .details, .service, .payslipQuestion:
                     .failure(APIProblem(.invalid))
                 }
                 if case let .failure(problem) = result, problem.kind != .savedEarlier {
@@ -86,7 +86,7 @@ extension ApprovalsModel {
                 }
                 return found ? id.id : nil
             }
-        case .details, .service:
+        case .details, .service, .payslipQuestion:
             .success(nil)
         }
     }
