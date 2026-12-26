@@ -1,6 +1,8 @@
 import CoreAuth
 @testable import CoreNetwork
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 
 private struct ReportsCredential: RefreshCredentialStore {
@@ -36,10 +38,44 @@ struct ReportChartsAPITests {
         #expect(payroll.series.first?.months.contains { $0.period == "2026-03" } == false)
     }
 
+    @Test func anUnavailableMarkerOverridesEvenAWellFormedPaidPayrollPayload() async throws {
+        let fixed = try #require(ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z"))
+        let server = PreviewServer(enabling: ["report_charts"], paidReportNow: fixed)
+        let signedIn = try await SignedIn(.owner, server: server)
+        let api = LiveAPI(
+            serverURL: signedIn.api.serverURL, network: signedIn.api.network, authorization: signedIn.session,
+            transport: ContradictoryPaidReport(server: server)
+        )
+        let admitted = try await api.reportCharts(signedIn.scope, includePaidPayroll: true).get()
+        #expect(admitted.paidPayroll == nil && admitted.unavailable.contains(.paidPayroll))
+        #expect(admitted.attendance != nil && admitted.hiringFunnel != nil)
+        let refused = try await api.reportCharts(signedIn.scope, includePaidPayroll: false).get()
+        #expect(refused.paidPayroll == nil && !refused.unavailable.contains(.paidPayroll))
+    }
+
     @Test func aReportThePersonMayNotSeeIsMissingNotEmpty() async throws {
         let charts = try await charts(.employee)
         #expect(charts.attendance == nil && charts.paidPayroll == nil)
         #expect(charts.hiringFunnel == nil && charts.openRoles == nil)
         #expect(charts.unavailable.isEmpty)
+    }
+}
+
+/// Preserves the real typed fixture's valid paid data but marks that component unavailable.
+private struct ContradictoryPaidReport: ClientTransport {
+    let server: PreviewServer
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, answer) = try await server.send(request, body: body, baseURL: baseURL, operationID: operationID)
+        guard operationID == "getReportsCharts", let answer else { return (response, answer) }
+        let bytes = try await Data(collecting: answer, upTo: 128 * 1024)
+        guard var envelope = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              var data = envelope["data"] as? [String: Any], data["paidPayroll"] != nil
+        else { throw APIProblem(.unreachable) }
+        data["unavailable"] = ["paidPayroll"]
+        envelope["data"] = data
+        return try (response, HTTPBody(JSONSerialization.data(withJSONObject: envelope)))
     }
 }

@@ -100,9 +100,15 @@ public extension LiveAPI {
                     expected: day.expected.map(reportCount)
                 )
             }
+            let unavailable = Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
+                guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
+                      includePaidPayroll || kind != .paidPayroll else { return nil }
+                return kind
+            })
             // The combined response may contain payroll figures for a different authorized purpose.
-            // A reports-only page must not retain them without its independent payroll grant.
-            let paidPayroll: ReportCharts.Payroll? = if includePaidPayroll {
+            // Never retain the protected component without its grant or when the server marks it unavailable,
+            // even if a malformed response contains both the marker and a payload.
+            let paidPayroll: ReportCharts.Payroll? = if includePaidPayroll, !unavailable.contains(.paidPayroll) {
                 try data.paidPayroll.map { report in
                     try ReportCharts.Payroll(
                         periods: report.periods.map(reportMonth),
@@ -133,11 +139,7 @@ public extension LiveAPI {
             }
             return ReportCharts(
                 attendance: attendance, paidPayroll: paidPayroll, hiringFunnel: hiringFunnel, openRoles: openRoles,
-                unavailable: Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
-                    guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
-                          includePaidPayroll || kind != .paidPayroll else { return nil }
-                    return kind
-                })
+                unavailable: unavailable
             )
         }
     }
