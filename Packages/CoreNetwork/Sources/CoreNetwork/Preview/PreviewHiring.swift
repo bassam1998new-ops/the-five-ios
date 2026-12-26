@@ -102,6 +102,18 @@ enum PreviewHiring {
         return named.filter { row in wanted.contains { $0["candidateId"] == row["id"] } }
     }
 
+    private static func candidateList(
+        _ call: PreviewRequest, _ rows: [PreviewJSON], _ person: PreviewPerson, _ state: inout PreviewState,
+        shown: (PreviewJSON) -> PreviewJSON
+    ) -> PreviewReply {
+        let archived = call.query["archived"] == "true"
+        if archived, reach("archive", person, state) != "all" {
+            return .refusal(403, "forbidden", "You do not have access to this.")
+        }
+        let wanted = rows.filter { ($0["archivedAt"] != .null) == archived }
+        return list("candidates", found(call, wanted, &state).map(shown), call)
+    }
+
     private static func candidates(
         _ call: PreviewRequest, _ rest: [String], _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply? {
@@ -119,12 +131,7 @@ enum PreviewHiring {
             return PreviewHiringIntake.create(call, rows, person, &state)
         }
         if call.method == "GET", rest.isEmpty {
-            let archived = call.query["archived"] == "true"
-            if archived, reach("archive", person, state) != "all" {
-                return .refusal(403, "forbidden", "You do not have access to this.")
-            }
-            let wanted = rows.filter { ($0["archivedAt"] != .null) == archived }
-            return list("candidates", found(call, wanted, &state).map(shown), call)
+            return candidateList(call, rows, person, &state, shown: shown)
         }
         guard let id = rest.first, let candidate = rows.first(where: { $0["id"].text == id }) else {
             return notFound()

@@ -7,15 +7,6 @@ import OpenAPIRuntime
 /// explicit null result, never inferred from the pipeline stage or a refused response.
 public struct ApplicationOfferStatus: Sendable, Equatable {
     public struct Offer: Sendable, Equatable {
-        public enum Status: String, Sendable, CaseIterable {
-            case draft, sent, signed, recalled, voided
-        }
-
-        public enum Delivery: String, Sendable, CaseIterable {
-            case notSent = "not_sent"
-            case pending, sent, failed, unconfirmed
-        }
-
         public let status: Status
         public let delivery: Delivery
         public let activated: Bool
@@ -23,6 +14,17 @@ public struct ApplicationOfferStatus: Sendable, Equatable {
 
     public let applicationID: UUID
     public let offer: Offer?
+}
+
+public extension ApplicationOfferStatus.Offer {
+    enum Status: String, Sendable, CaseIterable {
+        case draft, sent, signed, recalled, voided
+    }
+
+    enum Delivery: String, Sendable, CaseIterable {
+        case notSent = "not_sent"
+        case pending, sent, failed, unconfirmed
+    }
 }
 
 public extension LiveAPI {

@@ -40,10 +40,12 @@ struct CandidatesPage: View {
         }
         .sheet(isPresented: $showsIntake, onDismiss: closeIntake) {
             if let intake {
-                CandidateIntakeView(form: intake, language: language, close: { showsIntake = false }) { id in
-                    intakeRecord = id
-                    showsIntake = false
-                }
+                CandidateIntakeView(
+                    form: intake, language: language, close: { showsIntake = false }, open: { id in
+                        intakeRecord = id
+                        showsIntake = false
+                    }
+                )
             }
         }
         .accessibilityIdentifier("hiring-candidates")

@@ -79,89 +79,6 @@ final class CandidatesModel {
         interviews = InterviewsModel(context: context)
     }
 
-    // MARK: Reading
-
-    func open(_ id: UUID, fresh: Bool = true) async {
-        let fresh = fresh || detail.value?.candidate.id != id
-        let problem = await detail.load(fresh: fresh) { [api, scope] in await api.hiringCandidate(scope, id: id) }
-        if let problem {
-            await tell(problem)
-        } else if let value = detail.value, value.candidate.id == id {
-            applications[id] = value.applications
-        }
-    }
-
-    /// Reads each candidate's applications, a few at a time. A partial answer is never counted.
-    func loadStages() async {
-        let ticket = UUID()
-        indexTicket = ticket
-        isIndexing = true
-        indexProblem = nil
-        let ids = indexed.map(\.id)
-        var found: [UUID: [HiringApplication]] = [:]
-        for start in stride(from: 0, to: ids.count, by: 4) {
-            let batch = Array(ids[start ..< min(start + 4, ids.count)])
-            let results = await read(batch)
-            guard ticket == indexTicket, !Task.isCancelled else { return }
-            for (id, result) in results {
-                switch result {
-                case let .success(value): found[id] = value.applications
-                case let .failure(problem) where problem.kind == .notFound: found[id] = []
-                case let .failure(problem):
-                    isIndexing = false
-                    indexProblem = problem
-                    await tell(problem)
-                    return
-                }
-            }
-        }
-        applications = found
-        isIndexing = false
-    }
-
-    private func read(_ ids: [UUID]) async -> [(UUID, Result<HiringCandidateDetail, APIProblem>)] {
-        await withTaskGroup(of: (UUID, Result<HiringCandidateDetail, APIProblem>).self) { group in
-            for id in ids {
-                group.addTask { [api, scope] in await (id, api.hiringCandidate(scope, id: id)) }
-            }
-            var results: [(UUID, Result<HiringCandidateDetail, APIProblem>)] = []
-            for await result in group {
-                results.append(result)
-            }
-            return results
-        }
-    }
-
-    var indexed: [HiringCandidate] {
-        let all = list.value?.candidates ?? []
-        return Array(all.sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.indexLimit))
-    }
-
-    var hasStages: Bool {
-        !isIndexing && indexProblem == nil && indexed.allSatisfy { applications[$0.id] != nil }
-    }
-
-    /// More people than the stages were read for, so counts cover only some of them.
-    var stagesArePartial: Bool {
-        guard let list = list.value else { return false }
-        return list.total > Self.indexLimit || list.total > list.candidates.count
-    }
-
-    // MARK: Archived
-
-    /// Asks for the archived list once, so the choice is offered only to someone it is answered to.
-    func askForArchived() async {
-        switch await api.hiringCandidates(scope, archived: true, limit: 1) {
-        case .success:
-            seesArchived = true
-        case let .failure(problem) where problem.kind == .denied:
-            seesArchived = false
-            showsArchived = false
-        case .failure:
-            break
-        }
-    }
-
     // MARK: Moving
 
     /// Moves that must be checked before anything else is sent for that application.
@@ -319,5 +236,90 @@ final class CandidatesModel {
         await rolePages.refuse(problem)
         await intakeAbility.refuse(problem)
         await interviews.forget(problem)
+    }
+}
+
+extension CandidatesModel {
+    // MARK: Reading
+
+    func open(_ id: UUID, fresh: Bool = true) async {
+        let fresh = fresh || detail.value?.candidate.id != id
+        let problem = await detail.load(fresh: fresh) { [api, scope] in await api.hiringCandidate(scope, id: id) }
+        if let problem {
+            await tell(problem)
+        } else if let value = detail.value, value.candidate.id == id {
+            applications[id] = value.applications
+        }
+    }
+
+    /// Reads each candidate's applications, a few at a time. A partial answer is never counted.
+    func loadStages() async {
+        let ticket = UUID()
+        indexTicket = ticket
+        isIndexing = true
+        indexProblem = nil
+        let ids = indexed.map(\.id)
+        var found: [UUID: [HiringApplication]] = [:]
+        for start in stride(from: 0, to: ids.count, by: 4) {
+            let batch = Array(ids[start ..< min(start + 4, ids.count)])
+            let results = await read(batch)
+            guard ticket == indexTicket, !Task.isCancelled else { return }
+            for (id, result) in results {
+                switch result {
+                case let .success(value): found[id] = value.applications
+                case let .failure(problem) where problem.kind == .notFound: found[id] = []
+                case let .failure(problem):
+                    isIndexing = false
+                    indexProblem = problem
+                    await tell(problem)
+                    return
+                }
+            }
+        }
+        applications = found
+        isIndexing = false
+    }
+
+    private func read(_ ids: [UUID]) async -> [(UUID, Result<HiringCandidateDetail, APIProblem>)] {
+        await withTaskGroup(of: (UUID, Result<HiringCandidateDetail, APIProblem>).self) { group in
+            for id in ids {
+                group.addTask { [api, scope] in await (id, api.hiringCandidate(scope, id: id)) }
+            }
+            var results: [(UUID, Result<HiringCandidateDetail, APIProblem>)] = []
+            for await result in group {
+                results.append(result)
+            }
+            return results
+        }
+    }
+
+    var indexed: [HiringCandidate] {
+        let all = list.value?.candidates ?? []
+        return Array(all.sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.indexLimit))
+    }
+
+    var hasStages: Bool {
+        !isIndexing && indexProblem == nil && indexed.allSatisfy { applications[$0.id] != nil }
+    }
+
+    /// More people than the stages were read for, so counts cover only some of them.
+    var stagesArePartial: Bool {
+        guard let list = list.value else { return false }
+        return list.total > Self.indexLimit || list.total > list.candidates.count
+    }
+
+    // MARK: Archived
+
+    /// Asks for the archived list once, so the choice is offered only to someone it is answered to.
+    func askForArchived() async {
+        switch await api.hiringCandidates(scope, archived: true, limit: 1) {
+        case .success:
+            seesArchived = true
+        case let .failure(problem) where problem.kind == .denied:
+            seesArchived = false
+            showsArchived = false
+        case .failure:
+            break
+        }
     }
 }

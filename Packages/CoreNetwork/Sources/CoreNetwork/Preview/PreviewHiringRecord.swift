@@ -109,13 +109,14 @@ enum PreviewHiringRecord {
     }
 
     private static var allTemplates: [PreviewJSON] {
-        [template, [
+        let technical: PreviewJSON = [
             "id": .string(PreviewClock.id(7802)), "name": "Sample technical interview",
             "competencies": [
                 ["key": "communication", "label": "Technical communication", "labelAr": "التواصل التقني"],
                 ["key": "problem_solving", "label": "Problem solving", "labelAr": "حل المشكلات"],
             ],
-        ]]
+        ]
+        return [template, technical]
     }
 
     private static var template: PreviewJSON {

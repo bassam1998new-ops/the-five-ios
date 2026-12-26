@@ -129,19 +129,8 @@ final class CandidateCVModel {
         problem = nil
         validation = nil
         await load()
-        guard generation == ticket, canUpload, !Task.isCancelled else { return }
-        if registration == nil {
-            guard let file else { return }
-            switch await parent.api.uploadCandidateCV(parent.scope, id: candidate, file) {
-            case let .success(found) where generation == ticket && active && !Task.isCancelled:
-                registration = found
-            case .success: return
-            case let .failure(failure):
-                guard generation == ticket else { return }
-                await note(failure)
-                return
-            }
-        }
+        guard generation == ticket, canUpload, !Task.isCancelled,
+              await prepareRegistration(parent, ticket: ticket) else { return }
         // Recheck the exact current candidate again after the storage PUT.
         await load()
         guard generation == ticket, canUpload, !Task.isCancelled,
@@ -163,6 +152,23 @@ final class CandidateCVModel {
             await load()
             guard generation == ticket else { return }
             checkedAfterAttach = rightsGeneration == generation && rights.problem == nil && rights.value != nil
+        }
+    }
+
+    private func prepareRegistration(_ parent: CandidatesModel, ticket: UUID) async -> Bool {
+        guard generation == ticket, canUpload, !Task.isCancelled else { return false }
+        guard registration == nil else { return true }
+        guard let file else { return false }
+        switch await parent.api.uploadCandidateCV(parent.scope, id: candidate, file) {
+        case let .success(found) where generation == ticket && active && !Task.isCancelled:
+            registration = found
+            return true
+        case .success:
+            return false
+        case let .failure(failure):
+            guard generation == ticket else { return false }
+            await note(failure)
+            return false
         }
     }
 
