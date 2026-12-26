@@ -26,10 +26,10 @@ final class TeamAttendanceModel {
 
     private let now: () -> Date
 
-    init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
+    init(context: HRFeatureContext, templates: ShiftTemplateStore? = nil, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.now = now
-        shifts = ShiftsModel(context: context)
+        shifts = ShiftsModel(context: context, templates: templates)
         week = WorkingDaysModel(context: context)
         day = WorkplaceTime.day(of: now())
     }

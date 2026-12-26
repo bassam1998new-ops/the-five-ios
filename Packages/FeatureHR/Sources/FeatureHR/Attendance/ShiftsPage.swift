@@ -5,6 +5,8 @@ import SwiftUI
 struct ShiftsPage: View {
     let model: ShiftsModel
     @State private var opened: WorkShift?
+    @State private var recovering: ShiftTemplateModel?
+    @State private var showsRecovery = false
 
     private var copy: AttendanceCopy {
         AttendanceCopy(language: model.context.language)
@@ -12,6 +14,14 @@ struct ShiftsPage: View {
 
     var body: some View {
         List {
+            if let id = model.templates.waitingShift {
+                Button(copy("template.checkOriginal")) {
+                    recovering = model.templates.model(id: id, context: model.context)
+                    showsRecovery = true
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("shift-template-recover")
+            }
             RecordRows(load: model.shifts, language: copy.language, retry: model.load) { shifts in
                 if shifts.isEmpty {
                     Text(copy("shifts.empty"))
@@ -32,6 +42,11 @@ struct ShiftsPage: View {
         .refreshable { await model.load() }
         .navigationDestination(item: $opened) { shift in
             ShiftPeoplePage(model: model, shift: shift)
+        }
+        .sheet(isPresented: $showsRecovery) {
+            if let recovering {
+                ShiftTemplateEditor(model: recovering, copy: copy, saved: model.saved) { showsRecovery = false }
+            }
         }
     }
 
@@ -59,6 +74,8 @@ struct ShiftPeoplePage: View {
     let model: ShiftsModel
     let shift: WorkShift
     @State private var showsPreview = false
+    @State private var template: ShiftTemplateModel?
+    @State private var showsTemplate = false
 
     private var copy: AttendanceCopy {
         AttendanceCopy(language: model.context.language)
@@ -66,6 +83,23 @@ struct ShiftPeoplePage: View {
 
     var body: some View {
         List {
+            if model.context.can(.management(.attendance)), model.context.has(.attendanceTeam) {
+                Section {
+                    Button {
+                        template = model.templates.model(id: shift.id, context: model.context)
+                        showsTemplate = true
+                    } label: {
+                        Label(
+                            copy(model.templates.waitingShift == shift.id ? "template.checkOriginal" : "template.edit"),
+                            systemImage: "pencil"
+                        )
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .disabled(model.change.waitsForAnswer || model.templates.waitingShift
+                        .map { $0 != shift.id } == true)
+                    .accessibilityIdentifier("shift-template-edit")
+                }
+            }
             Section {
                 Button(copy("schedule.preview")) {
                     showsPreview = true
@@ -75,7 +109,8 @@ struct ShiftPeoplePage: View {
                 }
                 .font(Font.five.button)
                 .frame(minHeight: CGFloat.five.minTapTarget)
-                .disabled(model.selected == nil && !model.change.waitsForAnswer)
+                .disabled(model.templates
+                    .waitingShift != nil || (model.selected == nil && !model.change.waitsForAnswer))
                 .accessibilityIdentifier("shift-preview")
                 Text("\(copy("shifts.picked")): \(copy.number(model.picked.count))")
                     .foregroundStyle(Color.five.inkSecondary)
@@ -94,9 +129,14 @@ struct ShiftPeoplePage: View {
                 }
             }
         }
-        .navigationTitle(shift.name)
+        .navigationTitle(model.shifts.value?.first(where: { $0.id == shift.id })?.name ?? shift.name)
         .task { await reload() }
         .refreshable { await reload() }
+        .sheet(isPresented: $showsTemplate) {
+            if let template {
+                ShiftTemplateEditor(model: template, copy: copy, saved: model.saved) { showsTemplate = false }
+            }
+        }
         .sheet(isPresented: $showsPreview) {
             SchedulePreviewSheet(model: model.change, copy: copy, saved: model.saved) { showsPreview = false }
                 .environment(\.layoutDirection, copy.language.layoutDirection)
@@ -128,6 +168,7 @@ struct ShiftPeoplePage: View {
             }
             .frame(minHeight: CGFloat.five.minTapTarget)
         }
+        .disabled(model.templates.waitingShift != nil)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
         .accessibilityIdentifier("shift-person-row")
     }

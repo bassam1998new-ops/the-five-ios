@@ -76,16 +76,22 @@ final class ShiftsModel {
     let shifts = LiveLoad<[WorkShift]>()
     let people = LiveLoad<[ShiftPerson]>()
     let change: ScheduleChangeModel
+    let templates: ShiftTemplateStore
     private(set) var shiftID: UUID?
     private(set) var picked: Set<UUID> = []
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, templates: ShiftTemplateStore? = nil) {
         self.context = context
         change = ScheduleChangeModel(context: context)
+        self.templates = templates ?? ShiftTemplateStore(
+            scope: context.scope,
+            authorityRevision: 0,
+            space: context.space
+        )
     }
 
     var selected: ScheduleChange? {
-        guard let shiftID, (1 ... Self.limit).contains(picked.count) else { return nil }
+        guard templates.waitingShift == nil, let shiftID, (1 ... Self.limit).contains(picked.count) else { return nil }
         return .shift(shiftID, employees: picked.sorted { $0.uuidString < $1.uuidString })
     }
 
@@ -105,6 +111,7 @@ final class ShiftsModel {
     }
 
     func toggle(_ person: UUID) {
+        guard templates.waitingShift == nil else { return }
         if picked.remove(person) == nil {
             picked.insert(person)
         }

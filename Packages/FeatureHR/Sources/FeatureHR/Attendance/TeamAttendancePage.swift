@@ -11,8 +11,8 @@ struct TeamAttendancePage: View {
         case shifts, week
     }
 
-    init(context: HRFeatureContext) {
-        _model = State(initialValue: TeamAttendanceModel(context: context))
+    init(context: HRFeatureContext, templates: ShiftTemplateStore? = nil) {
+        _model = State(initialValue: TeamAttendanceModel(context: context, templates: templates))
     }
 
     private var copy: AttendanceCopy {

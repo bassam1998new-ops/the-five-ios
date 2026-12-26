@@ -85,6 +85,8 @@ struct PreviewReplays: Sendable {
     /// Keyed, but the key names the attempt itself: its own handler answers a repeat.
     private static let ownReplay: Set<String> = [
         "createCheckinAttempt",
+        // The original database operation keeps and returns its exact v4 receipt after rechecking authority.
+        "postAttendanceShiftsIdTemplate",
         // One calculation per key: the handler answers a repeat by reading the run.
         "postPayrollRunsIdCalculate",
         // Likewise: a repeated key only reads the run, so a newer review is never undone.

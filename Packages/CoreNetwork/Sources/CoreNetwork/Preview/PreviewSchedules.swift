@@ -16,9 +16,15 @@ enum PreviewSchedules {
     ) -> PreviewReply? {
         let assigned = onShift(&state)
         if call.method == "GET", pieces.isEmpty {
+            let template = PreviewShiftTemplate.current(&state)
+            let days = template["workdays"].items.compactMap { value in
+                value.double.flatMap { index in
+                    weekDays.indices.contains(Int(index)) ? PreviewJSON.string(weekDays[Int(index)]) : nil
+                }
+            }
             let morning: PreviewJSON = [
-                "id": .string(shiftID), "name": "Morning", "start": "09:00", "end": "17:00",
-                "days": ["sun", "mon", "tue", "wed", "thu"], "assigned": .number(Double(assigned.count)),
+                "id": .string(shiftID), "name": template["name"], "start": template["start"], "end": template["end"],
+                "days": .array(days), "assigned": .number(Double(assigned.count)),
             ]
             return .success(["shifts": .array([morning])])
         }
@@ -31,6 +37,9 @@ enum PreviewSchedules {
                 ]
             }
             return .success(["shiftId": .string(shiftID), "people": .array(rows)])
+        }
+        if ["template", "template-preview"].contains(pieces[1]) {
+            return PreviewShiftTemplate.handle(call, pieces[1], assigned: assigned, state: &state)
         }
         let picked = call.body["employeeIds"].items
         guard call.method == "POST", !picked.isEmpty else {
