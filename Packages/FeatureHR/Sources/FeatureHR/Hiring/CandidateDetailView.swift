@@ -165,8 +165,7 @@ struct CandidateDetailView: View {
         ])
         NavigationLink(copy("scorecards.title")) {
             ScorecardsPage(
-                model: model, application: application.id,
-                canScore: application.canScore && !application.isArchived && !candidate.isArchived, language: language
+                model: model, candidate: candidate.id, application: application.id, language: language
             )
         }
         .frame(minHeight: CGFloat.five.minTapTarget)

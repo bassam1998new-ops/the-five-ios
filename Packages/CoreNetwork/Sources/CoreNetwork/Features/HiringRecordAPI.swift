@@ -91,6 +91,14 @@ public struct ScorecardDraft: Equatable, Sendable {
     public let marks: [Mark]
     public let recommendation: Scorecard.Recommendation?
 
+    public var isValid: Bool {
+        !marks.isEmpty && Set(marks.map(\.competency)).count == marks.count
+            && marks.allSatisfy {
+                !$0.competency.isEmpty && (1 ... 5).contains($0.score)
+                    && ($0.note?.utf16.count ?? 0) <= Self.noteLimit
+            }
+    }
+
     public init(applicationID: UUID, templateID: UUID, marks: [Mark], recommendation: Scorecard.Recommendation?) {
         self.applicationID = applicationID
         self.templateID = templateID
@@ -158,11 +166,11 @@ public extension LiveAPI {
         }
     }
 
-    /// The templates in use, in the workspace's order. The website scores with the first.
+    /// The templates in use, in the workspace's order.
     func scorecardTemplates(_ scope: SessionScope) async -> Result<[ScorecardTemplate], APIProblem> {
         await read(scope) { client in
             let data = try await client.getHiringScorecardtemplates().ok.body.json.data
-            return try data.templates.map { template in
+            let templates = try data.templates.map { template in
                 try ScorecardTemplate(
                     id: AttendanceWire.id(template.id), name: template.name,
                     competencies: template.competencies.map {
@@ -170,11 +178,17 @@ public extension LiveAPI {
                     }
                 )
             }
+            guard Set(templates.map(\.id)).count == templates.count, templates.allSatisfy({ template in
+                Set(template.competencies.map(\.key)).count == template.competencies.count
+                    && template.competencies.allSatisfy { !$0.key.isEmpty }
+            }) else { throw APIProblem(.unreachable) }
+            return templates
         }
     }
 
     func addScorecard(_ scope: SessionScope, key: UUID, _ draft: ScorecardDraft) async -> Result<UUID, APIProblem> {
-        await write(scope, key: key) { client, header in
+        guard draft.isValid else { return .failure(APIProblem(.invalid)) }
+        let result = await write(scope, key: key) { client, header in
             let data = try await client.postHiringApplicationsIdScorecards(
                 path: .init(id: draft.applicationID.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: header),
@@ -188,6 +202,8 @@ public extension LiveAPI {
             ).created.body.json.data
             return try AttendanceWire.id(data.id)
         }
+        guard await authorization.owns(scope), !Task.isCancelled else { return .failure(.init(.signedOut)) }
+        return result
     }
 
     func applicationScorecards(_ scope: SessionScope, application: UUID) async -> Result<[Scorecard], APIProblem> {

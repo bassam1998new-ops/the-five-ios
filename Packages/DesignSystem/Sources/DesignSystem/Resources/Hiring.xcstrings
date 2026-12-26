@@ -4574,6 +4574,40 @@
         }
       }
     },
+    "scorecard.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحقق من صلاحية التقييم…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking application access…"
+          }
+        }
+      }
+    },
+    "scorecard.chooseTemplate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر نموذجاً"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a template"
+          }
+        }
+      }
+    },
     "scorecard.needOne": {
       "extractionState": "manual",
       "localizations": {
@@ -4659,6 +4693,23 @@
         }
       }
     },
+    "scorecard.noteNeedsScore": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر درجة لهذه الملاحظة قبل الإرسال."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a score for this note before sending."
+          }
+        }
+      }
+    },
     "scorecard.noteTooLong": {
       "extractionState": "manual",
       "localizations": {
@@ -4672,6 +4723,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep the note under 500 characters."
+          }
+        }
+      }
+    },
+    "scorecard.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة إرسال بطاقة التقييم السابقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check previous scorecard send"
+          }
+        }
+      }
+    },
+    "scorecard.savedEarlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكد الخادم الإرسال السابق دون معرّف البطاقة. راجع القائمة قبل إرسال بطاقة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server acknowledged the earlier send without a card ID. Check the list before sending another card."
+          }
+        }
+      }
+    },
+    "scorecard.savedRefresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد حفظ بطاقة التقييم. حدّث الصفحة لرؤية البطاقة المحفوظة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorecard receipt confirmed. Refresh to see the saved card."
+          }
+        }
+      }
+    },
+    "scorecard.savedVerified": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ بطاقة التقييم وظهرت في طلب التوظيف الحالي."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorecard saved and found on this application."
           }
         }
       }
@@ -4829,6 +4948,108 @@
         }
       }
     },
+    "scorecard.sendConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال بطاقة التقييم باستخدام %@؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this scorecard using %@?"
+          }
+        }
+      }
+    },
+    "scorecard.sendFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تأكيد بطاقة التقييم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm this scorecard."
+          }
+        }
+      }
+    },
+    "scorecard.switchConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيؤدي تغيير النموذج إلى مسح الدرجات والملاحظات والتوصية الحالية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the template clears the current ratings, notes and recommendation."
+          }
+        }
+      }
+    },
+    "scorecard.switchTemplate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير النموذج"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change template"
+          }
+        }
+      }
+    },
+    "scorecard.template": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نموذج المقابلة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interview template"
+          }
+        }
+      }
+    },
+    "scorecard.templateChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغير النموذج. اختر النموذج الحالي وراجع الدرجات مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The template changed. Choose the current template and review your ratings again."
+          }
+        }
+      }
+    },
     "scorecard.title": {
       "extractionState": "manual",
       "localizations": {
@@ -4842,6 +5063,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scorecard"
+          }
+        }
+      }
+    },
+    "scorecard.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتأكد الإرسال. تحقق من الطلب نفسه دون إنشاء بطاقة تقييم أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The send is not confirmed. Check the same request without creating another scorecard."
           }
         }
       }
