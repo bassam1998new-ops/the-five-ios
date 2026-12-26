@@ -116,22 +116,34 @@ public extension LiveAPI {
         await read(scope) { client in
             let data = try await client.listHrPayrollEmployees(query: .init(page: page, limit: limit))
                 .ok.body.json.data
-            guard data.page == page else { throw APIProblem(.unreachable) }
-            return try PayrollEmployeesPage(
-                items: data.items.map { row in
-                    let confirmed: Bool? = switch row.enrollmentStatus {
-                    case "confirmed": true
-                    case "pending": false
-                    default: nil
-                    }
-                    return try PayrollEmployee(
-                        id: employeeUUID(row.id), employeeID: employeeUUID(row.employeeId), confirmed: confirmed,
-                        active: row.active, baseSalary: payrollAmount(payrollCount(row.baseSalaryMinor)),
-                        currency: payrollCurrency(row.currency),
-                        method: PayslipPaymentMethod(row.paymentMethod)
-                    )
-                },
-                page: page, hasMore: data.hasMore
+            guard data.page == page, data.limit == limit, (1 ... 10000).contains(page),
+                  (1 ... 100).contains(limit), data.items.count <= limit,
+                  data.total.map({ $0 >= 0 }) != false
+            else { throw APIProblem(.unreachable) }
+            let offset = (page - 1) * limit
+            if let total = data.total {
+                guard data.items.count <= max(total - offset, 0),
+                      data.hasMore == (offset + data.items.count < total)
+                else { throw APIProblem(.unreachable) }
+            }
+            guard !data.hasMore || !data.items.isEmpty else { throw APIProblem(.unreachable) }
+            let profiles = try data.items.map { row in
+                guard row.effectiveFrom.map(ServerDate.isDay) != false else {
+                    throw APIProblem(.unreachable)
+                }
+                return try PayrollEmployee(
+                    id: employeeUUID(row.id), employeeID: employeeUUID(row.employeeId),
+                    enrollment: PayrollEnrollment(serverValue: row.enrollmentStatus),
+                    active: row.active, baseSalary: payrollAmount(payrollCount(row.baseSalaryMinor)),
+                    currency: payrollCurrency(row.currency),
+                    method: PayslipPaymentMethod(row.paymentMethod),
+                    calculation: PayrollProfileCalculation(serverValue: row.calcMethod),
+                    effectiveFrom: row.effectiveFrom, updatedAt: employeeInstant(row.updatedAt)
+                )
+            }
+            guard Set(profiles.map(\.id)).count == profiles.count else { throw APIProblem(.unreachable) }
+            return PayrollEmployeesPage(
+                items: profiles, page: page, hasMore: data.hasMore, total: data.total
             )
         }
     }

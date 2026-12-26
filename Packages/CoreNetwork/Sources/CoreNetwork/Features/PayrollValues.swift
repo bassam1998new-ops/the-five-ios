@@ -137,26 +137,58 @@ public struct PayrollDelivery: Sendable, Equatable {
     public let items: [Item]
 }
 
+/// Payroll enrollment, not employment status or a promise that all payment details are ready.
+public enum PayrollEnrollment: String, Sendable, Equatable {
+    case confirmed
+    case pending
+    case needsReview = "needs_review"
+    case excluded
+    case unknown
+
+    init(serverValue: String) {
+        self = Self(rawValue: serverValue) ?? .unknown
+    }
+}
+
+/// Only the calculation methods this client can name without guessing.
+public enum PayrollProfileCalculation: String, Sendable, Equatable {
+    case monthly
+    case daily
+    case hourly
+    case unknown
+
+    init(serverValue: String) {
+        self = Self(rawValue: serverValue) ?? .unknown
+    }
+}
+
 public struct PayrollEmployee: Sendable, Equatable, Identifiable {
     public let id: UUID
     public let employeeID: UUID
-    /// Nil for a word this app does not know.
-    public let confirmed: Bool?
+    public let enrollment: PayrollEnrollment
     public let active: Bool
+    /// The amount on this profile, not an effective-dated payroll calculation.
     public let baseSalary: Decimal
     public let currency: String
     public let method: PayslipPaymentMethod
+    public let calculation: PayrollProfileCalculation
+    /// A calendar date, if present. This does not describe a scheduled salary change.
+    public let effectiveFrom: String?
+    public let updatedAt: Date
 }
 
 public struct PayrollEmployeesPage: Sendable, Equatable {
-    public var items: [PayrollEmployee]
-    public var page: Int
-    public var hasMore: Bool
+    public let items: [PayrollEmployee]
+    public let page: Int
+    public let hasMore: Bool
+    /// Profile count, not the count of every employee. Nil when the server has no exact count.
+    public let total: Int?
 
-    public init(items: [PayrollEmployee], page: Int, hasMore: Bool) {
+    public init(items: [PayrollEmployee], page: Int, hasMore: Bool, total: Int?) {
         self.items = items
         self.page = page
         self.hasMore = hasMore
+        self.total = total
     }
 }
 
