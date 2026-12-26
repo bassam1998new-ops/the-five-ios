@@ -71,15 +71,18 @@ struct ShiftTemplateReview: View {
         case .end: copy.wallClock(value.end)
         case .workdays: days(value.workdays)
         case .placeId:
-            if let id = value
-                .placeID { places.first(where: { $0.id == id })?.name ?? copy("template.unavailablePlace") }
-            else { copy("template.noPlace") }
+            if let id = value.placeID {
+                places.first(where: { $0.id == id })?.name ?? copy("template.unavailablePlace")
+            } else {
+                copy("template.noPlace")
+            }
         case .hasBreak: copy(value.hasBreak ? "template.yes" : "template.no")
         case .paidHours: hours(value.paidHours)
         case .overtimeAfterHours: hours(value.overtimeAfterHours)
         case .weekdayHours:
-            if value.weekdayHours.isEmpty { copy("template.shiftHours") }
-            else {
+            if value.weekdayHours.isEmpty {
+                copy("template.shiftHours")
+            } else {
                 value.weekdayHours.map { row in
                     "\(days([row.day])): \(copy.wallClock(row.start)) – \(copy.wallClock(row.end))"
                 }.joined(separator: "\n")

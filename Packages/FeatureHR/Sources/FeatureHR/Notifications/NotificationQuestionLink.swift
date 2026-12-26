@@ -15,10 +15,9 @@ enum NotificationQuestionLink: Hashable, Sendable {
 
     static func match(_ section: String?) -> Match {
         guard let section else { return .unrelated }
-        for (prefix, management) in [("/requests/payroll", true), ("/payslips-mine/help", false)]
-            where section == prefix || section.hasPrefix(prefix + "/")
-            || section.hasPrefix(prefix + "?") || section.hasPrefix(prefix + "#")
-        {
+        for (prefix, management) in [("/requests/payroll", true), ("/payslips-mine/help", false)] {
+            guard section == prefix || section.hasPrefix(prefix + "/")
+                || section.hasPrefix(prefix + "?") || section.hasPrefix(prefix + "#") else { continue }
             guard section.hasPrefix(prefix + "/") else { return .invalid }
             let tail = String(section.dropFirst(prefix.count + 1))
             guard tail.count == 36, let id = UUID(uuidString: tail) else { return .invalid }

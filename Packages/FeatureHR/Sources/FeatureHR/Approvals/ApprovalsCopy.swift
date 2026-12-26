@@ -88,9 +88,12 @@ struct ApprovalsCopy {
         case let .service(request):
             range(request.startDay, request.endDay)
         case let .payslipQuestion(question):
-            [month(question.period), question.category.map {
-                PayslipsCopy(language: language).text("problem.category.\($0.rawValue)")
-            }].compactMap(\.self).joined(separator: " · ")
+            [
+                month(question.period),
+                question.category.map {
+                    PayslipsCopy(language: language).text("problem.category.\($0.rawValue)")
+                },
+            ].compactMap(\.self).joined(separator: " · ")
         }
     }
 

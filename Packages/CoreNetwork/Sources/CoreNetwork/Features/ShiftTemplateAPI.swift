@@ -208,9 +208,8 @@ public extension LiveAPI {
         else { return .failure(.init(.invalid)) }
         let offset = page?.nextOffset ?? 0
         return await read(scope) { client in
-            let value = try await ExplicitNull.sending(page == nil ? ["previousToken"] : [],
-                                                       objectFields: ["edit": edit.nullFields])
-            {
+            let nulls: Set<String> = page == nil ? ["previousToken"] : []
+            let value = try await ExplicitNull.sending(nulls, objectFields: ["edit": edit.nullFields]) {
                 try await client.postAttendanceShiftsIdTemplatepreview(
                     path: .init(id: shift.uuidString.lowercased()),
                     body: .json(.init(edit: .init(

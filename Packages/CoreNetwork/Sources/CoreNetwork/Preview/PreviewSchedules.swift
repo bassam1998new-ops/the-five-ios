@@ -16,17 +16,7 @@ enum PreviewSchedules {
     ) -> PreviewReply? {
         let assigned = onShift(&state)
         if call.method == "GET", pieces.isEmpty {
-            let template = PreviewShiftTemplate.current(&state)
-            let days = template["workdays"].items.compactMap { value in
-                value.double.flatMap { index in
-                    weekDays.indices.contains(Int(index)) ? PreviewJSON.string(weekDays[Int(index)]) : nil
-                }
-            }
-            let morning: PreviewJSON = [
-                "id": .string(shiftID), "name": template["name"], "start": template["start"], "end": template["end"],
-                "days": .array(days), "assigned": .number(Double(assigned.count)),
-            ]
-            return .success(["shifts": .array([morning])])
+            return shiftList(assigned: assigned, state: &state)
         }
         guard pieces.count == 2, pieces[0] == shiftID else { return .refusal(404, "not_found", "This was not found.") }
         if call.method == "GET", pieces[1] == "people" {
@@ -66,6 +56,20 @@ enum PreviewSchedules {
             return .success(["shiftId": .string(shiftID)])
         default: return nil
         }
+    }
+
+    private static func shiftList(assigned: [PreviewJSON], state: inout PreviewState) -> PreviewReply {
+        let template = PreviewShiftTemplate.current(&state)
+        let days = template["workdays"].items.compactMap { value in
+            value.double.flatMap { index in
+                weekDays.indices.contains(Int(index)) ? PreviewJSON.string(weekDays[Int(index)]) : nil
+            }
+        }
+        let morning: PreviewJSON = [
+            "id": .string(shiftID), "name": template["name"], "start": template["start"], "end": template["end"],
+            "days": .array(days), "assigned": .number(Double(assigned.count)),
+        ]
+        return .success(["shifts": .array([morning])])
     }
 
     private static func previewAnswer(people: [PreviewJSON], reason: String?) -> PreviewJSON {

@@ -159,16 +159,15 @@ struct ShiftTemplateFields: View {
             }
         }
         Section(copy("template.field.placeId")) {
+            let active = details.places.filter(\.live)
             Picker(copy("template.field.placeId"), selection: $model.draft.placeID) {
                 Text(copy("template.noPlace")).tag(UUID?.none)
-                ForEach(details.places.filter(\.live)) { place in
+                ForEach(active) { place in
                     Text(place.name).tag(UUID?.some(place.id))
                 }
             }
             .accessibilityIdentifier("shift-template-place")
-            if let original = details.template.placeID,
-               !details.places.contains(where: { $0.id == original && $0.live })
-            {
+            if let original = details.template.placeID, !active.contains(where: { $0.id == original }) {
                 Text(copy("template.inactivePlace"))
                     .font(Font.five.secondary)
                     .foregroundStyle(Color.five.inkSecondary)

@@ -138,9 +138,9 @@ final class ApprovalsModel {
             // A row absent after refresh might be closed, or no longer visible to this person.
             // Check the exact question before keeping a previously unconfirmed row in the queue.
             let listed = Set((load.value ?? []).filter { $0.id.kind == .payslipQuestion }.map(\.id.id))
-            for question in questionStore.activeModels where opensPayslipQuestions
-                && question.write.unconfirmedDraft != nil && !listed.contains(question.id)
-            {
+            for question in questionStore.activeModels {
+                guard opensPayslipQuestions, question.write.unconfirmedDraft != nil,
+                      !listed.contains(question.id) else { continue }
                 await question.load()
             }
             return

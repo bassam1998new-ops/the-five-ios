@@ -59,9 +59,9 @@ public final class ShiftTemplateStoreOwner {
 
     public init() {}
 
-    public func store(scope: SessionScope, authorityRevision: Int, space: HRSpace,
-                      isCurrent: Bool) -> ShiftTemplateStore
-    {
+    public func store(
+        scope: SessionScope, authorityRevision: Int, space: HRSpace, isCurrent: Bool
+    ) -> ShiftTemplateStore {
         guard isCurrent else {
             let stale = ShiftTemplateStore(scope: scope, authorityRevision: authorityRevision, space: space)
             stale.retire()

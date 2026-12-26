@@ -103,7 +103,9 @@ struct PayslipQuestionPage: View {
             }
         } else {
             Section {
-                LiveStateView(model.detail, language: language, retry: { await model.load() }) { _ in EmptyView() }
+                LiveStateView(model.detail, language: language, retry: { await model.load() }, content: { _ in
+                    EmptyView()
+                })
             }
         }
     }

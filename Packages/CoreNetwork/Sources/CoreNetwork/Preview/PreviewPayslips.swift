@@ -55,9 +55,8 @@ enum PreviewPayslips {
         report["messages"] = .array(report["messages"].items + [message("ask", text, 0, id: key)])
         state.tables[table] = [report]
         if let request = report["requestId"].text {
-            for recipient in [PreviewPerson.owner, .office] where recipient != person
-                && PreviewPayslipQuestions.canManage(recipient, state)
-            {
+            for recipient in [PreviewPerson.owner, .office] {
+                guard recipient != person, PreviewPayslipQuestions.canManage(recipient, state) else { continue }
                 PreviewNotifications.append(
                     to: recipient, title: "Sample payslip question", link: "/requests/payroll/\(request)", state: &state
                 )

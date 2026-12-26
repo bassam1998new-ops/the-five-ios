@@ -19,7 +19,8 @@ private actor ShiftTemplateWireRecorder: ClientTransport {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let bytes: Data? = if let body { try await Data(collecting: body, upTo: 1024 * 1024) } else { nil }
         if let bytes, operationID.hasPrefix("postAttendanceShiftsIdTemplate") {
-            bodies.append(String(decoding: bytes, as: UTF8.self))
+            let text = try #require(String(data: bytes, encoding: .utf8))
+            bodies.append(text)
         }
         let (response, content) = try await server.send(request, body: bytes.map { HTTPBody($0) }, baseURL: baseURL,
                                                         operationID: operationID)
