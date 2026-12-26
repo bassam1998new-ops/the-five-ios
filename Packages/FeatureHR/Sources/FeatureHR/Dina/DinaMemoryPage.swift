@@ -180,7 +180,7 @@ struct DinaMemoryPage: View {
                 .padding(CGFloat.five.space16)
             }
             .navigationTitle(reviewTitle(value))
-            .navigationBarTitleDisplayMode(.inline)
+            .accountInlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy("cancel")) { review = nil }
