@@ -79,6 +79,11 @@ public actor PreviewServer: ClientTransport {
         state.deletionBlocks[person] = reason
     }
 
+    /// Simulates another device signing in after a confirmed sign-out-all operation.
+    public func signInAnotherSampleDevice(for person: PreviewPerson) {
+        PreviewAccountArea.signInAnotherDevice(person, &state)
+    }
+
     /// What the sample check-in engine answers from now on.
     public func setCheckin(_ scenario: PreviewCheckinScenario) {
         state.checkin = scenario

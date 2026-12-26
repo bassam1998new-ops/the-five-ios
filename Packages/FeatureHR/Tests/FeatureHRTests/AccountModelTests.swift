@@ -237,6 +237,35 @@ struct AccountModelTests {
         #expect(model.sessions.value?.map(\.id) == [current.id])
     }
 
+    @Test func confirmedSignOutReplayDoesNotClaimADeviceThatJoinedLaterWasSignedOut() async throws {
+        let me = try await SignedIn(.employee)
+        let model = SessionsModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        await me.server.failNext("/v1/account/sessions/sign-out-all", .answerLost)
+        await model.signOutOthers()
+        #expect(model.others.unconfirmedDraft != nil)
+        await me.server.signInAnotherSampleDevice(for: .employee)
+        await model.retryOthers()
+        #expect(model.notice == .othersStillListed)
+        #expect(model.sessions.value?.filter { !$0.isCurrent }.count == 1)
+        #expect(model.others.unconfirmedDraft == nil)
+        let keys = await me.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
+    }
+
+    @Test func confirmedSignOutWithoutReadbackIsNotAFailedWriteOrVerifiedAbsence() async throws {
+        let me = try await SignedIn(.employee)
+        let model = SessionsModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        // The current-list check and confirmed write succeed; only the refreshed list fails.
+        await me.server.failNext("/v1/account/sessions", .offline, skipping: 2)
+        await model.signOutOthers()
+        #expect(model.notice == .othersUnverified)
+        #expect(model.sessions.problem != nil && !model.canAct)
+        #expect(model.others.unconfirmedDraft == nil)
+        #expect(await me.server.writeKeys.count == 1)
+    }
+
     @Test func aDeviceThatDisappearedDuringConfirmationIsNotRevokedAgain() async throws {
         let me = try await SignedIn(.employee)
         let model = SessionsModel(api: me.api, scope: me.scope) { _ in }

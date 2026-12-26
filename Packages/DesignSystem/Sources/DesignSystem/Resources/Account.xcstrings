@@ -1123,6 +1123,40 @@
         }
       }
     },
+    "devices.othersStillListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد طلب تسجيل الخروج، لكن لا تزال هناك أجهزة أخرى في القائمة. راجع القائمة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-out was confirmed, but other devices are still listed. Review the list."
+          }
+        }
+      }
+    },
+    "devices.othersUnverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد طلب تسجيل الخروج، لكن تعذر التحقق من قائمة الأجهزة الحالية. حدّث القائمة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-out was confirmed, but the current device list could not be checked. Refresh the list."
+          }
+        }
+      }
+    },
     "devices.showMore": {
       "extractionState": "manual",
       "localizations": {

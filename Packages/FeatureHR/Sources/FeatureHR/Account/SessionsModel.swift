@@ -7,6 +7,8 @@ enum SessionsNotice: Equatable {
     case signedOut(name: String)
     case notListed(name: String)
     case othersSignedOut
+    case othersStillListed
+    case othersUnverified
     case noOtherDevices
     case failed(message: String?)
 }
@@ -140,10 +142,13 @@ final class SessionsModel {
         }
         if others.isSaved {
             others.clear()
-            if await refresh(), await api.accountScopeIsCurrent(scope) {
-                notice = .othersSignedOut
-            } else if await api.accountScopeIsCurrent(scope) {
-                notice = .failed(message: sessions.problem?.message)
+            let refreshed = await refresh()
+            guard await api.accountScopeIsCurrent(scope) else { return }
+            if refreshed, let current = sessions.value {
+                // A confirmed historical receipt does not prove that every device is still signed out.
+                notice = current.contains(where: { !$0.isCurrent }) ? .othersStillListed : .othersSignedOut
+            } else if sessions.problem?.affectsAccount != true {
+                notice = .othersUnverified
             }
         } else if let problem = others.problem, problem.affectsAccount {
             _ = await refresh()

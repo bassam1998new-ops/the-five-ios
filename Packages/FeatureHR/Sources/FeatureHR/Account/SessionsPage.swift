@@ -59,6 +59,10 @@ struct SessionsPage: View {
                     Text(AccountCopy.format("devices.notListed", language, name))
                 case .othersSignedOut:
                     Text(copy("devices.othersSignedOut"))
+                case .othersStillListed:
+                    Text(copy("devices.othersStillListed"))
+                case .othersUnverified:
+                    Text(copy("devices.othersUnverified"))
                 case .noOtherDevices:
                     Text(copy("devices.noOtherDevices"))
                 case let .failed(message):

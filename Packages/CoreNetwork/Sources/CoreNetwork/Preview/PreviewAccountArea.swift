@@ -121,6 +121,16 @@ enum PreviewAccountArea {
         }
     }
 
+    static func signInAnotherDevice(_ person: PreviewPerson, _ state: inout PreviewState) {
+        var rows = sessions(person, &state)
+        rows.append([
+            "id": .string(UUID().uuidString.lowercased()), "current": false,
+            "createdAt": .string(PreviewClock.instant(0)), "updatedAt": .string(PreviewClock.instant(0)),
+            "userAgent": "Sample browser", "ip": nil,
+        ])
+        state.tables["sessions-\(person.rawValue)"] = rows
+    }
+
     private static func signOut(
         _ id: String, _ person: PreviewPerson, _ state: inout PreviewState
     ) -> PreviewReply {
