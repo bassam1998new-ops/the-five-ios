@@ -29,7 +29,15 @@ struct CalendarEventView: View {
                 }
             } else if model.isCurrentQuestion, let problem = model.range.problem {
                 LiveProblemView(problem: problem, language: copy.language, retry: model.load)
-            } else if !model.isCurrentQuestion || model.range.isLoading {
+            } else if model.isCurrentDayQuestion, let problem = model.dayRange.problem {
+                LiveProblemView(
+                    problem: problem,
+                    language: copy.language,
+                    retry: { await model.loadSelectedDay(force: true) }
+                )
+            } else if !model.isCurrentQuestion || model.range.isLoading
+                || (model.dayQuestion != nil && (!model.isCurrentDayQuestion || model.dayRange.isLoading))
+            {
                 ProgressView(FiveLocalization.text("common.loading", language: copy.language))
                     .accessibilityIdentifier("live-loading")
             } else {

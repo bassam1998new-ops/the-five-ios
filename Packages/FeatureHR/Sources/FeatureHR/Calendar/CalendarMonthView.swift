@@ -87,7 +87,7 @@ struct CalendarMonthView: View {
     private func countLabel(_ day: String) -> String {
         let count = counts[day, default: 0]
         if incomplete {
-            return copy("month.count.incomplete", copy.number(count))
+            return count == 0 ? copy("month.count.unknown") : copy("month.count.incomplete", copy.number(count))
         }
         return copy.plural("month.count", count)
     }
@@ -96,7 +96,7 @@ struct CalendarMonthView: View {
         let day = WorkplaceTime.day(of: date)
         return CalendarDateButton(
             period: period, date: date, count: counts[day, default: 0], countLabel: countLabel(day),
-            isSelected: day == selected, isToday: day == today, copy: copy
+            incomplete: incomplete, isSelected: day == selected, isToday: day == today, copy: copy
         ) {
             select(day)
         }
@@ -108,6 +108,7 @@ private struct CalendarDateButton: View {
     let date: Date
     let count: Int
     let countLabel: String
+    let incomplete: Bool
     let isSelected: Bool
     let isToday: Bool
     let copy: WorkCopy
@@ -141,7 +142,7 @@ private struct CalendarDateButton: View {
         VStack(spacing: 2) {
             Text(copy.number(period.calendar.component(.day, from: date)))
                 .font(Font.five.numbers(.body.weight(isToday || isSelected ? .bold : .regular)))
-            Text(count == 0 ? " " : copy.number(count))
+            Text(count == 0 ? (incomplete ? copy("month.grid.unknownMark") : " ") : copy.number(count))
                 .font(Font.five.numbers(.caption2))
                 .foregroundStyle(isSelected ? Color.five.onPrimaryAction : Color.five.inkSecondary)
         }

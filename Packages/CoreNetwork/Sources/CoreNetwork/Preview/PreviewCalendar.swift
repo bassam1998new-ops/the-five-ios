@@ -8,7 +8,8 @@ enum PreviewCalendar {
               let person = call.person
         else { return nil }
         guard PreviewWork.isWide("calendar", person, state) else { return PreviewWork.forbidden }
-        let rows = state.rows("calendar") { seed() }
+        let busyFixture = state.features.contains("calendar-busy-fixture")
+        let rows = state.rows("calendar") { busyFixture ? busyMonth() : seed() }
         switch (call.method, pieces.count) {
         case ("GET", 0):
             return list(call, rows)
@@ -91,6 +92,33 @@ enum PreviewCalendar {
             "locationOrLink": nil, "candidateName": nil, "roleTitle": nil, "applicationId": nil,
             "updatedAt": "2030-01-01T00:00:00Z", "createdAt": "2030-01-01T00:00:00Z",
         ]
+    }
+
+    /// DEBUG-only saturated month: one hundred on the first day, one on the last.
+    private static func busyMonth() -> [PreviewJSON] {
+        let calendar = WorkplaceTime.calendar
+        let today = WorkplaceTime.noon(of: PreviewClock.day(0)) ?? Date()
+        guard let month = calendar.dateInterval(of: .month, for: today),
+              let last = calendar.date(byAdding: .day, value: -1, to: month.end)
+        else { return [] }
+        let firstDay = WorkplaceTime.day(of: month.start)
+        let lastDay = WorkplaceTime.day(of: last)
+        return (0 ... 100).map { index in
+            let number = 8000 + index
+            let day = index < 100 ? firstDay : lastDay
+            var row = event(
+                .string(PreviewClock.id(number)),
+                PreviewPerson.owner.userID,
+                "Sample event",
+                "phone",
+                day: 0
+            )
+            if let start = WorkplaceTime.instant(day: day, clock: "10:00") {
+                row["startsAt"] = .string(CalendarWire.text(start))
+                row["endsAt"] = .string(CalendarWire.text(start.addingTimeInterval(3600)))
+            }
+            return row
+        }
     }
 
     private static func seed() -> [PreviewJSON] {

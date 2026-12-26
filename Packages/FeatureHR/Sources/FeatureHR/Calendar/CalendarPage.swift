@@ -29,6 +29,7 @@ struct CalendarPage: View {
             }
         }
         .task(id: model.question) { await model.load() }
+        .task(id: model.dayQuestion) { await model.loadSelectedDay() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { route in
             CalendarEventView(model: model, id: route.id, copy: copy)
@@ -81,7 +82,7 @@ struct CalendarPage: View {
 
     @ViewBuilder
     private func agenda(_ range: CalendarRange) -> some View {
-        let incomplete = range.isTruncated || model.range.problem != nil
+        let incomplete = range.isTruncated || model.range.problem != nil || model.range.isLoading
         if let problem = model.range.problem, LiveCopy.canRetry(problem) {
             Button(LiveCopy.retry(copy.language)) {
                 Task { await model.load() }
@@ -97,6 +98,45 @@ struct CalendarPage: View {
         if model.period.span == .month {
             monthSection(incomplete: incomplete)
         }
+        if model.dayQuestion != nil {
+            focusedDayAgenda
+        } else {
+            agendaRows(incomplete: incomplete)
+        }
+    }
+
+    /// The cap is a property of the month response, not this independently checked day.
+    @ViewBuilder
+    private var focusedDayAgenda: some View {
+        Section {
+            Text(copy("month.day.checkedSeparately"))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+                .accessibilityIdentifier("calendar-day-focused")
+        }
+        if model.isCurrentDayQuestion {
+            RecordRows(
+                load: model.dayRange,
+                language: copy.language,
+                retry: { await model.loadSelectedDay(force: true) }
+            ) { day in
+                if day.isTruncated {
+                    Text(copy("month.day.stillIncomplete"))
+                        .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.inkSecondary)
+                        .accessibilityIdentifier("calendar-day-truncated")
+                }
+                agendaRows(incomplete: day.isTruncated || model.dayRange.problem != nil || model.dayRange.isLoading)
+            }
+        } else {
+            ProgressView(FiveLocalization.text("common.loading", language: copy.language))
+                .frame(maxWidth: .infinity, minHeight: 160)
+                .accessibilityIdentifier("calendar-day-loading")
+        }
+    }
+
+    @ViewBuilder
+    private func agendaRows(incomplete: Bool) -> some View {
         if model.visibleDays.isEmpty {
             emptyAgenda(incomplete: incomplete)
         }
@@ -120,7 +160,7 @@ struct CalendarPage: View {
                     .accessibilityIdentifier("calendar-all-days")
             }
         } footer: {
-            Text(copy("month.hint"))
+            Text(copy(incomplete ? "month.grid.incomplete" : "month.hint"))
         }
     }
 

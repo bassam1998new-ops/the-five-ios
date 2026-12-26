@@ -867,6 +867,91 @@
           }
         }
       }
+    },
+    "month.day.checkedSeparately": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُتحقق من اليوم المحدد بشكل منفصل. يعرض التقويم المواعيد التي تم تحميلها للشهر فقط."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected day is checked separately. The grid shows only events loaded for the month."
+          }
+        }
+      }
+    },
+    "month.day.stillIncomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلغ هذا اليوم أيضًا الحد الأقصى. اختر حالة لتضييق النتائج."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day also reached the limit. Choose a status to narrow it further."
+          }
+        }
+      }
+    },
+    "month.grid.incomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعني علامة الاستفهام أنه لم يتم تحميل مواعيد لذلك اليوم، وليس أن اليوم خالٍ من المواعيد."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A question mark means no events were loaded for that date, not that the day is empty."
+          }
+        }
+      }
+    },
+    "month.count.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم تحميل مواعيد لهذا اليوم، العدد غير مؤكد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No events loaded for this day, count unconfirmed"
+          }
+        }
+      }
+    },
+    "month.grid.unknownMark": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

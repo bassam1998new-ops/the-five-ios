@@ -23,11 +23,14 @@ struct CalendarQuestion: Equatable {
 final class CalendarModel {
     let context: HRFeatureContext
     let range = LiveLoad<CalendarRange>()
+    /// A capped month cannot establish the contents of a particular day.
+    private(set) var dayRange = LiveLoad<CalendarRange>()
     let write = OnceWrite()
     var period: CalendarPeriod {
         didSet {
             if period.interval != oldValue.interval || period.span != oldValue.span {
                 selectedDay = nil
+                retireDayRange()
             }
         }
     }
@@ -35,9 +38,15 @@ final class CalendarModel {
     /// Nil shows every date and unscheduled event in the current period.
     private(set) var selectedDay: String?
     /// Nil shows every status.
-    var status: CalendarEventStatus?
+    var status: CalendarEventStatus? {
+        didSet {
+            if status != oldValue { retireDayRange() }
+        }
+    }
+
     private let now: () -> Date
     private var loaded: CalendarQuestion?
+    private var loadedDay: CalendarQuestion?
 
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
@@ -58,9 +67,31 @@ final class CalendarModel {
         isCurrentQuestion ? range.value : nil
     }
 
-    /// A failed refresh must not keep exposing a stale write grant.
+    /// The normal calendar read already accepts an arbitrary time range, so use one civil
+    /// day to recover from a capped month. A complete month needs no additional request.
+    var dayQuestion: CalendarQuestion? {
+        guard currentRange?.isTruncated == true, !range.isLoading,
+              let selectedDay, let date = WorkplaceTime.noon(of: selectedDay),
+              let interval = period.calendar.dateInterval(of: .day, for: date)
+        else { return nil }
+        return CalendarQuestion(interval: interval, status: status)
+    }
+
+    var isCurrentDayQuestion: Bool {
+        dayQuestion != nil && loadedDay == dayQuestion
+    }
+
+    var currentDayRange: CalendarRange? {
+        isCurrentDayQuestion ? dayRange.value : nil
+    }
+
+    /// Neither a pending nor a failed refresh may expose a stale write grant.
     var canManage: Bool {
-        currentRange?.canManage == true && range.problem == nil
+        guard !range.isLoading, range.problem == nil, currentRange?.canManage == true else { return false }
+        if dayQuestion != nil {
+            return currentDayRange?.canManage == true && dayRange.problem == nil && !dayRange.isLoading
+        }
+        return true
     }
 
     var today: String {
@@ -68,8 +99,14 @@ final class CalendarModel {
     }
 
     var days: [CalendarDay] {
-        let events = (currentRange?.events ?? []).filter {
-            $0.start.map(period.contains) ?? true
+        grouped(currentRange?.events ?? [], interval: period.interval)
+    }
+
+    private func grouped(
+        _ rows: [CalendarEvent], interval: DateInterval, includesUntimed: Bool = true
+    ) -> [CalendarDay] {
+        let events = rows.filter { event in
+            event.start.map { $0 >= interval.start && $0 < interval.end } ?? includesUntimed
         }.sorted {
             ($0.start ?? .distantFuture, $0.title, $0.id.uuidString) <
                 ($1.start ?? .distantFuture, $1.title, $1.id.uuidString)
@@ -81,6 +118,10 @@ final class CalendarModel {
 
     var visibleDays: [CalendarDay] {
         guard let selectedDay else { return days }
+        if let dayQuestion {
+            guard let currentDayRange else { return [] }
+            return grouped(currentDayRange.events, interval: dayQuestion.interval, includesUntimed: false)
+        }
         return days.filter { $0.day == selectedDay }
     }
 
@@ -91,7 +132,8 @@ final class CalendarModel {
     }
 
     func event(_ id: UUID) -> CalendarEvent? {
-        days.flatMap(\.events).first { $0.id == id }
+        let available = dayQuestion == nil ? days : visibleDays
+        return available.flatMap(\.events).first { $0.id == id }
     }
 
     func canChange(_ event: CalendarEvent) -> Bool {
@@ -102,22 +144,56 @@ final class CalendarModel {
         guard period.span == .month, let date = WorkplaceTime.noon(of: day), period.contains(date) else { return }
         // Switching to Week should keep the chosen date in view without making another month read.
         period.anchor = date
+        if selectedDay != day { retireDayRange() }
         selectedDay = day
     }
 
     func showAllDays() {
         selectedDay = nil
+        retireDayRange()
+    }
+
+    private func retireDayRange() {
+        loadedDay = nil
+        // A late answer owns only the old instance and cannot restore a different day.
+        dayRange = LiveLoad<CalendarRange>()
     }
 
     func load() async {
         let asked = question
         let fresh = loaded.map { $0 != asked } ?? false
         loaded = asked
+        retireDayRange()
         await context.noteEmployeeProblem(range.load(fresh: fresh) { [context] in
             await context.api.calendarEvents(
                 context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
             )
         })
+        guard question == asked, !Task.isCancelled else { return }
+        await loadSelectedDay()
+    }
+
+    func loadSelectedDay(force: Bool = false) async {
+        guard let asked = dayQuestion else { return }
+        if isCurrentDayQuestion, dayRange.isLoading || (!force && (dayRange.value != nil || dayRange.problem != nil)) {
+            return
+        }
+        let reading = dayRange
+        loadedDay = asked
+        let problem = await reading.load(fresh: true) { [context] in
+            await context.api.calendarEvents(
+                context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
+            )
+        }
+        guard reading === dayRange, dayQuestion == asked, !Task.isCancelled else { return }
+        if let problem {
+            // Both reads use the same calendar grant. A denied or retired day must also clear
+            // the month so restricted titles/counts cannot remain visible.
+            if problem.kind == .denied || problem.kind == .signedOut {
+                await range.load(fresh: true) { .failure(problem) }
+            }
+            await context.noteEmployeeProblem(problem)
+        }
     }
 
     func move(by step: Int) {
