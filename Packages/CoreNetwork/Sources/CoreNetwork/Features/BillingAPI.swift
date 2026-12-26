@@ -71,6 +71,12 @@ public extension LiveAPI {
         await read(scope) { client in
             let data = try await client.listBillingInvoices(query: .init(limit: 24, offset: offset))
                 .ok.body.json.data
+            // Page identity and coverage come from the actual generated response.
+            guard offset >= 0, data.offset == offset, data.limit == 24,
+                  data.invoices.count <= data.limit, !data.hasMore || !data.invoices.isEmpty
+            else {
+                throw APIProblem(.unreachable)
+            }
             let invoices = try data.invoices.map { item in
                 try BillingInvoice(
                     id: AttendanceWire.id(item.id), number: WorkToolsWire.text(item.invoiceNumber),
@@ -86,6 +92,7 @@ public extension LiveAPI {
                     memo: WorkToolsWire.text(item.memo), hasPDF: item.hasPdf
                 )
             }
+            guard Set(invoices.map(\.id)).count == invoices.count else { throw APIProblem(.unreachable) }
             return BillingInvoicePage(invoices: invoices, hasMore: data.hasMore)
         }
     }
@@ -94,9 +101,16 @@ public extension LiveAPI {
         await read(scope) { client in
             let body = try await client.getBillingInvoicePdf(path: .init(id: id.uuidString.lowercased())).ok.body.pdf
             let data = try await Data(collecting: body, upTo: 10 * 1024 * 1024)
-            guard data.starts(with: Data("%PDF".utf8)) else { throw APIProblem(.unreachable) }
+            guard DocumentDownloadType.matches(data, contentType: "application/pdf") else {
+                throw APIProblem(.unreachable)
+            }
             return data
         }
+    }
+
+    /// Recheck after a suspended feature read, before writing any private preview bytes.
+    func billingScopeIsCurrent(_ scope: SessionScope) async -> Bool {
+        await authorization.owns(scope) && !Task.isCancelled
     }
 }
 

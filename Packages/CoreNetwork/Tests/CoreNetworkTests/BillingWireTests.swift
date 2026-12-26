@@ -1,0 +1,77 @@
+import CoreAuth
+@testable import CoreNetwork
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import Testing
+
+private struct BillingWireReply: ClientTransport {
+    let contentType: String
+    let bytes: Data
+
+    func send(
+        _: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        (.init(status: .ok, headerFields: [.contentType: contentType]), HTTPBody(bytes))
+    }
+}
+
+@Suite("Generated billing history and PDF response validation")
+struct BillingWireTests {
+    private func api(_ me: SignedIn, contentType: String, bytes: Data) -> LiveAPI {
+        LiveAPI(serverURL: me.api.serverURL, network: me.api.network, authorization: me.api.authorization,
+                transport: BillingWireReply(contentType: contentType, bytes: bytes))
+    }
+
+    private func page(_ me: SignedIn, rows: [String], limit: Int = 24, offset: Int = 0, more: Bool = false) -> LiveAPI {
+        let json = """
+        {"ok":true,"data":{"invoices":[\(rows.joined(separator: ","))],"limit":\(limit),"offset":\(offset),
+        "hasMore":\(more)},"meta":{"requestId":"qa","serverTime":"2026-12-26T00:00:00Z"}}
+        """
+        return api(me, contentType: "application/json", bytes: Data(json.utf8))
+    }
+
+    private func row(id: UUID = UUID()) -> String {
+        """
+        {"id":"\(id)","invoiceNumber":"SYNTHETIC","status":"paid","currency":"EGP","subtotalMinor":10000,
+        "discountMinor":0,"taxMinor":0,"totalMinor":10000,"periodStart":null,"periodEnd":null,"dueAt":null,
+        "paidAt":null,"issuedAt":"2026-12-26T00:00:00Z","memo":null,"hasPdf":true}
+        """
+    }
+
+    @Test func wrongPageIdentityDuplicateIDsAndAnEmptyMorePageFailClosed() async throws {
+        let me = try await SignedIn(.owner)
+        let invoice = row()
+        let valid = try await page(me, rows: [invoice], offset: 24).billingInvoices(me.scope, offset: 24).get()
+        #expect(valid.invoices.count == 1 && !valid.hasMore)
+        for invalid in [
+            page(me, rows: [invoice], offset: 0), page(me, rows: [invoice], limit: 23, offset: 24),
+            page(me, rows: [invoice, invoice], offset: 24), page(me, rows: [], offset: 24, more: true),
+            page(me, rows: (0 ..< 25).map { _ in row() }, offset: 24),
+        ] {
+            guard case let .failure(problem) = await invalid.billingInvoices(me.scope, offset: 24) else {
+                Issue.record("Unverified billing page was accepted")
+                continue
+            }
+            #expect(problem.kind == .unreachable)
+        }
+    }
+
+    @Test func PDFSignatureMustMatchTheGeneratedPDFBody() async throws {
+        let me = try await SignedIn(.owner)
+        let id = UUID()
+        let pdf = Data("%PDF-1.4\n% Synthetic invoice\n".utf8)
+        let valid = api(me, contentType: "application/pdf", bytes: pdf)
+        #expect(try await valid.billingInvoicePDF(me.scope, id: id).get() == pdf)
+        for (type, data) in [("application/pdf", Data("%PDFx not a PDF".utf8)),
+                             ("application/pdf", Data()), ("text/html", pdf)]
+        {
+            let invalid = api(me, contentType: type, bytes: data)
+            guard case let .failure(problem) = await invalid.billingInvoicePDF(me.scope, id: id) else {
+                Issue.record("Non-PDF response accepted")
+                continue
+            }
+            #expect(problem.kind == .unreachable)
+        }
+    }
+}

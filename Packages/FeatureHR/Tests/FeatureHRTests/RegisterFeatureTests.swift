@@ -117,7 +117,8 @@ struct RegisterFeatureTests {
     }
 
     @Test func billingIsReadAndAnInvoiceFileIsRemovedAfterwards() async throws {
-        let (signedIn, context) = try await owner()
+        let (signedIn, _) = try await owner()
+        let context = try await signedIn.context(features: features, destinations: [.management(.settings)])
         let model = BillingModel(context: context)
         await model.load()
         #expect(model.summary.value?.price == Decimal(string: "1500.5"))

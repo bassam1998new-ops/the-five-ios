@@ -171,6 +171,57 @@
         }
       }
     },
+    "more.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تحميل الفواتير الأقدم. الفواتير المعروضة لم تتغيّر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Older invoices could not be loaded. The invoices already shown are unchanged."
+          }
+        }
+      }
+    },
+    "more.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تحميل الفواتير الأقدم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading older invoices"
+          }
+        }
+      }
+    },
+    "more.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعد محاولة تحميل الفواتير الأقدم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry older invoices"
+          }
+        }
+      }
+    },
     "open": {
       "extractionState": "manual",
       "localizations": {
@@ -188,6 +239,23 @@
         }
       }
     },
+    "open.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ربما تغيّرت هذه الفاتورة أو ملفها. حدّث سجل الفواتير قبل فتحها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invoice or its PDF may have changed. Refresh the invoice history before opening it."
+          }
+        }
+      }
+    },
     "open.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -201,6 +269,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "The file could not be opened. Try again."
+          }
+        }
+      }
+    },
+    "open.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح فاتورة الاشتراك التي تم التحقق منها في معاينة PDF مؤقتة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the verified billing invoice as a temporary PDF preview."
+          }
+        }
+      }
+    },
+    "open.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدّث سجل الفواتير"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh invoice history"
+          }
+        }
+      }
+    },
+    "open.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حاول فتح الملف مجددًا"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try opening again"
           }
         }
       }
