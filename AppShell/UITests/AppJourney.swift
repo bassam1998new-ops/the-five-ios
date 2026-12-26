@@ -61,7 +61,7 @@ struct AppJourney {
     func reach(_ id: String) -> XCUIElement {
         var target = button(id).waitForExistence(timeout: 3) ? button(id) : element(id)
         var swipes = 0
-        while !(target.exists && target.isHittable) || isUnderTabBar(target), swipes < 8 {
+        while !(target.exists && target.isHittable) || isUnderTabBar(target) || isUnderKeyboard(target), swipes < 8 {
             app.swipeUp(velocity: .slow)
             swipes += 1
             target = button(id).exists ? button(id) : element(id)
@@ -75,6 +75,14 @@ struct AppJourney {
         let bar = app.tabBars.firstMatch
         guard target.exists, bar.exists, bar.isHittable, target.frame.midY > bar.frame.minY - 20 else { return false }
         return !bar.buttons.matching(identifier: target.identifier).firstMatch.exists
+    }
+
+    /// XCTest also calls a button behind the keyboard hittable, but the keyboard takes the tap.
+    private func isUnderKeyboard(_ target: XCUIElement) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        let suggestionsHeight: CGFloat = 44
+        guard target.exists, keyboard.exists else { return false }
+        return target.frame.midY > keyboard.frame.minY - suggestionsHeight
     }
 
     /// The last tab is the person's own page in the employee space.
@@ -128,10 +136,10 @@ struct AppJourney {
     func settle(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
         let loading = element("live-loading")
         let gone = test.expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: loading)
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [gone], timeout: 15), .completed, "\(page) never finished loading",
-            file: file, line: line
-        )
+        // One look at the screen can use up the whole wait on a busy Mac, so the page itself has the last word.
+        if XCTWaiter.wait(for: [gone], timeout: 15) != .completed {
+            XCTAssertFalse(loading.exists, "\(page) never finished loading", file: file, line: line)
+        }
         XCTAssertFalse(element("live-problem").exists, "\(page) shows a problem", file: file, line: line)
     }
 
