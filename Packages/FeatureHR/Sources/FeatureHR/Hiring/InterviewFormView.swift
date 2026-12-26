@@ -14,11 +14,18 @@ struct InterviewFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if form.original == nil {
-                    who.disabled(form.isLocked)
+                if form.isRetiredReschedule {
+                    Section {
+                        HiringNote(LiveCopy.title(APIProblem(.denied), language: language), symbol: "lock.fill")
+                            .accessibilityIdentifier("interview-form-retired")
+                    }
+                } else {
+                    if form.original == nil {
+                        who.disabled(form.isLocked)
+                    }
+                    when.disabled(form.isLocked)
+                    sendSection
                 }
-                when.disabled(form.isLocked)
-                sendSection
             }
             .navigationTitle(copy(form.original == nil ? "interview.schedule" : "interview.action.reschedule"))
             .toolbar {

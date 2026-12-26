@@ -102,9 +102,12 @@ final class InterviewFormModel {
         creation.isLocked || update?.isLocked == true
     }
 
+    /// A retained reschedule form must not display old protected dates or places after scope retirement.
+    var isRetiredReschedule: Bool { original != nil && owner?.isRetired != false }
+
     /// No second send while the answer is unknown, or once the change is known to be saved.
     var canSave: Bool {
-        guard !isLocked, !isSaved else { return false }
+        guard !isRetiredReschedule, !isLocked, !isSaved else { return false }
         return original.map { owner?.canReview($0) == true } ?? true
     }
 
@@ -184,7 +187,7 @@ final class InterviewFormModel {
     }
 
     func retryUpdate() async {
-        guard let id = original?.id, let owner else { return }
+        guard !isRetiredReschedule, let id = original?.id, let owner else { return }
         isSaved = await owner.retry(id)
     }
 

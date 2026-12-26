@@ -176,8 +176,15 @@ final class ApplicationInterviewsModel {
         await afterAttempt(intent, ticket: ticket)
     }
 
+    func canRetry(_ id: UUID) -> Bool {
+        guard !isLoadingMore, interview(id) != nil, let intent = intent(id),
+              intent.write.unconfirmedDraft != nil, !intent.isSending, !intent.isRetired,
+              intent.requiredSelection == nil || intent.requiredSelection == selection else { return false }
+        return true
+    }
+
     func retry(_ id: UUID) async {
-        guard !isLoadingMore, interview(id) != nil, let intent = intent(id) else { return }
+        guard canRetry(id), let intent = intent(id) else { return }
         let ticket = generation
         await intent.retry { await self.verify($0, ticket: ticket) }
         await afterAttempt(intent, ticket: ticket)

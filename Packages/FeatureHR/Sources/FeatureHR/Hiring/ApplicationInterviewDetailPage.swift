@@ -24,7 +24,7 @@ struct ApplicationInterviewDetailPage: View {
             } else if let row = model.interview(id) {
                 if let intent = model.intent(id) {
                     Section {
-                        InterviewIntentNotice(intent: intent, language: language, canRetry: !model.isLoadingMore) {
+                        InterviewIntentNotice(intent: intent, language: language, canRetry: model.canRetry(id)) {
                             await model.retry(id)
                         }
                     }

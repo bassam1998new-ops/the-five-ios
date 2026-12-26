@@ -255,6 +255,57 @@ extension ApplicationInterviewsTests {
         #expect(await setup.signedIn.server.writeKeys.count == 1)
     }
 
+    @Test(arguments: [true, false])
+    func contextualRetryRequiresTheRetainedCandidateRoleAndApplication(mismatchCandidate: Bool) async throws {
+        let setup = try await setup()
+        let row = try scheduledPast(setup.model)
+        let intent = try #require(setup.store.entry(row.id, context: setup.parent.interviews.context))
+        let draft = ApplicationInterviewDraft(row, change: .completed)
+        let exact = setup.model.selection
+        let wrongApplication = ApplicationInterviewSelection(
+            candidateID: exact.candidateID, roleID: exact.roleID, applicationID: UUID()
+        )
+        // A different application cannot even establish a pending write for this interview.
+        let invalid = await intent.submit(draft, selection: wrongApplication) { _ in .success(row) }
+        #expect(!invalid && intent.write.unconfirmedDraft == nil)
+        #expect(await setup.signedIn.server.writeKeys.isEmpty)
+
+        // Inject the retained mismatched review in the synthetic owner. A current authorized row alone
+        // is not sufficient to retry the other review, even when the application UUID is identical.
+        let retained = ApplicationInterviewSelection(
+            candidateID: mismatchCandidate ? UUID() : exact.candidateID,
+            roleID: mismatchCandidate ? exact.roleID : UUID(), applicationID: exact.applicationID
+        )
+        let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
+        await setup.signedIn.server.failNext(path, .offline)
+        let result = await intent.submit(draft, selection: retained) { _ in .success(row) }
+        #expect(!result && intent.requiredSelection == retained && intent.write.unconfirmedDraft == draft)
+        let before = await setup.signedIn.server.requests.count
+        #expect(!setup.model.canRetry(row.id))
+        await setup.model.retry(row.id)
+        #expect(await setup.signedIn.server.requests.count == before)
+        #expect(await setup.signedIn.server.writeKeys.count == 1)
+        #expect(intent.requiredSelection == retained && intent.write.unconfirmedDraft == draft)
+    }
+
+    @Test func retainedRescheduleFormHidesProtectedFieldsAndCannotSendAfterOwnerRetires() async throws {
+        let setup = try await setup()
+        let global = CandidatesModel(context: setup.parent.interviews.context).interviews
+        await global.reload()
+        let row = try #require(global.upcoming().first { $0.canReschedule })
+        let retained = global.form(rescheduling: row)
+        retained.startsAt = Date().addingTimeInterval(2 * 86400)
+        let creation = global.form(for: .init())
+        #expect(!retained.isRetiredReschedule && retained.canSave && !creation.isRetiredReschedule)
+        setup.owner.retire()
+        #expect(retained.isRetiredReschedule && !retained.canSave)
+        #expect(!creation.isRetiredReschedule)
+        let before = await setup.signedIn.server.writeKeys.count
+        await retained.save()
+        await retained.retryUpdate()
+        #expect(await setup.signedIn.server.writeKeys.count == before)
+    }
+
     @Test func oneUnconfirmedInterviewDoesNotLockAnotherOrPretendObservationIsAReceipt() async throws {
         let setup = try await setup()
         let row = try scheduledPast(setup.model)
