@@ -94,6 +94,20 @@ public actor PreviewServer: ClientTransport {
         state.reachChanges[person, default: [:]][section] = reach
     }
 
+    /// Simulates an older server or a session whose current link could not be verified.
+    public func omitHRSpaces(_ omit: Bool, for person: PreviewPerson) {
+        if omit {
+            state.missingHRSpaces.insert(person)
+        } else {
+            state.missingHRSpaces.remove(person)
+        }
+    }
+
+    /// The authority record still has the old link, but the server cannot verify the employee.
+    public func retireEmployeeLink(for person: PreviewPerson) {
+        state.staleEmployeeLinks.insert(person)
+    }
+
     public func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
@@ -233,6 +247,8 @@ struct PreviewState: Sendable {
     var checkin = PreviewCheckinScenario()
     var maintenance = false
     var reachChanges: [PreviewPerson: [String: String]] = [:]
+    var missingHRSpaces: Set<PreviewPerson> = []
+    var staleEmployeeLinks: Set<PreviewPerson> = []
     var deletionBlocks: [PreviewPerson: String] = [:]
     var acceptedTerms: Set<PreviewPerson> = []
     var signIns = 0

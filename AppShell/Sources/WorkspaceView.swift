@@ -17,7 +17,7 @@ struct WorkspaceView: View {
             )
             .id(space)
         } else {
-            AccessUnverifiedView(model: model)
+            AccessUnverifiedView(model: model, knownDenial: model.isCurrentWorkspace(workspace))
         }
     }
 }
@@ -89,14 +89,20 @@ struct SpaceView: View {
 
     @ViewBuilder
     private func page(_ destination: HRSpaceDestination) -> some View {
-        let context = context
-        let content = HRFeaturePages.page(destination, context: context)
-            .navigationTitle(copy(destination.entry.titleKey))
-        if destination == .management(.requests) || destination == .management(.home) {
-            // Recreate only question-bearing page models when their scope-bound store is retired.
-            content.id(context.payslipQuestionStore?.id ?? context.scope.generation)
+        if model.destinations(in: workspace, space: space).contains(destination) {
+            let context = context
+            let content = HRFeaturePages.page(destination, context: context)
+                .navigationTitle(copy(destination.entry.titleKey))
+            if destination == .management(.requests) || destination == .management(.home) {
+                // Recreate only question-bearing page models when their scope-bound store is retired.
+                content.id(context.payslipQuestionStore?.id ?? context.scope.generation)
+            } else {
+                content
+            }
+        } else if model.isCurrentWorkspace(workspace) {
+            LiveProblemView(problem: APIProblem(.denied), language: model.language, retry: model.confirmAccess)
         } else {
-            content
+            AccessUnverifiedView(model: model)
         }
     }
 
@@ -121,7 +127,7 @@ struct SpaceView: View {
     }
 
     private func open(_ destination: HRSpaceDestination) {
-        guard destinations.contains(destination) else {
+        guard model.destinations(in: workspace, space: space).contains(destination) else {
             model.open(destination, in: workspace)
             return
         }

@@ -13,7 +13,8 @@ struct PersonDocumentUploadTests {
     private func authority(_ documents: SectionReach) -> SessionAuthority {
         SessionAuthority(
             organizationName: "Sample", employeeID: nil, sections: ["home", "documents"],
-            reaches: ["home": .all, "documents": documents], revision: 1
+            reaches: ["home": .all, "documents": documents], revision: 1,
+            hrSpaces: HRSpaceAdmission(managementHome: true, employee: .limited)
         )
     }
 

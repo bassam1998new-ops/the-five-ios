@@ -563,11 +563,11 @@ extension AuthSession {
             try clearStored()
             throw SessionError.forbidden
         }
-        return try publishValidatedCandidate(candidate, context: context, epoch: epoch)
+        return try publishValidatedCandidate(candidate, context: context)
     }
 
     private func publishValidatedCandidate(
-        _ candidate: Candidate, context: SessionContext, epoch: UUID
+        _ candidate: Candidate, context: SessionContext
     ) throws -> SessionState {
         do {
             if persistedRefresh != candidate.tokens.refreshToken {
@@ -583,9 +583,15 @@ extension AuthSession {
             throw SessionError.unavailable
         }
         suspendedLease = nil
+        // A token rotation normally keeps its scope. If the server changed the authority with the
+        // same identity, retire the old scope before publishing the new credential and record.
+        // The state observer must see a new generation; late operations using the old one fail.
+        if case .authorized = currentState, expectedContext != context {
+            generation = UUID()
+        }
         expectedUserID = context.userID
         expectedContext = context
-        let scope = context.scope(generation: epoch)
+        let scope = context.scope(generation: generation)
         access = SessionCredential(
             scope: scope,
             accessToken: candidate.tokens.accessToken,

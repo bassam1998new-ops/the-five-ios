@@ -205,6 +205,8 @@ final class AppModel {
     private func apply(_ next: SessionState) async {
         switch next {
         case .signedOut where sawAccount:
+            chosenSpace = nil
+            arrival = nil
             sawAccount = false
             screenLock.reset()
             PrivateCopies.removeAll()
@@ -214,6 +216,7 @@ final class AppModel {
         if case let .authorized(scope) = next {
             if workspace?.scope != scope {
                 workspace = nil
+                arrival = nil
             }
             session = next
             await rebuild()
@@ -336,9 +339,7 @@ final class AppModel {
 
     /// Keep draft/retry keys shared across the inbox and bell only in this active authority.
     func payslipQuestionStore(in workspace: Workspace, space: HRSpace) -> PayslipQuestionStore {
-        let current = self.workspace
-        let isCurrent = current?.scope == workspace.scope && current?.authorityRevision == workspace.authorityRevision
-            && current?.features == workspace.features && current.flatMap { self.space(in: $0) } == space
+        let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
         return payslipQuestions.store(
             scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
         )
@@ -348,17 +349,33 @@ final class AppModel {
 // MARK: Spaces
 
 extension AppModel {
+    /// A view carrying a previous permission generation cannot navigate or expose its grants.
+    /// Renewing an unchanged entitlement's expiry does not itself invalidate the view.
+    private func currentWorkspace(for snapshot: Workspace) -> Workspace? {
+        guard let current = workspace, current.scope == snapshot.scope, current.features == snapshot.features,
+              current.authorityRevision == snapshot.authorityRevision,
+              current.employeeID == snapshot.employeeID, current.organizationName == snapshot.organizationName,
+              current.entitlements.isValid(at: now())
+        else { return nil }
+        return current
+    }
+
+    func isCurrentWorkspace(_ workspace: Workspace) -> Bool {
+        currentWorkspace(for: workspace) != nil
+    }
+
     /// Management first: someone who runs work lands on it, and can switch to their own space.
     func spaces(in workspace: Workspace) -> [HRSpace] {
-        workspace.entitlements.hrSpaces(at: now())
+        currentWorkspace(for: workspace)?.entitlements.hrSpaces(at: now()) ?? []
     }
 
     func destinations(in workspace: Workspace, space: HRSpace) -> [HRSpaceDestination] {
-        workspace.entitlements.hrPages(in: space, at: now())
+        currentWorkspace(for: workspace)?.entitlements.hrPages(in: space, at: now()) ?? []
     }
 
     func capabilities(in workspace: Workspace) -> Set<HRCapability> {
-        Set(HRCapability.allCases.filter { workspace.entitlements.can($0.rawValue, at: now()) })
+        guard let grants = currentWorkspace(for: workspace)?.entitlements else { return [] }
+        return Set(HRCapability.allCases.filter { grants.can($0.rawValue, at: now()) })
     }
 
     func space(in workspace: Workspace) -> HRSpace? {
@@ -392,6 +409,7 @@ extension AppModel {
     }
 
     private func account(_ workspace: Workspace) -> String {
-        workspace.scope.userID + "/" + workspace.scope.organizationID
+        [workspace.scope.userID, workspace.scope.organizationID, workspace.scope.personID, workspace.scope.sessionID]
+            .joined(separator: "/")
     }
 }

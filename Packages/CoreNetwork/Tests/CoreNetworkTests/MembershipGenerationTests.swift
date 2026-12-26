@@ -10,9 +10,12 @@ struct MembershipGenerationTests {
         generation: String?, actor: String = "user", org: String = "org", employee: String = "null"
     ) throws -> SessionAuthority? {
         let member = generation.map { #""membership_generation":\#($0),"# } ?? ""
+        // Supply an independently valid projection so these tests isolate the authority field.
+        let own = employee == "null" ? #"{"kind":"limited"}"# : #"{"kind":"linked","employee_id":\#(employee)}"#
         let wire = #"""
         {"user_id":"user","email":"sample@example.invalid","session_id":"session","aal":"aal1",
-         "org_id":"org","org_name":"Sample","lifecycle":"active","person_id":"person","authority":{
+         "org_id":"org","org_name":"Sample","lifecycle":"active","person_id":"person",
+         "hr_spaces":{"management_home":true,"employee_space":\#(own)},"authority":{
           \#(member)"phase":"enforced","revision":1,"role":"hr","title":null,
           "actor_id":"\#(actor)","org_id":"\#(org)","employee_id":\#(employee),"base_sections":["home"],
           "effective_sections":["home"],"section_scopes":{"home":"mine"},"team_scope_denials":[],"live_bundles":[]}}
@@ -36,6 +39,8 @@ struct MembershipGenerationTests {
     func presentValidMembershipAllowsProjectionButDoesNotCreateAnEmployeeLink(_ rawJSON: String) throws {
         let value = try #require(try read(generation: rawJSON))
         #expect(value.employeeID == nil)
+        #expect(value.hrSpaces == HRSpaceAdmission(managementHome: true, employee: .limited))
+        #expect(value.membershipGeneration == Int(rawJSON))
     }
 
     @Test func validMembershipDoesNotOverrideActorOrganizationOrEmployeeIdentity() throws {

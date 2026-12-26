@@ -176,7 +176,7 @@ enum PreviewAccounts {
         }
         let reaches = person.reaches.merging(state.reachChanges[person] ?? [:]) { _, changed in changed }
         let sections = reaches.filter { $0.value != "none" }.keys.sorted().map(PreviewJSON.string)
-        return .success([
+        var data: PreviewJSON = [
             "user_id": .string(person.userID), "email": .string(person.email),
             "session_id": .string(PreviewClock.id(300 + person.number)), "aal": "aal1",
             "org_id": .string(organizationID), "org_name": "Sample Company", "lifecycle": "active",
@@ -190,7 +190,30 @@ enum PreviewAccounts {
                 "section_scopes": .object(reaches.mapValues(PreviewJSON.string)),
                 "team_scope_denials": [], "live_bundles": [],
             ],
-        ])
+        ]
+        if !state.missingHRSpaces.contains(person) {
+            data["hr_spaces"] = spaces(person, reaches, state)
+        }
+        return .success(data)
+    }
+
+    /// Synthetic wire answers only: production never classifies people by a role or reach.
+    private static func spaces(
+        _ person: PreviewPerson, _ reaches: [String: String], _ state: PreviewState
+    ) -> PreviewJSON {
+        let staff = [PreviewPerson.owner, .lead, .office].contains(person)
+        let management = staff && reaches["home"] != "none"
+        let denied = reaches[staff ? "me" : "home"] == "none"
+        let own: PreviewJSON = if denied || state.staleEmployeeLinks.contains(person) {
+            ["kind": "none"]
+        } else if let employeeID = person.employeeID {
+            ["kind": "linked", "employee_id": .string(employeeID)]
+        } else if staff {
+            ["kind": "limited"]
+        } else {
+            ["kind": "none"]
+        }
+        return ["management_home": .bool(management), "employee_space": own]
     }
 }
 #endif

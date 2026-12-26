@@ -67,6 +67,58 @@ struct SessionReconfirmTests {
         #expect(await session.authority(for: scope) == reduced)
     }
 
+    @Test func aTokenRotationWithUnchangedAuthorityKeepsScopeButChangedAuthorityRetiresIt() async throws {
+        let clock = TestClock()
+        let admission = HRSpaceAdmission(managementHome: true, employee: .limited)
+        let original = SessionAuthority(
+            organizationName: "Fixture", employeeID: nil, sections: ["home"], reaches: ["home": .mine],
+            revision: 1, membershipGeneration: 7, hrSpaces: admission
+        )
+        let service = ScriptedSessionService(context: .fixture(authority: original))
+        let (session, state) = try await signedIn(service, clock: clock)
+        guard case let .authorized(before) = state else {
+            Issue.record("Expected initial authorized scope")
+            return
+        }
+        clock.advance(by: 100_000)
+        #expect(await session.prepareRead(for: before), "same authority, same scope")
+        #expect(await session.state() == state)
+
+        let revoked = SessionAuthority(
+            organizationName: "Fixture", employeeID: nil, sections: ["home"], reaches: ["home": .mine],
+            revision: 1, membershipGeneration: 7, hrSpaces: HRSpaceAdmission(managementHome: true, employee: .none)
+        )
+        await service.setSession(.success(.fixture(authority: revoked)))
+        clock.advance(by: 100_000)
+        #expect(await !session.prepareRead(for: before), "a rotated token cannot be used with the retired scope")
+        guard case let .authorized(after) = await session.state() else {
+            Issue.record("Expected verified replacement scope")
+            return
+        }
+        #expect(after.generation != before.generation)
+        #expect(await !session.owns(before))
+        #expect(await session.owns(after))
+        #expect(await session.authority(for: before) == nil)
+        #expect(await session.authority(for: after) == revoked)
+    }
+
+    @Test func membershipGenerationAloneRetiresTheScope() async throws {
+        let admission = HRSpaceAdmission(managementHome: true, employee: .limited)
+        let first = SessionAuthority(
+            organizationName: "Fixture", employeeID: nil, sections: ["home"], reaches: ["home": .mine],
+            revision: 1, membershipGeneration: 7, hrSpaces: admission
+        )
+        let service = ScriptedSessionService(context: .fixture(authority: first))
+        let (session, state) = try await signedIn(service)
+        let replacement = SessionAuthority(
+            organizationName: "Fixture", employeeID: nil, sections: ["home"], reaches: ["home": .mine],
+            revision: 1, membershipGeneration: 8, hrSpaces: admission
+        )
+        await service.setSession(.success(.fixture(authority: replacement)))
+        #expect(await !session.reconfirm())
+        #expect(await session.state() != state)
+    }
+
     @Test func aRotatedTokenIsSavedEvenWhenTheSessionReadThenFails() async throws {
         let store = TestRefreshStore(initial: "refresh-fixture-one")
         let service = ScriptedSessionService(context: .fixture())
