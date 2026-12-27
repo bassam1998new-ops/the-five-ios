@@ -2822,6 +2822,86 @@
           }
         }
       }
+    },
+    "detail.routeUnavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This request is no longer in the available list."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الطلب غير متاح في القائمة الحالية."
+          }
+        }
+      }
+    },
+    "home.loadedWaiting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ waiting (loaded)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ بانتظار المراجعة (المعروض)"
+          }
+        }
+      }
+    },
+    "home.pendingLeaveAttendance" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting leave and attendance requests"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلبات الإجازات والحضور قيد الانتظار"
+          }
+        }
+      }
+    },
+    "list.loadedOnly" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing requests returned by the server."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الطلبات التي أعادها الخادم."
+          }
+        }
+      }
+    },
+    "list.checkOriginal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check original action"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحقق من الإجراء الأصلي"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

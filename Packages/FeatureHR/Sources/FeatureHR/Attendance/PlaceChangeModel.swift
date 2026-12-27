@@ -70,6 +70,8 @@ final class PlaceChangeModel {
         case idle
         case sending
         case saved
+        /// The reread shows the intended state, not an original confirmed receipt.
+        case observed
         /// Refused, with the server's reason.
         case refused(APIProblem)
         /// The answer was lost and the places could not be read. Nothing is sent again until they are.
@@ -80,6 +82,7 @@ final class PlaceChangeModel {
 
     let list: PlacesModel
     let placeID: UUID
+    private var reviewedPlace: PlaceSetup
     private(set) var phase = Phase.idle {
         didSet {
             switch phase {
@@ -98,10 +101,16 @@ final class PlaceChangeModel {
     init(list: PlacesModel, place: PlaceSetup) {
         self.list = list
         placeID = place.id
+        reviewedPlace = place
         name = place.name
         pin = PinDraft(pin: place.pins.first)
         if let change = list.unanswered[place.id] {
             phase = .unconfirmed(change)
+        }
+        context.onRetirement { [weak self] in
+            self?.name = ""
+            self?.pin = PinDraft()
+            self?.phase = .idle
         }
     }
 
@@ -110,15 +119,33 @@ final class PlaceChangeModel {
     }
 
     var place: PlaceSetup? {
-        list.places.value?.first { $0.id == placeID }
+        context.isCurrent() ? list.places.value?.first { $0.id == placeID } : nil
     }
 
     /// While this is false nothing new may be sent.
     var canSend: Bool {
-        switch phase {
+        guard context.isCurrent(), list.places.problem == nil, !list.places.isLoading,
+              place != nil, place == reviewedPlace else { return false }
+        return switch phase {
         case .sending, .unconfirmed: false
         default: true
         }
+    }
+
+    var needsReview: Bool {
+        guard context.isCurrent(), phase != .sending else { return false }
+        if case .unconfirmed = phase { return false }
+        return list.places.problem != nil || (place != nil && place != reviewedPlace)
+    }
+
+    func reviewCurrent() async {
+        guard needsReview else { return }
+        await list.load()
+        guard context.isCurrent(), list.places.problem == nil, let place else { return }
+        reviewedPlace = place
+        name = place.name
+        pin = PinDraft(pin: place.pins.first)
+        phase = .idle
     }
 
     private var trimmedName: String {
@@ -147,7 +174,7 @@ final class PlaceChangeModel {
 
     /// Reads the places to learn what happened to a change whose answer was lost.
     func check() async {
-        guard case let .unconfirmed(change) = phase else { return }
+        guard context.isCurrent(), case let .unconfirmed(change) = phase else { return }
         phase = .sending
         await resolve(change)
     }
@@ -156,16 +183,19 @@ final class PlaceChangeModel {
         guard canSend else { return }
         showsInvalid = false
         phase = .sending
-        switch await context.api.changeWorkPlace(context.scope, place: placeID, change) {
+        let result = await context.managementAPI.changeWorkPlace(context.scope, place: placeID, change)
+        guard context.isCurrent() else { return }
+        switch result {
         case .success:
-            finish(change)
+            finish(change, confirmed: true)
             await list.load()
+            if let place { reviewedPlace = place }
         case let .failure(problem) where problem.leavesWriteUnconfirmed:
             await resolve(change)
         case let .failure(problem):
             phase = .refused(problem)
             if [.signedOut, .denied, .updateRequired].contains(problem.kind) {
-                context.report(problem)
+                context.reportManagementProblem(problem)
             }
             // The place may have gone or changed since it was opened.
             await list.load()
@@ -174,19 +204,21 @@ final class PlaceChangeModel {
 
     private func resolve(_ change: PlaceChange) async {
         await list.load()
+        guard context.isCurrent() else { return }
         guard list.places.problem == nil, let places = list.places.value else {
             phase = .unconfirmed(change)
             return
         }
         if change.isShown(in: places, for: placeID) {
-            finish(change)
+            finish(change, confirmed: false)
         } else {
             phase = .notSaved
         }
+        if let place { reviewedPlace = place }
     }
 
-    private func finish(_ change: PlaceChange) {
-        phase = .saved
-        deleted = change == .delete
+    private func finish(_ change: PlaceChange, confirmed: Bool) {
+        phase = confirmed ? .saved : .observed
+        deleted = confirmed && change == .delete
     }
 }

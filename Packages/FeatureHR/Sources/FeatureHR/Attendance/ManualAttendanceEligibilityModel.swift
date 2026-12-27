@@ -2,11 +2,12 @@ import CoreAuth
 import CoreContracts
 import CoreNetwork
 import Foundation
+import Observation
 
-/// Passive read model; no screen invokes it until manual attendance has a real supported journey.
-/// A future current-space owner must provide the verified lease and retire it on a scope, revision,
-/// space or lifecycle change. Neither a positive fact nor the absence of a refusal grants a write.
+/// Passive review fact tied to the exact selected person and previous Cairo day.
+/// Neither a positive fact nor the absence of a refusal grants a write.
 @MainActor
+@Observable
 final class ManualAttendanceEligibilityModel {
     struct Lease: Equatable {
         let scope: SessionScope
@@ -46,16 +47,25 @@ final class ManualAttendanceEligibilityModel {
         self.isCurrent = isCurrent
         self.now = now
         self.read = read ?? { [context] employee, date in
-            await context.api.manualAttendanceEligibility(context.scope, employee: employee, date: date)
+            await context.managementAPI.manualAttendanceEligibility(context.scope, employee: employee, date: date)
         }
     }
 
     private var admitted: Bool {
-        state != .retired && lease.authorityRevision >= 0 && lease.space == .management
+        context.isCurrent() && state != .retired && lease.authorityRevision >= 0 && lease.space == .management
             && context.can(.management(.attendance)) && context.has(.attendanceTeam) && isCurrent(lease)
     }
 
     private var today: String { WorkplaceTime.day(of: now()) }
+
+    /// A passive projection for rendering. The explicit action boundary handles retirement.
+    func visibleSnapshot(on day: String) -> State {
+        guard admitted else { return .retired }
+        if case let .reviewFact(fact) = state, fact.evaluatedForCairoDate != day {
+            return .unavailable(Selection(employeeID: fact.employeeID, date: fact.date), .unreachable)
+        }
+        return state
+    }
 
     /// Never expose the last selected fact after authority changes or the Cairo evaluation day rolls.
     func snapshot() -> State {

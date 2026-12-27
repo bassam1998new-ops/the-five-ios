@@ -7,11 +7,35 @@ struct RequestProofButton: View {
     let request: ServiceRequest
     let preview: RemoteFilePreview
     let copy: WorkCopy
+    let access: LiveAPI?
+    let stillCurrent: (@MainActor () -> Bool)?
+
+    init(
+        request: ServiceRequest, preview: RemoteFilePreview, copy: WorkCopy,
+        access: LiveAPI? = nil, stillCurrent: (@MainActor () -> Bool)? = nil
+    ) {
+        self.request = request
+        self.preview = preview
+        self.copy = copy
+        self.access = access
+        self.stillCurrent = stillCurrent
+    }
 
     var body: some View {
         if request.proofName != nil {
             Button {
-                Task { await preview.openProof(of: request) }
+                Task {
+                    if let access, let stillCurrent {
+                        await preview.openScopedProof(
+                            request.id, using: access,
+                            link: { await access.serviceProofLink(preview.scope, id: request.id,
+                                                                filename: request.proofName ?? "proof") },
+                            stillCurrent: stillCurrent
+                        )
+                    } else if case nil = access, case nil = stillCurrent {
+                        await preview.openProof(of: request)
+                    }
+                }
             } label: {
                 Label(copy("proof.open"), systemImage: "doc.text.magnifyingglass")
                     .frame(minHeight: CGFloat.five.minTapTarget)

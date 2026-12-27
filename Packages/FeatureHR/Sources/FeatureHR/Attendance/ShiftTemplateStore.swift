@@ -30,14 +30,17 @@ public final class ShiftTemplateStore {
     }
 
     func model(id: UUID, context: HRFeatureContext) -> ShiftTemplateModel {
-        guard !isRetired, scope == context.scope, space == .management, context.space == .management,
+        guard context.isCurrent(), !isRetired, scope == context.scope, space == .management, context.space == .management,
               context.can(.management(.attendance)), context.has(.attendanceTeam)
         else {
             let retired = ShiftTemplateModel(id: id, context: context)
             retired.retire()
             return retired
         }
-        if let existing = models[id], !existing.isRetired { return existing }
+        if let existing = models[id], !existing.isRetired {
+            existing.bind(context)
+            return existing
+        }
         let next = ShiftTemplateModel(id: id, context: context) { [weak self] in
             guard let self, !isRetired else { return false }
             return waitingShift == nil || waitingShift == id

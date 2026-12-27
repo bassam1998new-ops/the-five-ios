@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class CompanyModel {
     let context: HRFeatureContext
-    let settings = LiveLoad<CompanySettings>()
+    private(set) var settings = LiveLoad<CompanySettings>()
     let write: SafeWrite<CompanyChange, String>
     var draft: [CompanyField: String] = [:]
     private(set) var errors: [CompanyField: String] = [:]
@@ -16,8 +16,20 @@ final class CompanyModel {
     init(context: HRFeatureContext) {
         self.context = context
         write = SafeWrite { [context] change, key in
-            await context.api.updateCompanySettings(context.scope, key: key, change)
+            await context.managementAPI.updateCompanySettings(context.scope, key: key, change)
         }
+        context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        settings = LiveLoad()
+        write.retire()
+        draft = [:]
+        base = nil
+        errors = [:]
+        conflicts = []
+        needsRefresh = true
+        conflictedStamp = nil
     }
 
     private(set) var conflicts: Set<CompanyField> = []
@@ -35,7 +47,7 @@ final class CompanyModel {
     }
 
     var canWrite: Bool {
-        guard let base, let current = settings.value else { return false }
+        guard context.isCurrent(), let base, let current = settings.value else { return false }
         return base.canManage && current.canManage && base.stamp == current.stamp
             && !needsRefresh && !settings.isLoading && settings.problem == nil && !write.isSending
     }
@@ -57,11 +69,11 @@ final class CompanyModel {
     }
 
     func load() async {
-        guard !write.isSending else { return }
-        await context.noteEmployeeProblem(
-            settings.load { [context] in await context.api.companySettings(context.scope) }
+        guard context.isCurrent(), !write.isSending else { return }
+        await context.reportManagementProblem(
+            settings.load { [context] in await context.managementAPI.companySettings(context.scope) }
         )
-        guard !Task.isCancelled, !settings.isLoading else { return }
+        guard context.isCurrent(), !Task.isCancelled, !settings.isLoading else { return }
         adopt()
     }
 

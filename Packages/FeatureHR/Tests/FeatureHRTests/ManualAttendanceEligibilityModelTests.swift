@@ -30,7 +30,7 @@ private final class ManualEligibilityReadGate {
 }
 
 @MainActor
-@Suite("Draft manual attendance eligibility read lifecycle")
+@Suite("Selected manual attendance eligibility read lifecycle")
 struct ManualAttendanceEligibilityModelTests {
     private typealias Model = ManualAttendanceEligibilityModel
     private let revision = 7
@@ -45,8 +45,15 @@ struct ManualAttendanceEligibilityModelTests {
         _ me: SignedIn, space: HRSpace = .management, feature: Bool = true, admitted: Bool = true,
         report: @escaping @MainActor (APIProblem) -> Void = { _ in }
     ) async throws -> HRFeatureContext {
-        try await me.context(features: feature ? [.attendanceTeam] : [],
-                             destinations: admitted ? [.management(.attendance)] : [], space: space, report: report)
+        let authority = try #require(await me.session.authority(for: me.scope))
+        return HRFeatureContext(
+            scope: me.scope, api: me.api, space: space, organizationName: authority.organizationName,
+            employeeID: authority.employeeID, destinations: admitted ? [.management(.attendance)] : [],
+            features: feature ? [.attendanceTeam] : [], language: .english,
+            open: { _ in }, report: report,
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {}),
+            authorityRevision: revision
+        )
     }
 
     private func fact(employee: UUID, date: String, eligible: Bool = true) throws -> ManualAttendanceEligibility {

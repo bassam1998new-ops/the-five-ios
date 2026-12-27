@@ -772,13 +772,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم يتم الحفظ. يمكنك المحاولة مرة أخرى."
+            "value": "لا يعرض المكان الحالي هذا التغيير. راجعه قبل إجراء آخر."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It was not saved. You can try again."
+            "value": "The current place does not show this change. Review it before another action."
           }
         }
       }
@@ -4383,6 +4383,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wednesday"
+          }
+        }
+      }
+    },
+    "team.reviewEligibility" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual attendance review"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مراجعة الحضور اليدوي"
+          }
+        }
+      }
+    },
+    "team.reviewEligible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eligible for review"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤهل للمراجعة"
+          }
+        }
+      }
+    },
+    "team.reviewIneligible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not eligible for review"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مؤهل للمراجعة"
+          }
+        }
+      }
+    },
+    "team.reviewOnly" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review only. No attendance record is changed here."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للمراجعة فقط. لا يتم تغيير أي سجل حضور هنا."
+          }
+        }
+      }
+    },
+    "team.reviewUnavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review eligibility could not be verified."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذر التحقق من الأهلية للمراجعة."
+          }
+        }
+      }
+    },
+    "team.selectedDay" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected day"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اليوم المحدد"
+          }
+        }
+      }
+    },
+    "team.selectedUnavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This day needs a fresh read."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج هذا اليوم إلى قراءة محدثة."
+          }
+        }
+      }
+    },
+    "places.observed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The returned place fields match. The original receipt was not returned."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتطابق حقول المكان المعروضة. لم يتم استلام إيصال العملية الأصلية."
           }
         }
       }

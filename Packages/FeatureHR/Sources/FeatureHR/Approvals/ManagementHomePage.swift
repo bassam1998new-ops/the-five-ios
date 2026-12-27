@@ -7,6 +7,7 @@ struct ManagementHomePage: View {
     private let context: HRFeatureContext
     @State private var requests: ApprovalsModel
     @State private var dashboard = LiveLoad<ManagementDashboard>()
+    @State private var registeredRetirement = false
 
     init(context: HRFeatureContext) {
         self.context = context
@@ -36,7 +37,13 @@ struct ManagementHomePage: View {
             }
             links
         }
-        .task { await load() }
+        .task {
+            if !registeredRetirement {
+                registeredRetirement = true
+                context.onRetirement { [weak dashboard] in dashboard?.retire() }
+            }
+            await load()
+        }
         .refreshable { await load() }
         .accessibilityIdentifier("management-home")
     }
@@ -69,19 +76,21 @@ struct ManagementHomePage: View {
                     if case let .payslipQuestion(question) = item {
                         return question.canReply
                     }
-                    return true
+                    return item.canDecide
                 }
-                Text(actionable.isEmpty ? copy("inbox.empty") : copy.waiting(actionable.count))
+                Text(copy.format("home.loadedWaiting", copy.number(actionable.count)))
                     .font(Font.five.headline)
                     .foregroundStyle(Color.five.ink)
                     .accessibilityIdentifier("management-needs-you-count")
                 ForEach(actionable.prefix(3)) { item in
                     Button {
-                        context.open(.management(.requests))
+                        guard context.isCurrent(), requests.load.problem == nil, !requests.load.isLoading else { return }
+                        context.openManagementRequest(.inbox(item.id))
                     } label: {
                         ApprovalRow(item: item, language: context.language)
                     }
                     .buttonStyle(.plain)
+                    .disabled(requests.load.problem != nil || requests.load.isLoading || !context.isCurrent())
                 }
             }
             Button(copy("home.seeAll")) {
@@ -125,9 +134,8 @@ struct ManagementHomePage: View {
     }
 
     private func loadDashboard() async {
-        let problem = await dashboard.load { [context] in await context.api.managementDashboard(context.scope) }
-        if let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) {
-            context.report(problem)
-        }
+        guard context.isCurrent() else { return }
+        let problem = await dashboard.load { [context] in await context.managementAPI.managementDashboard(context.scope) }
+        context.reportManagementProblem(problem)
     }
 }

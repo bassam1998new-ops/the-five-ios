@@ -60,13 +60,17 @@ public struct AccessDecision: Sendable, Equatable {
 public extension LiveAPI {
     func waitingAccessRequests(_ scope: SessionScope) async -> Result<[WaitingAccessRequest], APIProblem> {
         await read(scope) { client in
-            try await client.getAccessrequestsWaiting().ok.body.json.data.requests.map { row in
+            let response = try await client.getAccessrequestsWaiting().ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let requests = try response.data.requests.map { row in
                 try WaitingAccessRequest(
-                    id: employeeUUID(row.id), requesterName: row.requesterName, section: employeeText(row.section),
+                    id: employeeUUID(row.id), requesterName: employeeText(row.requesterName), section: employeeText(row.section),
                     reason: peopleOptional(row.reason), createdAt: employeeInstant(row.createdAt),
                     canDecideHere: row.canDecideHere
                 )
             }
+            guard Set(requests.map(\.id)).count == requests.count else { throw APIProblem(.unreachable) }
+            return requests
         }
     }
 
@@ -75,12 +79,15 @@ public extension LiveAPI {
         _ scope: SessionScope, key: UUID, _ decision: AccessDecision
     ) async -> Result<Bool, APIProblem> {
         await write(scope, key: key) { client, header in
-            let data = try await client.postAccessrequestsIdDecision(
+            let response = try await client.postAccessrequestsIdDecision(
                 path: .init(id: decision.id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(decision: decision.approve ? .approve : .decline))
-            ).ok.body.json.data
-            guard try employeeUUID(data.id) == decision.id else { throw APIProblem(.unreachable) }
-            return data.status == .approved
+            ).ok.body.json
+            let data = response.data
+            guard response.ok, try employeeUUID(data.id) == decision.id,
+                  (data.status == .approved) == decision.approve
+            else { throw APIProblem(.unreachable) }
+            return decision.approve
         }
     }
 

@@ -50,7 +50,13 @@ struct EmployeeLeavePage: View {
         }
         ForEach(history.items) { item in
             PastLeaveRow(item: item, copy: copy)
-            if item.canUndo, model.write.isOpen(to: item.id) {
+            if model.hasOriginal(item.id) {
+                Button(ApprovalsCopy(language: model.context.language)("list.checkOriginal")) {
+                    Task { await model.recover(item.id) }
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("employee-leave-check-original")
+            } else if model.canUndo(item), model.write.isOpen(to: item.id) {
                 Button(copy.text("undo.button"), role: .destructive) {
                     model.write.clear()
                     undoing = item

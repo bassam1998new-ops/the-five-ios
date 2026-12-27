@@ -26,7 +26,7 @@ public struct ManualAttendanceEligibility: Sendable, Equatable {
 }
 
 public extension LiveAPI {
-    /// Local draft only: the server's selected review fact does not perform manual attendance.
+    /// The server's selected review fact does not perform manual attendance.
     func manualAttendanceEligibility(
         _ scope: SessionScope, employee: UUID, date: String
     ) async -> Result<ManualAttendanceEligibility, APIProblem> {

@@ -127,6 +127,8 @@ final class ManagementJourneyUITests: XCTestCase {
         let journey = open("en", tab: Self.peopleTab, page: "attendance")
         journey.tap("team-attendance-row")
         journey.expect(journey.element("team-person-month-title"))
+        journey.expect(journey.element("team-selected-day-date"))
+        journey.expect(journey.element("team-selected-day-record"))
         journey.expect(journey.element("team-person-day-row"))
     }
 

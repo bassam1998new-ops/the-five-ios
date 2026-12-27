@@ -188,6 +188,12 @@ struct NotificationsSheet: View {
     private func open(_ item: NotificationItem) {
         Task { await model.markRead(item) }
         let allowed = context.everywhere
+        if let arrival = ManagementRequestRoute.leaveNotice(item.targetSection),
+           context.isCurrent(), allowed.contains(.management(.leaves)) {
+            dismiss()
+            context.openManagementRequest(arrival)
+            return
+        }
         if NotificationQuestionLink.match(item.targetSection) != .unrelated {
             openedQuestion = model.openQuestion(item, features: context.features, allowed: allowed.contains)
             if model.isPageRefused {

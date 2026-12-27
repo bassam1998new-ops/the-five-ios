@@ -19,7 +19,9 @@ public final class PersonModel: PersonDossierRetiring {
     let dossier: PersonDossierAdmission?
     private(set) var recordAdmission: PersonDossierAdmission?
     @ObservationIgnored private var recordTicket = UUID()
-    public let write: SafeWrite<PersonStatus, UUID>
+    @ObservationIgnored private lazy var statusWrite = makeStatusWrite()
+    public var write: SafeWrite<PersonStatus, UUID> { statusWrite }
+    @ObservationIgnored private var statusRecord: PersonRecord?
     /// The copy key for the change the server confirmed last.
     public private(set) var savedKey: String?
     /// Kept here, so an edit whose answer is unknown survives leaving the page.
@@ -38,10 +40,8 @@ public final class PersonModel: PersonDossierRetiring {
         self.dossier = dossier
         self.onSaved = onSaved
         access = PersonAccessModel(context: context, id: id, requiresDossier: dossier != nil)
-        write = SafeWrite { status, key in
-            await context.api.setPersonStatus(context.scope, key: key, id: id, status)
-        }
         dossier?.follow(self)
+        context.onRetirement { [weak self] in self?.retireDossier() }
     }
 
     func retireDossier() {
@@ -49,12 +49,26 @@ public final class PersonModel: PersonDossierRetiring {
         recordAdmission?.retireDossier()
         recordAdmission = nil
         record = LiveLoad()
+        write.retire()
+        form = nil
+        documentUpload = nil
+        savedKey = nil
+        statusRecord = nil
         access.retireDossier()
+    }
+
+    private func makeStatusWrite() -> SafeWrite<PersonStatus, UUID> {
+        SafeWrite { [weak self] status, key in
+            guard let self, canEdit, let statusRecord, record.value == statusRecord,
+                  sent == status else { return .failure(APIProblem(.denied)) }
+            return await context.managementAPI.setPersonStatus(context.scope, key: key, id: id, status)
+        }
     }
 
     /// The server's answer for this record.
     public var canEdit: Bool {
-        record.value?.canEdit == true
+        context.isCurrent() && record.problem == nil && !record.isLoading && record.value?.id == id
+            && record.value?.canEdit == true
     }
 
     public var isLocked: Bool {
@@ -109,8 +123,9 @@ public final class PersonModel: PersonDossierRetiring {
 
     public func load() async {
         // Older non-dossier callers keep the original Overview read, but cannot admit the new sections.
+        guard context.isCurrent() else { return }
         guard let dossier else {
-            await context.noteEmployeeProblem(record.load { await context.api.person(context.scope, id: id) })
+            await context.reportManagementProblem(record.load { await context.managementAPI.person(context.scope, id: id) })
             if record.value != nil { await access.load() }
             return
         }
@@ -144,13 +159,17 @@ public final class PersonModel: PersonDossierRetiring {
         guard canEdit, !isLocked, let person = record.value, form?.isLocked != true else { return }
         write.clear()
         savedKey = nil
-        form = PersonFormModel(context: context, person: person) { [weak self] in await self?.detailsSaved() }
+        form = PersonFormModel(
+            context: context, person: person,
+            stillCurrent: { [weak self] in self?.canEdit == true && self?.record.value == person }
+        ) { [weak self] in await self?.detailsSaved() }
     }
 
     public func setStatus(_ status: PersonStatus) async {
         guard !isLocked, statusChoices.contains(status) else { return }
         savedKey = nil
         sent = status
+        statusRecord = record.value
         await write.send(status)
         if write.isSaved {
             await confirmed()
@@ -164,12 +183,14 @@ public final class PersonModel: PersonDossierRetiring {
 
     /// After the server's receipt, including one reached by checking again.
     public func confirmed() async {
+        guard context.isCurrent() else { return }
         savedKey = sent.map { "saved.\(PeopleCopy.key($0))" }
         await load()
         await onSaved()
     }
 
     private func detailsSaved() async {
+        guard context.isCurrent() else { return }
         savedKey = "saved.details"
         await load()
         await onSaved()

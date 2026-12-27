@@ -4,7 +4,12 @@ import SwiftUI
 
 struct TeamAttendancePage: View {
     @State private var model: TeamAttendanceModel
-    @State private var opened: TeamPerson?
+    @State private var opened: OpenedPerson?
+
+    private struct OpenedPerson: Hashable {
+        let person: TeamPerson
+        let day: String?
+    }
     @State private var schedule: Schedule?
 
     private enum Schedule: Hashable {
@@ -34,15 +39,21 @@ struct TeamAttendancePage: View {
                 link("week.title", symbol: "calendar", .week, id: "team-week")
             }
             switch model.tab {
-            case .day: TeamDaySections(model: model, copy: copy) { opened = $0 }
-            case .people: TeamPeopleSection(model: model, copy: copy) { opened = $0 }
+            case .day:
+                TeamDaySections(model: model, copy: copy) { opened = OpenedPerson(person: $0, day: model.day) }
+            case .people:
+                TeamPeopleSection(model: model, copy: copy) { opened = OpenedPerson(person: $0, day: nil) }
             }
         }
         .searchable(text: $model.search, prompt: copy("team.search"))
         .task(id: model.tab) { await model.load() }
         .refreshable { await model.load() }
-        .navigationDestination(item: $opened) { person in
-            PersonMonthPage(context: model.context, person: person, month: model.thisMonth)
+        .navigationDestination(item: $opened) { opened in
+            PersonMonthPage(
+                context: model.context, person: opened.person,
+                month: opened.day.map { String($0.prefix(7)) } ?? model.thisMonth,
+                initialDay: opened.day, latestMonth: model.thisMonth
+            )
         }
         .navigationDestination(item: $schedule) { page in
             switch page {
@@ -77,9 +88,16 @@ struct TeamDaySections: View {
                 Task { await model.move(delta) }
             }
         }
-        RecordRows(load: model.sheet, language: copy.language, retry: reload) { sheet in
-            numbers(sheet.numbers)
-            people(sheet)
+        TimelineView(.everyMinute) { timeline in
+            RecordRows(load: model.sheet, language: copy.language, retry: reload) { sheet in
+                if sheet.evaluatedForCairoDate == WorkplaceTime.day(of: timeline.date) {
+                    numbers(sheet.numbers)
+                    people(sheet)
+                } else {
+                    Text(copy("team.selectedUnavailable"))
+                    Button(LiveCopy.retry(copy.language)) { Task { await reload() } }
+                }
+            }
         }
     }
 

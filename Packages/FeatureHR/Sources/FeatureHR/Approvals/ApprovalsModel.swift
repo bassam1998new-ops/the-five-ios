@@ -33,7 +33,7 @@ final class ApprovalsModel {
     typealias Write = SafeWrite<DecisionDraft, DecisionReceipt>
 
     let source: Source
-    let load = LiveLoad<[ApprovalItem]>()
+    private(set) var load = LiveLoad<[ApprovalItem]>()
     var query = ""
     /// Inbox only. Nil shows every type.
     var kind: ApprovalItem.Kind?
@@ -50,7 +50,9 @@ final class ApprovalsModel {
     /// The receipt or proof of a transport or accommodation request.
     let requestProof: RemoteFilePreview
     /// Taking back an approval from the team list.
-    let withdrawal: SafeWrite<LeaveUndo, UUID>
+    @ObservationIgnored private lazy var withdrawalWrite = makeWithdrawal()
+    var withdrawal: SafeWrite<LeaveUndo, UUID> { withdrawalWrite }
+    let intents: ApprovalIntentStore
 
     /// The server offers the photos and videos sent for a correction.
     @ObservationIgnored let opensProof: Bool
@@ -59,11 +61,18 @@ final class ApprovalsModel {
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored let report: @MainActor (APIProblem) -> Void
+    @ObservationIgnored let isCurrent: @MainActor () -> Bool
+    @ObservationIgnored private let questionAPI: LiveAPI
+    @ObservationIgnored private let questionReport: @MainActor (APIProblem) -> Void
+    @ObservationIgnored var proofModels: [UUID: ProofReviewModel] = [:]
 
     init(
         source: Source, api: LiveAPI, scope: SessionScope, opensProof: Bool = false,
         opensPayslipQuestions: Bool = false, questionStore: PayslipQuestionStore? = nil,
-        report: @escaping @MainActor (APIProblem) -> Void
+        report: @escaping @MainActor (APIProblem) -> Void,
+        isCurrent: @escaping @MainActor () -> Bool = { true },
+        questionAPI: LiveAPI? = nil, questionReport: (@MainActor (APIProblem) -> Void)? = nil,
+        intents: ApprovalIntentStore? = nil
     ) {
         self.opensProof = opensProof
         self.opensPayslipQuestions = opensPayslipQuestions
@@ -76,18 +85,28 @@ final class ApprovalsModel {
         self.api = api
         self.scope = scope
         self.report = report
-        withdrawal = .leaveWithdrawal(api: api, scope: scope)
+        self.isCurrent = isCurrent
+        self.questionAPI = questionAPI ?? api
+        self.questionReport = questionReport ?? report
+        self.intents = intents ?? ApprovalIntentStore(scope: scope, authorityRevision: 0, space: .management)
         requestProof = RemoteFilePreview(api: api, scope: scope, report: report)
     }
 
     convenience init(source: Source, context: HRFeatureContext) {
         self.init(
-            source: source, api: context.api, scope: context.scope,
+            source: source, api: context.managementAPI, scope: context.scope,
             opensProof: context.has(.correctionProof),
             opensPayslipQuestions: source == .inbox && context.has(.payroll)
                 && context.can(.management(.requests)) && context.can(.management(.payrollOverview)),
-            questionStore: context.payslipQuestionStore, report: context.report
+            questionStore: context.payslipQuestionStore, report: { context.reportManagementProblem($0) },
+            isCurrent: {
+                context.isCurrent() && (context.approvalIntentStore?.matches(
+                    scope: context.scope, authorityRevision: context.authorityRevision, space: context.space
+                ) ?? true)
+            },
+            questionAPI: context.api, questionReport: context.report, intents: context.approvalIntentStore
         )
+        context.onRetirement { [weak self] in self?.retire() }
     }
 
     static func noteLimit(_ kind: ApprovalItem.Kind) -> Int {
@@ -99,6 +118,7 @@ final class ApprovalsModel {
     }
 
     var unconfirmed: [ApprovalItem] {
+        guard isCurrent() else { return [] }
         let waiting = held.values
             .filter { writes[$0.id]?.unconfirmedDraft != nil || asks[$0.id]?.unconfirmedDraft != nil }
         let questions = opensPayslipQuestions ? questionStore.activeModels.compactMap(\.waitingRow) : []
@@ -107,6 +127,7 @@ final class ApprovalsModel {
 
     /// The rows under the filters, newest first, without the ones waiting to be checked.
     var rows: [ApprovalItem] {
+        guard isCurrent() else { return [] }
         let waiting = Set(unconfirmed.map(\.id))
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return (load.value ?? []).filter { item in
@@ -117,14 +138,22 @@ final class ApprovalsModel {
     }
 
     func count(_ kind: ApprovalItem.Kind?) -> Int {
-        (load.value ?? []).filter { kind == nil || $0.id.kind == kind }.count
+        isCurrent() ? (load.value ?? []).filter { kind == nil || $0.id.kind == kind }.count : 0
     }
 
     func item(_ id: ApprovalItem.ID) -> ApprovalItem? {
-        load.value?.first { $0.id == id } ?? held[id]
+        guard isCurrent() else { return nil }
+        return load.value?.first { $0.id == id }
+    }
+
+    /// A new action can never start from an unconfirmed or stale held row.
+    func currentItem(_ id: ApprovalItem.ID) -> ApprovalItem? {
+        guard isCurrent(), !load.isLoading, load.problem == nil else { return nil }
+        return load.value?.first { $0.id == id }
     }
 
     func reload(fresh: Bool = false) async {
+        guard isCurrent() else { return }
         let source = source
         let status = status
         let opensPayslipQuestions = opensPayslipQuestions
@@ -134,6 +163,8 @@ final class ApprovalsModel {
             case .teamLeave: await api.teamLeave(scope, status: status)
             }
         }
+        guard isCurrent() else { return }
+        retireMissingProofs()
         guard let problem else {
             // A row absent after refresh might be closed, or no longer visible to this person.
             // Check the exact question before keeping a previously unconfirmed row in the queue.
@@ -153,7 +184,7 @@ final class ApprovalsModel {
 
     /// Both a refreshed queue and the question page keep the same action while it is being checked.
     func questionModel(_ id: UUID) -> PayslipQuestionModel {
-        let model = questionStore.model(id: id, api: api, scope: scope, report: report)
+        let model = questionStore.model(id: id, api: questionAPI, scope: scope, report: questionReport)
         model.changed = { [weak self] in await self?.reload() }
         if !model.isRetired, case let .payslipQuestion(row) = item(ApprovalItem.ID(kind: .payslipQuestion, id: id)) {
             model.queueRow = row
@@ -163,13 +194,13 @@ final class ApprovalsModel {
 
     /// Does nothing when the person may not decide this row or a decision on it is already open.
     func decide(_ id: ApprovalItem.ID, _ verdict: ApprovalVerdict, note: String = "") async {
-        guard id.kind != .payslipQuestion, let item = item(id), item.canDecide,
+        guard id.kind != .payslipQuestion, !intents.isOpen(id), let item = currentItem(id), item.canDecide,
               verdict == .reject || !item.needsWitness,
               asks[id]?.isSending != true, asks[id]?.unconfirmedDraft == nil
         else { return }
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.utf16.count <= Self.noteLimit(id.kind), verdict == .approve || !text.isEmpty else { return }
-        let write = writes[id] ?? makeWrite(id)
+        let write = writes[id] ?? makeWrite(id, row: item)
         guard !write.isSending, write.unconfirmedDraft == nil else { return }
         writes[id] = write
         held[id] = item
@@ -179,11 +210,20 @@ final class ApprovalsModel {
     }
 
     func withdraw(_ id: UUID, note: String) async {
+        guard isCurrent(), withdrawal.isOpen(to: id) else { return }
+        if withdrawal.unconfirmedDraft?.id == id {
+            await withdrawal.retry()
+            if withdrawal.isSaved { await readAfterWithdrawal(id) }
+            return
+        }
+        guard case let .leave(request) = currentItem(.init(kind: .leave, id: id)),
+              request.canUndo, !intents.isOpen(.init(kind: .leave, id: id)) else { return }
         await withdrawal.withdraw(id, note: note, report: tell) { await readAfterWithdrawal(id) }
     }
 
     /// Reads the list again, and says so when the approval is gone because it was taken back.
     func readAfterWithdrawal(_ id: UUID) async {
+        guard isCurrent() else { return }
         if withdrawal.isSaved {
             notice = .withdrawn(ApprovalItem.ID(kind: .leave, id: id))
         }
@@ -197,7 +237,7 @@ final class ApprovalsModel {
 
     /// The question is saved. A leave request now waits for the employee; a correction stays decidable.
     func asked(_ id: ApprovalItem.ID) async {
-        guard asks[id] != nil else { return }
+        guard isCurrent(), asks[id] != nil else { return }
         asks[id] = nil
         held[id] = nil
         notice = .asked(id)
@@ -208,10 +248,11 @@ final class ApprovalsModel {
     }
 
     func askFailed(_ id: ApprovalItem.ID, _ problem: APIProblem) async {
-        guard asks[id] != nil else { return }
+        guard isCurrent(), asks[id] != nil else { return }
         tell(problem)
         guard [.notFound, .conflict, .denied].contains(problem.kind) else { return }
         await reload()
+        guard isCurrent() else { return }
         let stillOpen = load.value?.first { $0.id == id }?.canDecide == true
         if [.notFound, .conflict].contains(problem.kind), load.problem == nil, !stillOpen {
             asks[id] = nil
@@ -228,30 +269,97 @@ final class ApprovalsModel {
         return status == nil || status == request.status ? .leave(request) : nil
     }
 
-    private func makeWrite(_ id: ApprovalItem.ID) -> Write {
-        Write { [weak self, api, scope] draft, key in
-            let result = switch id.kind {
-            case .leave:
-                await api.decideLeave(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
-            case .attendance:
-                await api.decideCorrection(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
-            case .details:
-                await api.decideDetails(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
-            case .service:
-                await api.decideService(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
-            case .payslipQuestion:
-                Result<DecisionReceipt, APIProblem>.failure(APIProblem(.invalid))
+    private func makeWrite(_ id: ApprovalItem.ID, row original: ApprovalItem?) -> Write {
+        Write { [weak self] draft, key in
+            guard let self, isCurrent() else { return .failure(APIProblem(.denied)) }
+            let canStart = original.map { $0.canDecide && currentItem(id) == $0 } ?? false
+            guard canStart || self.canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
+            let result = await intents.run(id, intent: .decision(draft), proposedKey: key, canStart: canStart) {
+                originalKey, _ in
+                await self.sendDecision(id, draft, key: originalKey)
             }
-            // Handled here so that a first send and a later status check behave the same.
-            await self?.settle(id, draft.verdict, result)
+            await self.settle(id, draft.verdict, result)
             return result
+        }
+    }
+
+    private func sendDecision(
+        _ id: ApprovalItem.ID, _ draft: DecisionDraft, key: UUID
+    ) async -> Result<DecisionReceipt, APIProblem> {
+        switch id.kind {
+        case .leave:
+            await api.decideLeave(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+        case .attendance:
+            await api.decideCorrection(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+        case .details:
+            await api.decideDetails(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+        case .service:
+            await api.decideService(scope, key: key, id: id.id, verdict: draft.verdict, note: draft.note)
+        case .payslipQuestion:
+            .failure(APIProblem(.invalid))
+        }
+    }
+
+    private func makeWithdrawal() -> SafeWrite<LeaveUndo, UUID> {
+        SafeWrite { [weak self] undo, key in
+            guard let self, isCurrent() else { return .failure(APIProblem(.denied)) }
+            let id = ApprovalItem.ID(kind: .leave, id: undo.id)
+            let canStart: Bool = if case let .leave(request) = currentItem(id) { request.canUndo } else { false }
+            guard canStart || canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
+            return await intents.run(id, intent: .withdrawal(undo), proposedKey: key, canStart: canStart) {
+                originalKey, _ in
+                await self.api.undoLeaveApproval(self.scope, key: originalKey, undo)
+            }
+        }
+    }
+
+    func canRecoverOriginal(_ id: ApprovalItem.ID) -> Bool {
+        guard isCurrent(), !load.isLoading, load.problem == nil, load.value != nil,
+              intents.intent(id) != nil, source == .inbox || id.kind == .leave else { return false }
+        // A still-visible pending row explicitly refused for this caller does not re-admit a write.
+        // An absent or terminal row may be the exact already-committed original, checked by its key.
+        if let item = currentItem(id), case let .leave(request) = item,
+           request.status == .pending, !request.canDecide { return false }
+        return true
+    }
+
+    /// A pending action can be checked from the other already-admitted entry without a second row
+    /// cache or a new key. This is only the exact original action, never a new decision.
+    var recoverable: [ApprovalItem.ID] {
+        guard isCurrent(), !load.isLoading, load.problem == nil, load.value != nil else { return [] }
+        return intents.uncertainIDs.filter { id in
+            guard canRecoverOriginal(id) else { return false }
+            if case .withdrawal = intents.intent(id), source != .teamLeave { return false }
+            return currentItem(id) == nil || held[id] == nil
+                || (writes[id]?.unconfirmedDraft == nil && asks[id]?.unconfirmedDraft == nil
+                    && withdrawal.unconfirmedDraft?.id != id.id)
+        }
+    }
+
+    func recover(_ id: ApprovalItem.ID) async {
+        guard recoverable.contains(id), let intent = intents.intent(id) else { return }
+        switch intent {
+        case let .decision(draft):
+            let write = makeWrite(id, row: nil)
+            writes[id] = write
+            sent[id] = draft.verdict
+            await write.send(draft)
+        case let .question(draft):
+            let write = makeAsk(id, row: nil)
+            asks[id] = write
+            await write.send(draft)
+            if write.isSaved { await asked(id) }
+        case let .withdrawal(undo):
+            guard source == .teamLeave, withdrawal.isOpen(to: undo.id) else { return }
+            await withdrawal.send(undo)
+            if withdrawal.isSaved { await readAfterWithdrawal(undo.id) }
         }
     }
 
     private func settle(
         _ id: ApprovalItem.ID, _ verdict: ApprovalVerdict, _ result: Result<DecisionReceipt, APIProblem>
     ) async {
-        guard writes[id] != nil else { return }
+        guard isCurrent(), writes[id] != nil else { return }
         switch result {
         case let .success(receipt):
             await apply(receipt.verdict, periods: receipt.payrollRevisionPeriods, to: id)
@@ -262,6 +370,7 @@ final class ApprovalsModel {
             tell(problem)
             guard [.notFound, .conflict, .denied, .outcomeUnknown, .keyReused].contains(problem.kind) else { return }
             await reload()
+            guard isCurrent() else { return }
             let stillOpen = load.value?.first { $0.id == id }?.canDecide == true
             if [.notFound, .conflict].contains(problem.kind), load.problem == nil, !stillOpen {
                 writes[id] = nil
@@ -291,14 +400,22 @@ final class ApprovalsModel {
         return status == nil || status == request.status ? .leave(request) : nil
     }
 
-    private func forget() {
+    private func retire() {
+        load = LiveLoad()
+        forget(retireQuestions: false)
+    }
+
+    private func forget(retireQuestions: Bool = true) {
+        proofModels.values.forEach { $0.retire() }
+        proofModels = [:]
+        requestProof.invalidateScoped()
         writes.values.forEach { $0.retire() }
         writes = [:]
         withdrawal.retire()
         asks.values.forEach { $0.retire() }
         asks = [:]
         held = [:]
-        if opensPayslipQuestions {
+        if retireQuestions, opensPayslipQuestions {
             questionStore.retire()
         }
         payrollMonths = []
@@ -306,7 +423,7 @@ final class ApprovalsModel {
     }
 
     private func tell(_ problem: APIProblem) {
-        if [.signedOut, .denied, .updateRequired].contains(problem.kind) {
+        if isCurrent(), [.signedOut, .denied, .updateRequired].contains(problem.kind) {
             report(problem)
         }
     }

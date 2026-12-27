@@ -96,7 +96,7 @@ public struct PeopleView: View {
                     Text(copy.text("list.count", String(page.items.count), String(page.total)))
                 }
             }
-            if model.hasMore {
+            if model.hasMore || model.moreProblem != nil {
                 moreSection
             }
         } else {
@@ -128,12 +128,18 @@ public struct PeopleView: View {
             if let problem = model.moreProblem {
                 EmployeeNote(text: problem.message ?? LiveCopy.title(problem, language: model.context.language))
             }
-            Button(copy.text(model.isLoadingMore ? "list.loadingMore" : "list.more")) {
-                Task { await model.loadMore() }
+            if model.hasMore {
+                Button(copy.text(model.isLoadingMore ? "list.loadingMore" : "list.more")) {
+                    Task { await model.loadMore() }
+                }
+                .disabled(model.isLoadingMore)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("people-more")
+            } else {
+                Button(LiveCopy.retry(model.context.language)) { Task { await model.load() } }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("people-reload")
             }
-            .disabled(model.isLoadingMore)
-            .frame(minHeight: CGFloat.five.minTapTarget)
-            .accessibilityIdentifier("people-more")
         }
     }
 

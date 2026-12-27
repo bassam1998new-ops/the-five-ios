@@ -29,13 +29,18 @@ public struct NewWorkPlace: Sendable, Equatable {
 public extension LiveAPI {
     func addWorkPlace(_ scope: SessionScope, key: UUID, _ place: NewWorkPlace) async -> Result<WorkPlace, APIProblem> {
         await write(scope, key: key) { client, header in
-            let data = try await client.createAttendancePlace(
+            let response = try await client.createAttendancePlace(
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(
                     name: place.name, lat: place.latitude, lng: place.longitude,
                     radiusMeters: place.radiusMeters, active: place.active
                 ))
-            ).created.body.json.data
+            ).created.body.json
+            let data = response.data
+            guard response.ok, data.active == place.active, data.name == place.name,
+                  data.lat.isFinite, data.lng.isFinite, data.radiusMeters.isFinite,
+                  (-90 ... 90).contains(data.lat), (-180 ... 180).contains(data.lng), (10 ... 10000).contains(data.radiusMeters)
+            else { throw APIProblem(.unreachable) }
             return try WorkPlace(
                 id: AttendanceWire.id(data.id), name: data.name, latitude: data.lat, longitude: data.lng,
                 radiusMeters: data.radiusMeters, active: data.active
@@ -91,19 +96,27 @@ public enum PlaceChange: Sendable, Equatable {
 public extension LiveAPI {
     func placeSetup(_ scope: SessionScope) async -> Result<[PlaceSetup], APIProblem> {
         await read(scope) { client in
-            let data = try await client.getAttendancePlacesSetup().ok.body.json.data
-            return try data.places.map { place in
+            let response = try await client.getAttendancePlacesSetup().ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let places = try response.data.places.map { place in
                 let pins = try place.checkpoints.map { pin in
-                    try PlacePin(
+                    guard pin.lat.isFinite, pin.lng.isFinite, pin.radiusM.isFinite, (-90 ... 90).contains(pin.lat),
+                          (-180 ... 180).contains(pin.lng), (0 ... 10000).contains(pin.radiusM)
+                    else { throw APIProblem(.unreachable) }
+                    return try PlacePin(
                         id: AttendanceWire.id(pin.id), name: pin.name, latitude: pin.lat, longitude: pin.lng,
                         radiusMeters: pin.radiusM
                     )
                 }
+                guard place.spot.photos >= 0, Set(pins.map(\.id)).count == pins.count
+                else { throw APIProblem(.unreachable) }
                 return try PlaceSetup(
-                    id: AttendanceWire.id(place.id), name: place.name, pins: pins,
+                    id: AttendanceWire.id(place.id), name: employeeText(place.name), pins: pins,
                     spotPhotos: place.spot.photos, spotReady: place.spot.ready
                 )
             }
+            guard Set(places.map(\.id)).count == places.count else { throw APIProblem(.unreachable) }
+            return places
         }
     }
 
@@ -113,14 +126,20 @@ public extension LiveAPI {
         return await write(scope, key: UUID()) { client, _ in
             switch change {
             case let .rename(name):
-                _ = try await client.patchAttendancePlacesId(path: .init(id: id), body: .json(.init(name: name))).ok
+                let response = try await client.patchAttendancePlacesId(
+                    path: .init(id: id), body: .json(.init(name: name))
+                ).ok.body.json
+                guard response.ok, try AttendanceWire.id(response.data.placeId) == place
+                else { throw APIProblem(.unreachable) }
             case let .pin(latitude, longitude, radius, accuracy):
-                _ = try await client.postAttendancePlacesIdPin(
+                let response = try await client.postAttendancePlacesIdPin(
                     path: .init(id: id),
                     body: .json(.init(lat: latitude, lng: longitude, radiusM: radius, maxAccuracyM: accuracy))
-                ).ok
+                ).ok.body.json
+                guard response.ok, response.data.saved else { throw APIProblem(.unreachable) }
             case .delete:
-                _ = try await client.deleteAttendancePlacesId(path: .init(id: id)).ok
+                let response = try await client.deleteAttendancePlacesId(path: .init(id: id)).ok.body.json
+                guard response.ok, response.data.deleted else { throw APIProblem(.unreachable) }
             }
             return true
         }

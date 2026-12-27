@@ -44,7 +44,9 @@ public struct PersonDetails: Sendable, Equatable {
 public extension LiveAPI {
     func peopleOptions(_ scope: SessionScope) async -> Result<PeopleOptions, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getPeopleOptions().ok.body.json.data
+            let response = try await client.getPeopleOptions().ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let data = response.data
             return PeopleOptions(departments: data.departments, branches: data.branches, canAdd: data.canAdd)
         }
     }
@@ -52,7 +54,7 @@ public extension LiveAPI {
     /// The key also names this one addition in the database, so a repeat never adds a second person.
     func addPerson(_ scope: SessionScope, key: UUID, _ person: PersonDetails) async -> Result<UUID, APIProblem> {
         await write(scope, key: key) { client, header in
-            let data = try await client.postPeople(
+            let response = try await client.postPeople(
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(
                     name: person.name, email: peopleOptional(person.email), phone: peopleOptional(person.phone),
@@ -60,7 +62,10 @@ public extension LiveAPI {
                     department: peopleOptional(person.department), position: peopleOptional(person.jobTitle),
                     branch: peopleOptional(person.branch), startDate: person.startDate, birthDate: person.birthDate
                 ))
-            ).ok.body.json.data
+            ).ok.body.json
+            let data = response.data
+            guard response.ok, data.orgId.lowercased() == scope.organizationID.lowercased()
+            else { throw APIProblem(.unreachable) }
             return try employeeUUID(data.id)
         }
     }
@@ -70,7 +75,7 @@ public extension LiveAPI {
         _ scope: SessionScope, key: UUID, id: UUID, _ person: PersonDetails
     ) async -> Result<UUID, APIProblem> {
         await write(scope, key: key) { client, header in
-            _ = try await client.patchPeopleIdDetails(
+            let response = try await client.patchPeopleIdDetails(
                 path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(
                     name: person.name, email: person.email, phone: person.phone, nationalId: person.nationalID,
@@ -78,7 +83,10 @@ public extension LiveAPI {
                     branch: person.branch, startDate: person.startDate, birthDate: person.birthDate,
                     managerId: person.managerID?.uuidString.lowercased()
                 ))
-            ).ok.body.json.data
+            ).ok.body.json
+            guard response.ok, response.data.updated,
+                  response.data.orgId.lowercased() == scope.organizationID.lowercased()
+            else { throw APIProblem(.unreachable) }
             return id
         }
     }

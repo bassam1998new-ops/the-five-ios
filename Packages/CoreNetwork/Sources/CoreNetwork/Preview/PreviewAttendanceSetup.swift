@@ -64,6 +64,8 @@ enum PreviewAttendanceSetup {
             return .success(["people": .array(rows)])
         case 1 where pieces[0] == "day": return day(call)
         case 3 where pieces[0] == "people" && pieces[2] == "month": return month(call, pieces[1])
+        case 3 where pieces[0] == "people" && pieces[2] == "manual-entry-eligibility":
+            return eligibility(call, pieces[1])
         default: return nil
         }
     }
@@ -83,10 +85,28 @@ enum PreviewAttendanceSetup {
                 "lastOut": .null, "lateMin": late.map(PreviewJSON.number) ?? .null,
             ]
         }
-        return .success([
+        let rows = [row(0, "present", "07:00", nil), row(1, "present", "07:25", 25),
+                    row(2, "on_leave", nil, nil)]
+        var result: PreviewJSON = [
             "date": .string(date), "evaluatedForCairoDate": .string(PreviewClock.day(0)),
             "numbers": ["present": 2, "late": 1, "missing": 0, "pending": 0, "onLeave": 1],
-            "people": [row(0, "present", "07:00", nil), row(1, "present", "07:25", 25), row(2, "on_leave", nil, nil)],
+            "people": .array(rows),
+        ]
+        if let id = call.query["employeeId"] {
+            result["person"] = rows.first { $0["employeeId"].text == id } ?? .null
+        }
+        return .success(result)
+    }
+
+    private static func eligibility(_ call: PreviewRequest, _ id: String) -> PreviewReply {
+        let today = PreviewClock.day(0)
+        guard let date = call.query["date"], ManualAttendanceEligibility.isReviewDate(date, evaluatedOn: today)
+        else { return .refusal(400, "validation_error", "Choose a previous day.") }
+        guard people.contains(where: { PreviewClock.id($0.number) == id })
+        else { return .refusal(404, "not_found", "This was not found.") }
+        return .success([
+            "employeeId": .string(id), "date": .string(date), "evaluatedForCairoDate": .string(today),
+            "reviewEligible": false,
         ])
     }
 

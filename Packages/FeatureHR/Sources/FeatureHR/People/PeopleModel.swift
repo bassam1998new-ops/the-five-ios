@@ -10,7 +10,7 @@ public final class PeopleModel {
 
     public let context: HRFeatureContext
     let dossier: PersonDossierAdmission?
-    public let directory = LiveLoad<PeoplePage>()
+    public private(set) var directory = LiveLoad<PeoplePage>()
     public var query = PeopleQuery()
     /// The server's answer on adding, false until it says so.
     private(set) var canAdd = false
@@ -22,12 +22,31 @@ public final class PeopleModel {
     public private(set) var moreProblem: APIProblem?
     let pageSize: Int
     private var loaded: PeopleQuery?
+    private var consumed = 0
+    private var reachedEnd = false
+    @ObservationIgnored private var directoryTicket = UUID()
+    @ObservationIgnored private var moreTicket: UUID?
     @ObservationIgnored private var people: [UUID: PersonModel] = [:]
 
     public init(context: HRFeatureContext, pageSize: Int = 50, dossier: PersonDossierAdmission? = nil) {
         self.context = context
         self.dossier = dossier
-        self.pageSize = pageSize
+        self.pageSize = min(max(pageSize, 1), Self.maximumPage)
+        context.onRetirement { [weak self] in self?.retireDirectory() }
+    }
+
+    private func retireDirectory() {
+        directoryTicket = UUID()
+        moreTicket = nil
+        directory = LiveLoad()
+        departments = []
+        canAdd = false
+        adding = nil
+        people = [:]
+        isLoadingMore = false
+        reachedEnd = true
+        consumed = 0
+        moreProblem = nil
     }
 
     /// The chosen department stays listed even when nobody is left in it.
@@ -38,18 +57,24 @@ public final class PeopleModel {
 
     /// A failed read keeps what was there; the list itself says what is wrong.
     public func loadDepartments() async {
-        switch await context.api.departments(context.scope) {
+        guard context.isCurrent() else { departments = []; return }
+        let result = await context.managementAPI.departments(context.scope)
+        guard context.isCurrent() else { departments = []; return }
+        switch result {
         case let .success(found): departments = found
         case let .failure(problem):
             if [.denied, .signedOut, .notAvailable].contains(problem.kind) {
                 departments = []
             }
-            context.noteEmployeeProblem(problem)
+            context.reportManagementProblem(problem)
         }
     }
 
     public func loadOptions() async {
-        switch await context.api.peopleOptions(context.scope) {
+        guard context.isCurrent() else { canAdd = false; return }
+        let result = await context.managementAPI.peopleOptions(context.scope)
+        guard context.isCurrent() else { canAdd = false; return }
+        switch result {
         case let .success(options): canAdd = options.canAdd
         case let .failure(problem):
             canAdd = false
@@ -61,8 +86,10 @@ public final class PeopleModel {
     }
 
     public func beginAdding() {
-        guard canAdd, adding?.isLocked != true else { return }
-        adding = PersonFormModel(context: context) { [weak self] in
+        guard context.isCurrent(), canAdd, adding?.isLocked != true else { return }
+        adding = PersonFormModel(
+            context: context, stillCurrent: { [weak self] in self?.canAdd == true }
+        ) { [weak self] in
             await self?.load()
             await self?.loadDepartments()
         }
@@ -74,7 +101,7 @@ public final class PeopleModel {
 
     public var hasMore: Bool {
         guard let page = directory.value else { return false }
-        return page.items.count < page.total
+        return context.isCurrent() && !reachedEnd && consumed < page.total
     }
 
     /// Waits for the person to stop typing before asking for new search text.
@@ -88,34 +115,70 @@ public final class PeopleModel {
 
     /// Reads again from the first row, keeping as many rows as one request allows.
     public func load() async {
+        let current = UUID()
+        directoryTicket = current
+        moreTicket = nil
+        isLoadingMore = false
+        guard context.isCurrent() else {
+            _ = await directory.load(fresh: true) { .failure(APIProblem(.denied)) }
+            return
+        }
         let query = query
         let fresh = loaded.map { $0 != query } ?? false
         let shown = fresh ? 0 : directory.value?.items.count ?? 0
         let limit = min(max(shown, pageSize), Self.maximumPage)
         loaded = query
         moreProblem = nil
-        await context.noteEmployeeProblem(
-            directory.load(fresh: fresh) { await context.api.people(context.scope, query, limit: limit, offset: 0) }
-        )
+        let problem = await directory.load(fresh: fresh) {
+            let answer = await context.managementAPI.people(context.scope, query, limit: limit, offset: 0)
+            return context.isCurrent() ? answer : .failure(APIProblem(.denied))
+        }
+        guard directoryTicket == current, context.isCurrent() else { return }
+        if problem == nil, let page = directory.value {
+            consumed = page.items.count
+            reachedEnd = page.items.isEmpty || consumed >= page.total
+        } else if directory.value == nil {
+            consumed = 0
+            reachedEnd = true
+        }
+        context.reportManagementProblem(problem)
     }
 
     public func loadMore() async {
-        guard !isLoadingMore, hasMore, let page = directory.value, let asked = loaded else { return }
+        guard context.isCurrent(), !isLoadingMore, !directory.isLoading, directory.problem == nil,
+              hasMore, let page = directory.value, let asked = loaded, asked == query else { return }
+        let current = UUID()
+        let originalRead = directoryTicket
+        let offset = consumed
+        moreTicket = current
         isLoadingMore = true
         moreProblem = nil
-        let result = await context.api.people(context.scope, asked, limit: pageSize, offset: page.items.count)
+        let result = await context.managementAPI.people(context.scope, asked, limit: pageSize, offset: offset)
+        guard moreTicket == current, directoryTicket == originalRead else { return }
+        moreTicket = nil
         isLoadingMore = false
-        // A newer question or refresh makes this page meaningless.
-        guard asked == loaded, directory.value == page else { return }
+        guard context.isCurrent(), asked == loaded, asked == query, directory.value == page else { return }
         switch result {
         case let .success(next):
+            consumed = offset + next.items.count
             let known = Set(page.items.map(\.id))
             let added = next.items.filter { !known.contains($0.id) }
-            // Nothing new means the list moved under us; stop asking for more.
-            let total = added.isEmpty ? page.items.count : next.total
-            directory.replace(PeoplePage(items: page.items + added, total: total))
+            // Offset advances by consumed server rows, not displayed unique rows. Never invent a total.
+            let combined = page.items + added
+            reachedEnd = next.items.isEmpty || consumed >= next.total
+            guard combined.count <= next.total else {
+                reachedEnd = true
+                moreProblem = .init(.conflict)
+                return
+            }
+            directory.replace(PeoplePage(items: combined, total: next.total))
+            if reachedEnd, combined.count < next.total { moreProblem = .init(.conflict) }
         case let .failure(problem):
-            context.noteEmployeeProblem(problem)
+            if [.denied, .signedOut, .updateRequired].contains(problem.kind) {
+                _ = await directory.load(fresh: true) { .failure(problem) }
+                reachedEnd = true
+            }
+            context.reportManagementProblem(problem)
             moreProblem = problem
         }
     }

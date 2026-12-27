@@ -11,6 +11,8 @@ struct ApprovalsPage: View {
     @State private var showsBalances = false
     @State private var model: ApprovalsModel
     @State private var selected: ApprovalItem.ID?
+    @State private var missingArrival = false
+    @State private var openingArrival = false
 
     init(source: ApprovalsModel.Source, context: HRFeatureContext) {
         language = context.language
@@ -29,15 +31,21 @@ struct ApprovalsPage: View {
     var body: some View {
         List {
             ApprovalNotices(model: model, language: language)
+            if missingArrival {
+                Section { Text(copy("detail.routeUnavailable")).accessibilityIdentifier("approval-route-unavailable") }
+            }
             unconfirmed
+            recoverOriginal
             away
             filters
             results
         }
         .searchable(text: $model.query, prompt: copy("search"))
         .refreshable { await model.reload() }
-        .task { await model.reload() }
-        .onChange(of: model.status) { Task { await model.reload(fresh: true) } }
+        .task(id: context.managementRequestArrival) { await openArrival() }
+        .onChange(of: model.status) {
+            if !openingArrival { Task { await model.reload(fresh: true) } }
+        }
         .onChange(of: model.notice) {
             // A question keeps a row that is still listed open, so what was asked stays in view.
             if case let .asked(id) = model.notice, model.item(id) != nil {
@@ -68,6 +76,34 @@ struct ApprovalsPage: View {
             RecordLeaveSheet(context: context) { await model.reload() }
         }
         .accessibilityIdentifier(isTeam ? "team-leave" : "requests-inbox")
+    }
+
+    private func openArrival() async {
+        missingArrival = false
+        guard let arrival = context.managementRequestArrival else {
+            await model.reload()
+            return
+        }
+        openingArrival = true
+        defer { openingArrival = false }
+        let target: ApprovalItem.ID
+        switch arrival {
+        case let .inbox(id) where !isTeam: target = id
+        case let .teamLeave(id) where isTeam:
+            model.status = nil
+            target = ApprovalItem.ID(kind: .leave, id: id)
+        default:
+            await model.reload()
+            return
+        }
+        selected = nil
+        await model.reload(fresh: true)
+        guard context.isCurrent(), !Task.isCancelled else { return }
+        if model.currentItem(target) != nil {
+            selected = target
+        } else {
+            missingArrival = true
+        }
     }
 
     /// Offered on team leave only, and not to someone the server has just refused.
@@ -104,9 +140,29 @@ struct ApprovalsPage: View {
 
     @ViewBuilder
     private var unconfirmed: some View {
-        if !model.unconfirmed.isEmpty {
+        let visible = model.unconfirmed.filter { item in
+            item.id.kind == .payslipQuestion || model.currentItem(item.id) != nil
+        }
+        if !visible.isEmpty {
             Section(copy("list.unconfirmed")) {
-                ForEach(model.unconfirmed) { row($0) }
+                ForEach(visible) { row($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var recoverOriginal: some View {
+        if !model.recoverable.isEmpty {
+            Section(copy("list.unconfirmed")) {
+                ForEach(model.recoverable, id: \.self) { id in
+                    Button {
+                        Task { await model.recover(id) }
+                    } label: {
+                        Label(copy("list.checkOriginal"), systemImage: "arrow.clockwise")
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
+                    .accessibilityIdentifier("approval-check-original-\(id.id.uuidString.lowercased())")
+                }
             }
         }
     }
@@ -145,6 +201,11 @@ struct ApprovalsPage: View {
 
     private var results: some View {
         Section {
+            if model.load.value != nil {
+                Text(copy("list.loadedOnly"))
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+            }
             if model.load.value == nil || model.load.problem != nil {
                 LiveStateView(model.load, language: language, retry: { await model.reload() }, content: { _ in
                     EmptyView()

@@ -13,8 +13,8 @@ final class TeamAttendanceModel {
     static let filters: [TeamDayState] = [.present, .late, .absent, .onLeave, .expected]
 
     let context: HRFeatureContext
-    let sheet = LiveLoad<TeamDaySheet>()
-    let roster = LiveLoad<[TeamPerson]>()
+    private(set) var sheet = LiveLoad<TeamDaySheet>()
+    private(set) var roster = LiveLoad<[TeamPerson]>()
     /// Kept here, so a change still waiting for its answer survives leaving its page.
     let shifts: ShiftsModel
     let week: WorkingDaysModel
@@ -32,6 +32,10 @@ final class TeamAttendanceModel {
         shifts = ShiftsModel(context: context, templates: templates)
         week = WorkingDaysModel(context: context)
         day = WorkplaceTime.day(of: now())
+        context.onRetirement { [weak self] in
+            self?.sheet = LiveLoad()
+            self?.roster = LiveLoad()
+        }
     }
 
     var canGoForward: Bool {
@@ -43,22 +47,28 @@ final class TeamAttendanceModel {
     }
 
     var rows: [TeamDayRow] {
-        (sheet.value?.people ?? []).filter { (filter == nil || $0.state == filter) && matches($0.name) }
+        guard context.isCurrent(), sheet.value?.evaluatedForCairoDate == WorkplaceTime.day(of: now()) else { return [] }
+        return (sheet.value?.people ?? []).filter { (filter == nil || $0.state == filter) && matches($0.name) }
     }
 
     var people: [TeamPerson] {
-        (roster.value ?? []).filter { matches($0.name) }
+        context.isCurrent() ? (roster.value ?? []).filter { matches($0.name) } : []
     }
 
     func load(fresh: Bool = false) async {
+        guard context.isCurrent() else { return }
         switch tab {
         case .day:
             let wanted = day
-            await note(sheet.load(fresh: fresh) { [context] in
-                await context.api.teamDay(context.scope, day: wanted)
+            let evaluated = WorkplaceTime.day(of: now())
+            await note(sheet.load(fresh: fresh) {
+                let answer = await context.managementAPI.teamDay(context.scope, day: wanted)
+                guard context.isCurrent(), self.day == wanted, WorkplaceTime.day(of: now()) == evaluated
+                else { return .failure(APIProblem(.denied)) }
+                return answer.flatMap { $0.evaluatedForCairoDate == evaluated ? .success($0) : .failure(.init(.unreachable)) }
             })
         case .people:
-            await note(roster.load { [context] in await context.api.teamPeople(context.scope) })
+            await note(roster.load { [context] in await context.managementAPI.teamPeople(context.scope) })
         }
     }
 
@@ -74,8 +84,7 @@ final class TeamAttendanceModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        context.report(problem)
+        context.reportManagementProblem(problem)
     }
 }
 
@@ -85,15 +94,19 @@ final class TeamAttendanceModel {
 final class PersonMonthModel {
     let context: HRFeatureContext
     let person: TeamPerson
-    let month = LiveLoad<PersonMonth>()
+    private(set) var month = LiveLoad<PersonMonth>()
+    let selectedDay: SelectedTeamDayModel
     private(set) var shownMonth: String
     private let latest: String
 
-    init(context: HRFeatureContext, person: TeamPerson, month: String) {
+    init(context: HRFeatureContext, person: TeamPerson, month: String, initialDay: String? = nil,
+         latestMonth: String? = nil) {
         self.context = context
         self.person = person
         shownMonth = month
-        latest = month
+        latest = latestMonth ?? month
+        selectedDay = SelectedTeamDayModel(context: context, employee: person.id, selected: initialDay)
+        context.onRetirement { [weak self] in self?.month = LiveLoad() }
     }
 
     var canGoForward: Bool {
@@ -101,18 +114,18 @@ final class PersonMonthModel {
     }
 
     func load(fresh: Bool = false) async {
+        guard context.isCurrent() else { return }
         let wanted = shownMonth
         let problem = await month.load(fresh: fresh) { [context, person] in
-            await context.api.personMonth(context.scope, person: person.id, month: wanted)
+            await context.managementAPI.personMonth(context.scope, person: person.id, month: wanted)
         }
-        if let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) {
-            context.report(problem)
-        }
+        context.reportManagementProblem(problem)
     }
 
     func move(_ delta: Int) async {
         guard delta < 0 || canGoForward, let next = WorkplaceTime.month(shownMonth, adding: delta) else { return }
         shownMonth = next
+        selectedDay.select(nil)
         await load(fresh: true)
     }
 }

@@ -162,7 +162,15 @@ public extension LiveAPI {
         _ scope: SessionScope, includePayslipQuestions: Bool = false
     ) async -> Result<[ApprovalItem], APIProblem> {
         let decisions = await read(scope) { client in
-            try await client.listApprovals().ok.body.json.data.items.map(ApprovalItem.init)
+            let response = try await client.listApprovals().ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let items = try response.data.items.map(ApprovalItem.init)
+            let leaves = items.filter { $0.id.kind == .leave }.count
+            let attendance = items.filter { $0.id.kind == .attendance }.count
+            guard response.data.counts.total == items.count, response.data.counts.leave == leaves,
+                  response.data.counts.attendance == attendance, Set(items.map(\.id)).count == items.count
+            else { throw APIProblem(.unreachable) }
+            return items
         }
         // The new source joins the already authorized inbox. A failed source never looks empty.
         guard case .success = decisions else { return decisions }
@@ -177,6 +185,7 @@ public extension LiveAPI {
         case let (.success(items), .success(details), .success(services), .success(questions)):
             let requests = details.map(ApprovalItem.details) + services.map(ApprovalItem.service)
             let all = items + requests.filter(\.canDecide) + questions.map(ApprovalItem.payslipQuestion)
+            guard Set(all.map(\.id)).count == all.count else { return .failure(APIProblem(.unreachable)) }
             return .success(all.sorted { $0.createdAt > $1.createdAt })
         case let (.failure(problem), _, _, _), let (_, .failure(problem), _, _),
              let (_, _, .failure(problem), _), let (_, _, _, .failure(problem)):
@@ -198,9 +207,11 @@ public extension LiveAPI {
     ) async -> Result<[ApprovalItem], APIProblem> {
         await read(scope) { client in
             let query = Operations.listLeaveRequests.Input.Query(scope: "team", status: status?.rawValue ?? "all")
-            let data = try await client.listLeaveRequests(.init(query: query)).ok.body.json.data
-            return try data.items.map { try ApprovalItem.leave(TeamLeaveRequest($0)) }
-                .sorted { $0.createdAt > $1.createdAt }
+            let response = try await client.listLeaveRequests(.init(query: query)).ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let items = try response.data.items.map { try ApprovalItem.leave(TeamLeaveRequest($0)) }
+            guard Set(items.map(\.id)).count == items.count else { throw APIProblem(.unreachable) }
+            return items.sorted { $0.createdAt > $1.createdAt }
         }
     }
 
@@ -210,11 +221,13 @@ public extension LiveAPI {
         await write(scope, key: key) { client, header in
             let decision: Components.Schemas.PostApprovalsLeaveIdDecisionBody.decisionPayload =
                 verdict == .approve ? .approve : .reject
-            let data = try await client.postApprovalsLeaveIdDecision(
+            let response = try await client.postApprovalsLeaveIdDecision(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(decision: decision, note: note))
-            ).ok.body.json.data
+            ).ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let data = response.data
             return try DecisionReceipt(
                 id: data.id, status: data.status.rawValue, periods: data.payrollRevisionPeriods,
                 expecting: (id, verdict)
@@ -228,11 +241,13 @@ public extension LiveAPI {
         await write(scope, key: key) { client, header in
             let decision: Components.Schemas.PostApprovalsAttendanceIdDecisionBody.decisionPayload =
                 verdict == .approve ? .approve : .reject
-            let data = try await client.postApprovalsAttendanceIdDecision(
+            let response = try await client.postApprovalsAttendanceIdDecision(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(decision: decision, note: note))
-            ).ok.body.json.data
+            ).ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let data = response.data
             return try DecisionReceipt(
                 id: data.id, status: data.status.rawValue, periods: [], expecting: (id, verdict)
             )

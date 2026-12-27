@@ -72,9 +72,11 @@ struct ShiftTemplateDraft: Equatable {
 @Observable
 final class ShiftTemplateModel {
     let id: UUID
-    private let context: HRFeatureContext
+    @ObservationIgnored private var context: HRFeatureContext
     @ObservationIgnored private let maySend: @MainActor () -> Bool
-    let write: SafeWrite<ShiftTemplateConfirmation, ShiftTemplateReceipt>
+    @ObservationIgnored private lazy var reviewWrite = makeWrite()
+    var write: SafeWrite<ShiftTemplateConfirmation, ShiftTemplateReceipt> { reviewWrite }
+    @ObservationIgnored private var binding = UUID()
     private(set) var details: ShiftTemplateDetails?
     private(set) var preview: ShiftTemplatePreview?
     private(set) var problem: APIProblem?
@@ -91,8 +93,43 @@ final class ShiftTemplateModel {
         self.id = id
         self.context = context
         self.maySend = maySend
-        write = SafeWrite { [context] confirmed, key in
-            await context.api.applyShiftTemplate(context.scope, key: key, confirmed)
+        observeRetirement()
+    }
+
+    private func makeWrite() -> SafeWrite<ShiftTemplateConfirmation, ShiftTemplateReceipt> {
+        SafeWrite { [weak self] confirmed, key in
+            guard let self, !isRetired, maySend(), context.isCurrent()
+            else { return .failure(APIProblem(.denied)) }
+            let admitted = context
+            return await admitted.managementAPI.applyShiftTemplate(admitted.scope, key: key, confirmed)
+        }
+    }
+
+    /// Explicit reentry from the same scope-bound store retains only the original pending key.
+    /// A different authority is retired by the owner and is never rebound here.
+    func bind(_ next: HRFeatureContext) {
+        guard !isRetired, next.isCurrent(), next.scope == context.scope, next.space == context.space,
+              next.authorityRevision == context.authorityRevision else { return }
+        guard !context.isCurrent() else { return }
+        context = next
+        binding = UUID()
+        observeRetirement()
+    }
+
+    private func observeRetirement() {
+        let original = binding
+        context.onRetirement { [weak self] in
+            guard let self, binding == original else { return }
+            ticket = nil
+            details = nil
+            preview = nil
+            draft = ShiftTemplateDraft()
+            problem = nil
+            isLoading = false
+            isReviewing = false
+            reviewed = false
+            detailsFailed = false
+            if !waitsForAnswer { write.clear() }
         }
     }
 
@@ -104,7 +141,7 @@ final class ShiftTemplateModel {
     }
 
     var confirmation: ShiftTemplateConfirmation? {
-        guard !isRetired, maySend(), !isLoading, !detailsFailed, !waitsForAnswer, receipt == nil,
+        guard context.isCurrent(), !isRetired, maySend(), !isLoading, !detailsFailed, !waitsForAnswer, receipt == nil,
               let preview, draft.edit == preview.edit
         else { return nil }
         return preview.confirmation(reviewed: reviewed)
@@ -112,7 +149,7 @@ final class ShiftTemplateModel {
 
     /// Explicitly reopening a previously confirmed editor displays fresh server facts, not the old form.
     func open() async {
-        guard !isRetired, !waitsForAnswer else { return }
+        guard context.isCurrent(), !isRetired, !waitsForAnswer else { return }
         if receipt != nil {
             write.clear()
             details = nil
@@ -125,13 +162,13 @@ final class ShiftTemplateModel {
     }
 
     func load() async {
-        guard !isRetired, !waitsForAnswer, !isLoading else { return }
+        guard context.isCurrent(), !isRetired, !waitsForAnswer, !isLoading else { return }
         let current = UUID()
         ticket = current
         isLoading = true
         problem = nil
-        let answer = await context.api.shiftTemplate(context.scope, shift: id)
-        guard ticket == current, !isRetired else { return }
+        let answer = await context.managementAPI.shiftTemplate(context.scope, shift: id)
+        guard ticket == current, context.isCurrent(), !isRetired else { return }
         isLoading = false
         guard !Task.isCancelled else { return }
         switch answer {
@@ -145,7 +182,7 @@ final class ShiftTemplateModel {
     }
 
     func review() async {
-        guard !isRetired, maySend(), !isLoading, !waitsForAnswer, details != nil else { return }
+        guard context.isCurrent(), !isRetired, maySend(), !isLoading, !waitsForAnswer, details != nil else { return }
         guard let edit = draft.edit else { showsInvalid = true; return }
         showsInvalid = false
         write.clear()
@@ -157,12 +194,12 @@ final class ShiftTemplateModel {
     }
 
     func more() async {
-        guard !isRetired, !isLoading, !waitsForAnswer, let preview, preview.nextOffset != nil else { return }
+        guard context.isCurrent(), !isRetired, !isLoading, !waitsForAnswer, let preview, preview.nextOffset != nil else { return }
         await requestPreview(edit: preview.edit, after: preview)
     }
 
     func backToEdit() {
-        guard !isLoading, !waitsForAnswer, !isRetired else { return }
+        guard context.isCurrent(), !isLoading, !waitsForAnswer, !isRetired else { return }
         preview = nil
         problem = nil
         detailsFailed = false
@@ -179,14 +216,18 @@ final class ShiftTemplateModel {
             }
             return
         }
+        let original = binding
         await write.send(confirmation)
+        guard binding == original, context.isCurrent() else { return }
         note(write.problem)
         if write.problem != nil, !waitsForAnswer { invalidateReview() }
     }
 
     func retry() async {
-        guard !isRetired, maySend(), write.unconfirmedDraft != nil else { return }
+        guard context.isCurrent(), !isRetired, maySend(), write.unconfirmedDraft != nil else { return }
+        let original = binding
         await write.retry()
+        guard binding == original, context.isCurrent() else { return }
         note(write.problem)
         if write.problem != nil, !waitsForAnswer { invalidateReview() }
     }
@@ -196,8 +237,8 @@ final class ShiftTemplateModel {
         ticket = current
         isLoading = true
         problem = nil
-        let answer = await context.api.previewShiftTemplate(context.scope, shift: id, edit: edit, after: previous)
-        guard ticket == current, !isRetired else { return }
+        let answer = await context.managementAPI.previewShiftTemplate(context.scope, shift: id, edit: edit, after: previous)
+        guard ticket == current, context.isCurrent(), !isRetired else { return }
         isLoading = false
         guard !Task.isCancelled else { return }
         switch answer {
@@ -226,7 +267,7 @@ final class ShiftTemplateModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem else { return }
+        guard context.isCurrent(), let problem else { return }
         if [.signedOut, .denied, .updateRequired].contains(problem.kind) {
             // A refusal is never permission to show old names or retry after this authority ended.
             retire()

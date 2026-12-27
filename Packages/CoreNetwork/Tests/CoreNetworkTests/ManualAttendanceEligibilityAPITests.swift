@@ -37,7 +37,7 @@ private actor ManualEligibilityWireFixture: ClientTransport {
     }
 }
 
-@Suite("Draft selected manual attendance review adapter")
+@Suite("Selected manual attendance review adapter")
 struct ManualAttendanceEligibilityAPITests {
     private let date = "2026-12-26"
     private let evaluated = "2026-12-27"
@@ -58,6 +58,40 @@ struct ManualAttendanceEligibilityAPITests {
         {"employeeId":"\(employee.uuidString.lowercased())","date":"\(date)",
           "evaluatedForCairoDate":"\(evaluated)","reviewEligible":\(eligible)}
         """
+    }
+
+    @Test func selectedTeamDayKeepsOnlyItsExactPersonAndDate() async throws {
+        let signedIn = try await SignedIn(.owner)
+        let employee = UUID()
+        let other = UUID()
+        func row(_ id: UUID) -> String {
+            """
+            {"employeeId":"\(id.uuidString.lowercased())","name":"Synthetic person","state":"present",
+             "firstIn":"09:00","lastOut":null,"lateMin":null}
+            """
+        }
+        let selected = row(employee)
+        let foreign = row(other)
+        let payload = """
+        {"date":"\(date)","evaluatedForCairoDate":"\(evaluated)","people":[\(foreign),\(selected)],"person":\(selected)}
+        """
+        let fixture = ManualEligibilityWireFixture(payload: envelope(payload))
+        let result = try await api(signedIn, fixture: fixture).selectedTeamDay(
+            signedIn.scope, person: employee, date: date
+        ).get()
+        #expect(result.person.id == employee && result.day == date && result.evaluatedForCairoDate == evaluated)
+        let calls = await fixture.calls
+        #expect(calls.count == 1 && calls.first?.isGET == true && calls.first?.hasWriteKey == false)
+        for wrong in [foreign, "null"] {
+            let answer = """
+            {"date":"\(date)","evaluatedForCairoDate":"\(evaluated)","people":[\(foreign)],"person":\(wrong)}
+            """
+            let wrongFixture = ManualEligibilityWireFixture(payload: envelope(answer))
+            let wrongResult = await api(signedIn, fixture: wrongFixture).selectedTeamDay(
+                signedIn.scope, person: employee, date: date
+            )
+            #expect(wrongResult == .failure(APIProblem(wrong == "null" ? .notFound : .unreachable)))
+        }
     }
 
     @Test func theExactSelectedReadUsesTheCurrentSessionWithoutGuessingAWorkspaceOrSendingAWrite() async throws {

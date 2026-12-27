@@ -182,7 +182,7 @@ struct AttendanceAdminTests {
         model.pin.set(latitude: 30.1, longitude: 31.3)
         await server.failNext("/pin", .answerLost)
         await model.savePin()
-        #expect(model.phase == .saved)
+        #expect(model.phase == .observed)
         #expect(model.place?.pins.first?.latitude == 30.1)
 
         // The change and the read that would settle it are both lost: nothing more may be sent.
@@ -195,7 +195,7 @@ struct AttendanceAdminTests {
         #expect(!reopened.canSend, "leaving the place does not allow a second send")
         await model.delete()
         await model.check()
-        #expect(model.phase == .saved)
+        #expect(model.phase == .observed)
         let requests = await server.requests
         #expect(requests.filter { $0.hasPrefix("PATCH") }.count == 1)
         #expect(!requests.contains { $0.hasPrefix("DELETE") })

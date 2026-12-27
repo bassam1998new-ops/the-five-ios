@@ -29,9 +29,13 @@ struct ManagementDashboardSections: View {
                     figure("home.late", copy.number(late))
                 }
                 if let pending = value.pendingApprovals {
-                    figure("home.pending", copy.number(pending))
+                    figure("home.pendingLeaveAttendance", copy.number(pending))
                 }
-                figure("home.unread", copy.number(value.unreadNotifications))
+                // The existing server cannot distinguish unavailable unread count from zero.
+                // Only show a positive returned count; no false "zero unread" claim.
+                if value.unreadNotifications > 0 {
+                    figure("home.unread", copy.number(value.unreadNotifications))
+                }
             }
         }
         if let activity = load.value?.activity, !activity.isEmpty {
