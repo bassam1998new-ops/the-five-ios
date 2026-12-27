@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   verify:
-    # Quality and 63 native AppShell tests; shard B runs the other 27 in parallel.
+    # Quality and 70 native AppShell tests; shard B runs the other 27 in parallel.
     name: Quality and native QA A
     # Standard public Apple Silicon runner; availability is not guaranteed.
     runs-on: macos-26
