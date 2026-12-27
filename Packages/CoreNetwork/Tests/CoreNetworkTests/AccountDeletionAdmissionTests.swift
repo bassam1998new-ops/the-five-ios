@@ -27,10 +27,11 @@ struct AccountDeletionAdmissionTests {
         let me = try await SignedIn(.employee)
         let admission = DeletionTestAdmission()
         let transport = DeletionRetiringWire(server: me.server, admission: admission, cutoff: cutoff)
-        let connection = try #require(ServerConnection(
+        let candidate = ServerConnection(
             address: "https://preview.example.invalid", build: 1, observability: Observability(),
             language: { "en" }, transport: transport
-        ))
+        )
+        let connection = try #require(candidate)
         let authorization = DeletionRetiringAuth(base: me.session, admission: admission, cutoff: cutoff)
         let access = connection.api(authorization: authorization).accountDeletion(me.scope) { admission.isAdmitted }
         return Fixture(me: me, admission: admission, access: access)

@@ -158,15 +158,54 @@ private extension PageTourUITests {
         guard exists(content.firstMatch, "content on \(page.name)"),
               settled(page, journey: journey) else { return false }
         // A first-match wait is not acceptance: check the actual active view now.
-        guard let bar = tabBar(journey), let nav = navigationBar(page, journey: journey) else { return false }
+        guard let bars = activeBars(page, tab: tab, journey: journey, management: management) else { return false }
+        if management, page.key == "space.route.attendance", tab.symbol == "person.2" {
+            // The actual EN capture shows the fifth summary row behind the glass tab bar.
+            // AR found that same loaded row but it was outside the viewport. Reveal the existing
+            // data with one ordinary List scroll, never substitute an easier existence-only marker.
+            var visible = teamAttendanceVisible(page, nav: bars.nav, bar: bars.bar, journey: journey)
+            if !visible {
+                journey.app.swipeUp(velocity: .slow)
+                guard settled(page, journey: journey),
+                      let refreshed = activeBars(page, tab: tab, journey: journey, management: management)
+                else { return false }
+                visible = teamAttendanceVisible(page, nav: refreshed.nav, bar: refreshed.bar, journey: journey)
+            }
+            XCTAssertTrue(visible, "Missing on-screen content for attendance in its current page viewport")
+            return visible
+        }
+        return visibleContent(page, nav: bars.nav, bar: bars.bar, journey: journey)
+    }
+
+    func activeBars(
+        _ page: TourPage, tab: TourTab, journey: AppJourney, management: Bool
+    ) -> (nav: XCUIElement, bar: XCUIElement)? {
+        guard let bar = tabBar(journey), let nav = navigationBar(page, journey: journey) else { return nil }
         let selectedMatches = bar.buttons.allElementsBoundByAccessibilityElement.filter {
             journey.nativeTabIdentity($0, management: management) == "\(tab.symbol):\(tab.root.title(journey.language))"
         }
         guard let selected = oneHittable(selectedMatches, note: tab.root.name), selected.isSelected else {
             XCTFail("The \(tab.root.name) tab must be selected while viewing \(page.name)")
-            return false
+            return nil
         }
-        return visibleContent(page, nav: nav, bar: bar, journey: journey)
+        return (nav, bar)
+    }
+
+    /// The same three Attendance anchors, whose center must really be above the native tab bar.
+    func teamAttendanceVisible(
+        _ page: TourPage, nav: XCUIElement, bar: XCUIElement, journey: AppJourney
+    ) -> Bool {
+        let viewport = pageViewport(nav: nav, bar: bar, journey: journey)
+        guard !viewport.isEmpty else { return false }
+        return page.anchor.visiblePredicates(journey.language).allSatisfy { predicate in
+            let matches = journey.app.descendants(matching: .any).matching(predicate)
+                .allElementsBoundByAccessibilityElement
+            return matches.contains {
+                let frame = $0.frame
+                return !frame.isEmpty && !frame.isNull && !frame.isInfinite
+                    && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
+            }
+        }
     }
 
     func settled(_ page: TourPage, journey: AppJourney) -> Bool {
@@ -183,10 +222,7 @@ private extension PageTourUITests {
     func visibleContent(
         _ page: TourPage, nav: XCUIElement, bar: XCUIElement, journey: AppJourney
     ) -> Bool {
-        let screen = journey.app.frame
-        let top = max(screen.minY, nav.frame.maxY)
-        let bottom = min(screen.maxY, bar.frame.minY)
-        let viewport = CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
+        let viewport = pageViewport(nav: nav, bar: bar, journey: journey)
         XCTAssertFalse(viewport.isEmpty, "Empty current page viewport on \(page.name)")
         guard !viewport.isEmpty,
               let root = contentRoot(page, viewport: viewport, journey: journey) else { return false }
@@ -196,6 +232,13 @@ private extension PageTourUITests {
         }
         XCTAssertTrue(visible, "Missing on-screen content for \(page.name) in its current page viewport")
         return visible
+    }
+
+    func pageViewport(nav: XCUIElement, bar: XCUIElement, journey: AppJourney) -> CGRect {
+        let screen = journey.app.frame
+        let top = max(screen.minY, nav.frame.maxY)
+        let bottom = min(screen.maxY, bar.frame.minY)
+        return CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
     }
 
     func contentRoot(_ page: TourPage, viewport: CGRect, journey: AppJourney) -> XCUIElement? {
