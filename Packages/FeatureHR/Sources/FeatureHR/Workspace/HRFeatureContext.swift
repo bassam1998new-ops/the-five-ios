@@ -92,6 +92,8 @@ public struct HRAccountActions {
     public let screenLock: ScreenLockModel?
     /// Emails a password link. Throws `AuthWorkflowFailure`.
     public let sendPasswordLink: (@MainActor (String) async throws -> Void)?
+    /// The app presents deletion at its root so retiring the workspace cannot hide a receipt.
+    public let openDeletion: (@MainActor () -> Void)?
 
     public init(
         setLanguage: @escaping @MainActor (FiveAppLanguage) -> Void,
@@ -99,7 +101,8 @@ public struct HRAccountActions {
         appearance: AppAppearance = .system,
         setAppearance: @escaping @MainActor (AppAppearance) -> Void = { _ in },
         screenLock: ScreenLockModel? = nil,
-        sendPasswordLink: (@MainActor (String) async throws -> Void)? = nil
+        sendPasswordLink: (@MainActor (String) async throws -> Void)? = nil,
+        openDeletion: (@MainActor () -> Void)? = nil
     ) {
         self.setLanguage = setLanguage
         self.signOut = signOut
@@ -107,5 +110,6 @@ public struct HRAccountActions {
         self.setAppearance = setAppearance
         self.screenLock = screenLock
         self.sendPasswordLink = sendPasswordLink
+        self.openDeletion = openDeletion
     }
 }

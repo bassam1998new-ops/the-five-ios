@@ -2,7 +2,7 @@ import CoreNetwork
 import DesignSystem
 import SwiftUI
 
-/// Account deletion for a person who has no workspace to open. The app keeps one for each account, so
+/// Root-owned account deletion for an active or suspended account. The app keeps one for each account, so
 /// closing the sheet does not forget a deletion that is still unconfirmed.
 @MainActor
 public final class AccountDeletionFlow {
@@ -15,6 +15,18 @@ public final class AccountDeletionFlow {
     /// True once something was sent whose outcome the person must still see.
     public var holdsOutcome: Bool {
         model.isLocked
+    }
+
+    public var needsCheck: Bool {
+        model.isUnconfirmed && !model.authorityRetired
+    }
+
+    public func retireAuthority() {
+        model.retireAuthority()
+    }
+
+    public func discard() {
+        model.discard()
     }
 }
 

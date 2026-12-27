@@ -39,7 +39,13 @@ struct AccountPage: View {
                 context: context,
                 password: password,
                 openSessions: { showsSessions = true },
-                openDeletion: { showsDeletion = true }
+                openDeletion: {
+                    if let open = context.account.openDeletion {
+                        open()
+                    } else {
+                        showsDeletion = true
+                    }
+                }
             )
         }
         .task(id: context.language) { await load() }

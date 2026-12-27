@@ -119,7 +119,8 @@ struct SpaceView: View {
             account: HRAccountActions(
                 setLanguage: { model.language = $0 }, signOut: { model.signOut() },
                 appearance: model.appearance, setAppearance: { model.appearance = $0 },
-                screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) }
+                screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) },
+                openDeletion: { model.openAccountDeletion(in: workspace, space: space) }
             ),
             checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space),
             shiftTemplateStore: model.shiftTemplateStore(in: workspace, space: space)

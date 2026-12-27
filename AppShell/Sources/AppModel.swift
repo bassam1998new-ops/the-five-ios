@@ -37,6 +37,11 @@ final class AppModel {
             if replaced {
                 payslipQuestions.retire()
                 shiftTemplates.retire()
+                if workspace == nil {
+                    deletions.retireActive()
+                } else if oldValue != nil {
+                    deletions.retireActive(keepingOutcome: false)
+                }
             }
         }
     }
@@ -46,9 +51,15 @@ final class AppModel {
     private(set) var isChecking = false
     /// A newer version exists and the person has not dismissed the notice.
     private(set) var recommendedUpdate: URL?
-    /// Set while the account is refused for a suspended workspace, and until its outcome is seen.
-    private(set) var accountDeletion: AccountDeletionFlow?
-    var showsAccountDeletion = false
+    var accountDeletion: AccountDeletionFlow? {
+        deletions.flow
+    }
+
+    var showsAccountDeletion: Bool {
+        get { deletions.shows }
+        set { deletions.shows = newValue }
+    }
+
     var language: FiveAppLanguage {
         didSet { preferences.language = language }
     }
@@ -72,7 +83,7 @@ final class AppModel {
     @ObservationIgnored private let passwordLinks: any AuthWorkflowServing
     /// True once this run has seen an account, so the first "signed out" at launch is not a sign-out.
     @ObservationIgnored private var sawAccount = false
-    @ObservationIgnored private var deletionLease: SuspendedAccountLease?
+    @ObservationIgnored private let deletions = AccountDeletionPresentation()
     @ObservationIgnored private var arrival: HRSpaceDestination?
     @ObservationIgnored private let payslipQuestions = PayslipQuestionStoreOwner()
     @ObservationIgnored private let shiftTemplates = ShiftTemplateStoreOwner()
@@ -192,6 +203,7 @@ extension AppModel {
     }
 
     private func apply(_ next: SessionState) async {
+        deletions.follow(next)
         switch next {
         case .signedOut where sawAccount:
             chosenSpace = nil
@@ -214,43 +226,29 @@ extension AppModel {
             accessUnverified = false
             session = next
         }
-        await followSuspension(next)
+        if next == .refused(.workspaceSuspended), let lease = await owner.suspendedAccount(), session == next {
+            deletions.suspend(lease: lease, access: api.suspendedAccountDeletion(
+                lease,
+                authorization: owner
+            )) { [weak self] in
+                self?.report($0)
+            }
+        }
     }
 
-    // MARK: Suspended account
-
-    private func followSuspension(_ next: SessionState) async {
-        switch next {
-        case .refused(.workspaceSuspended):
-            guard let lease = await owner.suspendedAccount(), lease != deletionLease else { return }
-            dropAccountDeletion()
-            deletionLease = lease
-            accountDeletion = AccountDeletionFlow(
-                access: api.suspendedAccountDeletion(lease, authorization: owner),
-                report: { [weak self] in self?.report($0) }
-            )
-        case .validating, .unavailable:
-            break
-        case .signedOut:
-            // A deleted account ends its own session. The open sheet still has to say what happened.
-            if !showsAccountDeletion || accountDeletion?.holdsOutcome != true {
-                dropAccountDeletion()
+    func openAccountDeletion(in workspace: Workspace, space: HRSpace) {
+        guard session == .authorized(workspace.scope), self.space(in: workspace) == space,
+              destinations(in: workspace, space: space)
+              .contains(space == .employee ? .employee(.me) : .management(.profile))
+        else { return }
+        deletions
+            .open(scope: workspace.scope, access: api.accountDeletion(workspace.scope)) { [weak self] in
+                self?.report($0)
             }
-        case .authorized, .needsMFA, .needsTerms, .refused:
-            dropAccountDeletion()
-        }
     }
 
     func accountDeletionClosed() {
-        if session == .signedOut {
-            dropAccountDeletion()
-        }
-    }
-
-    private func dropAccountDeletion() {
-        showsAccountDeletion = false
-        accountDeletion = nil
-        deletionLease = nil
+        deletions.closed(session: session)
     }
 
     private func rebuild() async {
@@ -291,7 +289,7 @@ extension AppModel {
         workspace = nil
         accessUnverified = false
         chosenSpace = nil
-        dropAccountDeletion()
+        deletions.clear()
         Task { _ = await auth.signOut() }
     }
 

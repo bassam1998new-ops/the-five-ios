@@ -15,6 +15,12 @@ struct DeletionSheet: View {
             Form {
                 if model.receipt != nil {
                     finished("delete.done.title", "delete.done.body", id: "delete-done")
+                } else if model.authorityRetired {
+                    if model.write.isSending {
+                        Section { ProgressView(copy("delete.busy")) }
+                    } else {
+                        finished("delete.retired.title", "delete.retired.body", id: "delete-retired-unconfirmed")
+                    }
                 } else if model.isProbablyDeleted {
                     finished("delete.probably.title", "delete.probably.body", id: "delete-probably")
                 } else if model.isUnconfirmed {
@@ -46,7 +52,7 @@ struct DeletionSheet: View {
                     dismiss()
                 }
                 .accessibilityIdentifier("delete-keep")
-            } else if model.isUnconfirmed, !model.write.isSending {
+            } else if model.isUnconfirmed, !model.write.isSending, !model.authorityRetired {
                 // Closing sends nothing; the check is still here when the screen is opened again.
                 Button(copy("action.close")) { dismiss() }
                     .accessibilityIdentifier("delete-close")

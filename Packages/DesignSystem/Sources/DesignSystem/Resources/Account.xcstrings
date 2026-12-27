@@ -800,6 +800,40 @@
         }
       }
     },
+    "delete.retired.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهت الجلسة قبل تأكيد حذف الحساب. سجّل الخروج من هذا الجهاز."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The session ended before the account deletion could be confirmed. Sign out on this device."
+          }
+        }
+      }
+    },
+    "delete.retired.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم تأكيد حذف الحساب"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletion not confirmed"
+          }
+        }
+      }
+    },
     "delete.still.here": {
       "extractionState": "manual",
       "localizations": {
