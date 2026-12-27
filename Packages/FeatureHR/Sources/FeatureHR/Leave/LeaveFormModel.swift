@@ -219,7 +219,8 @@ public final class LeaveFormModel: LeaveDraft {
     }
 
     public var submission: LeaveSubmission? {
-        guard context.admitsOwn(.leave, requiring: [.leave]), let typeID, dateProblem == nil, let workdays, workdays.workdays > 0, !isOverBalance,
+        guard context.admitsOwn(.leave, requiring: [.leave]), let typeID, dateProblem == nil, let workdays,
+              workdays.workdays > 0, !isOverBalance,
               reason.count <= Self.reasonLimit
         else { return nil }
         let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -230,7 +231,8 @@ public final class LeaveFormModel: LeaveDraft {
     }
 
     public func send() async {
-        guard context.admitsOwn(.leave, requiring: [.leave]), let submission = write.unconfirmedDraft ?? submission else { return }
+        guard context.admitsOwn(.leave, requiring: [.leave]),
+              let submission = write.unconfirmedDraft ?? submission else { return }
         scheduleChanged = false
         await write.send(submission)
         if !write.isSaved {

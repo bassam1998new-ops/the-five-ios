@@ -147,7 +147,7 @@ public final class LeaveModel {
             return write
         }
         let context = context
-        let api = self.api
+        let api = api
         let write = SafeWrite<UUID, UUID> { [weak self] draft, key in
             guard draft == id, self?.request(id) != nil else { return .failure(APIProblem(.outcomeUnknown)) }
             return await api.cancelLeaveRequest(context.scope, key: key, id: id)
@@ -157,7 +157,8 @@ public final class LeaveModel {
     }
 
     public func withdraw(_ id: UUID) async {
-        guard isAdmitted, requests.problem == nil, !requests.isLoading, request(id)?.status.isOpen == true else { return }
+        guard isAdmitted, requests.problem == nil, !requests.isLoading,
+              request(id)?.status.isOpen == true else { return }
         changedElsewhere = nil
         let write = cancelWrite(for: id)
         await write.send(id)

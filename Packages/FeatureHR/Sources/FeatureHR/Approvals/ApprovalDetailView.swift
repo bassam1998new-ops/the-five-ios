@@ -183,7 +183,8 @@ struct ApprovalDetailView: View {
     @ViewBuilder
     private func withdrawalRow(_ item: ApprovalItem) -> some View {
         if case let .leave(request) = item, request.canUndo, model.currentItem(id) == item,
-           !model.intents.isOpen(id), model.withdrawal.isOpen(to: request.id) {
+           !model.intents.isOpen(id), model.withdrawal.isOpen(to: request.id)
+        {
             Section {
                 Button(LeaveCopy(language: language).text("undo.button"), role: .destructive) {
                     model.withdrawal.clear()

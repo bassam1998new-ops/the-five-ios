@@ -149,7 +149,8 @@ final class AssetDetailModel {
     }
 
     func move(_ move: AssetMove) async {
-        guard context.isCurrent(), canManage, !isUnconfirmed, !isGone, move.isAllowed(from: asset.status) else { return }
+        guard context.isCurrent(), canManage, !isUnconfirmed, !isGone,
+              move.isAllowed(from: asset.status) else { return }
         let current = asset
         let reviewedAt = Date()
         if case let .assign(holder) = move {
@@ -164,9 +165,9 @@ final class AssetDetailModel {
     func archive() async {
         guard context.isCurrent(), canManage, !isUnconfirmed, !isGone, asset.canArchive else { return }
         let current = asset
-        let done: UUID? = await write.runReviewed(context, reload: reload, { [context] key in
+        let done: UUID? = await write.runReviewed(context, reload: reload) { [context] key in
             await context.currentWorkAPI.archiveAsset(context.scope, key: key, id: current.id, stamp: current.stamp)
-        })
+        }
         if done != nil {
             isArchived = true
             await listChanged()
@@ -196,7 +197,12 @@ final class AssetFormModel: Identifiable {
     private(set) var errorKey: String?
     private let reload: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, asset: Asset?, write: OnceWrite = OnceWrite(), reload: @escaping @MainActor () async -> Void) {
+    init(
+        context: HRFeatureContext,
+        asset: Asset?,
+        write: OnceWrite = OnceWrite(),
+        reload: @escaping @MainActor () async -> Void
+    ) {
         self.context = context
         self.asset = asset
         self.write = write
@@ -237,7 +243,13 @@ final class AssetFormModel: Identifiable {
         guard let fields else { return false }
         let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, asset] key in
             if let asset {
-                await context.currentWorkAPI.updateAsset(context.scope, key: key, id: asset.id, stamp: asset.stamp, fields)
+                await context.currentWorkAPI.updateAsset(
+                    context.scope,
+                    key: key,
+                    id: asset.id,
+                    stamp: asset.stamp,
+                    fields
+                )
             } else {
                 await context.currentWorkAPI.createAsset(context.scope, key: key, fields)
             }

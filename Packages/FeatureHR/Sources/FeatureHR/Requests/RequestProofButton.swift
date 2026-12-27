@@ -29,7 +29,7 @@ struct RequestProofButton: View {
                         await preview.openScopedProof(
                             request.id, using: access,
                             link: { await access.serviceProofLink(preview.scope, id: request.id,
-                                                                filename: request.proofName ?? "proof") },
+                                                                  filename: request.proofName ?? "proof") },
                             stillCurrent: stillCurrent
                         )
                     } else if case nil = access, case nil = stillCurrent {

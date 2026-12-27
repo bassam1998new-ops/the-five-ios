@@ -21,7 +21,9 @@ private enum EmployeeModuleFixture {
         let pdf: PayslipPDFAvailability
     }
 
-    static func fixture(_ person: PreviewPerson = .employee, refresh: @escaping @MainActor () async -> Void = {}) async throws -> Fixture {
+    static func fixture(_ person: PreviewPerson = .employee,
+                        refresh: @escaping @MainActor () async -> Void = {}) async throws -> Fixture
+    {
         let user = try await SignedIn(person, server: PreviewServer(enabling: features))
         let base = try await user.context(features: features, destinations: destinations)
         let authority = try #require(await user.session.authority(for: user.scope))
@@ -46,7 +48,6 @@ private enum EmployeeModuleFixture {
         await model.loadDetail(id)
         return (model, id)
     }
-
 }
 
 @MainActor
@@ -124,13 +125,14 @@ private struct RetiringMedia: ProofConverting {
         await retirement.retire()
         return .success(Data([1]))
     }
+
     func mp4(at _: URL) async -> Result<Data, ProofFault> {
         await retirement.retire()
         return .success(Data([1]))
     }
 }
 
-// Same serialized suite as the existing process-wide payslip generation cleanup tests.
+/// Same serialized suite as the existing process-wide payslip generation cleanup tests.
 @MainActor
 extension PayslipFileTests {
     @Test func exactPDF501RemainsLatchedAcrossANewPageUntilObservedOffThenOn() async throws {
@@ -140,14 +142,29 @@ extension PayslipFileTests {
         await page.user.server.failNext("/pdf", .refused(status: 501, code: "not_available"))
         await first.openPDF(id)
         #expect(!first.canOpenPDF && first.pdfURL == nil && refreshes == 1)
-        page.pdf.publish(scope: page.context.scope, employeeID: page.context.employeeID, authorityRevision: 1, flag: true)
+        page.pdf.publish(
+            scope: page.context.scope,
+            employeeID: page.context.employeeID,
+            authorityRevision: 1,
+            flag: true
+        )
         let (reopened, sameID) = try await EmployeeModuleFixture.selectedPayslip(page.context)
         #expect(id == sameID && !reopened.canOpenPDF)
         let before = await page.user.server.requests
         await reopened.openPDF(id)
         #expect(await page.user.server.requests == before)
-        page.pdf.publish(scope: page.context.scope, employeeID: page.context.employeeID, authorityRevision: 1, flag: false)
-        page.pdf.publish(scope: page.context.scope, employeeID: page.context.employeeID, authorityRevision: 1, flag: true)
+        page.pdf.publish(
+            scope: page.context.scope,
+            employeeID: page.context.employeeID,
+            authorityRevision: 1,
+            flag: false
+        )
+        page.pdf.publish(
+            scope: page.context.scope,
+            employeeID: page.context.employeeID,
+            authorityRevision: 1,
+            flag: true
+        )
         #expect(reopened.canRequestPDF && reopened.pdfURL == nil)
         await reopened.openPDF(id)
         #expect(reopened.pdfURL != nil)
@@ -174,7 +191,12 @@ extension PayslipFileTests {
         await independent.openPDF(otherID)
         let file = try #require(model.pdfURL)
         let otherFile = try #require(independent.pdfURL)
-        page.pdf.publish(scope: page.context.scope, employeeID: page.context.employeeID, authorityRevision: 1, flag: false)
+        page.pdf.publish(
+            scope: page.context.scope,
+            employeeID: page.context.employeeID,
+            authorityRevision: 1,
+            flag: false
+        )
         #expect(!model.canOpenPDF && model.pdfURL == nil && !FileManager.default.fileExists(atPath: file.path))
         #expect(FileManager.default.fileExists(atPath: otherFile.path))
         independent.removePDF()
@@ -187,7 +209,12 @@ extension PayslipFileTests {
             await page.user.api.myPayslip(page.user.scope, id: id)
         }, readPDF: { _ in
             downloads += 1
-            page.pdf.publish(scope: page.context.scope, employeeID: page.context.employeeID, authorityRevision: 1, flag: false)
+            page.pdf.publish(
+                scope: page.context.scope,
+                employeeID: page.context.employeeID,
+                authorityRevision: 1,
+                flag: false
+            )
             return .success(Data("%PDF-1.4 sample %%EOF".utf8))
         })
         await model.load()
@@ -200,5 +227,4 @@ extension PayslipFileTests {
         #expect(downloads == 1)
         #expect(await page.user.server.requests == before)
     }
-
 }

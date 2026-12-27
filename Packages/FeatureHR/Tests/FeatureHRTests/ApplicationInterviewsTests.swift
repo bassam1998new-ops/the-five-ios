@@ -228,7 +228,11 @@ extension ApplicationInterviewsTests {
         let intent = try #require(setup.store.entry(row.id, context: setup.parent.interviews.context))
         let gate = InterviewVerificationGate()
         let original = ApplicationInterviewDraft(row, change: .completed)
-        let running = Task { await intent.submit(original, selection: setup.model.selection, context: setup.parent.context) { _ in
+        let running = Task { await intent.submit(
+            original,
+            selection: setup.model.selection,
+            context: setup.parent.context
+        ) { _ in
             await gate.hold()
             return .success(row)
         } }
@@ -271,7 +275,8 @@ extension ApplicationInterviewsTests {
             candidateID: exact.candidateID, roleID: exact.roleID, applicationID: UUID()
         )
         // A different application cannot even establish a pending write for this interview.
-        let invalid = await intent.submit(draft, selection: wrongApplication, context: setup.parent.context) { _ in .success(row) }
+        let invalid = await intent
+            .submit(draft, selection: wrongApplication, context: setup.parent.context) { _ in .success(row) }
         #expect(!invalid && intent.write.unconfirmedDraft == nil)
         #expect(await setup.signedIn.server.writeKeys.isEmpty)
 
@@ -283,7 +288,8 @@ extension ApplicationInterviewsTests {
         )
         let path = "/v1/hiring/interviews/" + row.id.uuidString.lowercased()
         await setup.signedIn.server.failNext(path, .offline)
-        let result = await intent.submit(draft, selection: retained, context: setup.parent.context) { _ in .success(row) }
+        let result = await intent
+            .submit(draft, selection: retained, context: setup.parent.context) { _ in .success(row) }
         #expect(!result && intent.requiredSelection == retained && intent.write.unconfirmedDraft == draft)
         let before = await setup.signedIn.server.requests.count
         #expect(!setup.model.canRetry(row.id))

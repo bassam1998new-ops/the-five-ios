@@ -129,7 +129,9 @@ public extension LiveAPI {
         }
     }
 
-    func selectedTeamDay(_ scope: SessionScope, person: UUID, date: String) async -> Result<SelectedTeamDay, APIProblem> {
+    func selectedTeamDay(_ scope: SessionScope, person: UUID,
+                         date: String) async -> Result<SelectedTeamDay, APIProblem>
+    {
         guard ServerDate.isDay(date) else { return .failure(APIProblem(.invalid)) }
         return await read(scope) { client in
             let response = try await client.getAttendanceTeamDay(
@@ -168,8 +170,8 @@ public extension LiveAPI {
             }
             guard days.allSatisfy({ $0.day.hasPrefix(month + "-") }),
                   Set(days.map(\.day)).count == days.count else { throw APIProblem(.unreachable) }
-            return PersonMonth(
-                month: data.month, name: try employeeText(data.person.name),
+            return try PersonMonth(
+                month: data.month, name: employeeText(data.person.name),
                 workedMinutes: AttendanceWire.workedMinutes(data.summary.hours, days: days), days: days
             )
         }
@@ -203,8 +205,7 @@ extension AttendanceWire {
     /// Reads "12h 5m". A zero total beside days that have both readings was never added up.
     static func workedMinutes(_ text: String, days: [PersonMonthDay]) -> Int? {
         let parts = text.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-        guard parts.count == 2 else { return nil }
-        guard parts[0] <= (Int.max - parts[1]) / 60 else { return nil }
+        guard parts.count == 2, parts[0] <= (Int.max - parts[1]) / 60 else { return nil }
         let total = parts[0] * 60 + parts[1]
         let uncounted = days.contains { $0.minutes == nil && $0.firstIn != nil && $0.lastOut != nil }
         return total == 0 && uncounted ? nil : total

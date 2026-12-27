@@ -15,7 +15,12 @@ final class SelectedTeamDayModel {
     @ObservationIgnored private var ticket = UUID()
     @ObservationIgnored private let now: @MainActor () -> Date
 
-    init(context: HRFeatureContext, employee: UUID, selected: String?, now: @escaping @MainActor () -> Date = Date.init) {
+    init(
+        context: HRFeatureContext,
+        employee: UUID,
+        selected: String?,
+        now: @escaping @MainActor () -> Date = Date.init
+    ) {
         self.context = context
         self.employee = employee
         self.selected = selected

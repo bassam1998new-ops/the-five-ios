@@ -20,7 +20,8 @@ enum PreviewAttendance {
                 ? places(call, person, &state) : nil
         }
         guard state.features.contains("attendance") else { return nil }
-        return call.method == "GET" && pieces.first == "me" ? own(call, person, day: pieces.count > 1, state: state) : nil
+        return call.method == "GET" && pieces
+            .first == "me" ? own(call, person, day: pieces.count > 1, state: state) : nil
     }
 
     // MARK: Corrections

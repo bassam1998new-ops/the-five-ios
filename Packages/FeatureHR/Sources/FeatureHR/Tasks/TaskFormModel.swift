@@ -21,7 +21,12 @@ final class TaskFormModel: Identifiable {
     private(set) var errorKey: String?
     private let reload: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, task: WorkTask?, write: OnceWrite = OnceWrite(), reload: @escaping @MainActor () async -> Void) {
+    init(
+        context: HRFeatureContext,
+        task: WorkTask?,
+        write: OnceWrite = OnceWrite(),
+        reload: @escaping @MainActor () async -> Void
+    ) {
         self.context = context
         self.write = write
         self.task = task
@@ -72,7 +77,13 @@ final class TaskFormModel: Identifiable {
         errorKey = nil
         let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, task] key in
             if let task {
-                await context.currentWorkAPI.updateTask(context.scope, key: key, id: task.id, version: task.version, fields)
+                await context.currentWorkAPI.updateTask(
+                    context.scope,
+                    key: key,
+                    id: task.id,
+                    version: task.version,
+                    fields
+                )
             } else {
                 await context.currentWorkAPI.createTask(context.scope, key: key, fields)
             }

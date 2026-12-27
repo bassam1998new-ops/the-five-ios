@@ -95,7 +95,8 @@ final class ServiceRequestModel {
 
     /// A clean form, unless a send is still waiting to be checked.
     func compose() {
-        guard context.admitsOwn(.requests, requiring: [.uploads]), write.unconfirmedDraft == nil, !write.isSending else { return }
+        guard context.admitsOwn(.requests, requiring: [.uploads]), write.unconfirmedDraft == nil,
+              !write.isSending else { return }
         write.clear()
         kind = .transportation
         trip = .oneWay

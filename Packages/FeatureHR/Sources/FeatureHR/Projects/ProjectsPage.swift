@@ -28,7 +28,12 @@ struct ProjectsPage: View {
                 if model.list.value?.canManage == true {
                     Button {
                         model.write.clear()
-                        form = ProjectFormModel(context: model.context, project: nil, write: model.write, reload: model.load)
+                        form = ProjectFormModel(
+                            context: model.context,
+                            project: nil,
+                            write: model.write,
+                            reload: model.load
+                        )
                     } label: {
                         Label(copy("add"), systemImage: "plus")
                             .frame(minHeight: CGFloat.five.minTapTarget)

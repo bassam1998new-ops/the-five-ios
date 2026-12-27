@@ -16,7 +16,12 @@ struct ComparedRoleCandidate: Identifiable, Equatable, Sendable {
     let skills: [String]
     let panel: RoleComparisonPanel?
 
-    init(detail: HiringCandidateDetail, application: HiringApplication, payVisible: Bool, panel: RoleComparisonPanel? = nil) {
+    init(
+        detail: HiringCandidateDetail,
+        application: HiringApplication,
+        payVisible: Bool,
+        panel: RoleComparisonPanel? = nil
+    ) {
         id = detail.candidate.id
         name = detail.candidate.name
         stage = application.stage
@@ -158,7 +163,8 @@ final class RoleCandidateComparisonModel {
         }
         let roleAnswer = await api.hiringRole(context.scope, id: roleID)
         guard case let .success(role) = roleAnswer, role.role.id == originalRole.role.id,
-              role.role.status != .archived, context.isCurrent(), !Task.isCancelled else {
+              role.role.status != .archived, context.isCurrent(), !Task.isCancelled
+        else {
             if case let .failure(problem) = roleAnswer { return .failure(problem) }
             return .failure(APIProblem(.notFound))
         }

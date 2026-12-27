@@ -26,7 +26,8 @@ public final class InterviewIntentStore {
     }
 
     func admits(_ context: HRFeatureContext) -> Bool {
-        !isRetired && context.isCurrent() && scope == context.scope && space == .management && context.space == .management
+        !isRetired && context.isCurrent() && scope == context.scope && space == .management && context
+            .space == .management
             && context.has(.hiring)
             && (context.can(.management(.candidates)) || context.can(.management(.hiringPipeline)))
     }
@@ -142,7 +143,8 @@ final class InterviewIntent {
                 context: HRFeatureContext, verify: Verify) async -> Bool
     {
         guard context.isCurrent(), draft.id == id, !isLocked,
-              selection == nil || selection?.applicationID == draft.applicationID else {
+              selection == nil || selection?.applicationID == draft.applicationID
+        else {
             return false
         }
         requiredSelection = selection

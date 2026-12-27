@@ -243,7 +243,6 @@ final class CandidatesModel {
         await intakeAbility.refuse(problem)
         await interviews.forget(problem)
     }
-
 }
 
 extension CandidatesModel {

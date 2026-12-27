@@ -56,13 +56,15 @@ extension AppModel {
     func restoreNavigation(in workspace: Workspace) {
         defer { savedNavigation = nil }
         guard let savedNavigation, workspace.scope == savedNavigation.scope,
-              workspace.authorityRevision == savedNavigation.revision, workspace.employeeID == savedNavigation.employeeID,
+              workspace.authorityRevision == savedNavigation.revision,
+              workspace.employeeID == savedNavigation.employeeID,
               space(in: workspace) == savedNavigation.space,
               destinations(in: workspace, space: savedNavigation.space).contains(savedNavigation.destination)
         else { return }
         arrival = savedNavigation.destination
         if savedNavigation.destination == .employee(.payslips), workspace.employeeID != nil,
-           workspace.features.contains(.payslips), workspace.features.contains(.payslipPDF) {
+           workspace.features.contains(.payslips), workspace.features.contains(.payslipPDF)
+        {
             pendingPayslip = savedNavigation.payslipID
         }
     }

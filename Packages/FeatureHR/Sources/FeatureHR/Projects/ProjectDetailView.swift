@@ -8,8 +8,18 @@ struct ProjectDetailView: View {
     @State private var confirmsArchive = false
     @Environment(\.dismiss) private var dismiss
 
-    init(context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(), listChanged: @escaping @MainActor () async -> Void) {
-        _model = State(initialValue: ProjectDetailModel(context: context, id: id, write: write, listChanged: listChanged))
+    init(
+        context: HRFeatureContext,
+        id: UUID,
+        write: OnceWrite = OnceWrite(),
+        listChanged: @escaping @MainActor () async -> Void
+    ) {
+        _model = State(initialValue: ProjectDetailModel(
+            context: context,
+            id: id,
+            write: write,
+            listChanged: listChanged
+        ))
     }
 
     private var copy: WorkCopy {

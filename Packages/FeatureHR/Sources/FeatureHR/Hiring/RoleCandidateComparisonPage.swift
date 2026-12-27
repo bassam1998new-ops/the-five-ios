@@ -153,8 +153,8 @@ struct RoleCandidateComparisonPage: View {
     private func competencyLabel(
         _ key: String, _ first: RoleComparisonPanel.Competency?, _ second: RoleComparisonPanel.Competency?
     ) -> String {
-        let labels = Set([first?.label, second?.label].compactMap { $0 })
-        let arabic = Set([first?.arabicLabel, second?.arabicLabel].compactMap { $0 })
+        let labels = Set([first?.label, second?.label].compactMap(\.self))
+        let arabic = Set([first?.arabicLabel, second?.arabicLabel].compactMap(\.self))
         if language == .arabic, arabic.count == 1, let label = arabic.first { return label }
         return labels.count == 1 ? labels.first ?? key : key
     }

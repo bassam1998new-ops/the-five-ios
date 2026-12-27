@@ -88,7 +88,8 @@ public final class PayslipsModel {
         let model = PayslipProblemModel(context: context, payslipID: id) { [weak self] in
             guard let self, mayRead else { return false }
             if detailID == id { return detail.problem == nil && !detail.isLoading && detail.value?.summary.id == id }
-            return payslips.problem == nil && !payslips.isLoading && payslips.value?.contains(where: { $0.id == id }) == true
+            return payslips.problem == nil && !payslips.isLoading && payslips.value?
+                .contains(where: { $0.id == id }) == true
         }
         problems[id] = model
         return model
@@ -281,5 +282,4 @@ private extension PayslipsModel {
         pdfProblem = problem
         if changed { await context.refreshConfiguration() }
     }
-
 }

@@ -275,12 +275,12 @@ final class ApprovalsModel {
         Write { [weak self] draft, key in
             guard let self, isCurrent() else { return .failure(APIProblem(.denied)) }
             let canStart = original.map { $0.canDecide && currentItem(id) == $0 } ?? false
-            guard canStart || self.canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
+            guard canStart || canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
             let result = await intents.run(id, intent: .decision(draft), proposedKey: key, canStart: canStart) {
                 originalKey, _ in
                 await self.sendDecision(id, draft, key: originalKey)
             }
-            await self.settle(id, draft.verdict, result)
+            await settle(id, draft.verdict, result)
             return result
         }
     }

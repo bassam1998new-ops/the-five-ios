@@ -84,7 +84,8 @@ struct ManagementHomePage: View {
                     .accessibilityIdentifier("management-needs-you-count")
                 ForEach(actionable.prefix(3)) { item in
                     Button {
-                        guard context.isCurrent(), requests.load.problem == nil, !requests.load.isLoading else { return }
+                        guard context.isCurrent(), requests.load.problem == nil,
+                              !requests.load.isLoading else { return }
                         context.openManagementRequest(.inbox(item.id))
                     } label: {
                         ApprovalRow(item: item, language: context.language)
@@ -135,7 +136,8 @@ struct ManagementHomePage: View {
 
     private func loadDashboard() async {
         guard context.isCurrent() else { return }
-        let problem = await dashboard.load { [context] in await context.managementAPI.managementDashboard(context.scope) }
+        let problem = await dashboard
+            .load { [context] in await context.managementAPI.managementDashboard(context.scope) }
         context.reportManagementProblem(problem)
     }
 }

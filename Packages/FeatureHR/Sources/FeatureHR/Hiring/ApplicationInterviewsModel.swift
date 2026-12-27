@@ -144,7 +144,8 @@ final class ApplicationInterviewsModel {
 
     func load() async {
         guard !hasRetired, context.has(.hiring), context.space == .management,
-              context.can(.management(.candidates)) || context.can(.management(.hiringPipeline)) else {
+              context.can(.management(.candidates)) || context.can(.management(.hiringPipeline))
+        else {
             retire()
             return
         }
@@ -168,7 +169,8 @@ final class ApplicationInterviewsModel {
         let ticket = generation
         isLoadingMore = true
         defer { if generation == ticket { isLoadingMore = false } }
-        guard let next = await readPage(offset: previous.consumedOffset, ticket: ticket), current(ticket) else { return }
+        guard let next = await readPage(offset: previous.consumedOffset, ticket: ticket),
+              current(ticket) else { return }
         guard next.total == previous.total, previous.editable == next.editable,
               next.consumedOffset > previous.consumedOffset,
               Set(previous.rows.map(\.id)).isDisjoint(with: next.rows.map(\.id)),

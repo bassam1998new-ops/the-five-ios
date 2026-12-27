@@ -65,7 +65,8 @@ final class TeamAttendanceModel {
                 let answer = await context.managementAPI.teamDay(context.scope, day: wanted)
                 guard context.isCurrent(), self.day == wanted, WorkplaceTime.day(of: now()) == evaluated
                 else { return .failure(APIProblem(.denied)) }
-                return answer.flatMap { $0.evaluatedForCairoDate == evaluated ? .success($0) : .failure(.init(.unreachable)) }
+                return answer
+                    .flatMap { $0.evaluatedForCairoDate == evaluated ? .success($0) : .failure(.init(.unreachable)) }
             })
         case .people:
             await note(roster.load { [context] in await context.managementAPI.teamPeople(context.scope) })
@@ -100,7 +101,8 @@ final class PersonMonthModel {
     private let latest: String
 
     init(context: HRFeatureContext, person: TeamPerson, month: String, initialDay: String? = nil,
-         latestMonth: String? = nil) {
+         latestMonth: String? = nil)
+    {
         self.context = context
         self.person = person
         shownMonth = month

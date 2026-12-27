@@ -111,7 +111,6 @@ enum DinaFrame: Equatable {
     case event(DinaStreamEvent)
     case ending(DinaEnding)
     case ignored
-
 }
 
 /// A stream is one exact run for one conversation. Known malformed or cross-run frames are never

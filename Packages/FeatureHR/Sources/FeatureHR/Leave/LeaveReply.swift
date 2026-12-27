@@ -42,7 +42,8 @@ extension LeaveModel {
     func reply(to id: UUID, _ message: String) async {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isAdmitted, requests.problem == nil, !requests.isLoading, request(id)?.status == .moreInfo,
-              request(id)?.messages.last?.kind == .question, !text.isEmpty, text.utf16.count <= LeaveMessage.limit else { return }
+              request(id)?.messages.last?.kind == .question, !text.isEmpty,
+              text.utf16.count <= LeaveMessage.limit else { return }
         let write = replyWrite(for: id)
         guard write.unconfirmedDraft == nil else { return }
         await write.send(text)

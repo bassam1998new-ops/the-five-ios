@@ -170,7 +170,8 @@ final class InterviewsModel {
         switch result {
         case let .success(value):
             guard let row = value.interviews.first(where: { $0.id == draft.id }),
-                  row.applicationID == draft.applicationID else {
+                  row.applicationID == draft.applicationID
+            else {
                 return .failure(APIProblem(.notFound))
             }
             if let problem = await verifyCandidate(selection) { return .failure(problem) }

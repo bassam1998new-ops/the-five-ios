@@ -169,8 +169,7 @@ public extension LiveAPI {
     func deleteDinaConversation(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<UUID, APIProblem> {
         await write(scope, key: key) { client, _ in
             let response = try await client.deleteDinaConversation(path: .init(id: DinaWire.text(id))).ok.body.json
-            guard response.ok, response.data.deleted else { throw APIProblem(.outcomeUnknown) }
-            guard let confirmed = try? DinaWire.same(response.data.id, id) else {
+            guard response.ok, response.data.deleted, let confirmed = try? DinaWire.same(response.data.id, id) else {
                 throw APIProblem(.outcomeUnknown)
             }
             return confirmed

@@ -148,7 +148,8 @@ final class PayrollEmployeesModel {
     /// roster read. A stale selection never opens whichever profile now occupies its page.
     func readProfile(_ selection: PayrollProfileSelection) async -> Result<PayrollProfileSummary, APIProblem> {
         guard session.isCurrent, context.has(.payroll), context.space == .management,
-              context.can(.management(.payrollEmployees)) else {
+              context.can(.management(.payrollEmployees))
+        else {
             return .failure(APIProblem(.denied))
         }
         guard profilePages[selection.id] == selection.page,

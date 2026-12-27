@@ -129,7 +129,8 @@ public final class PersonModel: PersonDossierRetiring {
         // Older non-dossier callers keep the original Overview read, but cannot admit the new sections.
         guard context.isCurrent() else { return }
         guard let dossier else {
-            await context.reportManagementProblem(record.load { await context.managementAPI.person(context.scope, id: id) })
+            await context
+                .reportManagementProblem(record.load { await context.managementAPI.person(context.scope, id: id) })
             if record.value != nil { await access.load() }
             return
         }
@@ -148,7 +149,8 @@ public final class PersonModel: PersonDossierRetiring {
         let problem = await record.load(fresh: true) {
             let answer = await scoped.person()
             guard self.context.isCurrent(), dossier.checkCurrent(), self.recordTicket == current,
-                  !Task.isCancelled else {
+                  !Task.isCancelled
+            else {
                 return .failure(APIProblem(.denied))
             }
             return answer

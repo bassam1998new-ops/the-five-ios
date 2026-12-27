@@ -30,7 +30,10 @@ final class ProjectsModel {
         let fresh = loadedFilter.map { $0 != status } ?? false
         loadedFilter = status
         await context.noteWorkProblem(
-            list.load(fresh: fresh) { [context] in await context.currentWorkAPI.projects(context.scope, status: status) }
+            list
+                .load(fresh: fresh) { [context] in
+                    await context.currentWorkAPI.projects(context.scope, status: status)
+                }
         )
     }
 }
@@ -49,7 +52,8 @@ final class ProjectDetailModel {
     private let listChanged: @MainActor () async -> Void
 
     init(context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(),
-         listChanged: @escaping @MainActor () async -> Void) {
+         listChanged: @escaping @MainActor () async -> Void)
+    {
         self.context = context
         self.id = id
         self.write = write
@@ -100,7 +104,13 @@ final class ProjectDetailModel {
             name: project.name, status: status, startDay: project.startDay, dueDay: project.dueDay
         )
         await write.runReviewed(context, reload: reload) { [context] key in
-            await context.currentWorkAPI.updateProject(context.scope, key: key, id: project.id, stamp: project.stamp, fields)
+            await context.currentWorkAPI.updateProject(
+                context.scope,
+                key: key,
+                id: project.id,
+                stamp: project.stamp,
+                fields
+            )
         }
     }
 
@@ -108,9 +118,9 @@ final class ProjectDetailModel {
         guard context.isCurrent(), detail.value?.canManage == true, detail.problem == nil,
               !detail.isLoading, let project = detail.value?.project else { return }
         // A confirmed archive leaves nothing to read here, so only the list is loaded again.
-        let done: UUID? = await write.runReviewed(context, reload: reload, { [context] key in
+        let done: UUID? = await write.runReviewed(context, reload: reload) { [context] key in
             await context.currentWorkAPI.archiveProject(context.scope, key: key, id: project.id, stamp: project.stamp)
-        })
+        }
         if done != nil {
             isArchived = true
             await listChanged()
@@ -167,7 +177,8 @@ final class ProjectFormModel: Identifiable {
     private let reload: @MainActor () async -> Void
 
     init(context: HRFeatureContext, project: Project?, write: OnceWrite = OnceWrite(),
-         reload: @escaping @MainActor () async -> Void) {
+         reload: @escaping @MainActor () async -> Void)
+    {
         self.context = context
         self.project = project
         self.write = write
@@ -208,7 +219,13 @@ final class ProjectFormModel: Identifiable {
         errorKey = nil
         let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, project] key in
             if let project {
-                await context.currentWorkAPI.updateProject(context.scope, key: key, id: project.id, stamp: project.stamp, fields)
+                await context.currentWorkAPI.updateProject(
+                    context.scope,
+                    key: key,
+                    id: project.id,
+                    stamp: project.stamp,
+                    fields
+                )
             } else {
                 await context.currentWorkAPI.createProject(context.scope, key: key, fields)
             }

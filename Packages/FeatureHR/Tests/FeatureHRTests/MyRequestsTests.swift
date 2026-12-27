@@ -9,7 +9,10 @@ import Testing
 struct MyRequestsTests {
     private func open(_ server: PreviewServer = PreviewServer(enabling: [.uploads])) async throws -> MyRequestsModel {
         let me = try await SignedIn(.employee, server: server)
-        let page = try await MyRequestsModel(context: me.context(features: [.uploads], destinations: [.employee(.requests)]))
+        let page = try await MyRequestsModel(context: me.context(
+            features: [.uploads],
+            destinations: [.employee(.requests)]
+        ))
         await page.load()
         return page
     }
@@ -113,5 +116,4 @@ struct MyRequestsTests {
         let calls = await server.requests.filter { $0.hasSuffix("/cancel") }
         #expect(calls.count == (answerLost ? 1 : 2))
     }
-
 }

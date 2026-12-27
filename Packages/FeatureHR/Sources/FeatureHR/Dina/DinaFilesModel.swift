@@ -119,7 +119,7 @@ final class DinaFilesModel {
         guard previewTicket == ticket, isCurrent(file), !Task.isCancelled else { return }
         let api = context.api.dinaAdmitted { [weak self] in
             guard let self else { return false }
-            return self.admitted && self.previewTicket == ticket && self.isCurrent(file)
+            return admitted && previewTicket == ticket && isCurrent(file)
         }
         switch await api.downloadedDinaArtifact(context.scope, file: file) {
         case let .success(payload):

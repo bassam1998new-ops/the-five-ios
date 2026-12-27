@@ -90,7 +90,7 @@ public extension LiveAPI {
                 status: status?.wireValue, category: category,
                 assignedEmployeeId: assignedEmployeeID?.uuidString.lowercased(), limit: 100
             ))
-                .ok.body.json.data
+            .ok.body.json.data
             let assets = try data.assets.map { item in
                 try Asset(
                     id: AttendanceWire.id(item.id), name: item.name, code: WorkToolsWire.text(item.code),
@@ -112,7 +112,9 @@ public extension LiveAPI {
     }
 
     /// A new asset starts in stock; handing it out is its own step.
-    func createAsset(_ scope: SessionScope, key: UUID = UUID(), _ fields: AssetFields) async -> Result<UUID, APIProblem> {
+    func createAsset(_ scope: SessionScope, key: UUID = UUID(),
+                     _ fields: AssetFields) async -> Result<UUID, APIProblem>
+    {
         await write(scope, key: key) { client, key in
             let data = try await client.createAsset(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 name: fields.name, code: WorkToolsWire.text(fields.code),
@@ -151,7 +153,9 @@ public extension LiveAPI {
         return await changeAsset(scope, key: key, id, body, nulls: nulls)
     }
 
-    func archiveAsset(_ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
+    func archiveAsset(_ scope: SessionScope, key: UUID = UUID(), id: UUID,
+                      stamp: String) async -> Result<UUID, APIProblem>
+    {
         await changeAsset(scope, key: key, id, .init(archived: true, expectedUpdatedAt: stamp))
     }
 }

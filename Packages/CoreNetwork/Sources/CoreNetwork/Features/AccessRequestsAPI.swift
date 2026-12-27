@@ -64,7 +64,8 @@ public extension LiveAPI {
             guard response.ok else { throw APIProblem(.unreachable) }
             let requests = try response.data.requests.map { row in
                 try WaitingAccessRequest(
-                    id: employeeUUID(row.id), requesterName: employeeText(row.requesterName), section: employeeText(row.section),
+                    id: employeeUUID(row.id), requesterName: employeeText(row.requesterName),
+                    section: employeeText(row.section),
                     reason: peopleOptional(row.reason), createdAt: employeeInstant(row.createdAt),
                     canDecideHere: row.canDecideHere
                 )

@@ -114,7 +114,6 @@ extension AppModelTests {
         #expect(after.scope == before.scope && after.id != before.id && toolbar.isRetired)
     }
 
-
     @Test func aLateConfigurationCannotReopenAMaintenanceGateFromAnotherForegroundEpoch() async throws {
         let server = PreviewServer()
         let model = try app(server, person: .owner)

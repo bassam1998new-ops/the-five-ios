@@ -10,6 +10,7 @@ struct TeamAttendancePage: View {
         let person: TeamPerson
         let day: String?
     }
+
     @State private var schedule: Schedule?
 
     private enum Schedule: Hashable {

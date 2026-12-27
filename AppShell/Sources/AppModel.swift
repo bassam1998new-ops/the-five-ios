@@ -301,7 +301,9 @@ extension AppModel {
         accessUnverified = false
         let enabled = updatesScope == scope ? features : features.subtracting([.releaseNotes])
         let candidate = Workspace.admitted(scope: scope, record: record, features: enabled, validUntil: validUntil)
-        if let previous = workspace, previous.entitlements.isValid(at: now()), previous.hasSameAuthority(as: candidate) {
+        if let previous = workspace, previous.entitlements.isValid(at: now()),
+           previous.hasSameAuthority(as: candidate)
+        {
             workspace = candidate.withIdentity(previous.id)
         } else {
             workspace = candidate
@@ -345,7 +347,8 @@ extension AppModel {
     private func lookForUpdates(_ scope: SessionScope, epoch: UUID, id: UUID) async {
         guard canRebuild(scope: scope, epoch: epoch),
               case let .success(notes) = await api.releaseNotes(scope, arabic: language == .arabic), !notes.isEmpty,
-              notesLookupID == id, canRebuild(scope: scope, epoch: epoch), features.contains(.releaseNotes) else { return }
+              notesLookupID == id, canRebuild(scope: scope, epoch: epoch),
+              features.contains(.releaseNotes) else { return }
         updatesScope = scope
         await rebuild(scope: scope, epoch: epoch, lookUpNotes: false)
     }

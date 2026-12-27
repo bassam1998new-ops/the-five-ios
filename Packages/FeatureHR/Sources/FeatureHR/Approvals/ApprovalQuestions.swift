@@ -22,7 +22,11 @@ extension ApprovalsModel {
 
     /// Whoever may decide a request may ask about it. Does nothing while something on it is open.
     func ask(_ id: ApprovalItem.ID, note: String, proof: [ProofKind] = []) async {
-        guard id.kind.canAsk, let item = currentItem(id), item.canDecide, Self.isReady(id.kind, note: note, proof: proof),
+        guard id.kind.canAsk, let item = currentItem(id), item.canDecide, Self.isReady(
+                  id.kind,
+                  note: note,
+                  proof: proof
+              ),
               !isOpen(id), !intents.isOpen(id)
         else { return }
         let write = asks[id] ?? makeAsk(id, row: item)
@@ -45,7 +49,7 @@ extension ApprovalsModel {
         Ask { [weak self] draft, key in
             guard let self, isCurrent() else { return .failure(APIProblem(.denied)) }
             let canStart = original.map { $0.canDecide && currentItem(id) == $0 } ?? false
-            guard canStart || self.canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
+            guard canStart || canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
             let result = await intents.run(id, intent: .question(draft), proposedKey: key, canStart: canStart) {
                 originalKey, retry in
                 if retry {
@@ -59,7 +63,7 @@ extension ApprovalsModel {
                 return await self.sendQuestion(id, draft, key: originalKey)
             }
             if case let .failure(problem) = result, problem.kind != .savedEarlier {
-                await self.askFailed(id, problem)
+                await askFailed(id, problem)
             }
             return result
         }

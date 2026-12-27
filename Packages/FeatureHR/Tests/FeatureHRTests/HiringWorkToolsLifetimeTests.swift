@@ -26,7 +26,7 @@ struct HiringWorkToolsLifetimeTests {
         )
     }
 
-    @Test func shortAndDuplicateOnlyHiringPagesConsumeRawOffsetsWithoutClaimingAllRows() async throws {
+    @Test func shortAndDuplicateOnlyHiringPagesConsumeRawOffsetsWithoutClaimingAllRows() async {
         let one = Row(), two = Row(), three = Row()
         let pages = HiringPages<HiringNoQuestion, Page>(pageSize: 2)
         var offsets: [Int] = []

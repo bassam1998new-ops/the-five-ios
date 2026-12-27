@@ -26,10 +26,10 @@ final class DinaMemoryModel {
         self.context = context
         addition = SafeWrite { _, _ in .failure(APIProblem(.unreachable)) }
         addition = SafeWrite { [weak self, context] text, key in
-            guard let self, self.admitted else { return .failure(APIProblem(.signedOut)) }
+            guard let self, admitted else { return .failure(APIProblem(.signedOut)) }
             let epoch = epoch
             let result = await api.addDinaMemory(context.scope, key: key, text: text)
-            guard self.admitted, self.epoch == epoch, !Task.isCancelled else {
+            guard admitted, self.epoch == epoch, !Task.isCancelled else {
                 return .failure(APIProblem(.signedOut))
             }
             await settleAddition(text, result)

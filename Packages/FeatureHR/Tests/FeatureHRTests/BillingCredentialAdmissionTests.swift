@@ -85,7 +85,6 @@ struct BillingCredentialAdmissionTests {
         #expect(await me.session.owns(me.scope) && admission.isCurrent)
     }
 
-
     private func pageContext(
         _ base: HRFeatureContext, api: LiveAPI, retirement: HRFeatureRetirement
     ) -> HRFeatureContext {
@@ -147,5 +146,4 @@ struct BillingCredentialAdmissionTests {
         #expect(original.summary.value == nil && original.invoices.value == nil)
         replacementPage.retire()
     }
-
 }

@@ -11,7 +11,8 @@ struct WorkspaceView: View {
 
     var body: some View {
         if let space = model.space(in: workspace),
-           let lease = model.featureRetirement(in: workspace, space: space) {
+           let lease = model.featureRetirement(in: workspace, space: space)
+        {
             SpaceView(
                 model: model, workspace: workspace, space: space, spaceLease: lease,
                 destinations: model.destinations(in: workspace, space: space)
@@ -94,11 +95,13 @@ struct SpaceView: View {
     @ViewBuilder
     private func page(_ destination: HRSpaceDestination) -> some View {
         if let lease = model.featureRetirement(in: workspace, space: space, destination: destination),
-           current(lease), model.destinations(in: workspace, space: space).contains(destination) {
+           current(lease), model.destinations(in: workspace, space: space).contains(destination)
+        {
             let pageContext = context(lease: lease, destination: destination)
             let dossier = destination == .management(.people)
                 ? model.personDossierAdmission(in: workspace, space: space) : nil
-            let billing = destination == .management(.settings) ? model.billingAdmission(in: workspace, space: space) : nil
+            let billing = destination == .management(.settings) ? model
+                .billingAdmission(in: workspace, space: space) : nil
             let content = HRFeaturePages.page(
                 destination, context: pageContext,
                 checkinFlow: destination == .employee(.checkIn) ? model.checkinFlow(in: workspace) : nil,
@@ -156,9 +159,12 @@ struct SpaceView: View {
             refreshConfiguration: { if permits() { await model.activate() } },
             payslipPDFAvailability: space == .employee ? model.payslipAvailability : nil,
             approvalIntentStore: model.approvalIntentStore(in: workspace, space: space),
-            managementRequestArrival: model.pendingManagementRequest?.destination == destination ? model.pendingManagementRequest : nil,
+            managementRequestArrival: model.pendingManagementRequest?.destination == destination ? model
+                .pendingManagementRequest : nil,
             openManagementRequest: { if permits() { openManagementRequest($0) } },
-            consumeManagementRequest: { permits() && destination == $0.destination && model.consumeManagementRequest($0) },
+            consumeManagementRequest: {
+                permits() && destination == $0.destination && model.consumeManagementRequest($0)
+            },
             requestedPayslipID: destination == .employee(.payslips) ? model.pendingPayslip : nil,
             consumeRequestedPayslip: {
                 permits() && destination == .employee(.payslips) && model.consumeRequestedPayslip($0)

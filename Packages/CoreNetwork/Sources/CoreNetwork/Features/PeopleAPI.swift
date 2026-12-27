@@ -111,7 +111,8 @@ public extension LiveAPI {
                 )
             }
             guard items.count <= limit, Set(items.map(\.id)).count == items.count,
-                  data.total >= offset + items.count || items.isEmpty, data.total >= 0 else {
+                  data.total >= offset + items.count || items.isEmpty, data.total >= 0
+            else {
                 throw APIProblem(.unreachable)
             }
             return PeoplePage(items: items, total: data.total)

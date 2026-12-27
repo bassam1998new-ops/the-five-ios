@@ -157,14 +157,22 @@ final class TasksModel {
     }
 
     func toggle(_ task: WorkTask) async {
-        guard context.isCurrent(), list.value?.contains(task) == true, list.problem == nil, !list.isLoading else { return }
+        guard context.isCurrent(), list.value?.contains(task) == true, list.problem == nil,
+              !list.isLoading else { return }
         await write.runReviewed(context, reload: load) { [context] key in
-            await context.currentWorkAPI.setTaskDone(context.scope, key: key, id: task.id, version: task.version, done: !task.isDone)
+            await context.currentWorkAPI.setTaskDone(
+                context.scope,
+                key: key,
+                id: task.id,
+                version: task.version,
+                done: !task.isDone
+            )
         }
     }
 
     func archive(_ task: WorkTask) async {
-        guard context.isCurrent(), list.value?.contains(task) == true, list.problem == nil, !list.isLoading else { return }
+        guard context.isCurrent(), list.value?.contains(task) == true, list.problem == nil,
+              !list.isLoading else { return }
         await write.runReviewed(context, reload: load, retryReview: { [context] in
             await Self.reviewArchive(task, context: context)
         }) { [context] key in
@@ -174,7 +182,9 @@ final class TasksModel {
 
     /// This DELETE has no expected version. The original exact caller-visible row must still
     /// be present before retrying its key. A missing record proves neither a receipt nor a safe resend.
-    private static func reviewArchive(_ original: WorkTask, context: HRFeatureContext) async -> Result<Bool, APIProblem> {
+    private static func reviewArchive(_ original: WorkTask,
+                                      context: HRFeatureContext) async -> Result<Bool, APIProblem>
+    {
         var offset = 0
         let status: TaskListStatus = original.isDone ? .done : .open
         for _ in 0 ..< 10 {

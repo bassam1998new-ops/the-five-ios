@@ -73,7 +73,8 @@ final class PayrollRunsModel {
             let known = Set(shown.items.map(\.id))
             guard known.isDisjoint(with: next.items.map(\.id)),
                   shown.total == nil || next.total == nil || shown.total == next.total,
-                  !next.items.isEmpty else {
+                  !next.items.isEmpty
+            else {
                 moreProblem = APIProblem(.conflict)
                 return
             }

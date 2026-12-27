@@ -108,7 +108,9 @@ public extension LiveAPI {
         }
     }
 
-    func createCalendarEvent(_ scope: SessionScope, key: UUID = UUID(), _ fields: CalendarEventFields) async -> Result<UUID, APIProblem> {
+    func createCalendarEvent(_ scope: SessionScope, key: UUID = UUID(),
+                             _ fields: CalendarEventFields) async -> Result<UUID, APIProblem>
+    {
         await write(scope, key: key) { client, key in
             let kind: Components.Schemas.CreateCalendarEventRequest.kindPayload =
                 switch fields.kind {

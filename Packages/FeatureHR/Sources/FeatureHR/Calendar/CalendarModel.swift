@@ -142,7 +142,8 @@ final class CalendarModel {
     }
 
     func canChange(_ event: CalendarEvent) -> Bool {
-        context.isCurrent() && !write.isLocked && canManage && self.event(event.id) == event && event.applicationID == nil
+        context.isCurrent() && !write.isLocked && canManage && self.event(event.id) == event && event
+            .applicationID == nil
     }
 
     func selectDay(_ day: String) {
@@ -260,7 +261,9 @@ final class CalendarModel {
         write.clear()
         let day = selectedDay ?? WorkplaceTime.day(of: period.contains(now()) ? now() : period.interval.start)
         let start = WorkplaceTime.instant(day: day, clock: "10:00") ?? now()
-        return CalendarFormModel(context: context, event: event, start: start, write: write) { [weak self] saved, status in
+        return CalendarFormModel(context: context, event: event, start: start,
+                                 write: write)
+        { [weak self] saved, status in
             if let saved {
                 self?.show(saved)
             }
@@ -332,15 +335,19 @@ final class CalendarFormModel: Identifiable {
         errorKey = invalidKey
         guard context.isCurrent(), event?.applicationID == nil, let fields else { return false }
         let next = status == event?.status ? nil : status
-        let saved: UUID? = await write.runReviewed(context, reload: { await finished(nil, nil) }, { [context, event] key in
-            if let event {
-                await context.currentWorkAPI.updateCalendarEvent(
-                    context.scope, key: key, id: event.id, stamp: event.stamp, fields, status: next
-                )
-            } else {
-                await context.currentWorkAPI.createCalendarEvent(context.scope, key: key, fields)
+        let saved: UUID? = await write.runReviewed(
+            context,
+            reload: { await finished(nil, nil) },
+            { [context, event] key in
+                if let event {
+                    await context.currentWorkAPI.updateCalendarEvent(
+                        context.scope, key: key, id: event.id, stamp: event.stamp, fields, status: next
+                    )
+                } else {
+                    await context.currentWorkAPI.createCalendarEvent(context.scope, key: key, fields)
+                }
             }
-        })
+        )
         if saved != nil {
             await finished(fields.start, event == nil ? .booked : status)
         }

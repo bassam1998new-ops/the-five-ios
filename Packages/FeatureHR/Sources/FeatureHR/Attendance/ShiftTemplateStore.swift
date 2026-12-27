@@ -30,7 +30,8 @@ public final class ShiftTemplateStore {
     }
 
     func model(id: UUID, context: HRFeatureContext) -> ShiftTemplateModel {
-        guard context.isCurrent(), !isRetired, scope == context.scope, space == .management, context.space == .management,
+        guard context.isCurrent(), !isRetired, scope == context.scope, space == .management,
+              context.space == .management,
               context.can(.management(.attendance)), context.has(.attendanceTeam)
         else {
             let retired = ShiftTemplateModel(id: id, context: context)

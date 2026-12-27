@@ -133,7 +133,8 @@ final class OnceWrite {
                 finishReviewed(context)
                 savedEarlier = true
             } else if problem.leavesWriteUnconfirmed || (wasUncertain
-                && [.tooMany, .signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind)) {
+                && [.tooMany, .signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind))
+            {
                 phase = .unconfirmed
                 context.noteWorkProblem(problem)
                 await reload()

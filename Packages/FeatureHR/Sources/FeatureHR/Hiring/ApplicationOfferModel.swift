@@ -121,7 +121,8 @@ final class ApplicationOfferModel {
     /// A role title is optional presentation, not admission to offers. Only refresh a role that
     /// was already visible in the parent's authorized role list; never retain pay or other fields.
     private func currentRoleTitle(_ ticket: UUID) async -> String? {
-        guard isCurrent(ticket), parent.roles.problem == nil, !parent.roles.isLoading, parent.roleTitle(roleID) != nil else { return nil }
+        guard isCurrent(ticket), parent.roles.problem == nil, !parent.roles.isLoading,
+              parent.roleTitle(roleID) != nil else { return nil }
         let result = await parent.api.hiringRole(parent.scope, id: roleID)
         guard isCurrent(ticket) else { return nil }
         switch result {

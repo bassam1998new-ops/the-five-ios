@@ -52,7 +52,14 @@ public extension LiveAPI {
                 else { throw APIProblem(.unreachable) }
             }
             let items = try data.items.map { row in
-                try PayrollRunSummary(row.id, row.period, row.status.rawValue, row.currency, row.itemCount, row.netMinor)
+                try PayrollRunSummary(
+                    row.id,
+                    row.period,
+                    row.status.rawValue,
+                    row.currency,
+                    row.itemCount,
+                    row.netMinor
+                )
             }
             guard Set(items.map(\.id)).count == items.count,
                   items.allSatisfy({ status == nil || $0.status == status })

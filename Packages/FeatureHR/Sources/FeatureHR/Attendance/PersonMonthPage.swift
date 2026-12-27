@@ -6,7 +6,8 @@ struct PersonMonthPage: View {
     @State private var model: PersonMonthModel
 
     init(context: HRFeatureContext, person: TeamPerson, month: String, initialDay: String? = nil,
-         latestMonth: String? = nil) {
+         latestMonth: String? = nil)
+    {
         _model = State(initialValue: PersonMonthModel(context: context, person: person, month: month,
                                                       initialDay: initialDay, latestMonth: latestMonth))
     }

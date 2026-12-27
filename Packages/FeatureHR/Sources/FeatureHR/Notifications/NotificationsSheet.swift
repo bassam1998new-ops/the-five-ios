@@ -189,7 +189,8 @@ struct NotificationsSheet: View {
         Task { await model.markRead(item) }
         let allowed = context.everywhere
         if let arrival = ManagementRequestRoute.leaveNotice(item.targetSection),
-           context.isCurrent(), allowed.contains(.management(.leaves)) {
+           context.isCurrent(), allowed.contains(.management(.leaves))
+        {
             dismiss()
             context.openManagementRequest(arrival)
             return

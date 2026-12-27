@@ -158,7 +158,8 @@ final class DinaChatModel {
             return result.map(\.messages)
         }
         guard admitted, !Task.isCancelled, historyTicket == ticket, epoch == selection,
-              conversationID == id, self.history === history else {
+              conversationID == id, self.history === history
+        else {
             return
         }
         if let problem {

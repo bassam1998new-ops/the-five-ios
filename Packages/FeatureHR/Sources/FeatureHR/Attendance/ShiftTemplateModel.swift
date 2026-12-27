@@ -109,8 +109,8 @@ final class ShiftTemplateModel {
     /// A different authority is retired by the owner and is never rebound here.
     func bind(_ next: HRFeatureContext) {
         guard !isRetired, next.isCurrent(), next.scope == context.scope, next.space == context.space,
-              next.authorityRevision == context.authorityRevision else { return }
-        guard !context.isCurrent() else { return }
+              next.authorityRevision == context.authorityRevision,
+              !context.isCurrent() else { return }
         context = next
         binding = UUID()
         observeRetirement()
@@ -194,7 +194,8 @@ final class ShiftTemplateModel {
     }
 
     func more() async {
-        guard context.isCurrent(), !isRetired, !isLoading, !waitsForAnswer, let preview, preview.nextOffset != nil else { return }
+        guard context.isCurrent(), !isRetired, !isLoading, !waitsForAnswer, let preview,
+              preview.nextOffset != nil else { return }
         await requestPreview(edit: preview.edit, after: preview)
     }
 
@@ -237,7 +238,12 @@ final class ShiftTemplateModel {
         ticket = current
         isLoading = true
         problem = nil
-        let answer = await context.managementAPI.previewShiftTemplate(context.scope, shift: id, edit: edit, after: previous)
+        let answer = await context.managementAPI.previewShiftTemplate(
+            context.scope,
+            shift: id,
+            edit: edit,
+            after: previous
+        )
         guard ticket == current, context.isCurrent(), !isRetired else { return }
         isLoading = false
         guard !Task.isCancelled else { return }

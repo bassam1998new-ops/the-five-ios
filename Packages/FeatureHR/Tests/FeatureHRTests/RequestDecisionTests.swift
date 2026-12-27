@@ -46,7 +46,8 @@ struct RequestDecisionTests {
         let server = PreviewServer()
         let model = try await inbox(server)
         guard case let .details(details) = try item(model, .details),
-              case let .service(service) = try item(model, .service) else {
+              case let .service(service) = try item(model, .service)
+        else {
             Issue.record("The synthetic pending request rows are missing")
             return
         }
@@ -121,7 +122,8 @@ struct RequestDecisionTests {
         let access = model.api.managementAdmitted { model.currentItem(row.id) == row }
         await model.requestProof.openScopedProof(
             request.id, using: access,
-            link: { await access.serviceProofLink(model.scope, id: request.id, filename: request.proofName ?? "proof") },
+            link: { await access.serviceProofLink(model.scope, id: request.id, filename: request.proofName ?? "proof")
+            },
             stillCurrent: { model.currentItem(row.id) == row }
         )
         let privateCopy = try #require(model.requestProof.url)

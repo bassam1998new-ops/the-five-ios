@@ -26,7 +26,8 @@ final class RecordLeaveModel {
                 )
             },
             balances: { employee, year in
-                await context.managementAPI.teamLeaveBalances(context.scope, year: year).map { $0.balances(of: employee) }
+                await context.managementAPI.teamLeaveBalances(context.scope, year: year)
+                    .map { $0.balances(of: employee) }
             }
         )
         write = SafeWrite { record, key in

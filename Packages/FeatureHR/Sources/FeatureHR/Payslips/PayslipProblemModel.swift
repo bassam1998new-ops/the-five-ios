@@ -34,7 +34,8 @@ final class PayslipProblemModel {
     /// Nil until there is a message of a length the server takes.
     var draft: PayslipProblemDraft? {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard current(), context.admitsOwn(.payslips, requiring: [.payslips]), !text.isEmpty, text.utf16.count <= PayslipProblemDraft.limit else { return nil }
+        guard current(), context.admitsOwn(.payslips, requiring: [.payslips]), !text.isEmpty,
+              text.utf16.count <= PayslipProblemDraft.limit else { return nil }
         return PayslipProblemDraft(category: category, message: text)
     }
 

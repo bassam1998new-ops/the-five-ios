@@ -15,12 +15,18 @@ struct DocumentsFeatureTests {
 
     @Test func aPersonSeesOnlyTheirOwnDocumentsWithTheirExpiry() async throws {
         let owner = try await SignedIn(.owner, server: server())
-        let model = try await DocumentsModel(context: owner.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
+        let model = try await DocumentsModel(
+            context: owner.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
         await model.load()
         #expect(model.rows.map(\.kind) == [.visa], "a wide reach does not widen the personal page")
 
         let employee = try await SignedIn(.employee, server: owner.server)
-        let own = try await DocumentsModel(context: employee.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
+        let own = try await DocumentsModel(
+            context: employee.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
         await own.load()
         #expect(own.rows.map(\.kind) == [.contract, .passport])
         own.statusFilter = .expiring
@@ -47,7 +53,10 @@ struct DocumentsFeatureTests {
 
     @Test func anOpenedFileIsRemovedWhenThePreviewClosesAndOthersStayClosed() async throws {
         let employee = try await SignedIn(.employee, server: server())
-        let model = try await DocumentsModel(context: employee.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
+        let model = try await DocumentsModel(
+            context: employee.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
         await model.load()
         try await model.open(#require(model.rows.first))
         let url = try #require(model.preview.url)
@@ -68,7 +77,10 @@ struct DocumentsFeatureTests {
         let employee = try await SignedIn(.employee, server: server())
         let owner = try await SignedIn(.owner, server: employee.server)
         let management = try await DocumentsModel(context: owner.context(features: features), audience: .everyone)
-        let own = try await DocumentsModel(context: employee.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
+        let own = try await DocumentsModel(
+            context: employee.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
         await management.load()
         await own.load()
         let foreign = try #require(management.rows.first { $0.employeeID != own.context.employeeID })
@@ -80,8 +92,14 @@ struct DocumentsFeatureTests {
 
     @Test func openingAnotherPreviewDoesNotDeleteTheFirstOne() async throws {
         let employee = try await SignedIn(.employee, server: server())
-        let first = try await DocumentsModel(context: employee.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
-        let second = try await DocumentsModel(context: employee.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
+        let first = try await DocumentsModel(
+            context: employee.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
+        let second = try await DocumentsModel(
+            context: employee.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
         await first.load()
         await second.load()
         try await first.open(#require(first.rows.first))
@@ -98,7 +116,10 @@ struct DocumentsFeatureTests {
 
     @Test func aRevokedListClosesItsAlreadyOpenCopy() async throws {
         let employee = try await SignedIn(.employee, server: server())
-        let model = try await DocumentsModel(context: employee.context(features: features, destinations: [.employee(.documents)]), audience: .mine)
+        let model = try await DocumentsModel(
+            context: employee.context(features: features, destinations: [.employee(.documents)]),
+            audience: .mine
+        )
         await model.load()
         try await model.open(#require(model.rows.first))
         let shown = try #require(model.preview.url)

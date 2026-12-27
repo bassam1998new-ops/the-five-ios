@@ -150,7 +150,7 @@ final class RepeatableWrite {
     }
 
     func checkAgain() async {
-        guard (phase == .unchecked || phase == .found(false)), let check,
+        guard phase == .unchecked || phase == .found(false), let check,
               let key, let context, context.isCurrent() else { return }
         phase = .sending
         let result = await check()

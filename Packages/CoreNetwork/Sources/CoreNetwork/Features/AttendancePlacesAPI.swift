@@ -39,7 +39,8 @@ public extension LiveAPI {
             let data = response.data
             guard response.ok, data.active == place.active, data.name == place.name,
                   data.lat.isFinite, data.lng.isFinite, data.radiusMeters.isFinite,
-                  (-90 ... 90).contains(data.lat), (-180 ... 180).contains(data.lng), (10 ... 10000).contains(data.radiusMeters)
+                  (-90 ... 90).contains(data.lat), (-180 ... 180).contains(data.lng),
+                  (10 ... 10000).contains(data.radiusMeters)
             else { throw APIProblem(.unreachable) }
             return try WorkPlace(
                 id: AttendanceWire.id(data.id), name: data.name, latitude: data.lat, longitude: data.lng,

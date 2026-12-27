@@ -16,8 +16,7 @@ struct RoleComparisonPanel: Equatable, Sendable {
     let rubric: [Competency]
 
     init?(_ cards: [Scorecard]) {
-        guard Set(cards.map(\.id)).count == cards.count else { return nil }
-        guard cards.allSatisfy({ card in
+        guard Set(cards.map(\.id)).count == cards.count, cards.allSatisfy({ card in
             card.overall.map { (1 ... 5).contains($0) } != false
                 && Set(card.ratings.map(\.competency)).count == card.ratings.count
                 && card.ratings.allSatisfy { !$0.competency.isEmpty && (1 ... 5).contains($0.score) }

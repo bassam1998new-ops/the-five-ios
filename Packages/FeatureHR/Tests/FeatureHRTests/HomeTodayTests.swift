@@ -12,7 +12,10 @@ struct HomeTodayTests {
         _ person: PreviewPerson = .employee, serving: Set<HRServerFeature>, on: Set<HRServerFeature>
     ) async throws -> (EmployeeHomeModel, SignedIn) {
         let me = try await SignedIn(person, server: PreviewServer(enabling: serving))
-        let model = try await EmployeeHomeModel(context: me.context(features: on, destinations: [.employee(.home), .employee(.attendance)]))
+        let model = try await EmployeeHomeModel(context: me.context(
+            features: on,
+            destinations: [.employee(.home), .employee(.attendance)]
+        ))
         await model.load()
         return (model, me)
     }
@@ -40,7 +43,10 @@ struct HomeTodayTests {
 
     @Test func aRefusedReadIsNotAnEmptyDay() async throws {
         let me = try await SignedIn(.employee, server: PreviewServer(enabling: features))
-        let model = try await EmployeeHomeModel(context: me.context(features: features, destinations: [.employee(.home), .employee(.attendance)]))
+        let model = try await EmployeeHomeModel(context: me.context(
+            features: features,
+            destinations: [.employee(.home), .employee(.attendance)]
+        ))
         await me.server.failNext("/v1/attendance/me/day", .refused(status: 403, code: "forbidden"))
         await model.load()
         #expect(model.todayAttendance == nil && model.recordedDay.problem?.kind == .denied)

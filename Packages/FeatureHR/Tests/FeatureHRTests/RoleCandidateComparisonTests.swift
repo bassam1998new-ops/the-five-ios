@@ -104,7 +104,8 @@ struct RoleCandidateComparisonTests {
         let current = try #require(compare.snapshot.value)
         #expect(current.hasPanels)
         #expect(current.first.panel?.count == cardsA.count && current.second.panel?.count == cardsB.count)
-        #expect(current.first.panel == RoleComparisonPanel(cardsA) && current.second.panel == RoleComparisonPanel(cardsB))
+        #expect(current.first.panel == RoleComparisonPanel(cardsA) && current.second
+            .panel == RoleComparisonPanel(cardsB))
         #expect(current.fields(differencesOnly: false).contains(.panelVotes))
 
         let denied = "/hiring/applications/" + selectedSecond.id.uuidString.lowercased() + "/scorecards"

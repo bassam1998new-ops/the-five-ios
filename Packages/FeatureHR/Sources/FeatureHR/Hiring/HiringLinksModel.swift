@@ -70,8 +70,12 @@ final class HiringLinksModel {
     var rows: [HiringLink] {
         let text = HiringInput.clean(query)
         return (list.value?.links ?? []).filter { link in
-            (filterStatus != nil || !link.isArchived) && (text.isEmpty || [link.label, link.labelArabic, roleTitle(link.roleID) ?? ""]
-                .contains { $0.localizedStandardContains(text) })
+            (filterStatus != nil || !link.isArchived) && (text.isEmpty || [
+                link.label,
+                link.labelArabic,
+                roleTitle(link.roleID) ?? "",
+            ]
+            .contains { $0.localizedStandardContains(text) })
         }
     }
 

@@ -35,7 +35,8 @@ public extension LiveAPI {
             else { throw APIProblem(.unreachable) }
             let bytes = try await Data(collecting: body, upTo: 5 * 1024 * 1024)
             guard !bytes.isEmpty, response.headerFields[.contentLength].map({ Int($0) == bytes.count }) ?? true,
-                  DocumentDownloadType.matches(bytes, contentType: type) else {
+                  DocumentDownloadType.matches(bytes, contentType: type)
+            else {
                 throw APIProblem(.unreachable)
             }
             let stem = (link.filename as NSString).deletingPathExtension

@@ -77,7 +77,8 @@ final class AuditModel {
     }
 
     func loadMore() async {
-        guard context.has(.audit), let shown = log.value, shown.hasMore, log.problem == nil, !isLoadingMore, !log.isLoading else { return }
+        guard context.has(.audit), let shown = log.value, shown.hasMore, log.problem == nil, !isLoadingMore,
+              !log.isLoading else { return }
         let asked = generation
         isLoadingMore = true
         moreProblem = nil

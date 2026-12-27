@@ -29,7 +29,7 @@ struct ManagementEpicTests {
         for malformed in [
             "https://example.invalid" + exact, exact + "&request=\(UUID().uuidString)",
             exact + "#other", "/leave-mine?request=\(id.uuidString)",
-            "/requests?request=\(id.uuidString)", "/leaves?request=not-a-uuid", "/leaves"
+            "/requests?request=\(id.uuidString)", "/leaves?request=not-a-uuid", "/leaves",
         ] {
             #expect(ManagementRequestRoute.leaveNotice(malformed) == nil)
         }
@@ -83,7 +83,12 @@ struct ManagementEpicTests {
         let replacement = owner.store(scope: me.scope, authorityRevision: 8, space: .management, isCurrent: true)
         #expect(original.isRetired && original.uncertainIDs.isEmpty)
         #expect(replacement.uncertainIDs.isEmpty)
-        let denied: Result<Bool, APIProblem> = await original.run(id, intent: draft, proposedKey: UUID(), canStart: true) {
+        let denied: Result<Bool, APIProblem> = await original.run(
+            id,
+            intent: draft,
+            proposedKey: UUID(),
+            canStart: true
+        ) {
             _, _ in Issue.record("Retired store sent"); return .success(true)
         }
         #expect(denied == .failure(APIProblem(.denied)))

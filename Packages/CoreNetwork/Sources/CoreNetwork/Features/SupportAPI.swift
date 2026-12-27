@@ -90,7 +90,8 @@ public extension LiveAPI {
             let data = response.data
             let item = data.ticket
             guard response.ok, try AttendanceWire.id(item.id) == id,
-                  let reporter = UUID(uuidString: scope.userID), item.reporterId.flatMap(UUID.init(uuidString:)) == reporter
+                  let reporter = UUID(uuidString: scope.userID),
+                  item.reporterId.flatMap(UUID.init(uuidString:)) == reporter
             else { throw APIProblem(.unreachable) }
             return try SupportThread(
                 ticket: SupportTicket(

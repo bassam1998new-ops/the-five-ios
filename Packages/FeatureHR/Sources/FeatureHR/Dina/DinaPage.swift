@@ -144,7 +144,7 @@ struct DinaPage: View {
                         .accessibilityIdentifier("dina-chats-empty")
                 }
                 let visible = model.visible(all)
-                if !all.isEmpty && visible.isEmpty {
+                if !all.isEmpty, visible.isEmpty {
                     FiveEmptyRow(systemName: "magnifyingglass", text: copy("chat.filteredEmpty"))
                 }
                 ForEach(visible) { chat($0) }

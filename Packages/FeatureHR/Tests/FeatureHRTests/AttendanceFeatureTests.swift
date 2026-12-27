@@ -13,7 +13,9 @@ struct MyAttendanceTests {
     @Test func daysAndTimesAreReadAtTheWorkplaceAndNeverInTheFuture() async throws {
         let employee = try await SignedIn(.employee)
         let now = lateEvening
-        let model = try await MyAttendanceModel(context: employee.context(destinations: [.employee(.attendance)])) { now }
+        let model = try await MyAttendanceModel(context: employee.context(destinations: [.employee(.attendance)])) {
+            now
+        }
         #expect(model.today == "2026-03-10")
         model.reason = "  Reader was off  "
         model.time = now
@@ -69,7 +71,10 @@ struct MyAttendanceTests {
     @Test func theMonthAndDayLoadWhenTheServerOffersThem() async throws {
         let server = PreviewServer(enabling: ["attendance"])
         let employee = try await SignedIn(.employee, server: server)
-        let model = try await MyAttendanceModel(context: employee.context(features: [.attendance], destinations: [.employee(.attendance)]))
+        let model = try await MyAttendanceModel(context: employee.context(
+            features: [.attendance],
+            destinations: [.employee(.attendance)]
+        ))
         await model.load()
         let month = try #require(model.month.value)
         #expect(month.month == model.shownMonth)

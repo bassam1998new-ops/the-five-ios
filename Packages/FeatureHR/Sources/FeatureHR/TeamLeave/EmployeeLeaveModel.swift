@@ -81,7 +81,8 @@ final class EmployeeLeaveModel {
     private func makeWrite() -> SafeWrite<LeaveUndo, UUID> {
         SafeWrite { [weak self] undo, key in
             guard let self, isCurrent, history.problem == nil, !history.isLoading,
-                  let row = history.value?.items.first(where: { $0.id == undo.id }) else {
+                  let row = history.value?.items.first(where: { $0.id == undo.id })
+            else {
                 return .failure(APIProblem(.denied))
             }
             let id = ApprovalItem.ID(kind: .leave, id: undo.id)

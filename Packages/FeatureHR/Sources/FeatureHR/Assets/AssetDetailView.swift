@@ -29,7 +29,11 @@ struct AssetDetailView: View {
                 ProgressView(FiveLocalization.text("common.loading", language: copy.language))
                     .accessibilityIdentifier("live-loading")
             } else if model.isUnconfirmed {
-                LiveProblemView(problem: model.problem ?? APIProblem(.unreachable), language: copy.language, retry: model.reload)
+                LiveProblemView(
+                    problem: model.problem ?? APIProblem(.unreachable),
+                    language: copy.language,
+                    retry: model.reload
+                )
             } else if model.isGone {
                 Text(copy("gone"))
                     .foregroundStyle(Color.five.inkSecondary)

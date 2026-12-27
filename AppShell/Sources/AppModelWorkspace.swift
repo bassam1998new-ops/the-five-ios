@@ -81,6 +81,7 @@ extension AppModel {
             scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
         )
     }
+
     /// Hiring pages share only the original same-space pending intent.
     func interviewIntentStore(in workspace: Workspace, space: HRSpace) -> InterviewIntentStore {
         let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
@@ -126,7 +127,8 @@ extension AppModel {
 
     func clearUnavailableSpaceChoice(in workspace: Workspace) {
         if let chosenSpace,
-           chosenSpace.account != account(workspace) || !spaces(in: workspace).contains(chosenSpace.space) {
+           chosenSpace.account != account(workspace) || !spaces(in: workspace).contains(chosenSpace.space)
+        {
             self.chosenSpace = nil
         }
     }
@@ -183,7 +185,8 @@ extension AppModel {
         guard featureRetirement(in: workspace, space: space) === lease,
               destination.map({ destinations(in: workspace, space: space).contains($0) }) ?? true else { return false }
         if destination != .employee(.checkIn),
-           lifetimes.token(workspace: workspace.id, space: space, destination: .employee(.checkIn)) != nil {
+           lifetimes.token(workspace: workspace.id, space: space, destination: .employee(.checkIn)) != nil
+        {
             checkinState.interrupt()
         }
         if lifetimes.selectedDestination != destination || renew {
@@ -301,7 +304,8 @@ extension AppModel {
     /// model's captured feature flags. Same-authority expiry-only refreshes retain the lease.
     func billingAdmission(in snapshot: Workspace, space: HRSpace) -> BillingAdmission? {
         billing.admission(scope: snapshot.scope, authorityRevision: snapshot.authorityRevision) { [weak self] in
-            guard let self, let current = workspace, isCurrentWorkspace(snapshot), current.hasSameAuthority(as: snapshot),
+            guard let self, let current = workspace, isCurrentWorkspace(snapshot),
+                  current.hasSameAuthority(as: snapshot),
                   session == .authorized(current.scope), space == .management,
                   current.features.contains(.billing), self.space(in: current) == space
             else { return false }
