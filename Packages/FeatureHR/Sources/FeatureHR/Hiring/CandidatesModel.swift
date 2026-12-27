@@ -63,6 +63,7 @@ final class CandidatesModel {
     private(set) var checking: Set<UUID> = []
     private(set) var notice: Notice?
 
+    @ObservationIgnored let context: HRFeatureContext
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
@@ -70,15 +71,18 @@ final class CandidatesModel {
     @ObservationIgnored var cvModels: [UUID: CandidateCVModel] = [:]
     @ObservationIgnored var applicationInterviewModels: [UUID: ApplicationInterviewsModel] = [:]
     @ObservationIgnored weak var activeOffer: ApplicationOfferModel?
+    private(set) var accessEpoch = UUID()
 
     init(context: HRFeatureContext, pageSize: Int = 50, admission: HiringWriteAdmission = .held) {
         pages = HiringPages(pageSize: pageSize)
         self.admission = admission
         uploadsEnabled = context.has(.uploads)
-        api = context.api
+        self.context = context
+        api = context.currentWorkAPI
         scope = context.scope
         report = context.report
         interviews = InterviewsModel(context: context)
+        _ = context.onRetirement { [weak self] in self?.retireChildren(APIProblem(.denied)) }
     }
 
     // MARK: Moving
@@ -223,7 +227,7 @@ final class CandidatesModel {
 
     /// Nothing about a person stays in memory once they may not be seen.
     private func forget(_ problem: APIProblem) async {
-        activeOffer?.invalidate(problem)
+        retireChildren(problem)
         indexTicket = UUID()
         isIndexing = false
         unchecked = [:]
@@ -233,14 +237,19 @@ final class CandidatesModel {
         showsArchived = false
         seesArchived = false
         await pages.refuse(problem)
-        for cv in cvModels.values { cv.retire() }
-        cvModels = [:]
-        for history in applicationInterviewModels.values { history.retire() }
-        applicationInterviewModels = [:]
         await detail.refuse(problem)
         await rolePages.refuse(problem)
         await intakeAbility.refuse(problem)
         await interviews.forget(problem)
+    }
+
+    private func retireChildren(_ problem: APIProblem) {
+        accessEpoch = UUID()
+        activeOffer?.invalidate(problem)
+        for cv in cvModels.values { cv.retire() }
+        cvModels = [:]
+        for history in applicationInterviewModels.values { history.retire() }
+        applicationInterviewModels = [:]
     }
 }
 

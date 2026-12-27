@@ -26,7 +26,7 @@ public final class InterviewIntentStore {
     }
 
     func admits(_ context: HRFeatureContext) -> Bool {
-        !isRetired && scope == context.scope && space == .management && context.space == .management
+        !isRetired && context.isCurrent() && scope == context.scope && space == .management && context.space == .management
             && context.has(.hiring)
             && (context.can(.management(.candidates)) || context.can(.management(.hiringPipeline)))
     }
@@ -93,6 +93,7 @@ struct InterviewIntentReceipt: Sendable {
 @MainActor
 private final class InterviewIntentLifetime {
     var retired = false
+    var admits: (@MainActor () -> Bool)?
 }
 
 @MainActor
@@ -119,7 +120,8 @@ final class InterviewIntent {
         self.lifetime = lifetime
         write = SafeWrite { draft, key in
             guard !lifetime.retired else { return .failure(APIProblem(.signedOut)) }
-            let result = await api.updateHiringInterview(
+            let guarded = api.workToolsAdmitted { !lifetime.retired && lifetime.admits?() == true }
+            let result = await guarded.updateHiringInterview(
                 scope, key: key, id: id, application: draft.applicationID, draft.change
             )
             return result.flatMap { row in
@@ -137,12 +139,14 @@ final class InterviewIntent {
     /// The lock is claimed before awaiting a read, so another entry path cannot start a competing PATCH.
     @discardableResult
     func submit(_ draft: ApplicationInterviewDraft, selection: ApplicationInterviewSelection? = nil,
-                verify: Verify) async -> Bool
+                context: HRFeatureContext, verify: Verify) async -> Bool
     {
-        guard draft.id == id, !isLocked, selection == nil || selection?.applicationID == draft.applicationID else {
+        guard context.isCurrent(), draft.id == id, !isLocked,
+              selection == nil || selection?.applicationID == draft.applicationID else {
             return false
         }
         requiredSelection = selection
+        lifetime.admits = { context.isCurrent() }
         write.clear()
         await attempt(draft, retry: false, verify: verify)
         return !isRetired && write.isSaved
@@ -150,8 +154,9 @@ final class InterviewIntent {
 
     /// Same key/body only, and only when the newly read row is still the exact original review.
     @discardableResult
-    func retry(verify: Verify) async -> Bool {
-        guard let draft = write.unconfirmedDraft, !isRetired, !isSending else { return false }
+    func retry(context: HRFeatureContext, verify: Verify) async -> Bool {
+        guard context.isCurrent(), let draft = write.unconfirmedDraft, !isRetired, !isSending else { return false }
+        lifetime.admits = { context.isCurrent() }
         await attempt(draft, retry: true, verify: verify)
         return !isRetired && write.isSaved
     }
@@ -168,7 +173,7 @@ final class InterviewIntent {
             }
         }
         let result = await verify(draft)
-        guard !isRetired, !Task.isCancelled else { return }
+        guard !isRetired, lifetime.admits?() == true, !Task.isCancelled else { return }
         guard case let .success(row) = result, row.id == id, row.applicationID == draft.applicationID else {
             notice = .unavailable
             return
@@ -190,6 +195,7 @@ final class InterviewIntent {
 
     func retire() {
         lifetime.retired = true
+        lifetime.admits = nil
         isRetired = true
         isChecking = false
         pendingApplication = nil

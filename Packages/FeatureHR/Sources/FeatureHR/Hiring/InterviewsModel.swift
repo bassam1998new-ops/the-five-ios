@@ -25,7 +25,7 @@ final class InterviewsModel {
 
     init(context: HRFeatureContext) {
         self.context = context
-        api = context.api
+        api = context.currentWorkAPI
         scope = context.scope
         report = context.report
     }
@@ -72,7 +72,7 @@ final class InterviewsModel {
     }
 
     private var shown: [HiringInterview] {
-        (list.value?.interviews ?? []).filter { !$0.isArchived }
+        isRetired ? [] : (list.value?.interviews ?? []).filter { !$0.isArchived }
     }
 
     private func isAhead(_ interview: HiringInterview, _ now: Date) -> Bool {
@@ -80,7 +80,7 @@ final class InterviewsModel {
     }
 
     func interview(_ id: UUID) -> HiringInterview? {
-        list.value?.interviews.first { $0.id == id }
+        isRetired ? nil : list.value?.interviews.first { $0.id == id }
     }
 
     func form(for seed: InterviewFormModel.Seed) -> InterviewFormModel {
@@ -96,7 +96,7 @@ final class InterviewsModel {
         return form
     }
 
-    var isRetired: Bool { context.interviewIntentStore?.isRetired == true }
+    var isRetired: Bool { !context.isCurrent() || context.interviewIntentStore?.isRetired == true }
 
     var canChange: Bool {
         context.interviewIntentStore?.admits(context) == true
@@ -124,7 +124,7 @@ final class InterviewsModel {
             return false
         }
         notice = nil
-        let confirmed = await intent.submit(draft, verify: verify)
+        let confirmed = await intent.submit(draft, context: context, verify: verify)
         await afterAttempt(intent, confirmed: confirmed)
         return confirmed
     }
@@ -132,7 +132,7 @@ final class InterviewsModel {
     @discardableResult
     func retry(_ id: UUID) async -> Bool {
         guard let intent = intent(id), canChange else { return false }
-        let confirmed = await intent.retry(verify: verify)
+        let confirmed = await intent.retry(context: context, verify: verify)
         await afterAttempt(intent, confirmed: confirmed)
         return confirmed
     }

@@ -78,17 +78,22 @@ final class ApplicationInterviewsModel {
     private(set) var isLoadingMore = false
     private(set) var isRetired = false
     @ObservationIgnored private let context: HRFeatureContext
+    @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var displayOwner: UUID?
     @ObservationIgnored private var visibleCount = 0
 
     init(context: HRFeatureContext, selection: ApplicationInterviewSelection, pageSize: Int = 50) {
         self.context = context
+        api = context.currentWorkAPI
         self.selection = selection
         self.pageSize = min(100, max(1, pageSize))
+        _ = context.onRetirement { [weak self] in self?.retire() }
     }
 
-    var hasRetired: Bool { isRetired || context.interviewIntentStore?.isRetired == true }
+    var hasRetired: Bool {
+        isRetired || !context.isCurrent() || context.interviewIntentStore?.isRetired == true
+    }
 
     var canChange: Bool { !hasRetired && context.interviewIntentStore?.admits(context) == true }
 
@@ -134,7 +139,11 @@ final class ApplicationInterviewsModel {
     }
 
     func load() async {
-        guard !hasRetired else { return }
+        guard !hasRetired, context.has(.hiring), context.space == .management,
+              context.can(.management(.candidates)) || context.can(.management(.hiringPipeline)) else {
+            retire()
+            return
+        }
         let wanted = visibleCount
         let ticket = UUID()
         generation = ticket
@@ -172,7 +181,7 @@ final class ApplicationInterviewsModel {
         guard allows(draft),
               let intent = context.interviewIntentStore?.entry(draft.id, context: context) else { return }
         let ticket = generation
-        await intent.submit(draft, selection: selection) { await self.verify($0, ticket: ticket) }
+        await intent.submit(draft, selection: selection, context: context) { await self.verify($0, ticket: ticket) }
         await afterAttempt(intent, ticket: ticket)
     }
 
@@ -186,7 +195,7 @@ final class ApplicationInterviewsModel {
     func retry(_ id: UUID) async {
         guard canRetry(id), let intent = intent(id) else { return }
         let ticket = generation
-        await intent.retry { await self.verify($0, ticket: ticket) }
+        await intent.retry(context: context) { await self.verify($0, ticket: ticket) }
         await afterAttempt(intent, ticket: ticket)
     }
 
@@ -234,7 +243,7 @@ final class ApplicationInterviewsModel {
 
     private func readPage(offset: Int, ticket: UUID) async -> Snapshot? {
         guard await candidate(ticket) != nil, current(ticket) else { return nil }
-        let result = await context.api.hiringInterviews(
+        let result = await api.hiringInterviews(
             context.scope, applicationID: selection.applicationID, limit: pageSize, offset: offset
         )
         guard current(ticket) else { return nil }
@@ -259,7 +268,8 @@ final class ApplicationInterviewsModel {
     }
 
     private func candidate(_ ticket: UUID) async -> (name: String, editable: Bool)? {
-        let result = await context.api.hiringCandidate(context.scope, id: selection.candidateID)
+        guard current(ticket) else { return nil }
+        let result = await api.hiringCandidate(context.scope, id: selection.candidateID)
         guard current(ticket) else { return nil }
         switch result {
         case let .success(detail):
