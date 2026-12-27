@@ -243,16 +243,43 @@ final class WorkJourneyUITests: XCTestCase {
         journey.capture("payslip-pdf")
     }
 
-    @MainActor func testOwnPayslipPDFOpensFromArabicEmployeeSpace() {
+    @MainActor func testOwnPayslipPDFOpensFromArabicEmployeeSpace() throws {
         let journey = AppJourney(self, "ar", person: "employee", features: AppJourney.everyFeature)
         let bar = journey.app.tabBars.firstMatch
         journey.expect(bar)
         bar.buttons.element(boundBy: 2).tap()
         journey.tap("payslip-row")
+        journey.expect(journey.element("payslip-detail"))
+        journey.expect(journey.button("payslip-pdf"))
+
+        // Match the displayed Gregorian month in the app's Arabic locale with Western digits.
+        var locale = Locale.Components(locale: Locale(identifier: "ar"))
+        locale.numberingSystem = Locale.NumberingSystem("latn")
+        let formatter = DateFormatter()
+        formatter.locale = Locale(components: locale)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMM y")
+        let monthLabels = journey.app.staticTexts.matching(identifier: "payslip-detail")
+            .allElementsBoundByAccessibilityElement.map(\.label)
+        let dates = monthLabels.compactMap { label -> Date? in
+            guard let date = formatter.date(from: label), formatter.string(from: date) == label else { return nil }
+            return date
+        }
+        XCTAssertEqual(dates.count, 1, "The selected detail must show one Arabic month")
+        let date = try XCTUnwrap(dates.first)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM"
+        let title = "payslip-\(formatter.string(from: date))"
+        let close = journey.button("QLOverlayDoneButtonAccessibilityIdentifier")
+        let preview = journey.app.navigationBars.matching(identifier: title).firstMatch
+        let pdf = journey.app.otherElements.matching(identifier: "QLPDFViewControllerViewAccessibilityIdentifier")
+            .firstMatch
         journey.tap("payslip-pdf")
-        let title = NSPredicate(format: "identifier BEGINSWITH 'payslip-2' OR label BEGINSWITH 'payslip-2'")
-        let preview = journey.app.descendants(matching: .any).matching(title).firstMatch
-        journey.expect(preview)
+        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not open")
+        journey.expect(preview, "selected Arabic payslip title")
+        journey.expect(pdf, "Quick Look PDF viewer")
 
         XCUIDevice.shared.press(.home)
         journey.app.activate()
@@ -260,8 +287,13 @@ final class WorkJourneyUITests: XCTestCase {
         if XCTWaiter.wait(for: [closed], timeout: 15) != .completed {
             XCTAssertFalse(preview.exists, "A private preview must not survive backgrounding")
         }
+        XCTAssertFalse(close.exists, "Quick Look must close on background")
+        XCTAssertFalse(pdf.exists, "The private viewer must retire")
+        journey.expect(journey.button("payslip-pdf"))
         journey.tap("payslip-pdf")
-        journey.expect(preview)
+        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not reopen")
+        journey.expect(preview, "same selected Arabic payslip title")
+        journey.expect(pdf, "Quick Look PDF viewer")
     }
 
     @MainActor func testDeleteAccountNeedsTheWordAndGivesAReceipt() {
