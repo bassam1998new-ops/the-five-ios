@@ -29,19 +29,23 @@ final class AppModel {
     private(set) var session: SessionState = .validating
     private(set) var workspace: Workspace? {
         didSet {
-            // AuthSession rotates scope for any changed permission record; also fence revision
-            // and launch features explicitly. Ordinary identical access refreshes retain the key.
-            let replaced = workspace == nil || oldValue?.scope != workspace?.scope
-                || oldValue?.authorityRevision != workspace?.authorityRevision
-                || oldValue?.features != workspace?.features
-            if replaced {
-                payslipQuestions.retire()
-                shiftTemplates.retire()
-                if workspace == nil {
-                    deletions.retireActive()
-                } else if oldValue != nil {
-                    deletions.retireActive(keepingOutcome: false)
-                }
+            guard oldValue?.id != workspace?.id || workspace == nil else { return }
+            lifetimes.retire()
+            arrival = nil
+            payslipQuestions.retire()
+            shiftTemplates.retire()
+            if workspace == nil {
+                deletions.retireActive()
+            } else if oldValue != nil {
+                deletions.retireActive(keepingOutcome: false)
+            }
+            if let workspace {
+                clearUnavailableSpaceChoice(in: workspace)
+            }
+            if let workspace, let active = space(in: workspace) {
+                lifetimes.begin(
+                    workspace: workspace, space: active, destinations: destinations(in: workspace, space: active)
+                )
             }
         }
     }
@@ -72,23 +76,36 @@ final class AppModel {
     let checkinDevice: CheckinDevice?
 
     @ObservationIgnored private let owner: AuthSession
-    @ObservationIgnored private let configuration: any LaunchConfigurationProviding
+    @ObservationIgnored let configuration: any LaunchConfigurationProviding
     @ObservationIgnored private let preferences: AppPreferences
-    @ObservationIgnored private let now: @Sendable () -> Date
-    @ObservationIgnored private var features: Set<HRServerFeature> = []
+    @ObservationIgnored let now: @Sendable () -> Date
+    @ObservationIgnored var configurationUntil: Date?
+    @ObservationIgnored var authorityUntil: Date?
+    @ObservationIgnored var features: Set<HRServerFeature> = []
+    @ObservationIgnored var foreground = true
+    @ObservationIgnored var foregroundEpoch = UUID()
+    @ObservationIgnored var activation: Task<Void, Never>?
+    @ObservationIgnored var activationID: UUID?
+    @ObservationIgnored var confirmation: Task<Void, Never>?
+    @ObservationIgnored var confirmationID: UUID?
+    @ObservationIgnored var restored = false
+    @ObservationIgnored var signingOut = false
+    @ObservationIgnored let lifetimes = WorkspaceFeatureLifetimes()
     /// The sign-in the server had product updates for. Without any, their page is not listed.
     @ObservationIgnored private var updatesScope: SessionScope?
+    @ObservationIgnored private var notesLookup: Task<Void, Never>?
+    @ObservationIgnored private var notesLookupID: UUID?
     @ObservationIgnored private var dismissedUpdate = false
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private let passwordLinks: any AuthWorkflowServing
     /// True once this run has seen an account, so the first "signed out" at launch is not a sign-out.
     @ObservationIgnored private var sawAccount = false
-    @ObservationIgnored private let deletions = AccountDeletionPresentation()
-    @ObservationIgnored private var arrival: HRSpaceDestination?
-    @ObservationIgnored private let payslipQuestions = PayslipQuestionStoreOwner()
-    @ObservationIgnored private let shiftTemplates = ShiftTemplateStoreOwner()
+    @ObservationIgnored let deletions = AccountDeletionPresentation()
+    @ObservationIgnored var arrival: HRSpaceDestination?
+    @ObservationIgnored let payslipQuestions = PayslipQuestionStoreOwner()
+    @ObservationIgnored let shiftTemplates = ShiftTemplateStoreOwner()
     /// Observed: the screen follows it when the space changes.
-    private var chosenSpace: (account: String, space: HRSpace)?
+    var chosenSpace: (account: WorkspaceAccount, space: HRSpace)?
 
     init(
         connection: ServerConnection, store: any RefreshCredentialStore, preferences: AppPreferences,
@@ -113,47 +130,25 @@ final class AppModel {
     }
 }
 
-// MARK: Launch and foreground
+// MARK: Session
 
 extension AppModel {
-    /// Called when the app opens and every time it comes back.
-    func activate() async {
-        guard !isChecking else { return }
-        isChecking = true
-        defer { isChecking = false }
-        let answer = await configuration.load()
-        if answer.gate == .unavailable, phase == .running {
-            // One lost answer does not close an app that was already allowed. The server refuses an
-            // old build or a closed service on every other request too.
-            await confirmAccess()
-            return
-        }
-        guard answer.gate.admits else {
-            phase = .blocked(answer.gate)
-            workspace = nil
-            return
-        }
-        if case let .updateRecommended(url, _) = answer.gate, !dismissedUpdate {
+    /// The launch coordinator can withdraw presentation, but only the session owner builds it.
+    func withdrawWorkspace() {
+        workspace = nil
+        accessUnverified = session.isAuthorized
+    }
+
+    func setChecking(_ checking: Bool) {
+        isChecking = checking
+    }
+
+    func publishConfigurationGate(_ gate: MobileLaunchGate) {
+        phase = gate.admits ? .running : .blocked(gate)
+        if case let .updateRecommended(url, _) = gate, !dismissedUpdate {
             recommendedUpdate = url
         } else {
             recommendedUpdate = nil
-        }
-        let enabled = HRServerFeature.enabled(answer.enabledFeatures)
-        let changed = features != enabled
-        features = enabled
-        let first = phase != .running
-        phase = .running
-        observe()
-        if first, workspace == nil {
-            // No saved sign-in, or the server ended it: nothing is left to lock.
-            if await owner.restore() == .signedOut {
-                screenLock.reset()
-            }
-        } else {
-            await confirmAccess()
-        }
-        if first || changed {
-            await rebuild()
         }
     }
 
@@ -162,37 +157,34 @@ extension AppModel {
         recommendedUpdate = nil
     }
 
-    /// Asks the server again whether this person still has the same access.
-    func confirmAccess() async {
-        switch await owner.state() {
-        case .authorized: break
-        case .unavailable:
-            await owner.revalidate()
-            return
-        default: return
-        }
-        if await owner.reconfirm() {
-            await rebuild()
-        } else {
-            expireIfNeeded()
-        }
+    func restoreInitialSession() async -> SessionState {
+        await owner.restore()
     }
 
-    /// Keeps permissions fresh while the app is open.
-    func keepAccessFresh() async {
-        while !Task.isCancelled {
-            do {
-                try await Task.sleep(for: .seconds(Self.reconfirmEvery))
-            } catch {
-                return
-            }
-            await confirmAccess()
-        }
+    func sessionForConfirmation() async -> SessionState {
+        await owner.state()
     }
 
-    // MARK: Session
+    func reconfirmSession() async -> Bool {
+        await owner.reconfirm()
+    }
 
-    private func observe() {
+    func retrySession() async {
+        await owner.revalidate()
+    }
+
+    func clearAvailableUpdates() {
+        updatesScope = nil
+        cancelNotesLookup()
+    }
+
+    func cancelNotesLookup() {
+        notesLookup?.cancel()
+        notesLookup = nil
+        notesLookupID = nil
+    }
+
+    func observe() {
         guard observation == nil else { return }
         observation = Task { [weak self, owner] in
             for await next in await owner.stateChanges() {
@@ -203,28 +195,41 @@ extension AppModel {
     }
 
     private func apply(_ next: SessionState) async {
-        deletions.follow(next)
-        switch next {
-        case .signedOut where sawAccount:
-            chosenSpace = nil
-            arrival = nil
-            sawAccount = false
-            screenLock.reset()
-            PrivateCopies.removeAll()
-        case .signedOut, .validating: break
-        default: sawAccount = true
-        }
         if case let .authorized(scope) = next {
+            // Ordered non-authorized events still retire data, but a queued old authorized event
+            // cannot re-open it after the actor or the local sign-out has already moved on.
+            let epoch = foregroundEpoch
+            guard !signingOut, await owner.state() == next, !signingOut else { return }
+            let changed = session != next
+            deletions.follow(next)
+            sawAccount = true
             if workspace?.scope != scope {
+                clearAvailableUpdates()
                 workspace = nil
                 arrival = nil
             }
             session = next
-            await rebuild()
-        } else {
-            workspace = nil
-            accessUnverified = false
-            session = next
+            guard changed, epoch == foregroundEpoch, hasCurrentConfiguration() else { return }
+            authorityUntil = now().addingTimeInterval(Self.accessLifetime)
+            await rebuild(scope: scope, epoch: epoch)
+            return
+        }
+        deletions.follow(next)
+        clearAvailableUpdates()
+        authorityUntil = nil
+        workspace = nil
+        accessUnverified = false
+        session = next
+        switch next {
+        case .signedOut where sawAccount || signingOut:
+            chosenSpace = nil
+            arrival = nil
+            sawAccount = false
+            signingOut = false
+            screenLock.reset()
+            PrivateCopies.removeAll()
+        case .signedOut, .validating: break
+        default: sawAccount = true
         }
         if next == .refused(.workspaceSuspended), let lease = await owner.suspendedAccount(), session == next {
             deletions.suspend(lease: lease, access: api.suspendedAccountDeletion(
@@ -248,46 +253,80 @@ extension AppModel {
         deletions.closed(session: session)
     }
 
-    private func rebuild() async {
-        guard case let .authorized(scope) = session else { return }
+    func rebuild(scope: SessionScope, epoch: UUID, lookUpNotes: Bool = true) async {
+        guard canRebuild(scope: scope, epoch: epoch) else { return }
         let record = await owner.authority(for: scope)
-        guard session == .authorized(scope) else { return }
+        guard canRebuild(scope: scope, epoch: epoch), await owner.state() == .authorized(scope),
+              let validUntil = admissionDeadline(scope: scope, epoch: epoch) else { return }
         guard let record else {
             workspace = nil
             accessUnverified = true
             return
         }
         accessUnverified = false
-        let features = updatesScope == scope ? features : features.subtracting([.releaseNotes])
-        workspace = Workspace.admitted(
-            scope: scope, record: record, features: features, validUntil: now().addingTimeInterval(Self.accessLifetime)
-        )
-        await lookForUpdates(scope)
+        let enabled = updatesScope == scope ? features : features.subtracting([.releaseNotes])
+        let candidate = Workspace.admitted(scope: scope, record: record, features: enabled, validUntil: validUntil)
+        if let previous = workspace, previous.entitlements.isValid(at: now()), previous.hasSameAuthority(as: candidate) {
+            workspace = candidate.withIdentity(previous.id)
+        } else {
+            workspace = candidate
+        }
+        if lookUpNotes {
+            scheduleNotesLookup(scope, epoch: epoch)
+        }
     }
 
-    /// Asked after the workspace is shown, so nothing waits for it. A failed answer is asked again next time.
-    private func lookForUpdates(_ scope: SessionScope) async {
-        guard features.contains(.releaseNotes), updatesScope != scope,
-              case let .success(notes) = await api.releaseNotes(scope, arabic: language == .arabic), !notes.isEmpty
-        else { return }
+    private func admissionDeadline(scope: SessionScope, epoch: UUID) -> Date? {
+        guard foregroundEpoch == epoch, !signingOut, session == .authorized(scope), hasCurrentConfiguration(),
+              let configurationUntil, let authorityUntil else { return nil }
+        let deadline = min(configurationUntil, authorityUntil)
+        return deadline > now() ? deadline : nil
+    }
+
+    private func canRebuild(scope: SessionScope, epoch: UUID) -> Bool {
+        admissionDeadline(scope: scope, epoch: epoch) != nil
+    }
+
+    /// Release-note IO must not serialize the lossless auth-state observer behind an optional read.
+    private func scheduleNotesLookup(_ scope: SessionScope, epoch: UUID) {
+        guard features.contains(.releaseNotes), updatesScope != scope, notesLookupID == nil else { return }
+        let id = UUID()
+        notesLookupID = id
+        notesLookup = Task { [weak self] in
+            guard let self else { return }
+            await lookForUpdates(scope, epoch: epoch, id: id)
+            if notesLookupID == id {
+                notesLookup = nil
+                notesLookupID = nil
+            }
+        }
+    }
+
+    private func lookForUpdates(_ scope: SessionScope, epoch: UUID, id: UUID) async {
+        guard canRebuild(scope: scope, epoch: epoch),
+              case let .success(notes) = await api.releaseNotes(scope, arabic: language == .arabic), !notes.isEmpty,
+              notesLookupID == id, canRebuild(scope: scope, epoch: epoch), features.contains(.releaseNotes) else { return }
         updatesScope = scope
-        await rebuild()
-    }
-
-    private func expireIfNeeded() {
-        guard let workspace, !workspace.entitlements.isValid(at: now()) else { return }
-        self.workspace = nil
-        accessUnverified = true
+        await rebuild(scope: scope, epoch: epoch, lookUpNotes: false)
     }
 
     func signOut() {
+        signingOut = true
+        authorityUntil = nil
+        invalidateConfirmation()
         screenLock.reset()
         PrivateCopies.removeAll()
         workspace = nil
         accessUnverified = false
         chosenSpace = nil
         deletions.clear()
-        Task { _ = await auth.signOut() }
+        Task {
+            let ended = await auth.signOut()
+            if signingOut, ended == .signedOut {
+                // The actor may already have ended the account; a duplicate signedOut emits no event.
+                await apply(.signedOut)
+            }
+        }
     }
 
     func sendPasswordLink(to email: String) async throws {
@@ -297,98 +336,17 @@ extension AppModel {
     /// The server just told a page something about the account itself.
     func report(_ problem: APIProblem) {
         switch problem.kind {
-        case .signedOut:
-            payslipQuestions.retire()
-            shiftTemplates.retire()
+        case .signedOut, .denied:
+            invalidateConfirmation()
+            workspace = nil
+            authorityUntil = nil
+            accessUnverified = session.isAuthorized
             Task { await confirmAccess() }
-        case .denied: Task { await confirmAccess() }
         case .updateRequired:
-            payslipQuestions.retire()
-            shiftTemplates.retire()
+            invalidateActivation()
+            closeConfiguration(.unavailable)
             Task { await activate() }
         default: break
         }
-    }
-
-    /// Keep draft/retry keys shared across the inbox and bell only in this active authority.
-    func payslipQuestionStore(in workspace: Workspace, space: HRSpace) -> PayslipQuestionStore {
-        let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
-        return payslipQuestions.store(
-            scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
-        )
-    }
-
-    /// Keep an unresolved confirmed shift edit across route changes, but never across authority or active space
-    /// changes.
-    func shiftTemplateStore(in workspace: Workspace, space: HRSpace) -> ShiftTemplateStore {
-        let isCurrent = currentWorkspace(for: workspace).flatMap { self.space(in: $0) } == space
-        return shiftTemplates.store(
-            scope: workspace.scope, authorityRevision: workspace.authorityRevision, space: space, isCurrent: isCurrent
-        )
-    }
-}
-
-// MARK: Spaces
-
-extension AppModel {
-    /// A view carrying a previous permission generation cannot navigate or expose its grants.
-    /// Renewing an unchanged entitlement's expiry does not itself invalidate the view.
-    private func currentWorkspace(for snapshot: Workspace) -> Workspace? {
-        guard let current = workspace, current.hasSameAuthority(as: snapshot) else { return nil }
-        return current.entitlements.isValid(at: now()) ? current : nil
-    }
-
-    func isCurrentWorkspace(_ workspace: Workspace) -> Bool {
-        currentWorkspace(for: workspace) != nil
-    }
-
-    /// Management first: someone who runs work lands on it, and can switch to their own space.
-    func spaces(in workspace: Workspace) -> [HRSpace] {
-        currentWorkspace(for: workspace)?.entitlements.hrSpaces(at: now()) ?? []
-    }
-
-    func destinations(in workspace: Workspace, space: HRSpace) -> [HRSpaceDestination] {
-        currentWorkspace(for: workspace)?.entitlements.hrPages(in: space, at: now()) ?? []
-    }
-
-    func capabilities(in workspace: Workspace) -> Set<HRCapability> {
-        guard let grants = currentWorkspace(for: workspace)?.entitlements else { return [] }
-        return Set(HRCapability.allCases.filter { grants.can($0.rawValue, at: now()) })
-    }
-
-    func space(in workspace: Workspace) -> HRSpace? {
-        let available = spaces(in: workspace)
-        if let chosenSpace, chosenSpace.account == account(workspace), available.contains(chosenSpace.space) {
-            return chosenSpace.space
-        }
-        return available.first
-    }
-
-    func choose(_ space: HRSpace, in workspace: Workspace) {
-        guard spaces(in: workspace).contains(space) else { return }
-        if space != self.space(in: workspace) {
-            payslipQuestions.retire()
-            shiftTemplates.retire()
-        }
-        chosenSpace = (account(workspace), space)
-    }
-
-    /// Changes space, then opens a page there.
-    func open(_ destination: HRSpaceDestination, in workspace: Workspace) {
-        let space = destination.space
-        guard destinations(in: workspace, space: space).contains(destination) else { return }
-        arrival = destination
-        choose(space, in: workspace)
-    }
-
-    /// The page the new space should start on, handed over once.
-    func takeArrival() -> HRSpaceDestination? {
-        defer { arrival = nil }
-        return arrival
-    }
-
-    private func account(_ workspace: Workspace) -> String {
-        [workspace.scope.userID, workspace.scope.organizationID, workspace.scope.personID, workspace.scope.sessionID]
-            .joined(separator: "/")
     }
 }

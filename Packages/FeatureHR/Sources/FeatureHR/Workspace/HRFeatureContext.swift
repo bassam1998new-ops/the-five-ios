@@ -14,6 +14,7 @@ public struct HRFeatureContext {
     public let organizationName: String
     /// The verified employee record of the signed-in person. Nil means no personal records.
     public let employeeID: UUID?
+    public let authorityRevision: Int
     /// Pages of the current space this person may open.
     public let destinations: Set<HRSpaceDestination>
     /// Pages of every space this person may open. A notification can belong to the other space.
@@ -46,6 +47,7 @@ public struct HRFeatureContext {
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions,
         checkin: CheckinDevice? = nil, payslipQuestionStore: PayslipQuestionStore? = nil,
         shiftTemplateStore: ShiftTemplateStore? = nil,
+        authorityRevision: Int = 0,
         admission: @escaping @MainActor () -> Bool = { true }, retirement: HRFeatureRetirement? = nil,
         refreshConfiguration: @escaping @MainActor () async -> Void = {}
     ) {
@@ -54,6 +56,7 @@ public struct HRFeatureContext {
         self.space = space
         self.organizationName = organizationName
         self.employeeID = employeeID
+        self.authorityRevision = authorityRevision
         self.destinations = destinations
         self.everywhere = everywhere ?? destinations
         self.features = features
@@ -117,6 +120,7 @@ public struct HRFeatureContext {
 /// One root-owned, one-shot lifetime. Retirement never affects a replacement lease.
 @MainActor
 public final class HRFeatureRetirement {
+    public let id = UUID()
     public private(set) var isRetired = false
     private var callbacks: [UUID: @MainActor () -> Void] = [:]
 

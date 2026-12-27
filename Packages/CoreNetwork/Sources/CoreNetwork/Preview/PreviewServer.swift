@@ -14,6 +14,8 @@ public actor PreviewServer: ClientTransport {
         /// The change is saved, but the answer never arrives.
         case answerLost
         case refused(status: Int, code: String)
+        /// Captures this fake response and delays only its return. Never available in Release.
+        case held(PreviewResponseHold)
     }
 
     static let handlers: [PreviewHandler] = [
@@ -76,6 +78,19 @@ public actor PreviewServer: ClientTransport {
         faults.append(PendingFault(path: path, fault: fault, skip: skipping))
     }
 
+    /// Changes the published configuration of the in-process fake service, not account authority.
+    public func setLaunchFeature(_ feature: String, enabled: Bool) {
+        if enabled {
+            state.features.insert(feature)
+        } else {
+            state.features.remove(feature)
+        }
+    }
+
+    public func setLaunchMaintenance(_ enabled: Bool) {
+        state.maintenance = enabled
+    }
+
     /// Makes the server refuse to delete this person's account for the given reason.
     public func blockDeletion(_ reason: String, for person: PreviewPerson) {
         state.deletionBlocks[person] = reason
@@ -115,6 +130,10 @@ public actor PreviewServer: ClientTransport {
         state.staleEmployeeLinks.insert(person)
     }
 
+    public func restoreEmployeeLink(for person: PreviewPerson) {
+        state.staleEmployeeLinks.remove(person)
+    }
+
     public func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
@@ -135,6 +154,10 @@ public actor PreviewServer: ClientTransport {
         case .answerLost:
             _ = reply(call)
             throw URLError(.networkConnectionLost)
+        case let .held(hold):
+            let (result, isStored) = reply(call)
+            await hold.waitForRelease()
+            return encoded(result, isStored: isStored)
         case nil:
             let (result, isStored) = reply(call)
             return encoded(result, isStored: isStored)
@@ -198,6 +221,35 @@ public actor PreviewServer: ClientTransport {
             headers[name] = "true"
         }
         return (HTTPResponse(status: .init(code: status), headerFields: headers), HTTPBody(data))
+    }
+}
+
+/// Bounded synthetic transport synchronization; no request, account or response content is stored here.
+public actor PreviewResponseHold {
+    private var reached = false
+    private var released = false
+
+    public init() {}
+
+    public func waitForArrival() async -> Bool {
+        for _ in 0 ..< 200 {
+            if reached { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+            if Task.isCancelled { return false }
+        }
+        return false
+    }
+
+    public func release() {
+        released = true
+    }
+
+    fileprivate func waitForRelease() async {
+        reached = true
+        for _ in 0 ..< 200 {
+            if released || Task.isCancelled { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 }
 
