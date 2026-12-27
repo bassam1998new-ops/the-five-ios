@@ -48,6 +48,15 @@ public final class LiveLoad<Value: Sendable> {
         return problem
     }
 
+    /// Invalidate the in-flight ticket and synchronously remove the previously admitted value.
+    /// Late answers to that ticket cannot repopulate this load.
+    public func retire(_ problem: APIProblem? = nil) {
+        ticket = nil
+        isLoading = false
+        value = nil
+        self.problem = problem
+    }
+
     /// Shows a value the server just returned from a confirmed change.
     public func replace(_ next: Value) {
         ticket = nil
