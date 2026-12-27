@@ -24,6 +24,7 @@ final class CheckinModel {
     @ObservationIgnored private var localFaceEpoch: UUID?
     @ObservationIgnored private var localDraft: CheckinDraft?
     @ObservationIgnored private var localDraftKey: UUID?
+    @ObservationIgnored private var localCamera: UUID?
 
     init(
         context: HRFeatureContext, device: CheckinDevice, flow: CheckinFlowStore? = nil,
@@ -49,29 +50,18 @@ final class CheckinModel {
     }
 
     var faceSession: FaceSession? {
-        guard case .faceCheck = stage, isAvailable, localFaceEpoch == flow.epoch else { return nil }
+        guard case .faceCheck = stage, isAvailable, localFaceEpoch == flow.epoch,
+              cameraPresentation != nil else { return nil }
         return localFace
-    }
-
-    var canBegin: Bool {
-        guard isAvailable, attempt == nil else { return false }
-        return switch stage {
-        case .ready, .done, .waitingHR, .stopped: !isLocating
-        default: false
-        }
-    }
-
-    var canCheckAgain: Bool {
-        guard isAvailable, case .unsettled = stage, let attempt else { return false }
-        return attempt.recoveryOnly ? attempt.id != nil : hasRetriableDraft
     }
 
     var hasRetriableDraft: Bool {
         localDraft != nil && localDraftKey == attempt?.key
     }
 
-    var unidentifiedRecovery: Bool {
-        attempt?.recoveryOnly == true && attempt?.id == nil
+    /// A new screen cannot adopt a prior page's camera callback, even in the same scope and epoch.
+    var cameraPresentation: UUID? {
+        localCamera == flow.cameraPresentation ? localCamera : nil
     }
 
     private func clearLocalProof() {
@@ -79,6 +69,7 @@ final class CheckinModel {
         localDraftKey = nil
         localFace = nil
         localFaceEpoch = nil
+        localCamera = nil
     }
 
     private func access(_ epoch: UUID) -> CheckinScopedAccess {
@@ -90,6 +81,8 @@ final class CheckinModel {
         if let attempt, !attempt.recoveryOnly, !hasRetriableDraft {
             flow.interrupt()
         } else if case .faceCheck = stage, faceSession == nil {
+            flow.interrupt()
+        } else if case .scanning = stage, cameraPresentation == nil {
             flow.interrupt()
         }
         let epoch = flow.epoch
@@ -134,13 +127,17 @@ final class CheckinModel {
 
     func scanCode(for kind: PunchKind) {
         guard canBegin, flow.permits(flow.epoch) else { return }
+        flow.holdLocalProof { [weak self] in self?.clearLocalProof() }
+        localCamera = flow.presentCamera()
         flow.kind = kind
         flow.stage = .scanning(kind)
     }
 
-    func scanEnded(_ end: CodeScanEnd, epoch expected: UUID? = nil) async {
+    func scanEnded(_ end: CodeScanEnd, presentation: UUID?, epoch expected: UUID? = nil) async {
         let epoch = expected ?? flow.epoch
-        guard case let .scanning(kind) = stage, flow.permits(epoch) else { return }
+        guard case let .scanning(kind) = stage, let presentation, cameraPresentation == presentation,
+              flow.permits(epoch) else { return }
+        flow.releaseLocalProof()
         switch end {
         case .cancelled: flow.stage = .ready
         case .cameraDenied: flow.stage = .stopped(.cameraDenied)
@@ -157,10 +154,12 @@ final class CheckinModel {
         }
     }
 
-    func faceEnded(_ end: FaceCheckEnd, epoch expected: UUID? = nil) async {
+    func faceEnded(_ end: FaceCheckEnd, presentation: UUID?, epoch expected: UUID? = nil) async {
         let epoch = expected ?? flow.epoch
-        guard case .faceCheck = stage, flow.permits(epoch), attempt?.recoveryOnly == false,
-              faceSession != nil else { return }
+        guard case .faceCheck = stage, let presentation, cameraPresentation == presentation,
+              flow.permits(epoch), attempt?.recoveryOnly == false, faceSession != nil else { return }
+        flow.endCamera()
+        localCamera = nil
         localFace = nil
         localFaceEpoch = nil
         switch end {
@@ -279,6 +278,7 @@ private extension CheckinModel {
             guard flow.permits(epoch) else { return }
             localFace = session
             localFaceEpoch = epoch
+            localCamera = flow.presentCamera()
             flow.stage = .faceCheck
         case let .success(.processing(id)):
             guard rememberID(id, key: current.key) else {

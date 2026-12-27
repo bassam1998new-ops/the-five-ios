@@ -59,7 +59,7 @@ struct CheckinPage: View {
     private var cameraOpen: Binding<Bool> {
         Binding(
             get: {
-                guard model.isAvailable else { return false }
+                guard model.isAvailable, model.cameraPresentation != nil else { return false }
                 return switch model.stage {
                 case .scanning: true
                 case .faceCheck: model.faceSession != nil
@@ -72,18 +72,20 @@ struct CheckinPage: View {
 
     @ViewBuilder
     private var camera: some View {
-        if model.isAvailable {
+        if model.isAvailable, let presentation = model.cameraPresentation {
             let epoch = model.flow.epoch
             switch model.stage {
             case .scanning:
                 model.device.scanner.screen(language: model.context.language.rawValue) { end in
-                    Task { await model.scanEnded(end, epoch: epoch) }
+                    Task { await model.scanEnded(end, presentation: presentation, epoch: epoch) }
                 }
+                .id(presentation)
             case .faceCheck:
                 if let session = model.faceSession {
                     model.device.face.screen(session, language: model.context.language.rawValue) { end in
-                        Task { await model.faceEnded(end, epoch: epoch) }
+                        Task { await model.faceEnded(end, presentation: presentation, epoch: epoch) }
                     }
+                    .id(presentation)
                 }
             default:
                 EmptyView()

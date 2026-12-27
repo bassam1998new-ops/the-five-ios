@@ -217,6 +217,8 @@ extension AppModelTests {
         await checkin.begin(.checkIn)
         let attempt = try #require(flow.attempt)
         let id = try #require(attempt.id)
+        let camera = try #require(checkin.cameraPresentation)
+        let epoch = flow.epoch
 
         // Config has already answered false, while an awaited session refresh has not yet rebuilt the workspace.
         model.checkinState.notePublishedFlag(false)
@@ -229,7 +231,7 @@ extension AppModelTests {
         #expect(!model.destinations(in: disabled, space: .employee).contains(.employee(.checkIn)))
         #expect(flow.attempt?.key == attempt.key && flow.attempt?.recoveryOnly == true)
         let before = await server.requests
-        await checkin.faceEnded(.finished)
+        await checkin.faceEnded(.finished, presentation: camera, epoch: epoch)
         await checkin.checkAgain()
         #expect(await server.requests == before)
 

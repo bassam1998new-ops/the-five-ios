@@ -43,6 +43,7 @@ public final class CheckinFlowStore {
     private let revision: Int
     private let employeeID: UUID?
     private(set) var epoch = UUID()
+    private(set) var cameraPresentation: UUID?
     public private(set) var isRetired = false
     private var published: Bool
     private var contradicted = false
@@ -131,7 +132,18 @@ public final class CheckinFlowStore {
         clearLocalProof = clear
     }
 
+    func presentCamera() -> UUID {
+        let token = UUID()
+        cameraPresentation = token
+        return token
+    }
+
+    func endCamera() {
+        cameraPresentation = nil
+    }
+
     func releaseLocalProof() {
+        endCamera()
         let clear = clearLocalProof
         clearLocalProof = nil
         clear?()
@@ -163,6 +175,23 @@ public final class CheckinFlowStore {
 extension CheckinModel {
     var stage: Stage {
         flow.stage
+    }
+
+    var canBegin: Bool {
+        guard isAvailable, flow.attempt == nil else { return false }
+        return switch stage {
+        case .ready, .done, .waitingHR, .stopped: !isLocating
+        default: false
+        }
+    }
+
+    var canCheckAgain: Bool {
+        guard isAvailable, case .unsettled = stage, let attempt = flow.attempt else { return false }
+        return attempt.recoveryOnly ? attempt.id != nil : hasRetriableDraft
+    }
+
+    var unidentifiedRecovery: Bool {
+        flow.attempt?.recoveryOnly == true && flow.attempt?.id == nil
     }
 
     var place: CheckinPlace? {
