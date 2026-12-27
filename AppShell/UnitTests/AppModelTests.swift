@@ -100,7 +100,7 @@ struct AppModelTests {
         let oldQuestions = model.payslipQuestionStore(in: before, space: .management)
         model.signOut()
         #expect(oldQuestions.isRetired && model.workspace == nil)
-        #expect(await wait { model.session == .signedOut })
+        #expect(await wait { model.session == .signedOut && model.auth.step == .signIn && !model.auth.isBusy })
         _ = await model.auth.synchronizeSession()
         model.auth.email = PreviewPerson.employee.email
         model.auth.password = PreviewPerson.password
