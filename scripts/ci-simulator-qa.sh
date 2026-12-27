@@ -193,8 +193,10 @@ summary "Tests finished after $((SECONDS / 60)) minutes."
 
 stage="verify XCTest result bundle"
 xcrun xcresulttool get test-results summary --path "$result" > "$run_root/result.json"
+verification=verify
+if [[ "$batch" == a-unit ]]; then verification=verify-exact; fi
 set +e
-result_summary="$(python3 scripts/simulator_evidence.py verify "$run_root/result.json" "$minimum_tests" 2>&1)"
+result_summary="$(python3 scripts/simulator_evidence.py "$verification" "$run_root/result.json" "$minimum_tests" 2>&1)"
 result_exit=$?
 set -e
 summary "$result_summary"
@@ -204,12 +206,16 @@ summary "Scope: the app against its in-process preview server. Live data, real a
 if [[ "${PUBLIC_JOURNEY_EVIDENCE:-false}" == "true" ]]; then
     stage="validate named preview screenshots"
     xcrun xcresulttool export attachments --path "$result" --output-path "$run_root/attachments"
+    unit_export=()
+    # The optional unit-only receipt records the actual successful export above. With set -e,
+    # an export failure stops here; an absent or nonempty directory without a manifest still fails.
+    if [[ "$batch" == a-unit ]]; then unit_export=(--unit-export-succeeded); fi
     preview_target="${RUNNER_TEMP:?runner temp required}/app-previews"
     if [[ "$mode" == batch ]]; then preview_target="$preview_target-$batch"; fi
     set +e
     QA_BATCH="$batch" python3 scripts/app_evidence.py export "$run_root/attachments" \
         "$preview_target" "$run_root/result.json" \
-        "$sha" "$name" "$runtime" "$native_exit" "$minimum_tests"
+        "$sha" "$name" "$runtime" "$native_exit" "$minimum_tests" ${unit_export[@]+"${unit_export[@]}"}
     evidence_exit=$?
     set -e
     if [[ "$evidence_exit" -ne 0 ]]; then exit "$evidence_exit"; fi

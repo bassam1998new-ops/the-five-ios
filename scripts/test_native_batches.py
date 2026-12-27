@@ -25,10 +25,13 @@ class BatchPlanTests(unittest.TestCase):
     def test_all_authored_selectors_and_original_checkpoints_are_partitioned(self):
         plan = native_batch_plan.plan()
         self.assertEqual(list(plan), [
-            "a-foundation", "a-management", "b-pages", "b-people", "b-worktools", "b-work",
+            "a-unit", "a-foundation", "a-management", "b-pages", "b-people", "b-worktools", "b-work",
         ])
-        self.assertEqual([batch["minimum"] for batch in plan.values()], [48, 15, 5, 6, 10, 6])
-        self.assertEqual([len(batch["checkpoints"]) for batch in plan.values()], [12, 7, 79, 8, 12, 8])
+        self.assertEqual([batch["minimum"] for batch in plan.values()], [30, 18, 15, 5, 6, 10, 6])
+        self.assertEqual([len(batch["checkpoints"]) for batch in plan.values()], [0, 12, 7, 79, 8, 12, 8])
+        self.assertEqual(plan["a-unit"]["selectors"], ["-only-testing:AppShellTests"])
+        self.assertEqual(sum(batch["minimum"] for batch in plan.values()), 90)
+        self.assertNotIn("-only-testing:AppShellTests", plan["a-foundation"]["selectors"])
         selectors = [selector for batch in plan.values() for selector in batch["selectors"]]
         self.assertEqual(len(selectors), 12)
         self.assertEqual(len(selectors), len(set(selectors)))
@@ -201,16 +204,171 @@ class BatchEvidenceTests(unittest.TestCase):
                                     0, actual[batch]["minimum"])
 
 
+
+    def unit_export(self, counts, native_exit=0, manifest=(), *, succeeded=True,
+                    directory=True, extra_file=None):
+        # These are synthetic portable inputs, not real XCTest results. The live script still
+        # requires both successful xcresulttool commands from the exact unit-only invocation.
+        source = self.root / "unit-attachments"
+        if directory:
+            source.mkdir()
+            if manifest is not None:
+                (source / "manifest.json").write_text(json.dumps(manifest))
+            if extra_file is not None:
+                (source / extra_file).write_bytes(png(1))
+        summary = self.root / "unit-result.json"
+        summary.write_text(json.dumps(counts))
+        unit = native_batch_plan.plan()["a-unit"]
+        with patch.multiple(app_evidence, BATCH="a-unit", BATCH_PLAN=unit, EXPECTED=()):
+            return app_evidence.export(source, self.source / (PREFIX + "a-unit"), summary,
+                                       SHA, DEVICE, RUNTIME, native_exit, unit["minimum"],
+                                       unit_export_succeeded=succeeded)
+
+    def combined_with_unit(self, output=None):
+        plan = {"a-unit": native_batch_plan.plan()["a-unit"], **PLAN}
+        return merge(self.source, output or self.output, SHA, plan)
+
+    @staticmethod
+    def unit_counts(total=30, passed=30, failed=0, skipped=0, expected=0):
+        return dict(totalTestCount=total, passedTests=passed, failedTests=failed,
+                    skippedTests=skipped, expectedFailures=expected)
+
+    def test_unit_manifest_has_exact_30_passes_and_no_named_images(self):
+        generic = [{"attachments": [{"suggestedHumanReadableName": "_generic",
+                                      "exportedFileName": "never-copied.png"}]}]
+        self.assertTrue(self.unit_export(self.unit_counts(), manifest=generic))
+        unit = self.source / (PREFIX + "a-unit")
+        self.assertEqual([path.name for path in unit.iterdir()], ["manifest.json"])
+        receipt = json.loads((unit / "manifest.json").read_text())
+        self.assertEqual(receipt["captures"], [])
+        self.assertEqual(receipt["unit_attachment_export"], "manifest")
+        self.assertEqual(receipt["test_counts"], self.unit_counts())
+        self.fixture("first", 1)
+        self.fixture("second", 2)
+        self.assertTrue(self.combined_with_unit())
+        result = json.loads((self.output / "manifest.json").read_text())
+        self.assertEqual(result["test_counts"]["passedTests"], 35)
+        self.assertEqual(result["validated_checkpoint_count"], 2)
+
+    def test_unit_manifest_is_required_even_when_every_image_is_present(self):
+        self.fixture("first", 1)
+        self.fixture("second", 2)
+        self.assertFalse(self.combined_with_unit())
+        receipt = json.loads((self.output / "manifest.json").read_text())
+        self.assertEqual(receipt["missing_batches"], ["a-unit"])
+        self.assertEqual(receipt["missing_checkpoints"], [])
+        self.assertFalse(receipt["complete"])
+
+    def test_unit_result_short_extra_failed_skipped_expected_and_exit_never_pass(self):
+        for counts, native_exit in (
+            (self.unit_counts(total=29, passed=29), 0),
+            (self.unit_counts(total=31, passed=31), 0),
+            (self.unit_counts(passed=29, failed=1), 0),
+            (self.unit_counts(passed=29, skipped=1), 0),
+            (self.unit_counts(expected=1), 0),
+            (self.unit_counts(), 65),
+        ):
+            with self.subTest(counts=counts, native_exit=native_exit), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                self.source, self.output = self.root / "source", self.root / "output"
+                self.source.mkdir()
+                self.assertFalse(self.unit_export(counts, native_exit))
+                self.fixture("first", 1)
+                self.fixture("second", 2)
+                self.assertFalse(self.combined_with_unit())
+                unit = self.source / (PREFIX + "a-unit") / "manifest.json"
+                receipt = json.loads(unit.read_text())
+                self.assertEqual(receipt["captures"], [])
+                unit.write_text(json.dumps(dict(receipt, complete=True)))
+                with self.assertRaisesRegex(ValueError, "Batch completeness differs"):
+                    self.combined_with_unit(self.root / "forged")
+
+    def test_successful_empty_attachment_directory_records_no_manifest_not_fake_input(self):
+        self.assertTrue(self.unit_export(self.unit_counts(), manifest=None))
+        receipt = json.loads((self.source / (PREFIX + "a-unit") / "manifest.json").read_text())
+        self.assertEqual(receipt["unit_attachment_export"], "empty-directory")
+        self.assertEqual(receipt["captures"], [])
+        self.assertEqual(list((self.root / "unit-attachments").iterdir()), [])
+        self.fixture("first", 1)
+        self.fixture("second", 2)
+        self.assertTrue(self.combined_with_unit())
+        combined = json.loads((self.output / "manifest.json").read_text())
+        self.assertEqual(combined["batches"][0]["unit_attachment_export"], "empty-directory")
+
+    def test_unit_missing_failed_nonempty_or_malformed_export_never_passes(self):
+        for arguments in (
+            dict(manifest=None, directory=False),
+            dict(succeeded=False),
+            dict(succeeded=False, manifest=None),
+            dict(manifest=None, extra_file="raw.png"),
+            dict(manifest={}, directory=True),
+            dict(manifest=[{}]),
+            dict(manifest=[{"attachments": [None]}]),
+            dict(extra_file="app-en-unplanned.png"),
+        ):
+            with self.subTest(arguments=arguments), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                self.source = self.root / "source"
+                self.source.mkdir()
+                with self.assertRaises(ValueError):
+                    self.unit_export(self.unit_counts(), **arguments)
+                self.assertFalse((self.source / (PREFIX + "a-unit")).exists())
+
+    def test_unit_export_proof_is_not_optional_in_aggregate(self):
+        self.assertTrue(self.unit_export(self.unit_counts()))
+        unit = self.source / (PREFIX + "a-unit") / "manifest.json"
+        receipt = json.loads(unit.read_text())
+        self.fixture("first", 1)
+        self.fixture("second", 2)
+        for bad in ({key: value for key, value in receipt.items() if key != "unit_attachment_export"},
+                    dict(receipt, unit_attachment_export="failed")):
+            unit.write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                self.combined_with_unit()
+            self.assertFalse(self.output.exists())
+
+    def test_unit_rejects_known_or_unplanned_named_attachment_and_extra_file(self):
+        known = native_batch_plan.plan()["a-foundation"]["checkpoints"][0]
+        for name in (known, "app-en-unplanned"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                self.source = self.root / "source"
+                self.source.mkdir()
+                with self.assertRaisesRegex(ValueError, "named checkpoint"):
+                    self.unit_export(self.unit_counts(), manifest=[{"attachments": [
+                        {"suggestedHumanReadableName": name + "_0.png", "exportedFileName": "wrong.png"},
+                    ]}])
+                self.assertFalse((self.source / (PREFIX + "a-unit")).exists())
+        with tempfile.TemporaryDirectory() as directory:
+            self.root = Path(directory)
+            self.source, self.output = self.root / "source", self.root / "output"
+            self.source.mkdir()
+            self.assertTrue(self.unit_export(self.unit_counts()))
+            unit = self.source / (PREFIX + "a-unit")
+            (unit / "raw.png").write_bytes(png(1))
+            self.fixture("first", 1)
+            self.fixture("second", 2)
+            with self.assertRaisesRegex(ValueError, "Unexpected artifact file"):
+                self.combined_with_unit()
+
+
 class BatchRunnerTests(unittest.TestCase):
     def test_prepared_batch_reuses_build_and_cleans_only_its_own_simulator(self):
         # Fake the runner commands, never boot or test a Mac. Both success and failure
-        # must preserve one exact class selector and retire only the created device.
+        # must preserve exact target/class selectors and retire only the created device.
         checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         device = "12345678-1234-1234-1234-123456789abc"
-        batch = "a-management"
         script = Path(__file__).with_name("ci-simulator-qa.sh").resolve()
-        for native_exit in (0, 65):
-            with self.subTest(native_exit=native_exit), tempfile.TemporaryDirectory() as directory:
+        plan = native_batch_plan.plan()
+        cases = (
+            ("a-management", 15, 0, "manifest"), ("a-management", 15, 65, "manifest"),
+            ("a-unit", 30, 0, "manifest"), ("a-unit", 30, 65, "manifest"), ("a-unit", 31, 0, "manifest"),
+            ("a-unit", 30, 0, "empty-directory"), ("a-unit", 30, 0, "failed"),
+            ("a-foundation", 18, 0, "manifest"),
+        )
+        for batch, count, native_exit, export_mode in cases:
+            with self.subTest(batch=batch, count=count, native_exit=native_exit,
+                              export_mode=export_mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 bin_path = root / "bin"
                 bin_path.mkdir()
@@ -237,31 +395,53 @@ elif args[:2] == ["simctl", "create"]:
     print(os.environ["CREATED"])
 elif args[:3] == ["xcresulttool", "get", "test-results"]:
     failed = bool(int(os.environ["NATIVE_EXIT"]))
-    print(json.dumps(dict(totalTestCount=15, passedTests=15-int(failed),
+    count = int(os.environ["TEST_COUNT"])
+    print(json.dumps(dict(totalTestCount=count, passedTests=count-int(failed),
                           failedTests=int(failed), skippedTests=0, expectedFailures=0)))
+elif args[:3] == ["xcresulttool", "export", "attachments"]:
+    out = Path(args[args.index("--output-path") + 1])
+    out.mkdir()
+    if os.environ["EXPORT_MODE"] == "failed":
+        sys.exit(74)
+    if os.environ["EXPORT_MODE"] == "manifest":
+        (out / "manifest.json").write_text("[]")
 else:
     assert args[0] == "simctl" and args[2] == os.environ["CREATED"], args
 """)
                 dispatch.chmod(0o755)
                 (bin_path / "xcodebuild").symlink_to(dispatch)
                 calls_path = root / "calls.jsonl"
+                public = batch == "a-unit"
                 env = dict(os.environ, PATH=f"{bin_path}{os.pathsep}{os.environ['PATH']}",
-                           RUNNER_TEMP=str(root), GITHUB_SHA=checkout, GITHUB_STEP_SUMMARY="", QA_PART="", PUBLIC_JOURNEY_EVIDENCE="false",
-                           CALLS=str(calls_path), CREATED=device, NATIVE_EXIT=str(native_exit))
+                           RUNNER_TEMP=str(root), GITHUB_SHA=checkout, GITHUB_STEP_SUMMARY="", QA_PART="",
+                           PUBLIC_JOURNEY_EVIDENCE="true" if public else "false",
+                           CALLS=str(calls_path), CREATED=device, NATIVE_EXIT=str(native_exit),
+                           TEST_COUNT=str(count), EXPORT_MODE=export_mode)
                 result = subprocess.run(["bash", str(script), "batch", batch], env=env,
                                         text=True, capture_output=True, check=False)
-                self.assertEqual(result.returncode == 0, native_exit == 0, result.stdout + result.stderr)
+                passed = native_exit == 0 and (not public or (count == 30 and export_mode != "failed"))
+                self.assertEqual(result.returncode == 0, passed, result.stdout + result.stderr)
                 calls = [json.loads(line) for line in calls_path.read_text().splitlines()]
                 build = [call for call in calls if call[0] == "xcodebuild" and call[-1] != "-version"]
                 self.assertEqual(len(build), 1)
-                self.assertIn("-only-testing:AppShellUITests/ManagementJourneyUITests", build[0])
+                self.assertEqual([argument for argument in build[0] if argument.startswith("-only-testing:")],
+                                 plan[batch]["selectors"])
                 self.assertEqual(build[0][-1], "test-without-building")
                 self.assertEqual(build[0][build[0].index("-derivedDataPath") + 1], str(shared / "DerivedData"))
                 self.assertEqual(calls[-2:], [["xcrun", "simctl", "shutdown", device],
                                               ["xcrun", "simctl", "delete", device]])
                 self.assertEqual(sum(call[:3] == ["xcrun", "simctl", "create"] for call in calls), 1)
                 self.assertTrue(app.is_dir())
-                self.assertFalse((root / f"app-previews-{batch}").exists())
+                evidence = root / f"app-previews-{batch}"
+                if public and export_mode != "failed":
+                    self.assertEqual([path.name for path in evidence.iterdir()], ["manifest.json"])
+                    receipt = json.loads((evidence / "manifest.json").read_text())
+                    self.assertEqual(receipt["complete"], passed)
+                    self.assertEqual(receipt["test_counts"]["totalTestCount"], count)
+                    self.assertEqual(receipt["captures"], [])
+                    self.assertEqual(receipt["unit_attachment_export"], export_mode)
+                else:
+                    self.assertFalse(evidence.exists())
 
 
 if __name__ == "__main__":

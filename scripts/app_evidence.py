@@ -42,6 +42,7 @@ SCOPE = (
     "server, a real account, signing or a physical device. Partial evidence is not a pass."
 )
 MAX_IMAGES = 160
+UNIT_CHECKPOINT_NAME = re.compile(r"^app-(en|ar)-[A-Za-z0-9.-]+(?=[_. ]|$)")
 MAX_BYTES = 80 * 1024 ** 2
 
 
@@ -85,19 +86,59 @@ def png_dimensions(raw):
     raise ValueError("Missing PNG end")
 
 
-def export(source, target, summary, sha, device, runtime, native_exit, minimum=1):
-    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-    pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. ]|$)")
+def unit_attachment_groups(source, export_succeeded):
+    """After a genuine successful export, the tool may have no attachments to write."""
+    if not export_succeeded or not source.is_dir() or source.is_symlink():
+        raise ValueError("Unit-only evidence requires successful attachment export to an actual directory")
+    if any(UNIT_CHECKPOINT_NAME.match(path.name) for path in source.iterdir()):
+        raise ValueError("A unit-only batch produced a named checkpoint file")
+    manifest_path = source / "manifest.json"
+    if manifest_path.is_symlink():
+        raise ValueError("Invalid unit attachment manifest")
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if type(manifest) is not list:
+            raise ValueError("Invalid attachment manifest")
+        return manifest, "manifest"
+    if any(source.iterdir()):
+        raise ValueError("Nonempty unit attachment export without its manifest")
+    # This is observed empty output from the command, not a fabricated upstream manifest.
+    return (), "empty-directory"
+
+
+def export(source, target, summary, sha, device, runtime, native_exit, minimum=1, *, unit_export_succeeded=False):
+    unit_only = BATCH == "a-unit"
+    if unit_only:
+        if EXPECTED:
+            raise ValueError("Unit-only batch cannot own checkpoints")
+        manifest, unit_attachment_export = unit_attachment_groups(source, unit_export_succeeded)
+    else:
+        if unit_export_succeeded:
+            raise ValueError("Unit-only attachment proof cannot be used for a UI batch")
+        manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+        if type(manifest) is not list:
+            raise ValueError("Invalid attachment manifest")
+    # A zero-checkpoint batch must never compile an empty capture pattern.
+    pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. ]|$)") if EXPECTED else None
     all_pattern = re.compile(r"(" + "|".join(map(re.escape, expected_names(None))) + r")(?=[_. ]|$)")
     if BATCH_PLAN and minimum != BATCH_PLAN["minimum"]:
         raise ValueError("Batch test minimum does not match the authored partition")
     found, digests = {}, {}
     for test in manifest:
+        if type(test) is not dict or type(test.get("attachments")) is not list:
+            raise ValueError("Invalid attachment manifest entry")
         for attachment in test["attachments"]:
-            match = pattern.match(attachment.get("suggestedHumanReadableName", ""))
+            if type(attachment) is not dict:
+                raise ValueError("Invalid attachment manifest record")
+            suggested = attachment.get("suggestedHumanReadableName", "")
+            if type(suggested) is not str:
+                raise ValueError("Invalid attachment name")
+            match = pattern.match(suggested) if pattern else None
             if not match:
-                if BATCH_PLAN and all_pattern.match(attachment.get("suggestedHumanReadableName", "")):
+                if BATCH_PLAN and all_pattern.match(suggested):
                     raise ValueError("A named checkpoint was produced in the wrong native batch")
+                if unit_only and UNIT_CHECKPOINT_NAME.match(suggested):
+                    raise ValueError("A unit-only batch produced a named checkpoint")
                 continue
             name = match.group(1)
             file = source / Path(attachment["exportedFileName"]).name
@@ -119,7 +160,7 @@ def export(source, target, summary, sha, device, runtime, native_exit, minimum=1
     missing = sorted(set(EXPECTED) - found.keys())
     counts = json.loads(summary.read_text(encoding="utf-8"))
     try:
-        verify_summary(counts, minimum)
+        verify_summary(counts, minimum, exact=unit_only)
         result_ok = native_exit == 0
     except ValueError:
         result_ok = False
@@ -137,6 +178,8 @@ def export(source, target, summary, sha, device, runtime, native_exit, minimum=1
     if BATCH_PLAN:
         metadata["batch"] = BATCH
         metadata["minimum_tests"] = minimum
+    if unit_only:
+        metadata["unit_attachment_export"] = unit_attachment_export
     payload = (json.dumps(metadata, indent=2, ensure_ascii=False) + "\n").encode()
     if len(found) > MAX_IMAGES or sum(info["bytes"] for _, info in found.values()) + len(payload) > MAX_BYTES:
         raise ValueError("Synthetic evidence exceeds the image or size cap")
@@ -153,13 +196,17 @@ if __name__ == "__main__":
         if len(sys.argv) == 5 and sys.argv[1] == "catalog":
             count = verify_catalog(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4])
             print(f"Compiled {sys.argv[4]} {Path(sys.argv[2]).stem} catalog: {count} exact keys")
-        elif len(sys.argv) == 10 and sys.argv[1] == "export":
+        elif len(sys.argv) in {10, 11} and sys.argv[1] == "export":
+            unit_export_succeeded = len(sys.argv) == 11 and sys.argv[10] == "--unit-export-succeeded"
+            if len(sys.argv) == 11 and not unit_export_succeeded:
+                raise ValueError("Unexpected export argument")
             complete = export(
                 Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]),
-                sys.argv[5], sys.argv[6], sys.argv[7], int(sys.argv[8]), int(sys.argv[9])
+                sys.argv[5], sys.argv[6], sys.argv[7], int(sys.argv[8]), int(sys.argv[9]),
+                unit_export_succeeded=unit_export_succeeded,
             )
             raise SystemExit(0 if complete else 2)
         else:
-            raise ValueError("Usage: catalog SOURCE COMPILED_XML LANGUAGE | export SOURCE TARGET SUMMARY SHA DEVICE RUNTIME EXIT MINIMUM_TESTS")
+            raise ValueError("Usage: catalog SOURCE COMPILED_XML LANGUAGE | export SOURCE TARGET SUMMARY SHA DEVICE RUNTIME EXIT MINIMUM_TESTS [--unit-export-succeeded]")
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise SystemExit(f"App evidence invalid: {error}") from error

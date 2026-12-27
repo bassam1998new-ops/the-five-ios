@@ -36,7 +36,11 @@ def batch_manifest(folder, batch, expected, sha):
     require(manifest_path.is_file() and not manifest_path.is_symlink()
             and manifest_path.stat().st_size <= 1024 ** 2, "Missing or oversized native batch manifest")
     metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
-    require(type(metadata) is dict and set(metadata) == MANIFEST_KEYS, "Malformed batch manifest fields")
+    fields = MANIFEST_KEYS | ({"unit_attachment_export"} if batch == "a-unit" else set())
+    require(type(metadata) is dict and set(metadata) == fields, "Malformed batch manifest fields")
+    if batch == "a-unit":
+        require(metadata["unit_attachment_export"] in ("manifest", "empty-directory"),
+                "Invalid unit attachment export evidence")
     require(metadata["commit"] == sha and metadata["batch"] == batch, "Wrong commit or batch")
     require(metadata["minimum_tests"] == expected["minimum"] and type(metadata["minimum_tests"]) is int,
             "Batch test minimum differs from plan")
@@ -80,8 +84,10 @@ def batch_manifest(folder, batch, expected, sha):
     require(type(metadata["validated_checkpoint_count"]) is int
             and metadata["validated_checkpoint_count"] == len(found)
             and metadata["missing_checkpoints"] == missing, "Batch checkpoint counts differ")
+    if batch == "a-unit":
+        require(not expected_set, "Unit-only batch cannot own checkpoints")
     try:
-        verify_summary(counts, expected["minimum"])
+        verify_summary(counts, expected["minimum"], exact=batch == "a-unit")
         passed = native_exit == 0 and not missing
     except ValueError:
         passed = False
@@ -117,9 +123,12 @@ def merge(source, output, sha, batch_plan=None):
             digests.add(capture["sha256"])
         for key in COUNTS:
             totals[key] += metadata["test_counts"][key]
-        summaries.append({key: metadata[key] for key in (
+        summary = {key: metadata[key] for key in (
             "batch", "minimum_tests", "native_test_exit", "complete", "test_counts", "validated_checkpoint_count",
-        )})
+        )}
+        if batch == "a-unit":
+            summary["unit_attachment_export"] = metadata["unit_attachment_export"]
+        summaries.append(summary)
     require(len(devices) <= 1, "Native batches used different simulator models or runtimes")
     missing = sorted(set(expected) - found.keys())
     passed = not missing_batches and not missing and all(batch["complete"] for batch in summaries)

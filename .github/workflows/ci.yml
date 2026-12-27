@@ -19,7 +19,8 @@ jobs:
   verify:
     # Quality and 63 native AppShell tests; shard B runs the other 27 in parallel.
     name: Quality and native QA A
-    runs-on: macos-26-intel
+    # Standard public Apple Silicon runner; availability is not guaranteed.
+    runs-on: macos-26
     timeout-minutes: 360
     steps:
       - name: Checkout
@@ -261,6 +262,24 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/ci-simulator-qa.sh prepare a
 
+      # The hosted unit target and UI runner start on separate job-owned simulators.
+      - name: Run native batch a-unit
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch a-unit
+
+      - name: Deliver unit-only native evidence a-unit
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-a-unit
+          path: ${{ runner.temp }}/app-previews-a-unit
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
       - name: Run native batch a-foundation
         if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' }}
         env:
@@ -297,7 +316,7 @@ jobs:
 
   native_b:
     name: Native QA B
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 360
     steps:
       - name: Checkout

@@ -6,7 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BATCHES = {
-    "a-foundation": ("a", True, (
+    "a-unit": ("a", True, ()),
+    "a-foundation": ("a", False, (
         "AccessJourneyUITests", "AccountJourneyUITests", "AppShellSmokeTests", "CheckinJourneyUITests",
     )),
     "a-management": ("a", False, ("ManagementJourneyUITests",)),
@@ -43,8 +44,9 @@ def plan(root=ROOT):
         if not re.search(r"\bclass\s+" + re.escape(name) + r"\s*:\s*XCTestCase\b",
                          file.read_text(encoding="utf-8")):
             raise ValueError(f"Unrecognized XCTest class in {file.name}")
-    if sum(is_unit for _, is_unit, _ in BATCHES.values()) != 1:
-        raise ValueError("AppShellTests must run in exactly one batch")
+    if (BATCHES.get("a-unit") != ("a", True, ())
+            or sum(is_unit for _, is_unit, _ in BATCHES.values()) != 1):
+        raise ValueError("AppShellTests must run in exactly one unit-only batch")
     pages = (checkpoints / "pages.txt").read_text(encoding="utf-8").split()
     journeys = (checkpoints / "journeys.txt").read_text(encoding="utf-8").split()
     all_names = pages + journeys
