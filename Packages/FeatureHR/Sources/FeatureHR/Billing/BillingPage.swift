@@ -9,8 +9,8 @@ struct BillingPage: View {
     @State private var requestedInvoice: BillingInvoice?
     @Environment(\.scenePhase) private var scenePhase
 
-    init(context: HRFeatureContext) {
-        _model = State(initialValue: BillingModel(context: context))
+    init(context: HRFeatureContext, admission: BillingAdmission) {
+        _model = State(initialValue: BillingModel(context: context, admission: admission))
     }
 
     private var copy: WorkCopy {

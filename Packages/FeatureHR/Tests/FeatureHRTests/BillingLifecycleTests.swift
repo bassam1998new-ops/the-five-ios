@@ -1,4 +1,4 @@
-import CoreNetwork
+@testable import CoreNetwork
 @testable import FeatureHR
 import Foundation
 import Testing
@@ -8,6 +8,16 @@ import Testing
 private final class BillingPDFGate {
     private var release: CheckedContinuation<Void, Never>?
     private var finished = false
+    private var armed = false
+
+    func arm() { armed = true }
+
+    func holdIfArmed() async {
+        if armed {
+            armed = false
+            await hold()
+        }
+    }
 
     func hold() async {
         if !finished, !Task.isCancelled {
@@ -39,16 +49,36 @@ private final class BillingPDFGate {
 @MainActor
 @Suite("Billing read scope and private invoice lifecycle")
 struct BillingLifecycleTests {
-    private func setup(gate: BillingPDFGate? = nil) async throws -> (SignedIn, BillingModel) {
+    private struct Fixture {
+        let signedIn: SignedIn
+        let context: HRFeatureContext
+        let admission: BillingAdmission
+        let read: BillingReadAccess
+    }
+
+    private func fixture() async throws -> Fixture {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: [.billing]))
-        let context = try await signedIn.context(features: [.billing], destinations: [.management(.settings)])
-        let model = BillingModel(context: context) { id in
-            let result = await signedIn.api.billingInvoicePDF(signedIn.scope, id: id)
-            if let gate { await gate.hold() }
-            return result
-        }
+        let context = try await signedIn.context(
+            features: [.billing], destinations: [.management(.settings)], space: .management
+        )
+        let admission = BillingAdmission(scope: context.scope, authorityRevision: 0) { true }
+        let read = signedIn.api.billingReadAccess(context.scope) { admission.isCurrent }
+        return Fixture(signedIn: signedIn, context: context, admission: admission, read: read)
+    }
+
+    private func setup(gate: BillingPDFGate? = nil) async throws -> (SignedIn, BillingModel) {
+        let fixture = try await fixture()
+        let access = fixture.read
+        let read = BillingReadAccess(
+            summary: access.summary, invoices: access.invoices, pdf: { id in
+                let result = await access.pdf(id)
+                if let gate { await gate.hold() }
+                return result
+            }, scopeIsCurrent: access.scopeIsCurrent
+        )
+        let model = BillingModel(context: fixture.context, admission: fixture.admission, read: read)
         await model.load()
-        return (signedIn, model)
+        return (fixture.signedIn, model)
     }
 
     private func pdfCalls(_ me: SignedIn) async -> [String] {
@@ -61,9 +91,10 @@ struct BillingLifecycleTests {
             (Set<HRServerFeature>(), true), (Set([HRServerFeature.billing]), false),
         ] {
             let context = try await signedIn.context(
-                features: features, destinations: destinations ? [.management(.settings)] : []
+                features: features, destinations: destinations ? [.management(.settings)] : [], space: .management
             )
-            let model = BillingModel(context: context)
+            let admission = BillingAdmission(scope: context.scope, authorityRevision: 0) { true }
+            let model = BillingModel(context: context, admission: admission)
             await model.load()
             #expect(model.summary.value == nil && model.invoices.value == nil)
             #expect(model.invoices.problem?.kind == .notAvailable)
@@ -234,5 +265,115 @@ struct BillingLifecycleTests {
         // The final two visible rows can follow several partially mapped raw slices.
         let complete = BillingPagination.append(older, to: empty)
         #expect(complete.invoices.count == 26 && !complete.hasMore && complete.nextOffset == nil)
+    }
+}
+
+extension BillingLifecycleTests {
+    @Test func withdrawalWhilePDFIsHeldRetiresEveryProtectedValueAndStopsTheOldLease() async throws {
+        let fixture = try await fixture()
+        let gate = BillingPDFGate()
+        let access = fixture.read
+        let read = BillingReadAccess(
+            summary: access.summary, invoices: access.invoices, pdf: { id in
+                let result = await access.pdf(id)
+                await gate.hold()
+                return result
+            }, scopeIsCurrent: access.scopeIsCurrent
+        )
+        let model = BillingModel(context: fixture.context, admission: fixture.admission, read: read)
+        await model.load()
+        let invoice = try #require(model.invoices.value?.invoices.first { $0.hasPDF })
+        let opening = Task { await model.open(invoice) }
+        defer {
+            gate.finish()
+            opening.cancel()
+        }
+        try #require(await gate.waitForArrival())
+        fixture.admission.retire()
+        #expect(model.summary.value == nil && model.invoices.value == nil && model.openingID == nil)
+        #expect(model.previewURL == nil && !model.canOpen(invoice))
+        gate.finish()
+        await opening.value
+        #expect(model.previewURL == nil && model.presentedID == nil)
+        let before = await fixture.signedIn.server.requests
+        await model.open(invoice)
+        await model.load()
+        await model.loadMore()
+        #expect(await fixture.signedIn.server.requests == before)
+        #expect(model.summary.value == nil && model.invoices.value == nil && model.previewURL == nil)
+    }
+
+    @Test func withdrawalWhileSummaryIsHeldCannotPublishEitherRead() async throws {
+        let fixture = try await fixture()
+        let gate = BillingPDFGate()
+        let access = fixture.read
+        let read = BillingReadAccess(
+            summary: {
+                let result = await access.summary()
+                await gate.hold()
+                return result
+            }, invoices: access.invoices, pdf: access.pdf, scopeIsCurrent: access.scopeIsCurrent
+        )
+        let model = BillingModel(context: fixture.context, admission: fixture.admission, read: read)
+        let loading = Task { await model.load() }
+        defer {
+            gate.finish()
+            loading.cancel()
+        }
+        try #require(await gate.waitForArrival())
+        fixture.admission.retire()
+        #expect(!model.isRefreshing && model.summary.value == nil && model.invoices.value == nil)
+        gate.finish()
+        await loading.value
+        #expect(!model.isRefreshing && model.summary.value == nil && model.invoices.value == nil)
+    }
+
+    private func changingStatus(_ invoice: BillingInvoice) -> BillingInvoice {
+        BillingInvoice(
+            id: invoice.id, number: invoice.number, status: "paid", currency: invoice.currency,
+            subtotal: invoice.subtotal, discount: invoice.discount, tax: invoice.tax, total: invoice.total,
+            periodStartDay: invoice.periodStartDay, periodEndDay: invoice.periodEndDay, issuedDay: invoice.issuedDay,
+            dueDay: invoice.dueDay, paidDay: invoice.paidDay, memo: invoice.memo, hasPDF: invoice.hasPDF
+        )
+    }
+
+    @Test func aDuplicateChangedRowDuringTheScopeCheckNeverDispatchesTheOldPDF() async throws {
+        let fixture = try await fixture()
+        let access = fixture.read
+        let gate = BillingPDFGate()
+        let initial = try await access.invoices(0).get()
+        let invoice = try #require(initial.invoices.first { $0.hasPDF && $0.status == "open" })
+        let changed = changingStatus(invoice)
+        #expect(changed != invoice && changed.id == invoice.id)
+        let read = BillingReadAccess(
+            summary: access.summary, invoices: { offset in
+                if offset == 24 {
+                    return .success(BillingInvoicePage(invoices: [changed], nextOffset: nil))
+                }
+                return await access.invoices(offset)
+            }, pdf: access.pdf, scopeIsCurrent: {
+                await gate.holdIfArmed()
+                return await access.scopeIsCurrent()
+            }
+        )
+        let model = BillingModel(context: fixture.context, admission: fixture.admission, read: read)
+        await model.load()
+        // The initial generated fixture's timestamps may advance; use its exact currently shown row.
+        let shown = try #require(model.invoices.value?.invoices.first { $0.id == invoice.id })
+        #expect(model.canOpen(shown))
+        gate.arm()
+        let opening = Task { await model.open(shown) }
+        defer {
+            gate.finish()
+            opening.cancel()
+        }
+        try #require(await gate.waitForArrival())
+        await model.loadMore()
+        #expect(model.invoices.value?.invoices.first { $0.id == changed.id } == changed)
+        gate.finish()
+        await opening.value
+        #expect(await pdfCalls(fixture.signedIn).isEmpty)
+        #expect(model.previewURL == nil && model.openProblem?.kind == .notFound)
+        #expect(!model.canOpen(shown) && model.canOpen(changed))
     }
 }

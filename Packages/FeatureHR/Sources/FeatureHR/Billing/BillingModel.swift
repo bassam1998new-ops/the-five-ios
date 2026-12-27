@@ -40,7 +40,8 @@ final class BillingModel {
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var previewTicket: UUID?
     @ObservationIgnored private var presentedInvoice: BillingInvoice?
-    @ObservationIgnored private let readPDF: @MainActor (UUID) async -> Result<Data, APIProblem>
+    private let admission: BillingAdmission
+    @ObservationIgnored private let read: BillingReadAccess
     private let folder = DocumentPreviewFile.folder()
 
     /// Bound to Quick Look. Closing it removes only this model's own private folder.
@@ -56,9 +57,14 @@ final class BillingModel {
         }
     }
 
-    init(context: HRFeatureContext, readPDF: (@MainActor (UUID) async -> Result<Data, APIProblem>)? = nil) {
+    init(context: HRFeatureContext, admission: BillingAdmission, read: BillingReadAccess? = nil) {
         self.context = context
-        self.readPDF = readPDF ?? { await context.api.billingInvoicePDF(context.scope, id: $0) }
+        self.admission = admission
+        let scope = context.scope
+        let allowed = context.space == .management && context.has(.billing) && context.can(.management(.settings))
+        self.read = read ?? context.api.billingReadAccess(scope) { [weak admission] in
+            allowed && admission?.scope == scope && admission?.isCurrent == true
+        }
     }
 
     deinit {
@@ -70,7 +76,14 @@ final class BillingModel {
     }
 
     private var admitted: Bool {
-        context.has(.billing) && context.can(.management(.settings))
+        context.space == .management && context.has(.billing) && context.can(.management(.settings))
+            && admission.scope == context.scope && admission.isCurrent
+    }
+
+    /// An expired/retired local feature is not a reason to reset an otherwise valid session.
+    private func authorityProblem(_ currentScope: Bool) -> APIProblem? {
+        if !admitted { return APIProblem(.notAvailable) }
+        return currentScope ? nil : APIProblem(.signedOut)
     }
 
     private func resetReads() {
@@ -91,6 +104,7 @@ final class BillingModel {
     }
 
     func load() async {
+        admission.follow(self)
         // A fresh authority check must not leave previous amounts or a PDF visible while it runs.
         resetReads()
         let asked = generation
@@ -102,15 +116,14 @@ final class BillingModel {
             await retireAccess(APIProblem(.notAvailable))
             return
         }
-        let api = context.api
-        let scope = context.scope
-        async let planAnswer = api.billingSummary(scope)
-        async let invoiceAnswer = api.billingInvoices(scope, offset: 0)
+        let read = read
+        async let planAnswer = read.summary()
+        async let invoiceAnswer = read.invoices(0)
         let (plan, page) = await (planAnswer, invoiceAnswer)
-        let current = await api.billingScopeIsCurrent(scope)
+        let current = await read.scopeIsCurrent()
         guard asked == generation, !Task.isCancelled else { return }
-        guard current else {
-            await retireAccess(APIProblem(.signedOut))
+        if let problem = authorityProblem(current) {
+            await retireAccess(problem)
             return
         }
         // These two reads have one billing authority. Do not publish a partially denied overview.
@@ -128,10 +141,10 @@ final class BillingModel {
         await planLoad.load { plan.mapError { APIProblem($0.kind) } }
         await invoiceLoad.load { normalized }
         // Publish both local results only after the last suspension has rechecked the session.
-        let currentAtPublication = await api.billingScopeIsCurrent(scope)
+        let currentAtPublication = await read.scopeIsCurrent()
         guard asked == generation, !Task.isCancelled else { return }
-        guard currentAtPublication else {
-            await retireAccess(APIProblem(.signedOut))
+        if let problem = authorityProblem(currentAtPublication) {
+            await retireAccess(problem)
             return
         }
         summary = planLoad
@@ -139,7 +152,11 @@ final class BillingModel {
     }
 
     func loadMore() async {
-        guard admitted, let shown = invoices.value, let offset = shown.nextOffset, invoices.problem == nil,
+        guard admitted else {
+            retireDisplay()
+            return
+        }
+        guard let shown = invoices.value, let offset = shown.nextOffset, invoices.problem == nil,
               !isRefreshing, !isLoadingMore, !invoices.isLoading else { return }
         let asked = generation
         isLoadingMore = true
@@ -147,11 +164,11 @@ final class BillingModel {
         defer {
             if asked == generation { isLoadingMore = false }
         }
-        let result = await context.api.billingInvoices(context.scope, offset: offset)
-        let current = await context.api.billingScopeIsCurrent(context.scope)
+        let result = await read.invoices(offset)
+        let current = await read.scopeIsCurrent()
         guard asked == generation, !Task.isCancelled else { return }
-        guard current else {
-            await retireAccess(APIProblem(.signedOut))
+        if let problem = authorityProblem(current) {
+            await retireAccess(problem)
             return
         }
         switch result {
@@ -175,24 +192,12 @@ final class BillingModel {
             && !blocked.contains(invoice.id) && invoices.value?.invoices.contains(invoice) == true
     }
 
-    func canOpen(_ invoice: BillingInvoice) -> Bool {
-        openingID == nil && stillListed(invoice)
-    }
-
-    var retryableInvoice: BillingInvoice? {
-        guard let problem = openProblem, [.unreachable, .tooMany].contains(problem.kind),
-              let failedID, let invoice = invoices.value?.invoices.first(where: { $0.id == failedID }),
-              canOpen(invoice) else { return nil }
-        return invoice
-    }
-
     func open(_ invoice: BillingInvoice) async {
-        guard openingID == nil else { return }
-        guard stillListed(invoice) else {
-            openProblem = APIProblem(.notFound)
-            failedID = invoice.id
+        guard admitted else {
+            retireDisplay()
             return
         }
+        guard openingID == nil, requireListed(invoice) else { return }
         closePreview()
         let ticket = UUID()
         let asked = generation
@@ -204,24 +209,37 @@ final class BillingModel {
                 openingID = nil
             }
         }
-        let currentBefore = await context.api.billingScopeIsCurrent(context.scope)
+        let currentBefore = await read.scopeIsCurrent()
         guard isCurrent(ticket, asked), !Task.isCancelled else { return }
-        guard currentBefore else {
-            await retireAccess(APIProblem(.signedOut))
+        if let problem = authorityProblem(currentBefore) {
+            await retireAccess(problem)
             return
         }
-        let result = await readPDF(invoice.id)
-        let currentAfter = await context.api.billingScopeIsCurrent(context.scope)
-        guard isCurrent(ticket, asked), !Task.isCancelled else { return }
-        guard currentAfter else {
-            await retireAccess(APIProblem(.signedOut))
-            return
-        }
+        // Pagination may have replaced this exact row while the scope check was suspended.
+        guard requireListed(invoice) else { return }
+        let result = await read.pdf(invoice.id)
+        let currentAfter = await read.scopeIsCurrent()
+        await finishOpen(result, invoice: invoice, ticket: ticket, asked: asked, currentScope: currentAfter)
+    }
+
+    private func requireListed(_ invoice: BillingInvoice) -> Bool {
         guard stillListed(invoice) else {
             openProblem = APIProblem(.notFound)
             failedID = invoice.id
+            return false
+        }
+        return true
+    }
+
+    private func finishOpen(
+        _ result: Result<Data, APIProblem>, invoice: BillingInvoice, ticket: UUID, asked: UUID, currentScope: Bool
+    ) async {
+        guard isCurrent(ticket, asked), !Task.isCancelled else { return }
+        if let problem = authorityProblem(currentScope) {
+            await retireAccess(problem)
             return
         }
+        guard requireListed(invoice) else { return }
         switch result {
         case let .success(data):
             present(data, for: invoice)
@@ -275,6 +293,7 @@ final class BillingModel {
     }
 
     private func retireAccess(_ problem: APIProblem) async {
+        let shouldReport = admitted
         retireDisplay()
         let retired = generation
         let planLoad = summary
@@ -283,6 +302,19 @@ final class BillingModel {
         let safe = APIProblem(problem.kind)
         await planLoad.load { .failure(safe) }
         await historyLoad.load { .failure(safe) }
-        if generation == retired { context.noteEmployeeProblem(safe) }
+        if generation == retired, shouldReport { context.noteEmployeeProblem(safe) }
+    }
+}
+
+extension BillingModel {
+    func canOpen(_ invoice: BillingInvoice) -> Bool {
+        openingID == nil && stillListed(invoice)
+    }
+
+    var retryableInvoice: BillingInvoice? {
+        guard let problem = openProblem, [.unreachable, .tooMany].contains(problem.kind),
+              let failedID, let invoice = invoices.value?.invoices.first(where: { $0.id == failedID }),
+              canOpen(invoice) else { return nil }
+        return invoice
     }
 }

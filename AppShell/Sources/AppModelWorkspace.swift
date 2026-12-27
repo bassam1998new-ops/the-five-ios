@@ -129,6 +129,7 @@ extension AppModel {
             payslipQuestions.retire()
             shiftTemplates.retire()
             personDossiers.retire()
+            billing.retire()
             deletions.retireActive()
             arrival = nil
             lifetimes.begin(workspace: workspace, space: space, destinations: destinations(in: workspace, space: space))
@@ -267,6 +268,20 @@ extension AppModel {
                     && pages.contains(.management(.documents))
                     && capabilities(in: snapshot).contains(.uploadEmployeeDocuments)
             }
+        }
+    }
+}
+
+extension AppModel {
+    /// The page and generated client both consult today's admitted workspace, never the old Company
+    /// model's captured feature flags. Same-authority expiry-only refreshes retain the lease.
+    func billingAdmission(in snapshot: Workspace, space: HRSpace) -> BillingAdmission? {
+        billing.admission(scope: snapshot.scope, authorityRevision: snapshot.authorityRevision) { [weak self] in
+            guard let self, let current = workspace, isCurrentWorkspace(snapshot), current.hasSameAuthority(as: snapshot),
+                  session == .authorized(current.scope), space == .management,
+                  current.features.contains(.billing), self.space(in: current) == space
+            else { return false }
+            return destinations(in: current, space: space).contains(.management(.settings))
         }
     }
 }

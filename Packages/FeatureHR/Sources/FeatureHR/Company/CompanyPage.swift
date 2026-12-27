@@ -6,8 +6,12 @@ struct CompanyPage: View {
     @State private var model: CompanyModel
     @State private var showsBilling = false
     @State private var showsAccessRequests = false
+    private let context: HRFeatureContext
+    private let billingAdmission: BillingAdmission?
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, billingAdmission: BillingAdmission?) {
+        self.context = context
+        self.billingAdmission = billingAdmission
         _model = State(initialValue: CompanyModel(context: context))
     }
 
@@ -25,11 +29,13 @@ struct CompanyPage: View {
 
     var body: some View {
         Form {
-            if model.context.has(.billing) {
+            if let billingAdmission, billingAdmission.isCurrent {
                 Section {
-                    Button(copy("billing")) { showsBilling = true }
-                        .frame(minHeight: CGFloat.five.minTapTarget)
-                        .accessibilityIdentifier("company-billing")
+                    Button(copy("billing")) {
+                        if billingAdmission.isCurrent { showsBilling = true }
+                    }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("company-billing")
                 }
             }
             if model.context.has(.accessDecisions) {
@@ -60,7 +66,14 @@ struct CompanyPage: View {
             AccessWaitingPage(context: model.context)
         }
         .navigationDestination(isPresented: $showsBilling) {
-            BillingPage(context: model.context)
+            if let billingAdmission, billingAdmission.isCurrent {
+                BillingPage(context: context, admission: billingAdmission)
+                    .id(billingAdmission.id)
+            }
+        }
+        .onChange(of: billingAdmission?.id) { _, _ in showsBilling = false }
+        .onChange(of: billingAdmission?.isRetired) { _, _ in
+            if billingAdmission?.isCurrent != true { showsBilling = false }
         }
     }
 

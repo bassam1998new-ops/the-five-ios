@@ -98,10 +98,11 @@ struct SpaceView: View {
             let pageContext = context(lease: lease)
             let dossier = destination == .management(.people)
                 ? model.personDossierAdmission(in: workspace, space: space) : nil
+            let billing = destination == .management(.settings) ? model.billingAdmission(in: workspace, space: space) : nil
             let content = HRFeaturePages.page(
                 destination, context: pageContext,
                 checkinFlow: destination == .employee(.checkIn) ? model.checkinFlow(in: workspace) : nil,
-                personDossierAdmission: dossier
+                personDossierAdmission: dossier, billingAdmission: billing
             )
             .navigationTitle(copy(destination.entry.titleKey))
             if destination == .management(.requests) || destination == .management(.home) {
@@ -110,6 +111,8 @@ struct SpaceView: View {
                 content.id(pageContext.shiftTemplateStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.people) {
                 content.id(dossier?.id ?? lease.id).id(lease.id)
+            } else if destination == .management(.settings) {
+                content.id(billing?.id ?? lease.id).id(lease.id)
             } else {
                 content.id(lease.id)
             }

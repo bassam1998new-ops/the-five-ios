@@ -13,6 +13,7 @@ extension AppModel {
         guard foreground else { return }
         personDossiers.becameActive()
         personDossiers.retireIfInvalid()
+        billing.retireIfInvalid()
         if let activation {
             await activation.value
             return
@@ -47,6 +48,7 @@ extension AppModel {
         }
         let enabled = HRServerFeature.enabled(answer.enabledFeatures)
         checkinState.notePublishedFlag(enabled.contains(.checkin))
+        billing.notePublishedFlag(enabled.contains(.billing))
         if enabled != features {
             invalidateConfirmation()
             clearAvailableUpdates()
@@ -129,6 +131,7 @@ extension AppModel {
         expireBeforeChecking()
         guard foreground, !signingOut else { return }
         personDossiers.retireIfInvalid()
+        billing.retireIfInvalid()
         guard hasCurrentConfiguration() else {
             if activationID == nil {
                 await activate()

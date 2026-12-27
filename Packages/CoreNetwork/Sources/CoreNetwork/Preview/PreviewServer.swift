@@ -101,6 +101,15 @@ public actor PreviewServer: ClientTransport {
         PreviewAccountArea.signInAnotherDevice(person, &state)
     }
 
+    /// A new synthetic launch configuration, without changing the signed-in account or its authority.
+    public func setBillingEnabled(_ enabled: Bool) {
+        if enabled {
+            state.features.insert("billing")
+        } else {
+            state.features.remove("billing")
+        }
+    }
+
     /// What the sample check-in engine answers from now on.
     public func setCheckin(_ scenario: PreviewCheckinScenario) {
         state.checkin = scenario

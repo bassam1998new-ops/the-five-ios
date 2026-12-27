@@ -293,6 +293,50 @@ extension AppModelTests {
         #expect(app.personDossierAdmission(in: restored, space: .employee) == nil && fresh.isCurrent)
     }
 
+    @Test func changingThePublishedBillingFlagRetiresItsLeaseWithoutChangingTheSession() async throws {
+        let server = PreviewServer(enabling: ["company", "billing"])
+        let app = try app(server, person: .owner)
+        await app.activate()
+        try #require(await wait { app.workspace != nil })
+        let before = try #require(app.workspace)
+        let lease = try #require(app.billingAdmission(in: before, space: .management))
+        let context = HRFeatureContext(
+            scope: before.scope, api: app.api, space: .management, organizationName: before.organizationName,
+            employeeID: before.employeeID, destinations: Set(app.destinations(in: before, space: .management)),
+            features: before.features, language: app.language, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let billing = BillingModel(context: context, admission: lease)
+        await billing.load()
+        let invoice = try #require(billing.invoices.value?.invoices.first { $0.hasPDF })
+        await billing.open(invoice)
+        let file = try #require(billing.previewURL)
+        await server.setBillingEnabled(false)
+        await app.activate()
+        let disabled = try #require(app.workspace)
+        #expect(disabled.scope == before.scope && disabled.authorityRevision == before.authorityRevision)
+        #expect(app.session == .authorized(before.scope) && !disabled.features.contains(.billing))
+        #expect(lease.isRetired && app.billingAdmission(in: disabled, space: .management) == nil)
+        #expect(billing.summary.value == nil && billing.invoices.value == nil && billing.previewURL == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        let calls = await server.requests
+        await billing.open(invoice)
+        await billing.load()
+        #expect(await server.requests == calls)
+        await server.setBillingEnabled(true)
+        await app.activate()
+        let restored = try #require(app.workspace)
+        let replacement = try #require(app.billingAdmission(in: restored, space: .management))
+        #expect(restored.scope == before.scope && replacement !== lease && replacement.isCurrent && lease.isRetired)
+        #expect(!billing.canOpen(invoice) && billing.summary.value == nil)
+        let freshBilling = BillingModel(context: context, admission: replacement)
+        await freshBilling.load()
+        #expect(freshBilling.summary.value != nil && freshBilling.invoices.value != nil)
+        app.choose(.employee, in: restored)
+        #expect(replacement.isRetired && app.billingAdmission(in: restored, space: .management) == nil)
+        #expect(freshBilling.summary.value == nil && freshBilling.invoices.value == nil)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

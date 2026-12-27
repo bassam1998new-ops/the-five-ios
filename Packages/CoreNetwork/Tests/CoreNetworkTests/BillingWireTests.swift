@@ -97,3 +97,58 @@ struct BillingWireTests {
         }
     }
 }
+
+@MainActor
+private final class BillingWireAdmission {
+    var active = true
+}
+
+/// The actual generated billing operation reaches the synthetic server, then loses the local feature.
+private struct BillingRetiringWire: ClientTransport {
+    let server: PreviewServer
+    let admission: BillingWireAdmission
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let result = try await server.send(request, body: body, baseURL: baseURL, operationID: operationID)
+        await MainActor.run { admission.active = false }
+        return result
+    }
+}
+
+@MainActor
+extension BillingWireTests {
+    @Test func aRetiredLocalBillingAccessMakesNoGeneratedRead() async throws {
+        let me = try await SignedIn(.owner, server: PreviewServer(enabling: ["billing"]))
+        let admission = BillingWireAdmission()
+        let access = me.api.billingReadAccess(me.scope) { admission.active }
+        let before = await me.server.requests
+        admission.active = false
+        #expect(await access.summary().failure?.kind == .signedOut)
+        #expect(await access.invoices(0).failure?.kind == .signedOut)
+        #expect(await access.pdf(UUID()).failure?.kind == .signedOut)
+        #expect(await me.server.requests == before)
+        #expect(await me.session.owns(me.scope))
+    }
+
+    @Test(arguments: [false, true])
+    func retirementAtTheOriginalPDFResponseDropsItAndNeverRefreshes(unauthorized: Bool) async throws {
+        let me = try await SignedIn(.owner, server: PreviewServer(enabling: ["billing"]))
+        let admission = BillingWireAdmission()
+        let wire = BillingRetiringWire(server: me.server, admission: admission)
+        let api = LiveAPI(serverURL: me.api.serverURL, network: me.api.network, authorization: me.api.authorization,
+                          transport: wire)
+        let access = api.billingReadAccess(me.scope) { admission.active }
+        let invoiceID = try #require(UUID(uuidString: PreviewClock.id(7800)))
+        if unauthorized {
+            await me.server.failNext("/pdf", .refused(status: 401, code: "unauthenticated"))
+        }
+        let before = await me.server.requests.count
+        #expect(await access.pdf(invoiceID).failure?.kind == .signedOut)
+        #expect(!admission.active)
+        let actual = await Array(me.server.requests.dropFirst(before))
+        #expect(actual == ["GET /v1/billing/invoices/\(invoiceID.uuidString.lowercased())/pdf"])
+        #expect(await me.session.owns(me.scope))
+    }
+}

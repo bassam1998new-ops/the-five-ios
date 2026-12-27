@@ -8,7 +8,7 @@ public enum HRFeaturePages {
     @ViewBuilder
     public static func page(
         _ destination: HRSpaceDestination, context: HRFeatureContext, checkinFlow: CheckinFlowStore? = nil,
-        personDossierAdmission: PersonDossierAdmission? = nil
+        personDossierAdmission: PersonDossierAdmission? = nil, billingAdmission: BillingAdmission? = nil
     ) -> some View {
         switch destination {
         case .employee(.home): EmployeeHomeView(context: context)
@@ -41,7 +41,7 @@ public enum HRFeaturePages {
         case .management(.projects): ProjectsPage(context: context)
         case .management(.calendar): CalendarPage(context: context)
         case .management(.assets): AssetsPage(context: context)
-        case .management(.settings): CompanyPage(context: context)
+        case .management(.settings): CompanyPage(context: context, billingAdmission: billingAdmission)
         case .management(.support): SupportPage(context: context)
         case .management(.updates): ReleaseNotesPage(context: context)
         case .management(.payrollOverview): PayrollOverviewPage(context: context)
