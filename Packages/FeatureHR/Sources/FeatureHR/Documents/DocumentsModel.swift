@@ -31,7 +31,9 @@ enum DocumentStatusFilter: String, CaseIterable {
 final class DocumentsModel {
     let context: HRFeatureContext
     let audience: DocumentsAudience
-    let documents = LiveLoad<[EmployeeDocument]>()
+    private(set) var documents = LiveLoad<[EmployeeDocument]>()
+    private var isBackgrounded = false
+    @ObservationIgnored private var ownPreviewTicket = UUID()
     /// Empty when the person may not see names, or they could not be read.
     private(set) var names: [UUID: String] = [:]
     var search = ""
@@ -45,6 +47,31 @@ final class DocumentsModel {
         self.audience = audience
         self.now = now
         preview = RemoteFilePreview(api: context.api, scope: context.scope, report: context.report)
+        if audience == .mine { _ = context.onRetirement { [weak self] in self?.retireOwn() } }
+    }
+
+    var admitsOwn: Bool { context.admitsOwn(.documents, requiring: [.documents]) }
+
+    var isBoundedOwnList: Bool { audience == .mine && (documents.value?.count ?? 0) >= 100 }
+
+    func retireOwn() {
+        guard audience == .mine else { return }
+        ownPreviewTicket = UUID()
+        documents = LiveLoad()
+        preview.invalidateScoped()
+        search = ""
+    }
+
+    func backgroundOwn() {
+        guard audience == .mine else { return }
+        isBackgrounded = true
+        retireOwn()
+    }
+
+    func activateOwn() async {
+        guard audience == .mine, isBackgrounded, admitsOwn else { return }
+        isBackgrounded = false
+        await load()
     }
 
     var today: String {
@@ -52,7 +79,7 @@ final class DocumentsModel {
     }
 
     var canUpload: Bool {
-        audience == .mine && context.employeeID != nil && context.has(.uploads)
+        audience == .mine && admitsOwn && !isBackgrounded && context.has(.uploads)
     }
 
     var rows: [EmployeeDocument] {
@@ -73,10 +100,19 @@ final class DocumentsModel {
     func load() async {
         let owner = audience == .mine ? context.employeeID : nil
         // A personal page without an employee record would otherwise ask for everyone.
-        guard audience == .everyone || owner != nil else { return }
-        await note(documents.load { [context] in await context.api.documents(context.scope, employeeID: owner) })
-        if let presented = preview.presentedID, documents.value?.contains(where: { $0.id == presented }) != true {
-            preview.url = nil
+        guard audience == .everyone || (owner != nil && admitsOwn && !isBackgrounded) else { return }
+        let load = documents
+        let api: LiveAPI = if audience == .mine {
+            context.ownAPI(.documents, requiring: [.documents]) { [weak self] in
+                self?.admitsOwn == true && self?.isBackgrounded == false
+            }
+        } else { context.api }
+        let problem = await load.load { await api.documents(context.scope, employeeID: owner) }
+        guard documents === load, audience != .mine || (admitsOwn && !isBackgrounded) else { return }
+        note(problem)
+        if let presented = preview.presentedID,
+           problem != nil || documents.value?.contains(where: { $0.id == presented }) != true {
+            if audience == .mine { preview.invalidateScoped() } else { preview.url = nil }
         }
         if audience == .everyone, documents.value != nil {
             names = await context.peopleNames()
@@ -87,9 +123,29 @@ final class DocumentsModel {
         guard documents.value?.contains(document) == true,
               audience == .everyone || document.employeeID == context.employeeID
         else { return }
-        await preview.openDocument(document.id) { [weak self] in
-            self?.documents.value?.contains(document) == true
+        if audience == .mine {
+            guard isCurrentOwn(document) else { return }
+            let ticket = UUID()
+            ownPreviewTicket = ticket
+            // Read the exact current own list before admitting the selected signed download.
+            await load()
+            guard ownPreviewTicket == ticket, isCurrentOwn(document), !Task.isCancelled else { return }
+            let api = context.ownAPI(.documents, requiring: [.documents]) { [weak self] in
+                self?.ownPreviewTicket == ticket && self?.isCurrentOwn(document) == true
+            }
+            await preview.openScopedDocument(document.id, using: api) { [weak self] in
+                self?.ownPreviewTicket == ticket && self?.isCurrentOwn(document) == true
+            }
+        } else {
+            await preview.openDocument(document.id) { [weak self] in
+                self?.documents.value?.contains(document) == true
+            }
         }
+    }
+
+    private func isCurrentOwn(_ document: EmployeeDocument) -> Bool {
+        admitsOwn && !isBackgrounded && documents.problem == nil && !documents.isLoading
+            && document.employeeID == context.employeeID && documents.value?.contains(document) == true
     }
 
     private func note(_ problem: APIProblem?) {

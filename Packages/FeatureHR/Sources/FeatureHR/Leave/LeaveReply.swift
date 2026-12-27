@@ -5,20 +5,33 @@ import SwiftUI
 
 extension LeaveModel {
     func replyWrite(for id: UUID) -> SafeWrite<String, UUID> {
-        if let write = replies[id] {
+        let question = request(id)?.messages.last(where: { $0.kind == .question })
+        if let write = replies[id], write.isSending || write.unconfirmedDraft != nil || replyQuestions[id] == question {
             return write
         }
+        replyQuestions[id] = question
         let context = context
+        let api = context.ownAPI(.leave, requiring: [.leave]) { [weak self] in
+            guard let self, isAdmitted, let question, let row = request(id) else { return false }
+            return row.messages.last(where: { $0.kind == .question }) == question
+        }
         let write = SafeWrite<String, UUID>.readingFirst(
-            landed: { text in
-                await context.api.leaveRequests(context.scope, of: .me).map { rows in
-                    let row = rows.first { $0.id == id }
-                    let last = row?.messages.last
-                    return last?.kind == .reply && last?.text == text ? id : nil
+            landed: { [weak self] text in
+                guard let self, isAdmitted, let question else { return .failure(APIProblem(.conflict)) }
+                switch await readOwnRequests() {
+                case let .success(rows):
+                    guard let row = rows.first(where: { $0.id == id }),
+                          let index = row.messages.lastIndex(of: question),
+                          row.messages.filter({ $0 == question }).count == 1
+                    else { return .failure(APIProblem(.conflict)) }
+                    let later = row.messages.dropFirst(index + 1)
+                    if let first = later.first, first.kind == .reply, first.text == text { return .success(id) }
+                    return later.isEmpty && row.status == .moreInfo ? .success(nil) : .failure(APIProblem(.conflict))
+                case let .failure(problem): return .failure(problem)
                 }
             },
             send: { text, key in
-                await context.api.replyAboutLeave(context.scope, key: key, id: id, message: text)
+                await api.replyAboutLeave(context.scope, key: key, id: id, message: text)
             }
         )
         replies[id] = write
@@ -28,10 +41,12 @@ extension LeaveModel {
     /// Does nothing unless HR is waiting for an answer and the text is one the server takes.
     func reply(to id: UUID, _ message: String) async {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard request(id)?.status == .moreInfo, !text.isEmpty, text.utf16.count <= LeaveMessage.limit else { return }
+        guard isAdmitted, requests.problem == nil, !requests.isLoading, request(id)?.status == .moreInfo,
+              request(id)?.messages.last?.kind == .question, !text.isEmpty, text.utf16.count <= LeaveMessage.limit else { return }
         let write = replyWrite(for: id)
         guard write.unconfirmedDraft == nil else { return }
         await write.send(text)
+        guard isAdmitted else { return }
         if write.isSaved {
             await replyConfirmed(id)
         } else if let problem = write.problem {

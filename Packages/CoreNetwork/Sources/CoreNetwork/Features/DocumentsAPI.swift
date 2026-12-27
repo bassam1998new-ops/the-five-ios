@@ -167,6 +167,9 @@ public extension LiveAPI {
                     contentType: type, byteSize: document.byteSize, expiresAt: document.expiryDay
                 ))
             ).ok.body.json.data
+            guard try AttendanceWire.id(data.employeeId) == document.employeeID,
+                  data.title == document.title, data.category == document.kind.wireValue
+            else { throw APIProblem(.unreachable) }
             return try AttendanceWire.id(data.id)
         }
     }

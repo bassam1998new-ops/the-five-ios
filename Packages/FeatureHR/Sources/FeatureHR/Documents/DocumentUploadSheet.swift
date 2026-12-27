@@ -14,7 +14,9 @@ struct DocumentUploadSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if model.write.isSaved {
+                if !model.isOwnUploadAdmitted {
+                    EmployeeNote(text: LiveCopy.title(APIProblem(.denied), language: copy.language))
+                } else if model.write.isSaved {
                     receipt
                 } else {
                     fields
@@ -62,6 +64,7 @@ struct DocumentUploadSheet: View {
                 )
             }
             Button {
+                guard model.isOwnUploadAdmitted else { return }
                 picks = true
             } label: {
                 Label(model.file?.name ?? copy("upload.choose"), systemImage: "paperclip")

@@ -71,7 +71,7 @@ struct PersonDocumentUploadTests {
 
     @Test func onlyWhoManagesDocumentsSendsAnOfficeFile() async throws {
         let employee = try await SignedIn(.employee, server: PreviewServer(enabling: features))
-        let upload = try await DocumentUploadModel(context: employee.context(features: features))
+        let upload = try await DocumentUploadModel(context: employee.context(features: features, destinations: [.employee(.documents)]))
         let file = try card("docx")
         let text = try card("txt")
         defer { [file, text].forEach { try? FileManager.default.removeItem(at: $0) } }

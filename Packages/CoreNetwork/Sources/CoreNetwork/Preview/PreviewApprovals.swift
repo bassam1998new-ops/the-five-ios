@@ -188,7 +188,7 @@ enum PreviewApprovals {
     }
 
     /// Only the sample employee has punched today: by the sample record, or by checking in here.
-    private static func today(_ person: PreviewPerson, _ state: PreviewState) -> PreviewJSON {
+    static func today(_ person: PreviewPerson, _ state: PreviewState) -> PreviewJSON {
         let counted = state.tables["checkin", default: []].filter {
             ["saved", "approved", "accepted"].contains($0["status"].text)
         }

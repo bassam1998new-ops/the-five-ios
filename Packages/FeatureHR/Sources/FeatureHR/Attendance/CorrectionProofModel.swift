@@ -27,34 +27,69 @@ final class CorrectionProofModel {
     private(set) var isLocating = false
 
     @ObservationIgnored let correction: UUID
+    let askedAt: Date?
+    @ObservationIgnored private let current: @MainActor @Sendable () -> AttendanceCorrection?
+    private var isRetired = false
     @ObservationIgnored private let context: HRFeatureContext
     @ObservationIgnored private let reload: @MainActor () async -> Void
     @ObservationIgnored private let media: any ProofConverting
 
     init(
-        context: HRFeatureContext, correction: UUID, media: any ProofConverting,
+        context: HRFeatureContext, correction: UUID, askedAt: Date?, media: any ProofConverting,
+        current: @escaping @MainActor @Sendable () -> AttendanceCorrection?,
         reload: @escaping @MainActor () async -> Void
     ) {
         self.media = media
         self.context = context
         self.correction = correction
+        self.askedAt = askedAt
+        self.current = current
         self.reload = reload
+        let api = context.ownAPI(.attendance, requiring: [.correctionProof]) {
+            guard let row = current(), row.id == correction, row.status == .pending,
+                  askedAt != nil else { return false }
+            return row.evidence?.askedAt == askedAt
+        }
         location = SafeWrite.readingFirst(
             landed: { _ in
-                await context.api.myCorrections(context.scope).map { rows in
-                    let received = rows.first { $0.id == correction }?.evidence?.received ?? []
-                    return received.contains(.location) ? correction : nil
+                switch await api.myCorrections(context.scope) {
+                case let .success(rows):
+                    guard let row = rows.first(where: { $0.id == correction }), let evidence = row.evidence,
+                          evidence.askedAt == askedAt else { return .failure(APIProblem(.conflict)) }
+                    if evidence.received.contains(.location) { return .success(correction) }
+                    return row.status == .pending && evidence.missing.contains(.location)
+                        ? .success(nil) : .failure(APIProblem(.conflict))
+                case let .failure(problem): return .failure(problem)
                 }
             },
             send: { fix, key in
-                await context.api.sendCorrectionLocation(context.scope, key: key, id: correction, fix: fix)
+                await api.sendCorrectionLocation(context.scope, key: key, id: correction, fix: fix)
             }
         )
+        _ = context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    var isCurrentRequest: Bool {
+        guard !isRetired, context.admitsOwn(.attendance, requiring: [.correctionProof]), let row = current(),
+              row.id == correction, row.status == .pending, askedAt != nil else { return false }
+        return row.evidence?.askedAt == askedAt
+    }
+
+    func retire() {
+        isRetired = true
+        location.retire()
+        phase = .idle
+        isLocating = false
+    }
+
+    private var api: LiveAPI {
+        context.ownAPI(.attendance, requiring: [.correctionProof]) { [weak self] in self?.isCurrentRequest == true }
     }
 
     /// False while the server takes no proof, or this device cannot read its location.
     func canSend(_ proof: ProofKind) -> Bool {
-        context.has(.correctionProof) && (proof != .location || context.checkin != nil)
+        isCurrentRequest && current()?.evidence?.missing.contains(proof) == true
+            && (proof != .location || context.checkin != nil)
     }
 
     var isBusy: Bool {
@@ -75,7 +110,7 @@ final class CorrectionProofModel {
 
     /// Takes a photo or video from the camera, Photos or Files, makes it fit, then sends it.
     func choose(_ url: URL, for proof: ProofKind) async {
-        guard !isBlocked, proof != .location else { return }
+        guard canSend(proof), !isBlocked, proof != .location else { return }
         phase = .preparing(proof)
         #if canImport(Darwin)
         let scoped = url.startAccessingSecurityScopedResource()
@@ -88,12 +123,14 @@ final class CorrectionProofModel {
         let isVideo = proof == .video
         switch isVideo ? await media.mp4(at: url) : await media.jpeg(at: url) {
         case let .success(data):
+            guard canSend(proof), !Task.isCancelled else { return }
             phase = .idle
             let file = isVideo
                 ? DocumentFile(name: "proof.mp4", contentType: "video/mp4", data: data)
                 : DocumentFile(name: "proof.jpg", contentType: "image/jpeg", data: data)
             await send(file, for: proof)
         case let .failure(fault):
+            guard isCurrentRequest, !Task.isCancelled else { return }
             phase = .rejected(fault.rawValue)
         }
     }
@@ -103,10 +140,12 @@ final class CorrectionProofModel {
     }
 
     func send(_ file: DocumentFile, for proof: ProofKind) async {
-        guard !isBlocked else { return }
+        guard canSend(proof), !isBlocked else { return }
         location.clear()
         phase = .sending(proof)
-        switch await context.api.uploadEvidence(context.scope, correction: correction, proof: proof, file) {
+        let result = await api.uploadEvidence(context.scope, correction: correction, proof: proof, file)
+        guard isCurrentRequest, !Task.isCancelled else { return }
+        switch result {
         case let .success(evidence): await finish(proof, evidence)
         case let .failure(problem): await stop(problem)
         }
@@ -114,16 +153,21 @@ final class CorrectionProofModel {
 
     /// Reads first: the file is handed over again only when the records do not show this kind.
     func check() async {
-        guard case let .unconfirmed(proof, evidence) = phase else { return }
+        guard isCurrentRequest, case let .unconfirmed(proof, evidence) = phase else { return }
         phase = .sending(proof)
-        switch await context.api.myCorrections(context.scope) {
+        let result = await api.myCorrections(context.scope)
+        guard isCurrentRequest, !Task.isCancelled else { return }
+        switch result {
         case let .success(rows):
-            let received = rows.first { $0.id == correction }?.evidence?.received ?? []
-            if received.contains(proof) {
+            guard let row = rows.first(where: { $0.id == correction }), let request = row.evidence,
+                  request.askedAt == askedAt else { await stop(.init(.conflict)); return }
+            if request.received.contains(proof) {
                 phase = .idle
                 await reload()
-            } else {
+            } else if row.status == .pending, request.missing.contains(proof) {
                 await finish(proof, evidence)
+            } else {
+                await stop(.init(.conflict))
             }
         case let .failure(problem):
             phase = .unconfirmed(proof, evidence: evidence)
@@ -132,15 +176,17 @@ final class CorrectionProofModel {
     }
 
     func sendLocation() async {
-        guard !isBlocked, let reader = context.checkin?.location else { return }
+        guard canSend(.location), !isBlocked, let reader = context.checkin?.location else { return }
         phase = .idle
         location.clear()
         isLocating = true
         let answer = await reader.current()
         isLocating = false
+        guard canSend(.location), !Task.isCancelled else { return }
         switch answer {
         case let .success(fix):
             await location.send(fix)
+            guard isCurrentRequest, !Task.isCancelled else { return }
             if location.isSaved {
                 await reload()
             } else if let problem = location.problem {
@@ -160,7 +206,10 @@ final class CorrectionProofModel {
     }
 
     private func finish(_ proof: ProofKind, _ evidence: UUID) async {
-        switch await context.api.finishEvidence(context.scope, correction: correction, evidence: evidence) {
+        guard isCurrentRequest else { return }
+        let result = await api.finishEvidence(context.scope, correction: correction, evidence: evidence)
+        guard isCurrentRequest, !Task.isCancelled else { return }
+        switch result {
         case .success:
             phase = .idle
             await reload()

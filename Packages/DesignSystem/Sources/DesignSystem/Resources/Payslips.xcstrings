@@ -341,6 +341,22 @@
         }
       }
     },
+    "pdf.featureUnavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The PDF is not available right now."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف كشف الراتب غير متاح الآن."
+          }
+        }
+      }
+    },
     "pdf.failed": {
       "extractionState": "manual",
       "localizations": {

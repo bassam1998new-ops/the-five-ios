@@ -25,6 +25,7 @@ final class RemoteFilePreview {
     }
 
     private let folder = DocumentPreviewFile.folder()
+    @ObservationIgnored private var scopedFlight: UUID?
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
@@ -56,6 +57,76 @@ final class RemoteFilePreview {
             case let .failure(problem): return .failure(problem)
             }
         }
+    }
+
+    /// Retire only this preview and its in-flight publication, never another model or saved file.
+    func invalidateScoped() {
+        scopedFlight = nil
+        openingID = nil
+        url = nil
+        problem = nil
+        failedID = nil
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func openScopedDocument(
+        _ id: UUID, using access: LiveAPI, stillCurrent: @escaping @MainActor () -> Bool
+    ) async {
+        await openScopedFile(id, stillCurrent: stillCurrent) { await access.downloadedDocument(scope, id: id) }
+    }
+
+    func openScopedProof(
+        _ id: UUID, using access: LiveAPI, link: () async -> Result<DocumentLink, APIProblem>,
+        stillCurrent: @escaping @MainActor () -> Bool
+    ) async {
+        await openScopedFile(id, stillCurrent: stillCurrent) {
+            switch await link() {
+            case let .success(link):
+                guard stillCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+                return await access.reviewedRequestProof(scope, link)
+            case let .failure(problem): return .failure(problem)
+            }
+        }
+    }
+
+    private func openScopedFile(
+        _ id: UUID, stillCurrent: @escaping @MainActor () -> Bool,
+        read: () async -> Result<DocumentFile, APIProblem>
+    ) async {
+        guard openingID == nil, stillCurrent() else { return }
+        let ticket = UUID()
+        scopedFlight = ticket
+        openingID = id
+        problem = nil
+        failedID = nil
+        defer {
+            if scopedFlight == ticket { openingID = nil; scopedFlight = nil }
+        }
+        let result = await read()
+        guard scopedFlight == ticket, stillCurrent(), !Task.isCancelled else { return }
+        if case .success = result, await !api.documentScopeIsCurrent(scope) {
+            guard scopedFlight == ticket, stillCurrent(), !Task.isCancelled else { return }
+            scopedFailure(APIProblem(.signedOut), id: id)
+            return
+        }
+        // No await between the final local fence and atomic protected write/publication.
+        guard scopedFlight == ticket, stillCurrent(), !Task.isCancelled else { return }
+        switch result {
+        case let .success(file):
+            if let copy = try? DocumentPreviewFile.write(file.data, named: file.name, in: folder) {
+                url = copy
+                presentedID = id
+            } else {
+                scopedFailure(APIProblem(.unreachable), id: id)
+            }
+        case let .failure(problem): scopedFailure(problem, id: id)
+        }
+    }
+
+    private func scopedFailure(_ failure: APIProblem, id: UUID) {
+        problem = failure
+        failedID = id
+        if [.signedOut, .denied, .updateRequired].contains(failure.kind) { report(failure) }
     }
 
     private func openFile(_ id: UUID, fetch: () async -> Result<URL, APIProblem>) async {

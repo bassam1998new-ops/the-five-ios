@@ -1,3 +1,4 @@
+import CoreContracts
 import CoreNetwork
 @testable import FeatureHR
 import Foundation
@@ -12,7 +13,7 @@ struct MyAttendanceTests {
     @Test func daysAndTimesAreReadAtTheWorkplaceAndNeverInTheFuture() async throws {
         let employee = try await SignedIn(.employee)
         let now = lateEvening
-        let model = try await MyAttendanceModel(context: employee.context()) { now }
+        let model = try await MyAttendanceModel(context: employee.context(destinations: [.employee(.attendance)])) { now }
         #expect(model.today == "2026-03-10")
         model.reason = "  Reader was off  "
         model.time = now
@@ -32,7 +33,7 @@ struct MyAttendanceTests {
 
     @Test func aLostAnswerIsCheckedWithTheSameKeyAndSavedOnce() async throws {
         let employee = try await SignedIn(.employee)
-        let model = try await MyAttendanceModel(context: employee.context())
+        let model = try await MyAttendanceModel(context: employee.context(destinations: [.employee(.attendance)]))
         await model.load()
         let before = try #require(model.corrections.value).count
         #expect(model.month.value == nil, "the month stays hidden without its feature")
@@ -53,27 +54,33 @@ struct MyAttendanceTests {
 
     @Test func someoneWithoutARecordIsRefusedByTheServer() async throws {
         let office = try await SignedIn(.office)
-        let model = try await MyAttendanceModel(context: office.context())
+        let model = try await MyAttendanceModel(context: office.context(destinations: [.employee(.attendance)]))
         model.reason = "Forgot my card"
         await model.send()
-        #expect(model.write.problem?.kind == .notFound)
-        #expect(model.write.unconfirmedDraft == nil)
+        #expect(!model.write.isSaved && model.write.unconfirmedDraft == nil)
+        #expect(await office.server.writeKeys.isEmpty)
+        let refusal = await office.api.requestCorrection(office.scope, key: UUID(), CorrectionRequest(
+            day: model.today, kind: .checkIn, time: "09:00", reason: "Forgot my card"
+        ))
+        guard case let .failure(problem) = refusal else { Issue.record("Expected canonical unlinked refusal"); return }
+        #expect(problem.kind == .notFound)
     }
 
     @Test func theMonthAndDayLoadWhenTheServerOffersThem() async throws {
         let server = PreviewServer(enabling: ["attendance"])
         let employee = try await SignedIn(.employee, server: server)
-        let model = try await MyAttendanceModel(context: employee.context(features: [.attendance]))
+        let model = try await MyAttendanceModel(context: employee.context(features: [.attendance], destinations: [.employee(.attendance)]))
         await model.load()
         let month = try #require(model.month.value)
         #expect(month.month == model.shownMonth)
-        let day = try #require(month.days.first)
-        await model.loadDay(day.day)
-        #expect(model.dayDetail.value?.events.map(\.kind) == [.checkIn, .checkOut])
-        #expect(try WorkplaceTime.clock(of: #require(model.dayDetail.value?.day.checkInAt)) == "09:10")
         #expect(!model.canGoForward)
         await model.moveMonth(-1)
         #expect(model.month.value?.month == model.shownMonth)
+        let day = try #require(model.month.value?.days.first)
+        await model.loadDay(day.day)
+        #expect(model.dayDetail.value?.events.map(\.kind) == [.checkIn, .checkOut])
+        #expect(try WorkplaceTime.clock(of: #require(model.dayDetail.value?.day.checkInAt)) == "09:10")
+        #expect(model.canGoForward)
     }
 }
 
@@ -140,8 +147,8 @@ struct AttendanceAdminTests {
         #expect(model.draft.invalidFields == [.latitude, .radius])
         await model.save()
         #expect(await server.writeKeys.isEmpty)
-        model.draft.latitude = "٣٠٫٠٥"
-        model.draft.radius = "۲۰۰"
+        model.draft.latitude = "Ãƒâ„¢Ã‚Â£Ãƒâ„¢Ã‚Â Ãƒâ„¢Ã‚Â«Ãƒâ„¢Ã‚Â Ãƒâ„¢Ã‚Â¥"
+        model.draft.radius = "Ãƒâ€ºÃ‚Â²Ãƒâ€ºÃ‚Â°Ãƒâ€ºÃ‚Â°"
         #expect(model.draft.place?.latitude == 30.05)
         #expect(model.draft.place?.radiusMeters == 200)
         await server.failNext("/attendance/places", .answerLost)

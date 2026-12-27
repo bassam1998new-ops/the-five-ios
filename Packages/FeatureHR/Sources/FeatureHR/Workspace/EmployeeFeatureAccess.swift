@@ -9,8 +9,8 @@ extension HRFeatureContext {
 
     func ownAPI(
         _ destination: EmployeeSpaceDestination, requiring required: Set<HRServerFeature> = [],
-        while additional: @escaping @MainActor @Sendable () -> Bool = { true }
+        whileAdmitted additional: @escaping @MainActor @Sendable () -> Bool = { true }
     ) -> LiveAPI {
-        api.employeeFeature { admitsOwn(destination, requiring: required) && additional() }
+        api.employeeFeature { self.admitsOwn(destination, requiring: required) && additional() }
     }
 }

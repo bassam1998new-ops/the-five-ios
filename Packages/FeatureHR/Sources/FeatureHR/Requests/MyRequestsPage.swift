@@ -14,6 +14,7 @@ struct MyRequestsPage: View {
 
     @State private var model: MyRequestsModel
     @State private var open: Form?
+    @Environment(\.scenePhase) private var scenePhase
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: MyRequestsModel(context: context))
@@ -37,7 +38,9 @@ struct MyRequestsPage: View {
                         open = .service
                     }
                 }
-                OnceWriteNotice(write: model.cancel, language: copy.language)
+                LiveWriteNotice(model.cancel, language: copy.language) { _ in
+                    Task { await model.cancellationFinished() }
+                }
             }
             Section(copy("details.title")) {
                 RecordRows(load: model.details, language: copy.language, retry: model.loadDetails) { items in
@@ -45,7 +48,7 @@ struct MyRequestsPage: View {
                         empty("requests-details-empty")
                     }
                     ForEach(items) { item in
-                        DetailsRequestRow(item: item, copy: copy, isBusy: model.cancel.isSending) {
+                        DetailsRequestRow(item: item, copy: copy, isBusy: model.cancellationLocked) {
                             await model.cancel(item)
                         }
                     }
@@ -57,8 +60,10 @@ struct MyRequestsPage: View {
                         empty("requests-service-empty")
                     }
                     ForEach(items) { item in
-                        let busy = model.cancel.isSending
-                        ServiceRequestRow(item: item, copy: copy, isBusy: busy, preview: model.proof) {
+                        ServiceRequestRow(
+                            item: item, copy: copy, isBusy: model.cancellationLocked, preview: model.proof,
+                            access: model.proofAccess(item), stillCurrent: { model.canOpenProof(item) }
+                        ) {
                             await model.cancel(item)
                         }
                     }
@@ -68,6 +73,12 @@ struct MyRequestsPage: View {
         .quickLookPreview(Bindable(model.proof).url)
         .task { await model.load() }
         .refreshable { await model.load() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { model.background() }
+        }
+        .task(id: scenePhase == .active) {
+            if scenePhase == .active { await model.activate() }
+        }
         .sheet(item: $open) { form in
             Group {
                 switch form {

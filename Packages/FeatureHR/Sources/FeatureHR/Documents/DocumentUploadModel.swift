@@ -27,15 +27,34 @@ final class DocumentUploadModel {
     private(set) var uploadProblem: APIProblem?
     /// Where the chosen file already is, so trying again does not send it twice.
     private var storedPath: String?
+    private let own: Bool
+    private let admittedAPI: LiveAPI
 
     /// Another person's record needs the capability for it.
     init(context: HRFeatureContext, for person: UUID? = nil) {
         self.context = context
+        own = person == nil
         let isOwn = person == nil || person == context.employeeID
         employeeID = isOwn ? context.employeeID : context.may(.uploadEmployeeDocuments) ? person : nil
-        write = SafeWrite { [context] document, key in
-            await context.api.registerDocument(context.scope, key: key, document)
+        let api = person == nil ? context.ownAPI(.documents, requiring: [.documents, .uploads]) : context.api
+        admittedAPI = api
+        write = SafeWrite { document, key in
+            if person == nil, document.employeeID != context.employeeID { return .failure(APIProblem(.denied)) }
+            return await api.registerDocument(context.scope, key: key, document)
         }
+        if own { _ = context.onRetirement { [weak self] in self?.retireOwnUpload() } }
+    }
+
+    var isOwnUploadAdmitted: Bool { !own || context.admitsOwn(.documents, requiring: [.documents, .uploads]) }
+
+    func retireOwnUpload() {
+        guard own else { return }
+        file = nil
+        storedPath = nil
+        title = ""
+        rejection = nil
+        uploadProblem = nil
+        write.retire()
     }
 
     /// A contract is added by HR, not by the person it is with.
@@ -44,7 +63,7 @@ final class DocumentUploadModel {
     }
 
     private var managesDocuments: Bool {
-        context.may(.uploadEmployeeDocuments)
+        !own && context.may(.uploadEmployeeDocuments)
     }
 
     var sizeLimit: Int {
@@ -69,6 +88,7 @@ final class DocumentUploadModel {
     }
 
     func choose(_ url: URL) {
+        guard isOwnUploadAdmitted, !isBusy, write.unconfirmedDraft == nil else { return }
         file = nil
         storedPath = nil
         uploadProblem = nil
@@ -88,7 +108,7 @@ final class DocumentUploadModel {
     /// True once the server has confirmed the record.
     func submit() async -> Bool {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let file, let employeeID, !isBusy, write.unconfirmedDraft == nil else {
+        guard isOwnUploadAdmitted, let file, let employeeID, !isBusy, write.unconfirmedDraft == nil else {
             return false
         }
         guard (1 ... 200).contains(name.count) else {
@@ -97,13 +117,14 @@ final class DocumentUploadModel {
         }
         rejection = nil
         uploadProblem = nil
-        guard let path = await stored(file) else { return false }
+        guard let path = await stored(file), isOwnUploadAdmitted, !Task.isCancelled else { return false }
         let document = DocumentRegistration(
             employeeID: employeeID, title: name, kind: kind, storagePath: path,
             contentType: file.contentType, byteSize: file.data.count,
             expiryDay: hasExpiry ? WorkplaceTime.day(of: expiry) : nil
         )
         await write.send(document)
+        guard isOwnUploadAdmitted else { return false }
         if write.isSaved {
             return true
         }
@@ -118,7 +139,9 @@ final class DocumentUploadModel {
         isUploading = true
         defer { isUploading = false }
         let person = managesDocuments ? employeeID : nil
-        switch await context.api.uploadDocumentFile(context.scope, file, managedFor: person) {
+        let result = await admittedAPI.uploadDocumentFile(context.scope, file, managedFor: person)
+        guard isOwnUploadAdmitted, !Task.isCancelled else { return nil }
+        switch result {
         case let .success(path):
             storedPath = path
             return path

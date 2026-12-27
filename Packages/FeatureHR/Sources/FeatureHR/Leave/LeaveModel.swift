@@ -7,11 +7,11 @@ import Observation
 @Observable
 public final class LeaveModel {
     public let context: HRFeatureContext
-    public let balances = LiveLoad<LeaveBalances>()
-    public let types = LiveLoad<[LeaveType]>()
-    public let requests = LiveLoad<[LeaveRequest]>()
+    public private(set) var balances = LiveLoad<LeaveBalances>()
+    public private(set) var types = LiveLoad<[LeaveType]>()
+    public private(set) var requests = LiveLoad<[LeaveRequest]>()
     /// What the server holds under the chosen status. `requests` stays whole for the pages that need it.
-    public let matching = LiveLoad<[LeaveRequest]>()
+    public private(set) var matching = LiveLoad<[LeaveRequest]>()
     public let form: LeaveFormModel
     public let thisYear: Int
     public private(set) var year: Int
@@ -19,6 +19,7 @@ public final class LeaveModel {
     public var filter: LeaveStatus?
     /// A withdrawal the server refused because the request had already changed.
     public private(set) var changedElsewhere: UUID?
+    @ObservationIgnored var replyQuestions: [UUID: LeaveMessage] = [:]
     @ObservationIgnored var replies: [UUID: SafeWrite<String, UUID>] = [:]
     @ObservationIgnored private var cancels: [UUID: SafeWrite<UUID, UUID>] = [:]
     /// Confirmed withdrawals, so the page stays right when the next read fails.
@@ -30,6 +31,26 @@ public final class LeaveModel {
         thisYear = today.year
         year = today.year
         form = LeaveFormModel(context: context, today: today)
+        _ = context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    var isAdmitted: Bool { context.admitsOwn(.leave, requiring: [.leave]) }
+
+    var api: LiveAPI { context.ownAPI(.leave, requiring: [.leave]) }
+
+    private func retire() {
+        balances = LiveLoad()
+        types = LiveLoad()
+        requests = LiveLoad()
+        matching = LiveLoad()
+        cancels.values.forEach { $0.retire() }
+        replies.values.forEach { $0.retire() }
+        cancels.removeAll()
+        replies.removeAll()
+        replyQuestions.removeAll()
+        withdrawn.removeAll()
+        changedElsewhere = nil
+        form.retireOwnDraft()
     }
 
     public var yearChoices: [Int] {
@@ -54,7 +75,8 @@ public final class LeaveModel {
     }
 
     private func current(_ rows: [LeaveRequest]?) -> [LeaveRequest] {
-        (rows ?? []).map { request in
+        guard isAdmitted else { return [] }
+        return (rows ?? []).map { request in
             guard withdrawn.contains(request.id) else { return request }
             var copy = request
             copy.status = .cancelled
@@ -70,31 +92,46 @@ public final class LeaveModel {
     }
 
     public func loadTypes() async {
-        await context.noteEmployeeProblem(types.load { await context.api.leaveTypes(context.scope) })
+        guard isAdmitted else { return }
+        let load = types
+        let problem = await load.load { await api.leaveTypes(context.scope) }
+        if isAdmitted, load === types { context.noteEmployeeProblem(problem) }
     }
 
     public func loadBalances(fresh: Bool = false) async {
+        guard isAdmitted else { return }
         let year = year
-        await context.noteEmployeeProblem(
-            balances.load(fresh: fresh) { await context.api.leaveBalances(context.scope, year: year) }
-        )
+        let load = balances
+        let api = context.ownAPI(.leave, requiring: [.leave]) { [weak self] in self?.year == year }
+        let problem = await load.load(fresh: fresh) { await api.leaveBalances(context.scope, year: year) }
+        if isAdmitted, load === balances, self.year == year { context.noteEmployeeProblem(problem) }
     }
 
     public func loadRequests() async {
-        await context.noteEmployeeProblem(
-            requests.load { await context.api.leaveRequests(context.scope, of: .me) }
-        )
+        guard isAdmitted else { return }
+        let load = requests
+        let problem = await load.load { await readOwnRequests() }
+        guard isAdmitted, load === requests else { return }
+        context.noteEmployeeProblem(problem)
         await loadMatching()
     }
 
     /// Asks the server for the chosen status. Nothing is asked while every status is shown.
     public func loadMatching() async {
-        guard let status = filter else { return }
+        guard isAdmitted, let status = filter else { return }
         let fresh = matched != status
         matched = status
-        await context.noteEmployeeProblem(
-            matching.load(fresh: fresh) { await context.api.leaveRequests(context.scope, of: .me, status: status) }
-        )
+        let load = matching
+        let problem = await load.load(fresh: fresh) { await readOwnRequests(status: status) }
+        if isAdmitted, load === matching, filter == status { context.noteEmployeeProblem(problem) }
+    }
+
+    func readOwnRequests(status: LeaveStatus? = nil) async -> Result<[LeaveRequest], APIProblem> {
+        let result = await api.leaveRequests(context.scope, of: .me, status: status)
+        guard case let .success(rows) = result else { return result }
+        guard rows.allSatisfy({ ($0.employeeID == nil || $0.employeeID == context.employeeID) && !$0.canDecide }),
+              Set(rows.map(\.id)).count == rows.count else { return .failure(APIProblem(.unreachable)) }
+        return result
     }
 
     public func selectYear(_ next: Int) async {
@@ -110,17 +147,21 @@ public final class LeaveModel {
             return write
         }
         let context = context
-        let write = SafeWrite<UUID, UUID> { id, key in
-            await context.api.cancelLeaveRequest(context.scope, key: key, id: id)
+        let api = self.api
+        let write = SafeWrite<UUID, UUID> { [weak self] draft, key in
+            guard draft == id, self?.request(id) != nil else { return .failure(APIProblem(.outcomeUnknown)) }
+            return await api.cancelLeaveRequest(context.scope, key: key, id: id)
         }
         cancels[id] = write
         return write
     }
 
     public func withdraw(_ id: UUID) async {
+        guard isAdmitted, requests.problem == nil, !requests.isLoading, request(id)?.status.isOpen == true else { return }
         changedElsewhere = nil
         let write = cancelWrite(for: id)
         await write.send(id)
+        guard isAdmitted else { return }
         if write.isSaved {
             await withdrawConfirmed(id)
         } else {
@@ -129,12 +170,13 @@ public final class LeaveModel {
     }
 
     public func withdrawConfirmed(_ id: UUID) async {
+        guard isAdmitted, cancelWrite(for: id).isSaved else { return }
         withdrawn.insert(id)
         await refresh()
     }
 
     public func withdrawRefused(_ id: UUID) async {
-        guard case let .refused(problem) = cancelWrite(for: id).phase else { return }
+        guard isAdmitted, case let .refused(problem) = cancelWrite(for: id).phase else { return }
         context.noteEmployeeProblem(problem)
         if [.conflict, .notFound].contains(problem.kind) {
             changedElsewhere = id
@@ -153,7 +195,7 @@ public final class LeaveModel {
 extension HRFeatureContext {
     /// The answers that change what the whole app may show.
     func noteEmployeeProblem(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        guard isCurrent(), let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
         report(problem)
     }
 }

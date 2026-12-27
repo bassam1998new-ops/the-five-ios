@@ -8,6 +8,7 @@ struct DocumentsPage: View {
     @State private var upload: DocumentUploadModel?
     @State private var showsUpload = false
     @State private var requestedDocument: EmployeeDocument?
+    @Environment(\.scenePhase) private var scenePhase
 
     init(context: HRFeatureContext, audience: DocumentsAudience) {
         _model = State(initialValue: DocumentsModel(context: context, audience: audience))
@@ -42,6 +43,7 @@ struct DocumentsPage: View {
                             .foregroundStyle(Color.five.destructive)
                             .accessibilityIdentifier("documents-open-failed")
                     }
+                    if model.isBoundedOwnList { EmployeeNote(text: copy("list.boundedOwn")) }
                     if model.rows.isEmpty {
                         FiveEmptyRow(systemName: "folder", text: copy(all.isEmpty ? "empty" : "noMatch"))
                             .accessibilityIdentifier("documents-empty")
@@ -61,6 +63,15 @@ struct DocumentsPage: View {
             }
         }
         .onDisappear { requestedDocument = nil }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background, model.audience == .mine {
+                requestedDocument = nil
+                model.backgroundOwn()
+            }
+        }
+        .task(id: scenePhase == .active) {
+            if scenePhase == .active { await model.activateOwn() }
+        }
         .quickLookPreview(Bindable(model.preview).url)
         .sheet(isPresented: $showsUpload, onDismiss: closeUpload) {
             if let upload {

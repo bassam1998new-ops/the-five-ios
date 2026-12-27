@@ -57,6 +57,9 @@ struct PayslipDetailView: View {
                 model.retireForBackground()
             }
         }
+        .onChange(of: model.canOpenPDF) { _, available in
+            if !available { requestedPDF = false; model.removePDF() }
+        }
         .quickLookPreview(pdfSelection)
         .onDisappear {
             requestedPDF = false
@@ -66,7 +69,7 @@ struct PayslipDetailView: View {
     }
 
     private var pdfSelection: Binding<URL?> {
-        Binding(get: { model.pdfURL }, set: { url in
+        Binding(get: { model.canOpenPDF ? model.pdfURL : nil }, set: { url in
             if url == nil {
                 model.removePDF()
             }
@@ -93,6 +96,9 @@ struct PayslipDetailView: View {
         )
         if model.canOpenPDF {
             pdfButton
+        } else if model.pdfFeatureRefused {
+            EmployeeNote(text: copy.text("pdf.featureUnavailable"))
+                .accessibilityIdentifier("payslip-pdf-unavailable")
         }
     }
 

@@ -60,9 +60,13 @@ struct RequestDecisionTests {
         #expect(model.requestProof.url != nil && model.requestProof.problem == nil)
 
         let employee = try await SignedIn(.employee)
-        let mine = try await MyRequestsModel(context: employee.context())
+        let mine = try await MyRequestsModel(context: employee.context(destinations: [.employee(.requests)]))
         await mine.load()
-        try await mine.proof.openProof(of: #require(mine.services.value?.first))
+        let own = try #require(mine.services.value?.first)
+        let access = mine.proofAccess(own)
+        await mine.proof.openScopedProof(own.id, using: access, link: {
+            await access.serviceProofLink(employee.scope, id: own.id, filename: own.proofName ?? "proof")
+        }, stillCurrent: { mine.canOpenProof(own) })
         #expect(mine.proof.url != nil)
     }
 

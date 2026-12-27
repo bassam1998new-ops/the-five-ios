@@ -67,7 +67,7 @@ struct QuestionsTests {
     }
 
     @Test func aLostHandOverOfAFileIsReadFirst() async throws {
-        let session = try await EmployeePage(.employee)
+        let session = try await EmployeePage(.employee, including: [.correctionProof])
         let model = try MyAttendanceModel(context: session.context)
         await model.loadCorrections()
         let id = try #require(model.corrections.value?.first { $0.evidence != nil }?.id)
