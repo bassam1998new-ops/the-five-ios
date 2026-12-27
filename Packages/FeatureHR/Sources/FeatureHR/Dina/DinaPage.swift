@@ -3,7 +3,7 @@ import DesignSystem
 import SwiftUI
 
 enum DinaRoute: Hashable {
-    case chat, memory, files
+    case chat, memory, files, automations
 }
 
 struct DinaPage: View {
@@ -25,8 +25,15 @@ struct DinaPage: View {
             actions
             chats
         }
+        .searchable(text: $model.query, prompt: copy("chat.search"))
         .task { await model.load() }
         .refreshable { await model.load() }
+        .onChange(of: model.isRetired) {
+            if model.isRetired {
+                route = nil
+                deleting = nil
+            }
+        }
         .navigationDestination(item: $route) { route in
             destination(route)
                 .environment(\.layoutDirection, copy.language.layoutDirection)
@@ -35,8 +42,9 @@ struct DinaPage: View {
             copy("chat.delete.title"), isPresented: isDeleting, titleVisibility: .visible, presenting: deleting
         ) { conversation in
             Button(copy("chat.delete.confirm"), role: .destructive) {
-                Task { await model.delete(conversation.id) }
+                Task { await model.delete(conversation) }
             }
+            .disabled(!model.canOpen(conversation) || model.chat.isAnswering)
             .accessibilityIdentifier("dina-delete-confirm")
             Button(copy("keep"), role: .cancel) {}
         } message: { conversation in
@@ -58,6 +66,7 @@ struct DinaPage: View {
         case .chat: DinaChatView(model: model.chat).navigationTitle(copy("dina"))
         case .memory: DinaMemoryPage(context: model.context).navigationTitle(copy("memory.link"))
         case .files: DinaFilesPage(context: model.context).navigationTitle(copy("files.link"))
+        case .automations: AutomationsPage(context: model.context).navigationTitle(copy("automations.link"))
         }
     }
 
@@ -82,6 +91,11 @@ struct DinaPage: View {
             }
             row(copy("memory.link"), symbol: "brain", identifier: "dina-memory-link") { route = .memory }
             row(copy("files.link"), symbol: "doc", identifier: "dina-files-link") { route = .files }
+            if model.context.can(.management(.automations)) {
+                row(copy("automations.link"), symbol: "bolt", identifier: "dina-automations-link") {
+                    route = .automations
+                }
+            }
             if let limits = model.chat.limits {
                 ForEach(copy.allowance(limits), id: \.self) { line in
                     Text(line)
@@ -100,6 +114,7 @@ struct DinaPage: View {
             Label(title, systemImage: symbol)
                 .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
         }
+        .disabled(model.isRetired)
         .accessibilityIdentifier(identifier)
     }
 
@@ -109,13 +124,31 @@ struct DinaPage: View {
                 Label(copy("chat.deleted"), systemImage: "checkmark.circle")
                     .accessibilityIdentifier("dina-chat-deleted")
             }
-            LiveWriteNotice(model.removal, language: copy.language) { _ in }
+            if let notice = model.archiveNotice {
+                Text(notice).accessibilityIdentifier("dina-archive-notice")
+            }
+            if let problem = model.archiveProblem {
+                Text(LiveCopy.title(problem, language: copy.language))
+                    .foregroundStyle(Color.five.destructive)
+            }
+            if model.pendingArchive != nil {
+                Text(copy("chat.archive.uncertain"))
+                Button(copy("chat.archive.check")) { Task { await model.checkArchive() } }
+                    .disabled(model.archiving)
+                    .accessibilityIdentifier("dina-archive-check")
+            }
+            if model.archiving { ProgressView() }
             RecordRows(load: model.conversations, language: copy.language, retry: model.load) { all in
                 if all.isEmpty {
                     FiveEmptyRow(systemName: "bubble.left.and.bubble.right", text: copy("chats.empty"))
                         .accessibilityIdentifier("dina-chats-empty")
                 }
-                ForEach(all) { chat($0) }
+                let visible = model.visible(all)
+                if !all.isEmpty && visible.isEmpty {
+                    FiveEmptyRow(systemName: "magnifyingglass", text: copy("chat.filteredEmpty"))
+                }
+                ForEach(visible) { chat($0) }
+                if all.count == 50 { Text(copy("chat.bound")).font(Font.five.secondary) }
             }
         } header: {
             Text(copy("chats"))
@@ -124,6 +157,7 @@ struct DinaPage: View {
 
     private func chat(_ conversation: DinaConversation) -> some View {
         Button {
+            guard model.canOpen(conversation) else { return }
             Task { await model.chat.open(conversation.id) }
             route = .chat
         } label: {
@@ -138,8 +172,9 @@ struct DinaPage: View {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
         }
+        .disabled(!model.canOpen(conversation))
         .swipeActions {
-            if model.removal.unconfirmedDraft == nil, !model.removal.isSending {
+            if model.canOpen(conversation), !model.chat.isAnswering {
                 Button(copy("chat.delete"), role: .destructive) { deleting = conversation }
                     .accessibilityIdentifier("dina-delete-chat")
             }

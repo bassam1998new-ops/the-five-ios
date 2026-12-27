@@ -2,10 +2,11 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// What the person confirmed, with the name they saw when they did.
+/// The exact returned definition seen in review. The server has no client supplied version fence.
 struct AutomationPause: Equatable, Sendable, Identifiable {
-    let id: UUID
-    let name: String
+    let row: DinaAutomation
+    var id: UUID { row.id }
+    var name: String { row.name }
 }
 
 @MainActor
@@ -13,59 +14,133 @@ struct AutomationPause: Equatable, Sendable, Identifiable {
 final class AutomationsModel {
     let context: HRFeatureContext
     let automations = LiveLoad<DinaAutomations>()
-    private(set) var change: SafeWrite<AutomationPause, UUID>
+    private(set) var pending: AutomationPause?
+    private(set) var busy = false
     private(set) var done: String?
+    private(set) var problem: APIProblem?
+    private(set) var isRetired = false
+    @ObservationIgnored private var pendingKey: UUID?
 
     init(context: HRFeatureContext) {
         self.context = context
-        change = SafeWrite { _, _ in .failure(APIProblem(.unreachable)) }
-        change = SafeWrite { [weak self, context] change, key in
-            let result = await context.api.pauseDinaAutomation(context.scope, key: key, id: change.id)
-            await self?.settle(change, result)
-            return result
-        }
+        context.onRetirement { [weak self] in self?.retire() }
     }
 
     var copy: DinaCopy {
         DinaCopy(language: context.language)
     }
 
-    /// Only what the server offers, and nothing while a change is open.
+    private var admitted: Bool {
+        !isRetired && context.has(.dina)
+    }
+
+    private var api: LiveAPI {
+        context.api.dinaAdmitted { [weak self] in self?.admitted == true }
+    }
+
     func canPause(_ automation: DinaAutomation) -> Bool {
-        automation.canPause && !change.isSending && change.unconfirmedDraft == nil
+        admitted && !automations.isLoading && automations.problem == nil && !busy && pending == nil
+            && automation.canPause && automation.state == .active && automations.value?.canManage == true
+            && automations.value?.items.contains(automation) == true
     }
 
     func load() async {
-        let problem = await automations.load { [context] in await context.api.dinaAutomations(context.scope) }
-        if let problem {
+        guard admitted else { return }
+        let api = api
+        if let problem = await automations.load({ [context] in await api.dinaAutomations(context.scope) }) {
+            guard admitted, !Task.isCancelled else { return }
             note(problem)
         }
     }
 
     func pause(_ confirmed: AutomationPause) async {
+        guard canPause(confirmed.row) else { return }
         done = nil
-        change.clear()
-        await change.send(confirmed)
+        problem = nil
+        let key = UUID()
+        await attempt(confirmed, key: key, recovering: false)
     }
 
-    private func settle(_ sent: AutomationPause, _ result: Result<UUID, APIProblem>) async {
-        if case let .failure(problem) = result, problem.kind != .savedEarlier {
-            note(problem)
-            if [.notFound, .denied, .conflict].contains(problem.kind) {
-                await load()
+    /// Recheck exact current state; only an unchanged, still positively admitted active row may
+    /// replay the original keyed pause. An observed paused row does not prove which action paused it.
+    func check() async {
+        guard admitted, !busy, let pending, let key = pendingKey else { return }
+        await attempt(pending, key: key, recovering: true)
+    }
+
+    private func attempt(_ reviewed: AutomationPause, key: UUID, recovering: Bool) async {
+        busy = true
+        problem = nil
+        defer { busy = false }
+        let fresh = await api.dinaAutomations(context.scope)
+        guard admitted, !Task.isCancelled else { return }
+        switch fresh {
+        case let .success(value):
+            automations.replace(value)
+            guard let row = value.items.first(where: { $0.id == reviewed.id }) else {
+                pending = nil
+                pendingKey = nil
+                done = copy("automations.missing")
+                return
             }
+            if recovering, row.state == .paused {
+                pending = nil
+                pendingKey = nil
+                done = copy("automations.observedPaused")
+                return
+            }
+            guard value.canManage, row == reviewed.row, row.canPause, row.state == .active else {
+                pending = nil
+                pendingKey = nil
+                done = copy("automations.changed")
+                return
+            }
+        case let .failure(refusal):
+            problem = refusal
+            note(refusal)
             return
         }
-        done = copy.filled("automations.pause.done", sent.name)
-        await load()
+
+        let response = await api.pauseDinaAutomation(context.scope, key: key, id: reviewed.id)
+        guard admitted, !Task.isCancelled else { return }
+        switch response {
+        case .success:
+            await load()
+            guard admitted, !Task.isCancelled else { return }
+            pending = nil
+            pendingKey = nil
+            let readBack = automations.problem == nil
+                && automations.value?.items.contains { $0.id == reviewed.id && $0.state == .paused } == true
+            done = readBack ? copy.filled("automations.pause.done", reviewed.name) : copy("automations.pause.refresh")
+        case let .failure(refusal):
+            if refusal.leavesWriteUnconfirmed || refusal.kind == .savedEarlier {
+                pending = reviewed
+                pendingKey = key
+                problem = refusal
+            } else {
+                pending = nil
+                pendingKey = nil
+                problem = refusal
+                note(refusal)
+                await load()
+            }
+        }
     }
 
-    private func note(_ problem: APIProblem) {
-        guard [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        if problem.kind == .signedOut {
-            change.retire()
-            done = nil
-        }
-        context.report(problem)
+    private func retire(_ reason: APIProblem = APIProblem(.signedOut)) {
+        guard !isRetired else { return }
+        isRetired = true
+        busy = false
+        automations.retire(reason)
+        pending = nil
+        pendingKey = nil
+        done = nil
+        problem = nil
+    }
+
+    private func note(_ refusal: APIProblem) {
+        guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(refusal.kind) else { return }
+        retire(refusal)
+        context.report(refusal)
     }
 }

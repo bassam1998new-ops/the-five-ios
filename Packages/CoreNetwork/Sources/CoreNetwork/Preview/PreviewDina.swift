@@ -129,7 +129,8 @@ enum PreviewDina {
                   call.body["scope"].text == "personal"
             else { return .refusal(400, "validation_error", "Invalid request body.") }
             let sequence = state.tables["dina.memory.sequence", default: []].count
-            let row = memory(7900 + sequence, "personal", "note", text)
+            var row = memory(7900 + sequence, "personal", call.body["kind"].text ?? "context", text)
+            row["sensitivity"] = "summary"
             state.tables["dina.memory.sequence", default: []].append(.bool(true))
             state.tables[personalTable] = [row] + rows
             return .success(row)
@@ -236,7 +237,8 @@ enum PreviewDina {
     private static func file(_ number: Int, _ name: String, _ status: String, created: String) -> PreviewJSON {
         [
             "id": .string(PreviewClock.id(number)), "name": .string(name), "mimeType": "application/pdf",
-            "byteSize": 2048, "mediaKind": "pdf", "state": .string(status), "runId": nil,
+            "byteSize": .number(Double(Data("%PDF-1.4\n% Sample file file.pdf\n".utf8).count)),
+            "mediaKind": "pdf", "state": .string(status), "runId": nil,
             "createdAt": .string(created),
         ]
     }

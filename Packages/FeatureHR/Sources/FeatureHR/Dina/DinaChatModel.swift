@@ -45,17 +45,23 @@ final class DinaChatModel {
     private(set) var history = LiveLoad<[DinaMessage]>()
     /// Read out once when an answer ends, instead of every word.
     private(set) var announcement: Announcement?
+    private(set) var historyBound = false
+    private(set) var isRetired = false
     var draft = ""
 
     @ObservationIgnored var accessLost: @MainActor () -> Void = {}
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var current: (entry: UUID, run: UUID?)?
     @ObservationIgnored private let context: HRFeatureContext
-    @ObservationIgnored private let ask: Ask
+    @ObservationIgnored private let ask: Ask?
+    @ObservationIgnored private var epoch = UUID()
+    @ObservationIgnored private var limitsTicket = UUID()
+    @ObservationIgnored private var historyTicket = UUID()
 
     init(context: HRFeatureContext, ask: Ask? = nil) {
         self.context = context
-        self.ask = ask ?? { [context] in context.api.dinaAnswer(context.scope, $0) }
+        self.ask = ask
+        context.onRetirement { [weak self] in self?.forget() }
     }
 
     deinit {
@@ -64,6 +70,14 @@ final class DinaChatModel {
 
     var copy: DinaCopy {
         DinaCopy(language: context.language)
+    }
+
+    private var admitted: Bool {
+        !isRetired && context.has(.dina)
+    }
+
+    private func api(streaming: Bool = false) -> LiveAPI {
+        context.api.dinaAdmitted(streaming: streaming) { [weak self] in self?.admitted == true }
     }
 
     var isAnswering: Bool {
@@ -75,7 +89,8 @@ final class DinaChatModel {
     }
 
     private var isHistoryReady: Bool {
-        !history.isLoading && history.problem == nil
+        admitted && !history.isLoading && history.problem == nil
+            && (conversationID == nil || history.value != nil || !entries.isEmpty)
     }
 
     var canSend: Bool {
@@ -85,7 +100,8 @@ final class DinaChatModel {
 
     /// Only the latest answer that broke off or never arrived can be asked for again.
     func canSendAgain(_ entry: Entry) -> Bool {
-        guard entry.id == entries.last?.id, limits?.isReached != true else { return false }
+        guard admitted, isHistoryReady, !isAnswering, entry.id == entries.last?.id,
+              limits?.isReached != true else { return false }
         switch entry.state {
         case .cutOff, .failed: return true
         default: return false
@@ -93,7 +109,12 @@ final class DinaChatModel {
     }
 
     func loadLimits() async {
-        switch await context.api.dinaLimits(context.scope) {
+        guard admitted else { return }
+        let ticket = UUID()
+        limitsTicket = ticket
+        let result = await api().dinaLimits(context.scope)
+        guard admitted, limitsTicket == ticket, !Task.isCancelled else { return }
+        switch result {
         case let .success(value): limits = value
         case let .failure(problem):
             // A count that may be out of date is not shown.
@@ -106,30 +127,44 @@ final class DinaChatModel {
     }
 
     func startNew() async {
+        guard admitted else { return }
         let running = halt()
         clear()
         await cancel(running)
     }
 
     func open(_ id: UUID) async {
-        guard id != conversationID || entries.isEmpty else { return }
+        guard admitted, id != conversationID || entries.isEmpty else { return }
         let running = halt()
         clear()
         conversationID = id
+        let selection = epoch
         await cancel(running)
+        guard admitted, epoch == selection, conversationID == id else { return }
         await reloadHistory()
     }
 
     func reloadHistory() async {
-        guard let id = conversationID else { return }
+        guard admitted, let id = conversationID else { return }
         let history = history
+        let ticket = UUID()
+        historyTicket = ticket
+        let selection = epoch
+        let api = api()
+        var bounded = false
         let problem = await history.load { [context] in
-            await context.api.dinaMessages(context.scope, conversationID: id)
+            let result = await api.dinaConversation(context.scope, id: id)
+            if case let .success(value) = result { bounded = value.reachedServerBound }
+            return result.map(\.messages)
         }
-        guard conversationID == id, self.history === history else { return }
+        guard admitted, !Task.isCancelled, historyTicket == ticket, epoch == selection,
+              conversationID == id, self.history === history else {
+            return
+        }
         if let problem {
             note(problem)
         } else if entries.isEmpty, let messages = history.value {
+            historyBound = bounded
             entries = messages.map { Entry(id: $0.id, mine: $0.author == .person, text: $0.text) }
         }
     }
@@ -156,15 +191,23 @@ final class DinaChatModel {
         guard let running = current, isAnswering else { return nil }
         current = nil
         task?.cancel()
-        finish(running.entry, .stopped(serverUnsure: false))
+        finish(running.entry, .stopped(serverUnsure: true))
         return running
     }
 
     private func cancel(_ halted: (entry: UUID, run: UUID?)?) async {
-        guard let halted, let run = halted.run else { return }
-        let result = await context.api.cancelDinaRun(context.scope, key: UUID(), runID: run)
-        // "Not found" means the run already ended, so there is nothing left running.
-        if case let .failure(problem) = result, ![.notFound, .savedEarlier].contains(problem.kind) {
+        guard admitted, let halted else { return }
+        guard let run = halted.run else {
+            finish(halted.entry, .stopped(serverUnsure: true))
+            return
+        }
+        let result = await api().cancelDinaRun(context.scope, key: UUID(), runID: run)
+        guard admitted, !Task.isCancelled else { return }
+        // 404 says this run is no longer active, not that this tap cancelled it.
+        switch result {
+        case .success(true): finish(halted.entry, .stopped(serverUnsure: false))
+        case .success(false): return
+        case let .failure(problem):
             finish(halted.entry, .stopped(serverUnsure: true))
             note(problem)
         }
@@ -172,40 +215,50 @@ final class DinaChatModel {
 
     /// The person may no longer see any of this.
     func forget() {
+        isRetired = true
         task?.cancel()
         current = nil
         clear()
+        limitsTicket = UUID()
         limits = nil
     }
 
     private func clear() {
+        epoch = UUID()
         entries = []
         draft = ""
         conversationID = nil
+        historyTicket = UUID()
+        history.retire()
         history = LiveLoad()
+        historyBound = false
         announcement = nil
     }
 
     private func start(_ prompt: String) async {
+        guard admitted, !isAnswering else { return }
+        let selection = epoch
         let answer = UUID()
         entries.append(Entry(id: UUID(), mine: true, text: prompt))
         entries.append(Entry(id: answer, mine: false, text: "", state: .thinking, prompt: prompt))
         current = (answer, nil)
-        let events = ask(DinaAsk(prompt: prompt, conversationID: conversationID, isArabic: context.isArabic))
+        let request = DinaAsk(prompt: prompt, conversationID: conversationID, isArabic: context.isArabic)
+        let events = ask?(request) ?? api(streaming: true).dinaAnswer(context.scope, request)
         let task = Task { [weak self] in
             for await event in events {
-                guard !Task.isCancelled, self?.current?.entry == answer else { return }
+                guard !Task.isCancelled, self?.admitted == true, self?.epoch == selection,
+                      self?.current?.entry == answer else { return }
                 self?.apply(event, to: answer)
             }
             // Closed without saying how it ended.
-            if self?.current?.entry == answer {
+            if self?.admitted == true, self?.epoch == selection, self?.current?.entry == answer {
                 self?.end(answer, .cutOff)
             }
         }
         self.task = task
         await task.value
         // An emptied chat means access was lost or the person moved on.
-        if !entries.isEmpty {
+        if admitted, epoch == selection, !entries.isEmpty {
             await loadLimits()
         }
     }
@@ -213,9 +266,14 @@ final class DinaChatModel {
     private func apply(_ event: DinaStreamEvent, to answer: UUID) {
         switch event {
         case let .started(run, conversation):
+            guard current?.run == nil, conversationID == nil || conversationID == conversation else {
+                end(answer, .cutOff)
+                return
+            }
             current = (answer, run)
             conversationID = conversation
         case let .text(text):
+            guard current?.run != nil else { end(answer, .cutOff); return }
             guard let index = entries.firstIndex(where: { $0.id == answer }) else { return }
             entries[index].text += text
             entries[index].state = .answering
@@ -255,11 +313,9 @@ final class DinaChatModel {
     }
 
     private func note(_ problem: APIProblem) {
-        guard [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        if problem.kind != .updateRequired {
-            forget()
-            accessLost()
-        }
+        guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind) else { return }
+        forget()
+        accessLost()
         context.report(problem)
     }
 }

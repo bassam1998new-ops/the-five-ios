@@ -144,17 +144,36 @@ struct DinaFeatureTests {
         #expect(reports.kinds.contains(.denied))
     }
 
-    @Test func aChatIsDeletedOnlyByTheServersReceipt() async throws {
+    @Test func aChatIsArchivedOnlyByTheServersReceiptAndAnUnkeyedLostAnswerIsNeverRepeated() async throws {
         let (owner, context) = try await setup()
         let model = DinaModel(context: context)
         await model.load()
         let saved = try #require(model.conversations.value?.first)
-        await owner.server.failNext("/v1/dina/conversations", .offline)
-        await model.delete(saved.id)
-        #expect(!model.deletedOne && model.removal.unconfirmedDraft == saved.id)
-        #expect(model.conversations.value?.count == 1)
-        await model.removal.retry()
-        #expect(model.deletedOne && model.conversations.value == [])
+        let path = "/v1/dina/conversations/\(saved.id.uuidString.lowercased())"
+        await owner.server.failNext(path, .offline)
+        await model.delete(saved)
+        #expect(!model.deletedOne && model.pendingArchive == nil)
+        #expect(await owner.server.requests.filter { $0 == "DELETE \(path)" }.isEmpty)
+
+        await owner.server.failNext(path, .answerLost, skipping: 1)
+        await model.delete(saved)
+        #expect(!model.deletedOne && model.pendingArchive == saved)
+        #expect(!model.canOpen(saved))
+        await model.checkArchive()
+        #expect(!model.deletedOne && model.pendingArchive == nil)
+        #expect(model.archiveNotice == model.copy("chat.archive.noLongerListed"))
+        #expect(model.conversations.value?.isEmpty == true)
+        #expect(await owner.server.requests.filter { $0 == "DELETE \(path)" }.count == 1)
+    }
+
+    @Test func aPositiveArchiveReceiptAndReadBackAreBothChecked() async throws {
+        let (_, context) = try await setup()
+        let model = DinaModel(context: context)
+        await model.load()
+        let saved = try #require(model.conversations.value?.first)
+        await model.delete(saved)
+        #expect(model.deletedOne && model.pendingArchive == nil && model.archiveNotice == nil)
+        #expect(model.conversations.value?.isEmpty == true)
     }
 
     @Test func aLostMemoryAnswerIsCheckedWithoutSavingTwice() async throws {
@@ -179,7 +198,7 @@ struct DinaFeatureTests {
         #expect(model.notice == "Forgotten." && model.memories.value?.contains(mine) == false)
     }
 
-    @Test func pauseIsOfferedOnlyWhereTheServerAllowsItAndSentOnce() async throws {
+    @Test func pauseIsOfferedOnlyWhereTheServerAllowsAndAnObservedPauseIsNotAReceipt() async throws {
         let (owner, context) = try await setup()
         let model = AutomationsModel(context: context)
         await model.load()
@@ -187,13 +206,82 @@ struct DinaFeatureTests {
         #expect(items.map { model.canPause($0) } == [true, false])
 
         await owner.server.failNext("/actions", .answerLost)
-        await model.pause(.init(id: items[0].id, name: items[0].name))
-        #expect(model.done == nil && !model.canPause(items[0]))
-        await model.change.retry()
-        #expect(model.done?.contains("paused") == true)
+        await model.pause(.init(row: items[0]))
+        #expect(model.done == nil && !model.canPause(items[0]) && model.pending?.row == items[0])
+        await model.check()
+        #expect(model.done == model.copy("automations.observedPaused") && model.pending == nil)
         #expect(model.automations.value?.items.map(\.canPause) == [false, false])
+        #expect(await owner.server.writeKeys.count == 1)
+    }
+
+    @Test func aStillActiveExactAutomationMayCheckTheOriginalKeyButNotAChangedRow() async throws {
+        let (owner, context) = try await setup()
+        let model = AutomationsModel(context: context)
+        await model.load()
+        let row = try #require(model.automations.value?.items.first)
+        await owner.server.failNext("/actions", .offline)
+        await model.pause(.init(row: row))
+        #expect(model.pending?.row == row && model.done == nil)
+        await model.check()
+        #expect(model.pending == nil && model.done?.contains("paused") == true)
         let keys = await owner.server.writeKeys
         #expect(keys.count == 2 && Set(keys).count == 1)
+        #expect(!model.canPause(row))
+    }
+
+    @Test func retiringOneDinaRouteClearsEveryPrivateSurfaceAndBlocksLateWork() async throws {
+        let (owner, original) = try await setup()
+        let retirement = HRFeatureRetirement()
+        let context = HRFeatureContext(
+            scope: original.scope, api: original.api, space: .management, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: [.management(.dina), .management(.automations)],
+            features: [.dina], language: .english, open: { _ in }, report: { _ in },
+            account: original.account, retirement: retirement
+        )
+        let script = Script()
+        let hub = DinaModel(context: context, ask: script.ask)
+        let memories = DinaMemoryModel(context: context)
+        let files = DinaFilesModel(context: context)
+        let automations = AutomationsModel(context: context)
+        await hub.load()
+        await memories.load()
+        await files.load()
+        await automations.load()
+        let chat = try #require(hub.conversations.value?.first)
+        let memory = try #require(memories.memories.value?.first(where: { $0.owner == .personal }))
+        let file = try #require(files.files.value?.first(where: \.canPreview))
+        let automation = try #require(automations.automations.value?.items.first)
+        await files.open(file)
+        let temporary = try #require(files.previewURL)
+        #expect(FileManager.default.fileExists(atPath: temporary.path))
+        hub.chat.draft = "Private draft"
+        let running = Task { await hub.chat.send() }
+        defer {
+            script.close()
+            running.cancel()
+        }
+        await eventually { !script.asks.isEmpty }
+        script.send(.started(runID: UUID(), conversationID: UUID()), .text("Private partial"))
+        await eventually { hub.chat.entries.last?.state == .answering }
+        memories.draft = "Private memory draft"
+        let requests = await owner.server.requests
+        retirement.retire()
+        #expect(hub.isRetired && hub.chat.isRetired && hub.conversations.value == nil)
+        #expect(hub.chat.entries.isEmpty && hub.chat.draft.isEmpty && hub.chat.limits == nil)
+        #expect(memories.isRetired && memories.draft.isEmpty && memories.memories.value == nil)
+        #expect(files.isRetired && files.files.value == nil && files.previewURL == nil)
+        #expect(!FileManager.default.fileExists(atPath: temporary.path))
+        #expect(automations.isRetired && automations.automations.value == nil)
+        script.send(.text("Late private"), .ended(.complete))
+        script.close()
+        await running.value
+        await hub.delete(chat)
+        await hub.chat.send()
+        await memories.forget(memory)
+        await files.open(file)
+        await automations.pause(.init(row: automation))
+        #expect(await owner.server.requests == requests)
+        #expect(hub.chat.entries.isEmpty && files.previewURL == nil)
     }
 
     @Test func aRefusedAllowanceHidesItAndKeepsTheChat() async throws {

@@ -59,9 +59,10 @@ extension LiveAPI {
             return DinaEnding(APIProblem(error))
         }
         do {
+            var frames = DinaFrames(expectedConversation: ask.conversationID)
             for try await event in body.asDecodedServerSentEvents() {
-                guard await authorization.owns(scope) else { return .failed(.init(.signedOut)) }
-                switch DinaFrame(name: event.event, data: event.data) {
+                guard await authorization.owns(scope), !Task.isCancelled else { return .failed(.init(.signedOut)) }
+                switch frames.accept(name: event.event, data: event.data) {
                 case let .event(value): emit(value)
                 case let .ending(ending): return ending
                 case .ignored: continue
@@ -105,12 +106,24 @@ extension DinaEnding {
     }
 }
 
-/// One server-sent frame. Names this version does not know are skipped; a known one it cannot read
-/// ends the answer as broken off.
+/// One server-sent frame. Unknown names are skipped, not rendered as actions.
 enum DinaFrame: Equatable {
     case event(DinaStreamEvent)
     case ending(DinaEnding)
     case ignored
+
+}
+
+/// A stream is one exact run for one conversation. Known malformed or cross-run frames are never
+/// shown and never turn a partial answer into a completed one.
+struct DinaFrames {
+    let expectedConversation: UUID?
+    private var run: UUID?
+    private var conversation: UUID?
+
+    init(expectedConversation: UUID?) {
+        self.expectedConversation = expectedConversation
+    }
 
     private struct Payload: Decodable {
         let runId: String?
@@ -120,28 +133,29 @@ enum DinaFrame: Equatable {
         let code: String?
     }
 
-    init(name: String?, data: String?) {
-        guard let name, ["meta", "delta", "done", "error"].contains(name) else {
-            self = .ignored
-            return
+    mutating func accept(name: String?, data: String?) -> DinaFrame {
+        guard let name, ["meta", "delta", "done", "error"].contains(name) else { return .ignored }
+        guard let data, let payload = try? JSONDecoder().decode(Payload.self, from: Data(data.utf8)),
+              let actualRun = payload.runId.flatMap(UUID.init)
+        else { return .ending(.cutOff) }
+        if name == "meta" {
+            guard run == nil, let chat = payload.conversationId.flatMap(UUID.init),
+                  expectedConversation == nil || expectedConversation == chat else { return .ending(.cutOff) }
+            run = actualRun
+            conversation = chat
+            return .event(.started(runID: actualRun, conversationID: chat))
         }
-        guard let data, let payload = try? JSONDecoder().decode(Payload.self, from: Data(data.utf8)) else {
-            self = .ending(.cutOff)
-            return
-        }
+        guard run == actualRun else { return .ending(.cutOff) }
         switch name {
-        case "meta":
-            if let run = payload.runId.flatMap(UUID.init), let chat = payload.conversationId.flatMap(UUID.init) {
-                self = .event(.started(runID: run, conversationID: chat))
-            } else {
-                self = .ending(.cutOff)
-            }
         case "delta":
-            self = payload.text.map { .event(.text($0)) } ?? .ending(.cutOff)
+            return payload.text.map { .event(.text($0)) } ?? .ending(.cutOff)
         case "done":
-            self = .ending(Self.ending(finishReason: payload.finishReason))
+            guard let chat = payload.conversationId.flatMap(UUID.init), conversation == chat else {
+                return .ending(.cutOff)
+            }
+            return .ending(Self.ending(finishReason: payload.finishReason))
         default:
-            self = .ending(Self.ending(errorCode: payload.code))
+            return .ending(Self.ending(errorCode: payload.code))
         }
     }
 

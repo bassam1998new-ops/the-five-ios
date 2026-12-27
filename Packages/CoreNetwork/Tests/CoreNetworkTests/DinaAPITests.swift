@@ -96,6 +96,26 @@ private struct MalformedDinaMemory: ClientTransport {
     }
 }
 
+private struct FalseDinaEnvelope: ClientTransport {
+    let server: PreviewServer
+    let operation: String
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, content) = try await server.send(
+            request, body: body, baseURL: baseURL, operationID: operationID
+        )
+        guard operationID == operation, response.status == .ok, let content else { return (response, content) }
+        let bytes = try await Data(collecting: content, upTo: 1 << 20)
+        guard var envelope = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
+            throw APIProblem(.unreachable)
+        }
+        envelope["ok"] = false
+        return try (response, HTTPBody(JSONSerialization.data(withJSONObject: envelope)))
+    }
+}
+
 @Suite("Dina adapter")
 struct DinaAPITests {
     private func signedIn(_ person: PreviewPerson = .owner) async throws -> SignedIn {
@@ -135,28 +155,73 @@ struct DinaAPITests {
         #expect(found.count == 4)
     }
 
+    private static let runID = UUID()
+    private static let chatID = UUID()
+
+    private static var meta: String {
+        "event: meta\ndata: {\"runId\":\"\(runID.uuidString)\",\"conversationId\":\"\(chatID.uuidString)\"}\n\n"
+    }
+
     @Test func unknownFramesAreSkippedAndAStreamWithoutAnEndIsCutOff() async throws {
         let setup = try await signedIn()
-        let found = try await events(setup, frames: """
-        : keep-alive\n\nevent: proposal\ndata: {"anything":1}\n\nevent: delta\r\ndata: {"text":"Half"}\r\n\r\n\
+        let frames = Self.meta + """
+        : keep-alive\n\nevent: proposal\ndata: {"anything":1}\n\n
+        event: delta\ndata: {"runId":"\(Self.runID.uuidString)","text":"Half"}\n\n
         event: delta\ndata: {"text":" lost
-        """)
-        #expect(found == [.text("Half"), .ended(.cutOff)])
+        """
+        let found = try await events(setup, frames: frames)
+        #expect(found == [.started(runID: Self.runID, conversationID: Self.chatID), .text("Half"), .ended(.cutOff)])
     }
 
     @Test(arguments: [
-        (#"event: done\ndata: {"finishReason":"stop"}"#, DinaEnding.complete),
-        (#"event: done\ndata: {"finishReason":"cancelled"}"#, .stopped),
-        (#"event: done\ndata: {"finishReason":"length"}"#, .cutOff),
-        (#"event: done\ndata: {"finishReason":"content_filter"}"#, .refused(nil)),
-        (#"event: done\ndata: nonsense"#, .cutOff),
-        (#"event: error\ndata: {"code":"service_unavailable","message":"x"}"#, .cutOff),
-        (#"event: error\ndata: {"code":"quota_exceeded"}"#, .overLimit(nil)),
+        ("stop", DinaEnding.complete),
+        ("cancelled", .stopped),
+        ("length", .cutOff),
+        ("content_filter", .refused(nil)),
     ])
-    func eachEndingIsTold(frame: String, ending: DinaEnding) async throws {
+    func eachDoneEndingIsTold(reason: String, ending: DinaEnding) async throws {
         let setup = try await signedIn()
-        let frames = frame.replacingOccurrences(of: #"\n"#, with: "\n") + "\n\n"
-        #expect(try await events(setup, size: 5, frames: frames) == [.ended(ending)])
+        let frame = "event: done\ndata: {\"runId\":\"\(Self.runID.uuidString)\","
+            + "\"conversationId\":\"\(Self.chatID.uuidString)\",\"finishReason\":\"\(reason)\"}\n\n"
+        #expect(try await events(setup, size: 5, frames: Self.meta + frame) == [
+            .started(runID: Self.runID, conversationID: Self.chatID), .ended(ending),
+        ])
+    }
+
+    @Test(arguments: [
+        ("service_unavailable", DinaEnding.cutOff),
+        ("quota_exceeded", .overLimit(nil)),
+    ])
+    func eachErrorEndingIsTold(code: String, ending: DinaEnding) async throws {
+        let setup = try await signedIn()
+        let frame = """
+        event: error\ndata: {"runId":"\(Self.runID.uuidString)","code":"\(code)","message":"x"}\n\n
+        """
+        #expect(try await events(setup, size: 5, frames: Self.meta + frame) == [
+            .started(runID: Self.runID, conversationID: Self.chatID), .ended(ending),
+        ])
+    }
+
+    @Test func aKnownFrameMustBelongToTheCurrentRunAndConversation() async throws {
+        let setup = try await signedIn()
+        let beforeMeta = """
+        event: delta\ndata: {"runId":"\(Self.runID.uuidString)","text":"private"}\n\n
+        """
+        #expect(try await events(setup, frames: beforeMeta) == [.ended(.cutOff)])
+        let foreignRun = """
+        event: delta\ndata: {"runId":"\(UUID().uuidString)","text":"foreign"}\n\n
+        """
+        let foreignDone = "event: done\ndata: {\"runId\":\"\(Self.runID.uuidString)\","
+            + "\"conversationId\":\"\(UUID().uuidString)\",\"finishReason\":\"stop\"}\n\n"
+        for suffix in [foreignRun, foreignDone, Self.meta, "event: done\ndata: nonsense\n\n"] {
+            #expect(try await events(setup, frames: Self.meta + suffix) == [
+                .started(runID: Self.runID, conversationID: Self.chatID), .ended(.cutOff),
+            ])
+        }
+        var frames = DinaFrames(expectedConversation: UUID())
+        #expect(frames.accept(name: "meta", data: """
+        {"runId":"\(Self.runID.uuidString)","conversationId":"\(Self.chatID.uuidString)"}
+        """) == .ending(.cutOff))
     }
 
     @Test func refusalsBeforeTheAnswerKeepTheirReason() async throws {
@@ -260,6 +325,58 @@ struct DinaAPITests {
             byteSize: 10, state: "quarantined", createdAt: .now
         )
         #expect(file.kind == kind && !file.isReady)
+    }
+
+    @Test(arguments: ["listDinaConversations", "listDinaMemories", "listDinaAutomations", "listDinaArtifacts"])
+    func anUnsuccessfulEnvelopeNeverBecomesAnActionableList(operation: String) async throws {
+        let setup = try await signedIn()
+        let connection = try #require(ServerConnection.preview(setup.server))
+        let api = LiveAPI(
+            serverURL: connection.serverURL, network: connection.network, authorization: setup.session,
+            transport: FalseDinaEnvelope(server: setup.server, operation: operation)
+        )
+        let problem: APIProblem.Kind? = switch operation {
+        case "listDinaConversations": await api.dinaConversations(setup.scope).problemKind
+        case "listDinaMemories": await api.dinaMemories(setup.scope).problemKind
+        case "listDinaAutomations": await api.dinaAutomations(setup.scope).problemKind
+        default: await api.dinaFiles(setup.scope).problemKind
+        }
+        #expect(problem == .unreachable)
+    }
+
+    @Test func anUnsuccessfulMemoryEnvelopeDoesNotConfirmAnActualWrite() async throws {
+        let setup = try await signedIn()
+        let connection = try #require(ServerConnection.preview(setup.server))
+        let api = LiveAPI(
+            serverURL: connection.serverURL, network: connection.network, authorization: setup.session,
+            transport: FalseDinaEnvelope(server: setup.server, operation: "createDinaMemory")
+        )
+        let text = "Exact private note"
+        let result = await api.addDinaMemory(setup.scope, key: UUID(), text: text)
+        #expect(result.problemKind == .outcomeUnknown)
+        let rows = try await setup.api.dinaMemories(setup.scope, filter: .personal).get()
+        #expect(rows.filter { $0.text == text && $0.kind == "context" && $0.sensitivity == "summary" }.count == 1)
+    }
+
+    @Test func fileDownloadChecksCurrentMetadataAndExactBoundedBytes() async throws {
+        let setup = try await signedIn()
+        let row = try #require(try await setup.api.dinaFiles(setup.scope).get().first)
+        #expect(row.canPreview)
+        let payload = try await setup.api.downloadedDinaArtifact(setup.scope, file: row).get()
+        #expect(payload.data.count == row.byteSize && payload.contentType == "application/pdf")
+        let wrong = DinaFile(
+            id: row.id, name: row.name, mimeType: row.mimeType, mediaKind: row.mediaKind,
+            byteSize: row.byteSize + 1, state: row.state, createdAt: row.createdAt
+        )
+        #expect(await setup.api.downloadedDinaArtifact(setup.scope, file: wrong).problemKind == .unreachable)
+        let unknown = DinaFile(
+            id: row.id, name: row.name, mimeType: row.mimeType, mediaKind: row.mediaKind,
+            byteSize: row.byteSize, state: "ready", createdAt: row.createdAt
+        )
+        #expect(!unknown.isReady && !unknown.canPreview)
+        let before = await setup.server.requests
+        #expect(await setup.api.downloadedDinaArtifact(setup.scope, file: unknown).problemKind == .denied)
+        #expect(await setup.server.requests == before)
     }
 
     @Test func duplicateArtifactIDsNeverBecomeTwoSelectableRows() async throws {

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DinaChatView: View {
     @Bindable var model: DinaChatModel
+    @State private var resending: DinaChatModel.Entry?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -18,10 +19,19 @@ struct DinaChatView: View {
                     opening
                     ForEach(model.entries) { entry in
                         DinaBubbleView(entry: entry, copy: copy, canSendAgain: model.canSendAgain(entry)) {
-                            Task { await model.sendAgain(entry) }
+                            resending = entry
                         }
                         .id(entry.id)
                     }
+                    if model.historyBound {
+                        Text(copy("history.bound"))
+                            .font(Font.five.secondary)
+                            .foregroundStyle(Color.five.inkSecondary)
+                    }
+                    Text(copy("chat.historyTruth"))
+                        .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(copy("footnote"))
                         .font(Font.five.secondary)
                         .foregroundStyle(Color.five.inkSecondary)
@@ -42,6 +52,20 @@ struct DinaChatView: View {
             }
         }
         .task { await model.loadLimits() }
+        .onChange(of: model.isRetired) {
+            if model.isRetired { resending = nil }
+        }
+        .confirmationDialog(
+            copy("chat.retry.title"), isPresented: Binding(
+                get: { resending != nil }, set: { if !$0 { resending = nil } }
+            ), titleVisibility: .visible, presenting: resending
+        ) { entry in
+            Button(copy("chat.retry.confirm")) { Task { await model.sendAgain(entry) } }
+                .disabled(!model.canSendAgain(entry))
+            Button(copy("cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(copy("chat.retry.body"))
+        }
     }
 
     @ViewBuilder
@@ -105,6 +129,7 @@ struct DinaChatView: View {
             .lineLimit(1 ... 6)
             .textFieldStyle(.roundedBorder)
             .frame(minHeight: CGFloat.five.minTapTarget)
+            .disabled(model.isRetired)
             .accessibilityIdentifier("dina-input")
     }
 
