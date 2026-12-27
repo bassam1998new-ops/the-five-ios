@@ -34,6 +34,9 @@ public struct HRFeatureContext {
     public let payslipQuestionStore: PayslipQuestionStore?
     /// In-memory original shift edit/retry scoped to the current verified space.
     public let shiftTemplateStore: ShiftTemplateStore?
+    private let admission: @MainActor () -> Bool
+    private let retirement: HRFeatureRetirement?
+    private let configurationRefresh: @MainActor () async -> Void
 
     public init(
         scope: SessionScope, api: LiveAPI, space: HRSpace, organizationName: String, employeeID: UUID?,
@@ -42,7 +45,9 @@ public struct HRFeatureContext {
         open: @escaping @MainActor (HRSpaceDestination) -> Void,
         report: @escaping @MainActor (APIProblem) -> Void, account: HRAccountActions,
         checkin: CheckinDevice? = nil, payslipQuestionStore: PayslipQuestionStore? = nil,
-        shiftTemplateStore: ShiftTemplateStore? = nil
+        shiftTemplateStore: ShiftTemplateStore? = nil,
+        admission: @escaping @MainActor () -> Bool = { true }, retirement: HRFeatureRetirement? = nil,
+        refreshConfiguration: @escaping @MainActor () async -> Void = {}
     ) {
         self.scope = scope
         self.api = api
@@ -60,23 +65,85 @@ public struct HRFeatureContext {
         self.checkin = checkin
         self.payslipQuestionStore = payslipQuestionStore
         self.shiftTemplateStore = shiftTemplateStore
+        self.admission = admission
+        self.retirement = retirement
+        configurationRefresh = refreshConfiguration
     }
 
     public var isArabic: Bool {
         language == .arabic
     }
 
+    /// A captured page is current only while its original root and route lease are admitted.
+    /// This is an observation, not a server permission or a mutation of the shell.
+    public func isCurrent() -> Bool {
+        retirement?.isRetired != true && admission()
+    }
+
+    /// Register a weak model callback once outside view evaluation. A known retired lease calls it immediately.
+    @discardableResult
+    public func onRetirement(_ action: @escaping @MainActor () -> Void) -> UUID? {
+        guard isCurrent() else {
+            action()
+            return nil
+        }
+        return retirement?.register(action)
+    }
+
+    public func removeRetirement(_ id: UUID) {
+        retirement?.remove(id)
+    }
+
+    /// A current feature can request the same root configuration check, not publish its own flags.
+    public func refreshConfiguration() async {
+        guard isCurrent() else { return }
+        await configurationRefresh()
+    }
+
     /// For a part inside a page. A whole page is already gated by the catalogue.
     public func has(_ feature: HRServerFeature) -> Bool {
-        features.contains(feature)
+        isCurrent() && features.contains(feature)
     }
 
     public func can(_ destination: HRSpaceDestination) -> Bool {
-        destinations.contains(destination)
+        isCurrent() && destinations.contains(destination)
     }
 
     public func may(_ capability: HRCapability) -> Bool {
-        capabilities.contains(capability)
+        isCurrent() && capabilities.contains(capability)
+    }
+}
+
+/// One root-owned, one-shot lifetime. Retirement never affects a replacement lease.
+@MainActor
+public final class HRFeatureRetirement {
+    public private(set) var isRetired = false
+    private var callbacks: [UUID: @MainActor () -> Void] = [:]
+
+    public init() {}
+
+    fileprivate func register(_ action: @escaping @MainActor () -> Void) -> UUID? {
+        guard !isRetired else {
+            action()
+            return nil
+        }
+        let id = UUID()
+        callbacks[id] = action
+        return id
+    }
+
+    fileprivate func remove(_ id: UUID) {
+        callbacks.removeValue(forKey: id)
+    }
+
+    public func retire() {
+        guard !isRetired else { return }
+        isRetired = true
+        let actions = callbacks.values
+        callbacks.removeAll()
+        for action in actions {
+            action()
+        }
     }
 }
 
