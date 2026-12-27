@@ -7,22 +7,30 @@ import Testing
 @MainActor
 private final class BillingPDFGate {
     private var release: CheckedContinuation<Void, Never>?
-    private var listeners: [CheckedContinuation<Void, Never>] = []
+    private var finished = false
 
     func hold() async {
-        await withCheckedContinuation { continuation in
-            release = continuation
-            for listener in listeners { listener.resume() }
-            listeners.removeAll()
+        if !finished, !Task.isCancelled {
+            await withCheckedContinuation { release = $0 }
         }
     }
 
-    func waitForArrival() async {
-        if release != nil { return }
-        await withCheckedContinuation { listeners.append($0) }
+    func waitForArrival() async -> Bool {
+        for _ in 0 ..< 400 {
+            if release != nil {
+                return true
+            }
+            do {
+                try await Task.sleep(for: .milliseconds(25))
+            } catch {
+                return false
+            }
+        }
+        return false
     }
 
     func finish() {
+        finished = true
         release?.resume()
         release = nil
     }
@@ -151,7 +159,11 @@ struct BillingLifecycleTests {
         let invoice = try #require(model.invoices.value?.invoices.first { $0.hasPDF })
         try #require(model.canOpen(invoice))
         let opening = Task { await model.open(invoice) }
-        await gate.waitForArrival()
+        defer {
+            gate.finish()
+            opening.cancel()
+        }
+        try #require(await gate.waitForArrival())
         await model.load()
         gate.finish()
         await opening.value
@@ -164,7 +176,11 @@ struct BillingLifecycleTests {
         let invoice = try #require(model.invoices.value?.invoices.first { $0.hasPDF })
         try #require(model.canOpen(invoice))
         let opening = Task { await model.open(invoice) }
-        await gate.waitForArrival()
+        defer {
+            gate.finish()
+            opening.cancel()
+        }
+        try #require(await gate.waitForArrival())
         _ = await signedIn.session.signOut()
         gate.finish()
         await opening.value
@@ -178,7 +194,11 @@ struct BillingLifecycleTests {
         let invoice = try #require(model.invoices.value?.invoices.first { $0.hasPDF })
         try #require(model.canOpen(invoice))
         let opening = Task { await model.open(invoice) }
-        await gate.waitForArrival()
+        defer {
+            gate.finish()
+            opening.cancel()
+        }
+        try #require(await gate.waitForArrival())
         model.cancelOpening()
         gate.finish()
         await opening.value

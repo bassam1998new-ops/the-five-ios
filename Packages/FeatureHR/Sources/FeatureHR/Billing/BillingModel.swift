@@ -46,9 +46,7 @@ final class BillingModel {
     /// Bound to Quick Look. Closing it removes only this model's own private folder.
     var previewURL: URL? {
         didSet {
-            if let oldValue, oldValue != previewURL,
-               oldValue.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
-            {
+            if let oldValue, oldValue != previewURL, ownsPreviewFile(oldValue) {
                 try? FileManager.default.removeItem(at: folder)
             }
             if previewURL == nil {
@@ -65,6 +63,10 @@ final class BillingModel {
 
     deinit {
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func ownsPreviewFile(_ file: URL) -> Bool {
+        file.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
     }
 
     private var admitted: Bool {
@@ -222,17 +224,7 @@ final class BillingModel {
         }
         switch result {
         case let .success(data):
-            do {
-                // The server sanitizes payment/checkout annotations. The temp name contains no invoice number.
-                let file = try DocumentPreviewFile.write(data, named: "invoice.pdf", in: folder)
-                presentedInvoice = invoice
-                presentedID = invoice.id
-                previewURL = file
-            } catch {
-                try? FileManager.default.removeItem(at: folder)
-                openProblem = APIProblem(.unreachable)
-                failedID = invoice.id
-            }
+            present(data, for: invoice)
         case let .failure(problem):
             if Self.losesAccess(problem, missingIsLoss: false) {
                 await retireAccess(problem)
@@ -241,6 +233,20 @@ final class BillingModel {
                 openProblem = APIProblem(problem.kind)
                 failedID = invoice.id
             }
+        }
+    }
+
+    private func present(_ data: Data, for invoice: BillingInvoice) {
+        do {
+            // The server sanitizes payment/checkout annotations. The temp name contains no invoice number.
+            let file = try DocumentPreviewFile.write(data, named: "invoice.pdf", in: folder)
+            presentedInvoice = invoice
+            presentedID = invoice.id
+            previewURL = file
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            openProblem = APIProblem(.unreachable)
+            failedID = invoice.id
         }
     }
 
