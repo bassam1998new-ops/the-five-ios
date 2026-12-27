@@ -192,7 +192,8 @@ private func selectedDayRow(
     return try TeamDayRow(
         id: AttendanceWire.id(id), name: employeeText(name),
         state: TeamDayState(word: state, lateMinutes: late),
-        firstIn: AttendanceWire.clock(readings.firstIn), lastOut: AttendanceWire.clock(readings.lastOut), lateMinutes: late
+        firstIn: AttendanceWire.clock(readings.firstIn), lastOut: AttendanceWire.clock(readings.lastOut),
+        lateMinutes: late
     )
 }
 

@@ -166,7 +166,9 @@ final class ApprovalsModel {
         }
         return model
     }
+}
 
+extension ApprovalsModel {
     /// Does nothing when the person may not decide this row or a decision on it is already open.
     func decide(_ id: ApprovalItem.ID, _ verdict: ApprovalVerdict, note: String = "") async {
         guard id.kind != .payslipQuestion, !intents.isOpen(id), let item = currentItem(id), item.canDecide,
