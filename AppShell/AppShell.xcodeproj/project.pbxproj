@@ -23,6 +23,7 @@
 		4C91F8BE4D2A4CF0993381A4 /* AppModelDeletionLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C91F8BE4D2A4CF0993381A3 /* AppModelDeletionLifecycleTests.swift */; };
 		591E6D0A7F234BD8B25813A4 /* AppModelLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 591E6D0A7F234BD8B25813A3 /* AppModelLifecycleTests.swift */; };
 		68AE9757CB0E6023CBD16A60 /* PageTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E5A4EE4342F32E29F8B091 /* PageTourUITests.swift */; };
+		034E436F04C3D396B0015556 /* TourAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3059F450EF7E791CA008B008 /* TourAnchor.swift */; };
 		6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */; };
 		6D24D03789531D67D9D09BEA /* AppShellSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4B6D95EC88A38FB405F495 /* AppShellSmokeTests.swift */; };
 		701D822071DAAADA3495FD88 /* FeatureHR in Frameworks */ = {isa = PBXBuildFile; productRef = 62C68E3C1EB4B7E3AE29AE80 /* FeatureHR */; };
@@ -119,6 +120,7 @@
 		4C91F8BE4D2A4CF0993381A3 /* AppModelDeletionLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelDeletionLifecycleTests.swift; sourceTree = "<group>"; };
 		591E6D0A7F234BD8B25813A3 /* AppModelLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelLifecycleTests.swift; sourceTree = "<group>"; };
 		F1E5A4EE4342F32E29F8B091 /* PageTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageTourUITests.swift; sourceTree = "<group>"; };
+		3059F450EF7E791CA008B008 /* TourAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TourAnchor.swift; sourceTree = "<group>"; };
 		F2D12FC9ECF6F2E720535C0E /* AppShell.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AppShell.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F3EC7915D371DB33EDCCB9F9 /* CoreEntitlements */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreEntitlements; path = ../Packages/CoreEntitlements; sourceTree = SOURCE_ROOT; };
 		4C91F8BE4D2A4CF0993381A1 /* AccountDeletionPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionPresentation.swift; sourceTree = "<group>"; };
@@ -237,6 +239,7 @@
 				AC32129A890BCE2AB19A57B1 /* CheckinJourneyUITests.swift */,
 				1AB95B0895C7239B8A726105 /* ManagementJourneyUITests.swift */,
 				F1E5A4EE4342F32E29F8B091 /* PageTourUITests.swift */,
+				3059F450EF7E791CA008B008 /* TourAnchor.swift */,
 				FF47323F1DFD43EE8E8721AF /* PeopleJourneyUITests.swift */,
 				A6F9F0778331BDAC94E03AFA /* ProjectsJourneyUITests.swift */,
 				6D04747E013E924A7AB46392 /* QuestionsJourneyUITests.swift */,
@@ -429,6 +432,7 @@
 				9497FF6E0CD8AE77645F4DBF /* CheckinJourneyUITests.swift in Sources */,
 				6B0BFDB0DC46CB6DF83B3AB7 /* ManagementJourneyUITests.swift in Sources */,
 				68AE9757CB0E6023CBD16A60 /* PageTourUITests.swift in Sources */,
+				034E436F04C3D396B0015556 /* TourAnchor.swift in Sources */,
 				971644EC5D9A5C4BF60632E4 /* PeopleJourneyUITests.swift in Sources */,
 				A097B5E2EEDED6092F52ECB3 /* ProjectsJourneyUITests.swift in Sources */,
 				8DF83BB0E96D1ACFFCA163B7 /* QuestionsJourneyUITests.swift in Sources */,
