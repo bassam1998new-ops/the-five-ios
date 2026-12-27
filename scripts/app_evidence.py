@@ -23,7 +23,24 @@ def expected_names(part):
     return tuple(name for file in files for name in file.read_text(encoding="utf-8").split())
 
 
-EXPECTED = expected_names(os.environ.get("QA_PART"))
+BATCH = os.environ.get("QA_BATCH")
+if BATCH:
+    if os.environ.get("QA_PART"):
+        raise ValueError("A batch cannot also select the old QA_PART")
+    if __package__:
+        from .native_batch_plan import plan
+    else:
+        from native_batch_plan import plan
+    BATCH_PLAN = plan()[BATCH]
+    EXPECTED = tuple(BATCH_PLAN["checkpoints"])
+else:
+    BATCH_PLAN = None
+    EXPECTED = expected_names(os.environ.get("QA_PART"))
+
+SCOPE = (
+    "Debug build against the in-process preview server with invented data. Not proof of a live "
+    "server, a real account, signing or a physical device. Partial evidence is not a pass."
+)
 MAX_IMAGES = 160
 MAX_BYTES = 80 * 1024 ** 2
 
@@ -71,11 +88,16 @@ def png_dimensions(raw):
 def export(source, target, summary, sha, device, runtime, native_exit, minimum=1):
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
     pattern = re.compile(r"(" + "|".join(map(re.escape, EXPECTED)) + r")(?=[_. ]|$)")
+    all_pattern = re.compile(r"(" + "|".join(map(re.escape, expected_names(None))) + r")(?=[_. ]|$)")
+    if BATCH_PLAN and minimum != BATCH_PLAN["minimum"]:
+        raise ValueError("Batch test minimum does not match the authored partition")
     found, digests = {}, {}
     for test in manifest:
         for attachment in test["attachments"]:
             match = pattern.match(attachment.get("suggestedHumanReadableName", ""))
             if not match:
+                if BATCH_PLAN and all_pattern.match(attachment.get("suggestedHumanReadableName", "")):
+                    raise ValueError("A named checkpoint was produced in the wrong native batch")
                 continue
             name = match.group(1)
             file = source / Path(attachment["exportedFileName"]).name
@@ -110,11 +132,11 @@ def export(source, target, summary, sha, device, runtime, native_exit, minimum=1
         "missing_checkpoints": missing,
         "validated_checkpoint_count": len(found),
         "captures": [found[name][1] for name in EXPECTED if name in found],
-        "scope": (
-            "Debug build against the in-process preview server with invented data. Not proof of a live "
-            "server, a real account, signing or a physical device. Partial evidence is not a pass."
-        ),
+        "scope": SCOPE,
     }
+    if BATCH_PLAN:
+        metadata["batch"] = BATCH
+        metadata["minimum_tests"] = minimum
     payload = (json.dumps(metadata, indent=2, ensure_ascii=False) + "\n").encode()
     if len(found) > MAX_IMAGES or sum(info["bytes"] for _, info in found.values()) + len(payload) > MAX_BYTES:
         raise ValueError("Synthetic evidence exceeds the image or size cap")

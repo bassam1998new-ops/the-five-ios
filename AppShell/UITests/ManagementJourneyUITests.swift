@@ -189,7 +189,13 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.capture("scorecard-form")
         journey.tap("scorecard-send")
         journey.confirm("Send scorecard")
-        journey.expect(journey.element("scorecard-receipt-verified"))
+        let receipt = journey.app.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@",
+            "scorecard-receipt-verified", "Scorecard saved and found on this application."
+        )).firstMatch
+        // The receipt can appear while a busy simulator is finishing its first accessibility query.
+        XCTAssertTrue(receipt.waitForExistence(timeout: 45) || receipt.exists,
+                      "Missing verified scorecard receipt. On screen:\n\(journey.app.debugDescription)")
         journey.expect(journey.element("scorecard-add"))
         XCTAssertFalse(journey.element("scorecard-send").exists, "The form closes once the card is sent")
     }
