@@ -112,8 +112,8 @@ public extension LiveAPI {
         }
     }
 
-    func createProject(_ scope: SessionScope, _ fields: ProjectFields) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func createProject(_ scope: SessionScope, key: UUID = UUID(), _ fields: ProjectFields) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let status: Components.Schemas.CreateProjectRequest.statusPayload =
                 switch fields.status {
                 case .onHold: .on_hold
@@ -129,9 +129,9 @@ public extension LiveAPI {
 
     /// `stamp` is the one the person was looking at; a newer project is refused with a conflict.
     func updateProject(
-        _ scope: SessionScope, id: UUID, stamp: String, _ fields: ProjectFields
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String, _ fields: ProjectFields
     ) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             let status: Components.Schemas.UpdateProjectRequest.statusPayload? =
                 switch fields.status {
                 case .active: .active
@@ -149,12 +149,14 @@ public extension LiveAPI {
                     ))
                 ).ok.body.json.data
             }
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 
-    func archiveProject(_ scope: SessionScope, id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func archiveProject(_ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let data = try await client.updateProject(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
@@ -162,7 +164,9 @@ public extension LiveAPI {
                     expectedUpdatedAt: stamp
                 ))
             ).ok.body.json.data
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 }

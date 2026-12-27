@@ -207,8 +207,8 @@ final class RoleFormModel {
     }
 
     private func create(_ fields: HiringRoleFields, _ owner: RolesModel) async {
-        let role = await creation.run(owner.context, reload: owner.reload) {
-            await owner.api.createHiringRole(owner.scope, fields)
+        let role = await creation.runReviewed(owner.context, reload: owner.reload) { key in
+            await owner.api.createHiringRole(owner.scope, key: key, fields)
         }
         isSaved = role != nil
         // The session was told already; only the screen is left to clear.

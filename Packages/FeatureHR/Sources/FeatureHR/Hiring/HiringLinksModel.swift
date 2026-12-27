@@ -9,9 +9,19 @@ final class HiringLinksModel {
     /// The channel names the server stores.
     static let channels = ["Careers page", "LinkedIn", "Facebook", "WhatsApp", "Referral", "Other"]
 
-    let pages: HiringPages<HiringNoQuestion, HiringLinkList>
+    struct Question: HiringQuestion {
+        let role: UUID?
+        let status: String?
+        var search: String { "" }
+    }
+
+    let pages: HiringPages<Question, HiringLinkList>
     let rolePages = HiringPages<HiringNoQuestion, HiringRoleList>()
     var query = ""
+    var filterRole: UUID?
+    var filterStatus: String?
+
+    var question: Question { Question(role: filterRole, status: filterStatus) }
     private(set) var created: HiringLink?
 
     /// The new link being filled in. Kept while its save is not confirmed.
@@ -32,7 +42,7 @@ final class HiringLinksModel {
     init(context: HRFeatureContext, pageSize: Int = 50) {
         pages = HiringPages(pageSize: pageSize)
         self.context = context
-        api = context.api
+        api = context.currentWorkAPI
         scope = context.scope
         report = context.report
     }
@@ -48,7 +58,7 @@ final class HiringLinksModel {
     var rows: [HiringLink] {
         let text = HiringInput.clean(query)
         return (list.value?.links ?? []).filter { link in
-            !link.isArchived && (text.isEmpty || [link.label, link.labelArabic, roleTitle(link.roleID) ?? ""]
+            (filterStatus != nil || !link.isArchived) && (text.isEmpty || [link.label, link.labelArabic, roleTitle(link.roleID) ?? ""]
                 .contains { $0.localizedStandardContains(text) })
         }
     }
@@ -67,7 +77,7 @@ final class HiringLinksModel {
     }
 
     func reload() async {
-        if let problem = await pages.reload(HiringNoQuestion(), read: read) {
+        if let problem = await pages.reload(question, read: read) {
             await tell(problem)
         }
         if list.value != nil {
@@ -84,13 +94,13 @@ final class HiringLinksModel {
         }
     }
 
-    private func read(_: HiringNoQuestion, limit: Int, offset: Int) async -> Result<HiringLinkList, APIProblem> {
-        await api.hiringLinks(scope, limit: limit, offset: offset)
+    private func read(_ question: Question, limit: Int, offset: Int) async -> Result<HiringLinkList, APIProblem> {
+        await api.hiringLinks(scope, roleID: question.role, status: question.status, limit: limit, offset: offset)
     }
 
     func startNew() {
         created = nil
-        guard !write.isSending else { return }
+        guard !write.isLocked else { return }
         write.clear()
         roleID = linkableRoles.first?.id
         label = ""
@@ -128,8 +138,8 @@ final class HiringLinksModel {
             roleID: roleID, label: HiringInput.clean(label),
             labelArabic: HiringInput.clean(labelArabic).nilIfEmpty, channel: channel, isDefault: isDefault
         )
-        created = await write.run(context, reload: reload) { [api, scope] in
-            await api.createHiringLink(scope, draft)
+        created = await write.runReviewed(context, reload: reload) { [api, scope] key in
+            await api.createHiringLink(scope, key: key, draft)
         }
         // The session was told already; only the screen is left to clear.
         if let problem = write.problem {

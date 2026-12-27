@@ -38,15 +38,19 @@ final class HiringPages<Question: HiringQuestion, Rows: HiringList> where Rows.R
     private(set) var hasLoaded = false
     @ObservationIgnored let pageSize: Int
     @ObservationIgnored private var asked: Question?
+    private(set) var consumedOffset = 0
+    @ObservationIgnored private var generation = UUID()
 
     init(pageSize: Int = 50) {
-        self.pageSize = pageSize
+        self.pageSize = min(Self.maximumPage, max(1, pageSize))
     }
 
     var hasMore: Bool {
         guard let value = load.value else { return false }
-        return value.rows.count < value.total
+        return consumedOffset < value.total
     }
+
+    var isPartial: Bool { load.value.map { $0.rows.count < $0.total } == true }
 
     /// Waits for the person to stop typing. False when another question has replaced this one.
     func settle(_ question: Question, debounce: Duration = .milliseconds(350)) async -> Bool {
@@ -56,36 +60,50 @@ final class HiringPages<Question: HiringQuestion, Rows: HiringList> where Rows.R
         return !Task.isCancelled
     }
 
-    /// Reads from the first row: the rows already shown, one page, or `atLeast`, whichever is most.
+    /// Reads from the first raw offset. Distinct mapped rows never determine that offset.
     func reload(_ question: Question, atLeast: Int = 0, read: Read) async -> APIProblem? {
         let fresh = asked.map { $0 != question } ?? false
         let shown = fresh ? 0 : load.value?.rows.count ?? 0
         let wanted = max(shown, atLeast, pageSize)
+        let ticket = UUID()
+        generation = ticket
+        if fresh { consumedOffset = 0 }
         asked = question
+        isLoadingMore = false
         moreProblem = nil
-        let problem = await load.load(fresh: fresh) { await collect(question, wanted, read) }
-        if load.value != nil {
-            hasLoaded = true
+        let problem = await load.load(fresh: fresh) {
+            let result = await collectPages(question, wanted, read)
+            guard generation == ticket, !Task.isCancelled else { return .failure(APIProblem(.unreachable)) }
+            return result.map { page in
+                consumedOffset = page.offset
+                return page.rows
+            }
         }
+        if generation == ticket, load.value != nil { hasLoaded = true }
         return problem
     }
 
     func loadMore(read: Read) async -> APIProblem? {
-        guard !isLoadingMore, !load.isLoading, hasMore, let page = load.value, let question = asked else {
+        guard !isLoadingMore, !load.isLoading, hasMore, let previous = load.value, let question = asked else {
             return nil
         }
+        let ticket = generation
+        let offset = consumedOffset
         isLoadingMore = true
         moreProblem = nil
-        let result = await read(question, pageSize, page.rows.count)
+        let result = await read(question, pageSize, offset)
+        guard generation == ticket, question == asked, !load.isLoading, !Task.isCancelled else { return nil }
         isLoadingMore = false
-        // A newer question or refresh makes this page meaningless.
-        guard question == asked, !load.isLoading, load.value == page else { return nil }
         switch result {
-        case let .success(next):
-            let known = Set(page.rows.map(\.id))
-            let added = next.rows.filter { !known.contains($0.id) }
-            // Nothing new means the list moved under us; stop asking for more.
-            load.replace(Rows(rows: page.rows + added, total: added.isEmpty ? page.rows.count : next.total))
+        case let .success(page):
+            guard let consumed = advance(page, offset: offset, limit: pageSize), page.total == previous.total else {
+                moreProblem = APIProblem(.conflict)
+                return moreProblem
+            }
+            consumedOffset = consumed
+            var known = Set(previous.rows.map(\.id))
+            let added = page.rows.filter { known.insert($0.id).inserted }
+            load.replace(Rows(rows: previous.rows + added, total: page.total))
             return nil
         case let .failure(problem):
             moreProblem = problem
@@ -93,23 +111,51 @@ final class HiringPages<Question: HiringQuestion, Rows: HiringList> where Rows.R
         }
     }
 
-    /// Reads page after page until `wanted` rows or the end. One failed page fails the read.
+    private struct Collected {
+        let rows: Rows
+        let offset: Int
+    }
+
+    /// These endpoints apply a raw offset and limit before mapping and return the raw count.
+    /// A short or duplicate-only mapped page cannot be called full history.
+    private func advance(_ page: Rows, offset: Int, limit: Int) -> Int? {
+        guard offset >= 0, offset <= Int.max - limit, page.total >= offset,
+              page.rows.count <= limit, page.rows.count <= page.total - offset
+        else { return nil }
+        return min(page.total, offset + limit)
+    }
+
+    /// Reads page after page until the requested number of distinct rows or the raw end.
     func collect(_ question: Question, _ wanted: Int, _ read: Read) async -> Result<Rows, APIProblem> {
+        await collectPages(question, wanted, read).map(\.rows)
+    }
+
+    private func collectPages(_ question: Question, _ wanted: Int, _ read: Read) async -> Result<Collected, APIProblem> {
         var rows: [Rows.Row] = []
         var known: Set<UUID> = []
         var offset = 0
-        while true {
-            let result = await read(question, min(wanted - rows.count, Self.maximumPage), offset)
-            guard case let .success(page) = result else { return result }
-            rows += page.rows.filter { known.insert($0.id).inserted }
-            offset += page.rows.count
-            if page.rows.isEmpty || offset >= page.total || rows.count >= wanted {
-                return .success(Rows(rows: rows, total: offset >= page.total ? rows.count : page.total))
+        var total: Int?
+        // A bounded first load; user can explicitly request later pages.
+        for _ in 0 ..< 50 {
+            let limit = min(max(1, wanted - rows.count), Self.maximumPage)
+            let result = await read(question, limit, offset)
+            guard case let .success(page) = result else {
+                return result.map { Collected(rows: $0, offset: offset) }
             }
+            guard !Task.isCancelled, let next = advance(page, offset: offset, limit: limit),
+                  total == nil || total == page.total else { return .failure(APIProblem(.conflict)) }
+            total = page.total
+            rows += page.rows.filter { known.insert($0.id).inserted }
+            offset = next
+            if offset == page.total || rows.count >= wanted { break }
         }
+        return .success(Collected(rows: Rows(rows: rows, total: total ?? 0), offset: offset))
     }
 
     func refuse(_ problem: APIProblem) async {
+        generation = UUID()
+        consumedOffset = 0
+        isLoadingMore = false
         hasLoaded = false
         moreProblem = nil
         await load.refuse(problem)
@@ -127,17 +173,19 @@ struct HiringMore<Question: HiringQuestion, Rows: HiringList>: View where Rows.R
     }
 
     var body: some View {
-        if pages.hasMore, let value = pages.load.value {
+        if pages.isPartial, let value = pages.load.value {
             HiringNote(copy.format("list.partial", copy.number(value.rows.count), copy.number(value.total)))
             if let problem = pages.moreProblem {
                 LiveProblemView(problem: problem, language: language) { await more() }
             }
-            Button(copy(pages.isLoadingMore ? "list.loadingMore" : "list.more")) {
-                Task { await more() }
+            if pages.hasMore {
+                Button(copy(pages.isLoadingMore ? "list.loadingMore" : "list.more")) {
+                    Task { await more() }
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .disabled(pages.isLoadingMore)
+                .accessibilityIdentifier("hiring-more")
             }
-            .frame(minHeight: CGFloat.five.minTapTarget)
-            .disabled(pages.isLoadingMore)
-            .accessibilityIdentifier("hiring-more")
         }
     }
 }

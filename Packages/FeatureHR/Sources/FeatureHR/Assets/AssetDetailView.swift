@@ -24,7 +24,9 @@ struct AssetDetailView: View {
 
     var body: some View {
         List {
-            if model.isGone {
+            if model.isUnconfirmed {
+                LiveProblemView(problem: model.problem ?? APIProblem(.unreachable), language: copy.language, retry: model.reload)
+            } else if model.isGone {
                 Text(copy("gone"))
                     .foregroundStyle(Color.five.inkSecondary)
                     .accessibilityIdentifier("asset-gone")
@@ -35,7 +37,8 @@ struct AssetDetailView: View {
                 }
             }
         }
-        .navigationTitle(model.asset.name)
+        .navigationTitle(model.isUnconfirmed ? "" : model.asset.name)
+        .task { await model.reload() }
         .refreshable { await model.reload() }
         .onChange(of: model.isArchived) { _, archived in
             if archived {
@@ -143,7 +146,7 @@ struct AssetDetailView: View {
     private func action(_ key: String, _ run: @escaping () -> Void) -> some View {
         Button(copy(key), action: run)
             .frame(minHeight: CGFloat.five.minTapTarget)
-            .disabled(model.write.isSending)
+            .disabled(model.write.isLocked)
             .accessibilityIdentifier("asset-\(key)")
     }
 }

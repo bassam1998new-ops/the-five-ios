@@ -169,8 +169,8 @@ final class InterviewFormModel {
     }
 
     private func create(_ draft: HiringInterviewDraft, _ owner: InterviewsModel) async {
-        let interview = await creation.run(owner.context, reload: owner.reload) {
-            await owner.api.createHiringInterview(owner.scope, draft)
+        let interview = await creation.runReviewed(owner.context, reload: owner.reload) { key in
+            await owner.api.createHiringInterview(owner.scope, key: key, draft)
         }
         if let interview {
             isSaved = true

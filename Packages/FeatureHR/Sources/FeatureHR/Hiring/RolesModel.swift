@@ -36,7 +36,7 @@ final class RolesModel {
     init(context: HRFeatureContext, pageSize: Int = 50) {
         pages = HiringPages(pageSize: pageSize)
         self.context = context
-        api = context.api
+        api = context.currentWorkAPI
         scope = context.scope
         report = context.report
     }

@@ -10,7 +10,7 @@ final class TaskFormModel: Identifiable {
     let task: WorkTask?
     /// The task keeps its own zone; a new one is read at the workplace.
     let zone: TimeZone
-    let write = OnceWrite()
+    let write: OnceWrite
     var title = ""
     var notes = ""
     var priority = TaskPriority.normal
@@ -21,8 +21,9 @@ final class TaskFormModel: Identifiable {
     private(set) var errorKey: String?
     private let reload: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, task: WorkTask?, reload: @escaping @MainActor () async -> Void) {
+    init(context: HRFeatureContext, task: WorkTask?, write: OnceWrite = OnceWrite(), reload: @escaping @MainActor () async -> Void) {
         self.context = context
+        self.write = write
         self.task = task
         zone = WorkplaceTime.zone(named: task?.dueZone)
         self.reload = reload
@@ -68,11 +69,11 @@ final class TaskFormModel: Identifiable {
             return false
         }
         errorKey = nil
-        let saved: UUID? = await write.run(context, reload: reload) { [context, task] in
+        let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, task] key in
             if let task {
-                await context.api.updateTask(context.scope, id: task.id, version: task.version, fields)
+                await context.currentWorkAPI.updateTask(context.scope, key: key, id: task.id, version: task.version, fields)
             } else {
-                await context.api.createTask(context.scope, fields)
+                await context.currentWorkAPI.createTask(context.scope, key: key, fields)
             }
         }
         return saved != nil

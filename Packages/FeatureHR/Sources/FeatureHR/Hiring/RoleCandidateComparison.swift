@@ -14,8 +14,9 @@ struct ComparedRoleCandidate: Identifiable, Equatable, Sendable {
     let notice: String?
     let experience: String?
     let skills: [String]
+    let panel: RoleComparisonPanel?
 
-    init(detail: HiringCandidateDetail, application: HiringApplication, payVisible: Bool) {
+    init(detail: HiringCandidateDetail, application: HiringApplication, payVisible: Bool, panel: RoleComparisonPanel? = nil) {
         id = detail.candidate.id
         name = detail.candidate.name
         stage = application.stage
@@ -24,16 +25,18 @@ struct ComparedRoleCandidate: Identifiable, Equatable, Sendable {
         notice = detail.candidate.noticePeriod
         experience = detail.candidate.experience
         skills = detail.candidate.skills
+        self.panel = panel
     }
 }
 
 struct RoleComparisonSnapshot: Equatable, Sendable {
     enum Field: String, CaseIterable, Hashable, Sendable {
-        case stage, match, expectedSalary, notice, experience, skills
+        case stage, match, expectedSalary, notice, experience, skills, panelCount, panelMean, panelVotes
     }
 
     let roleID: UUID
     let roleTitle: String
+    let roleSkills: [String]
     let first: ComparedRoleCandidate
     let second: ComparedRoleCandidate
     /// The current typed detail has no separate read-pay flag. Require positive pay authority
@@ -42,8 +45,15 @@ struct RoleComparisonSnapshot: Equatable, Sendable {
 
     func fields(differencesOnly: Bool) -> [Field] {
         Field.allCases.filter { field in
-            (field != .expectedSalary || payVisible) && (!differencesOnly || differs(field))
+            (field != .expectedSalary || payVisible) && (hasPanels || !field.isPanel)
+                && (!differencesOnly || differs(field))
         }
+    }
+
+    var hasPanels: Bool { first.panel != nil && second.panel != nil }
+
+    var competencyKeys: [String] {
+        Set((first.panel?.rubric ?? []).map(\.id) + (second.panel?.rubric ?? []).map(\.id)).sorted()
     }
 
     func differs(_ field: Field) -> Bool {
@@ -55,6 +65,9 @@ struct RoleComparisonSnapshot: Equatable, Sendable {
         case .experience: normalized(first.experience) != normalized(second.experience)
         case .skills:
             Set(first.skills.compactMap { normalized($0) }) != Set(second.skills.compactMap { normalized($0) })
+        case .panelCount: first.panel?.count != second.panel?.count
+        case .panelMean: first.panel?.mean != second.panel?.mean
+        case .panelVotes: first.panel?.votes != second.panel?.votes
         }
     }
 
@@ -68,37 +81,44 @@ struct RoleComparisonSnapshot: Equatable, Sendable {
 @MainActor
 @Observable
 final class RoleCandidateComparisonModel {
-    let snapshot = LiveLoad<RoleComparisonSnapshot>()
+    private(set) var snapshot = LiveLoad<RoleComparisonSnapshot>()
     let roleID: UUID
     let candidateIDs: [UUID]
     var blind = false
     var differencesOnly = false
     @ObservationIgnored private let context: HRFeatureContext
+    @ObservationIgnored private let api: LiveAPI
 
     init(context: HRFeatureContext, roleID: UUID, candidateIDs: [UUID]) {
         self.context = context
+        api = context.currentWorkAPI
         self.roleID = roleID
         self.candidateIDs = candidateIDs
+        _ = context.onRetirement { [weak self] in self?.snapshot = LiveLoad() }
     }
 
     func load() async {
-        if let problem = await snapshot.load(fresh: true, read), problem.concernsSession { context.report(problem) }
+        guard context.isCurrent() else { snapshot = LiveLoad(); return }
+        let reading = snapshot
+        if let problem = await reading.load(fresh: true, read), reading === snapshot, problem.concernsSession {
+            context.report(problem)
+        }
     }
 
     /// Never retains a candidate snapshot on navigation away or after a failed refresh.
     func retire() async {
-        await snapshot.refuse(APIProblem(.notFound))
+        snapshot = LiveLoad()
     }
 
     private func read() async -> Result<RoleComparisonSnapshot, APIProblem> {
         guard context.can(.management(.roles)), context.can(.management(.candidates)), candidateIDs.count == 2,
               Set(candidateIDs).count == 2 else { return .failure(APIProblem(.denied)) }
         let role: HiringRoleDetail
-        switch await context.api.hiringRole(context.scope, id: roleID) {
+        switch await api.hiringRole(context.scope, id: roleID) {
         case let .success(found): role = found
         case let .failure(problem): return .failure(problem)
         }
-        guard role.role.id == roleID, role.role.status != .archived, !Task.isCancelled else {
+        guard role.role.id == roleID, role.role.status != .archived, context.isCurrent(), !Task.isCancelled else {
             return .failure(APIProblem(.notFound))
         }
         let results = await pair()
@@ -107,16 +127,51 @@ final class RoleCandidateComparisonModel {
             guard !Task.isCancelled, rows.count == 2, let first = rows.first, let second = rows.last else {
                 return .failure(APIProblem(.signedOut))
             }
-            let pay = rows.allSatisfy(\.detail.rights.canEditPay)
-            return .success(RoleComparisonSnapshot(
-                roleID: roleID, roleTitle: role.role.title,
-                first: ComparedRoleCandidate(detail: first.detail, application: first.application, payVisible: pay),
-                second: ComparedRoleCandidate(detail: second.detail, application: second.application, payVisible: pay),
-                payVisible: pay
-            ))
+            return await currentComparison(role, first, second)
         case let .failure(problem):
             return .failure(problem)
         }
+    }
+
+    /// Panel reads are separately authorized and optional. A failed panel is never a zero count.
+    private func currentComparison(
+        _ originalRole: HiringRoleDetail, _ first: Selected, _ second: Selected
+    ) async -> Result<RoleComparisonSnapshot, APIProblem> {
+        let firstPanel = await api.applicationScorecards(context.scope, application: first.application.id)
+        guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+        let secondPanel = await api.applicationScorecards(context.scope, application: second.application.id)
+        for result in [firstPanel, secondPanel] {
+            if case let .failure(problem) = result, problem.concernsSession, problem.kind != .denied {
+                return .failure(problem)
+            }
+        }
+        let panelOne = try? firstPanel.get()
+        let panelTwo = try? secondPanel.get()
+        let panels = (panelOne.flatMap(RoleComparisonPanel.init), panelTwo.flatMap(RoleComparisonPanel.init))
+        // A record moved or archived while panel data was in flight cannot receive that old panel.
+        let current = await pair()
+        guard case let .success(rows) = current, rows.count == 2,
+              rows[0].application.id == first.application.id, rows[1].application.id == second.application.id
+        else {
+            if case let .failure(problem) = current { return .failure(problem) }
+            return .failure(APIProblem(.notFound))
+        }
+        let roleAnswer = await api.hiringRole(context.scope, id: roleID)
+        guard case let .success(role) = roleAnswer, role.role.id == originalRole.role.id,
+              role.role.status != .archived, context.isCurrent(), !Task.isCancelled else {
+            if case let .failure(problem) = roleAnswer { return .failure(problem) }
+            return .failure(APIProblem(.notFound))
+        }
+        let pay = rows.allSatisfy(\.detail.rights.canEditPay)
+        let both = panels.0 != nil && panels.1 != nil
+        return .success(RoleComparisonSnapshot(
+            roleID: roleID, roleTitle: role.role.title, roleSkills: role.role.skills,
+            first: ComparedRoleCandidate(detail: rows[0].detail, application: rows[0].application,
+                                         payVisible: pay, panel: both ? panels.0 : nil),
+            second: ComparedRoleCandidate(detail: rows[1].detail, application: rows[1].application,
+                                          payVisible: pay, panel: both ? panels.1 : nil),
+            payVisible: pay
+        ))
     }
 
     private struct Selected: Sendable {
@@ -127,7 +182,7 @@ final class RoleCandidateComparisonModel {
     private func pair() async -> Result<[Selected], APIProblem> {
         var found: [Selected] = []
         for id in candidateIDs {
-            switch await context.api.hiringCandidate(context.scope, id: id) {
+            switch await api.hiringCandidate(context.scope, id: id) {
             case let .success(detail):
                 let applications = detail.applications.filter { $0.roleID == roleID && !$0.isArchived }
                 guard detail.candidate.id == id, !detail.candidate.isArchived,
@@ -137,8 +192,14 @@ final class RoleCandidateComparisonModel {
             case let .failure(problem):
                 return .failure(problem)
             }
-            guard !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+            guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
         }
         return .success(found)
+    }
+}
+
+extension RoleComparisonSnapshot.Field {
+    var isPanel: Bool {
+        [.panelCount, .panelMean, .panelVotes].contains(self)
     }
 }

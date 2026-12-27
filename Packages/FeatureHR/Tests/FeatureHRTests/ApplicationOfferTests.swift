@@ -172,7 +172,8 @@ struct ApplicationOfferTests {
                 return result
             }
             let load = Task { await model.load() }
-            await gate.waitForArrival()
+            defer { gate.finish(); load.cancel() }
+            try #require(await gate.waitForArrival())
             if revoke { await setup.parent.tell(APIProblem(.denied)) } else { model.retire() }
             let cleared = model.phase
             gate.finish()
@@ -208,22 +209,23 @@ struct ApplicationOfferTests {
 @MainActor
 private final class OfferTimelineGate {
     private var release: CheckedContinuation<Void, Never>?
-    private var listeners: [CheckedContinuation<Void, Never>] = []
+    private var finished = false
 
     func hold() async {
-        await withCheckedContinuation { continuation in
-            release = continuation
-            for listener in listeners { listener.resume() }
-            listeners.removeAll()
-        }
+        guard !finished, !Task.isCancelled else { return }
+        await withCheckedContinuation { release = $0 }
     }
 
-    func waitForArrival() async {
-        if release != nil { return }
-        await withCheckedContinuation { listeners.append($0) }
+    func waitForArrival() async -> Bool {
+        for _ in 0 ..< 400 {
+            if release != nil { return true }
+            do { try await Task.sleep(for: .milliseconds(25)) } catch { return false }
+        }
+        return false
     }
 
     func finish() {
+        finished = true
         release?.resume()
         release = nil
     }

@@ -1,6 +1,108 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "compare.field.panelCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطاقات التقييم المتاحة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visible scorecards"
+          }
+        }
+      }
+    },
+    "compare.field.panelMean": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسط التقييم المسجل"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average recorded score"
+          }
+        }
+      }
+    },
+    "compare.field.panelVotes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التوصيات المسجلة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded recommendations"
+          }
+        }
+      }
+    },
+    "compare.roleSkills": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مهارات الوظيفة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role skills"
+          }
+        }
+      }
+    },
+    "compare.rubric": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوسطات الكفاءات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Competency averages"
+          }
+        }
+      }
+    },
+    "compare.panelUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقييمات اللجنة غير متاحة لكلا الطلبين. لم يتم استنتاج ترتيب."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Panel scores are not available for both applications. No ranking is inferred."
+          }
+        }
+      }
+    },
     "action.back": {
       "extractionState": "manual",
       "localizations": {

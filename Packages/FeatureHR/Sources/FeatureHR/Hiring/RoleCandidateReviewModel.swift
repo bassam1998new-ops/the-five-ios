@@ -82,7 +82,7 @@ final class RoleCandidateReviewModel {
             return
         }
         let roleProblem = await role.load(fresh: true) { [context, roleID] in
-            await context.api.hiringRole(context.scope, id: roleID)
+            await context.currentWorkAPI.hiringRole(context.scope, id: roleID)
         }
         guard reloadTicket == ticket, !Task.isCancelled else { return }
         if let roleProblem {
@@ -109,7 +109,7 @@ final class RoleCandidateReviewModel {
     private func read(
         _ question: RoleReviewQuestion, limit: Int, offset: Int
     ) async -> Result<RoleReviewList, APIProblem> {
-        await context.api.hiringCandidates(
+        await context.currentWorkAPI.hiringCandidates(
             context.scope, roleID: roleID, search: question.search, limit: limit, offset: offset
         ).flatMap { page in
             guard page.candidates.allSatisfy({ !$0.isArchived }) else { return .failure(APIProblem(.unreachable)) }

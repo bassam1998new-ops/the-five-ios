@@ -6,7 +6,8 @@ import Observation
 @Observable
 final class ProjectsModel {
     let context: HRFeatureContext
-    let list = LiveLoad<ProjectList>()
+    private(set) var list = LiveLoad<ProjectList>()
+    let write = OnceWrite()
     /// Nil shows every status.
     var filter: ProjectStatus?
     var search = ""
@@ -14,6 +15,7 @@ final class ProjectsModel {
 
     init(context: HRFeatureContext) {
         self.context = context
+        _ = context.onRetirement { [weak self] in self?.list = LiveLoad() }
     }
 
     var rows: [Project] {
@@ -22,12 +24,13 @@ final class ProjectsModel {
     }
 
     func load() async {
+        guard context.isCurrent() else { list = LiveLoad(); return }
         let status = filter
         // Another filter is another question: the old rows would be wrong under it.
         let fresh = loadedFilter.map { $0 != status } ?? false
         loadedFilter = status
         await context.noteEmployeeProblem(
-            list.load(fresh: fresh) { [context] in await context.api.projects(context.scope, status: status) }
+            list.load(fresh: fresh) { [context] in await context.currentWorkAPI.projects(context.scope, status: status) }
         )
     }
 }
@@ -37,31 +40,44 @@ final class ProjectsModel {
 final class ProjectDetailModel {
     let context: HRFeatureContext
     let id: UUID
-    let detail = LiveLoad<ProjectDetail>()
-    let write = OnceWrite()
+    private(set) var detail = LiveLoad<ProjectDetail>()
+    let write: OnceWrite
     let removal: SafeWrite<UUID, UUID>
     private(set) var names: [UUID: String] = [:]
     private(set) var isArchived = false
     private let listChanged: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, id: UUID, listChanged: @escaping @MainActor () async -> Void) {
+    init(context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(),
+         listChanged: @escaping @MainActor () async -> Void) {
         self.context = context
         self.id = id
+        self.write = write
         self.listChanged = listChanged
         removal = SafeWrite { member, key in
-            await context.api.removeProjectMember(context.scope, key: key, project: id, member: member)
+            await context.currentWorkAPI.removeProjectMember(context.scope, key: key, project: id, member: member)
         }
+        _ = context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        detail = LiveLoad()
+        names = [:]
+        removal.retire()
     }
 
     func load() async {
-        guard !isArchived else { return }
+        guard context.isCurrent(), !isArchived else { return }
         await context.noteEmployeeProblem(
-            detail.load { [context, id] in await context.api.project(context.scope, id: id) }
+            detail.load { [context, id] in await context.currentWorkAPI.project(context.scope, id: id) }
         )
-        let needsNames = detail.value?.members.isEmpty == false || detail.value?.canChangeMembers == true
-        if needsNames, names.isEmpty {
-            names = await context.peopleNames()
+        guard context.isCurrent(), detail.problem == nil, let value = detail.value else {
+            names = [:]
+            return
         }
+        if !value.members.isEmpty || value.canChangeMembers {
+            let found = await context.peopleNames()
+            if context.isCurrent(), detail.value == value { names = found }
+        } else { names = [:] }
     }
 
     private func reload() async {
@@ -70,20 +86,22 @@ final class ProjectDetailModel {
     }
 
     func setStatus(_ status: ProjectStatus) async {
-        guard let project = detail.value?.project, project.status != status else { return }
+        guard context.isCurrent(), detail.value?.canManage == true, detail.problem == nil, !detail.isLoading,
+              let project = detail.value?.project, project.status != status else { return }
         let fields = ProjectFields(
             name: project.name, status: status, startDay: project.startDay, dueDay: project.dueDay
         )
-        await write.run(context, reload: reload) { [context] in
-            await context.api.updateProject(context.scope, id: project.id, stamp: project.stamp, fields)
+        await write.runReviewed(context, reload: reload) { [context] key in
+            await context.currentWorkAPI.updateProject(context.scope, key: key, id: project.id, stamp: project.stamp, fields)
         }
     }
 
     func archive() async {
-        guard let project = detail.value?.project else { return }
+        guard context.isCurrent(), detail.value?.canManage == true, detail.problem == nil,
+              !detail.isLoading, let project = detail.value?.project else { return }
         // A confirmed archive leaves nothing to read here, so only the list is loaded again.
-        let done: UUID? = await write.run(context, reload: {}, { [context] in
-            await context.api.archiveProject(context.scope, id: project.id, stamp: project.stamp)
+        let done: UUID? = await write.runReviewed(context, reload: reload, { [context] key in
+            await context.currentWorkAPI.archiveProject(context.scope, key: key, id: project.id, stamp: project.stamp)
         })
         if done != nil {
             isArchived = true
@@ -94,7 +112,8 @@ final class ProjectDetailModel {
     }
 
     func remove(_ member: ProjectMember) async {
-        guard detail.value?.canChangeMembers == true else { return }
+        guard context.isCurrent(), !write.isLocked, detail.value?.canChangeMembers == true,
+              detail.value?.members.contains(member) == true, !detail.isLoading, detail.problem == nil else { return }
         await removal.send(member.id)
         if removal.isSaved {
             await load()
@@ -116,7 +135,7 @@ final class ProjectDetailModel {
 
     func form() -> ProjectFormModel {
         write.clear()
-        return ProjectFormModel(context: context, project: detail.value?.project, reload: reload)
+        return ProjectFormModel(context: context, project: detail.value?.project, write: write, reload: reload)
     }
 }
 
@@ -126,7 +145,7 @@ final class ProjectFormModel: Identifiable {
     let context: HRFeatureContext
     /// Nil adds a new project.
     let project: Project?
-    let write = OnceWrite()
+    let write: OnceWrite
     var name = ""
     var status = ProjectStatus.active
     var hasStart = false
@@ -136,9 +155,11 @@ final class ProjectFormModel: Identifiable {
     private(set) var errorKey: String?
     private let reload: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, project: Project?, reload: @escaping @MainActor () async -> Void) {
+    init(context: HRFeatureContext, project: Project?, write: OnceWrite = OnceWrite(),
+         reload: @escaping @MainActor () async -> Void) {
         self.context = context
         self.project = project
+        self.write = write
         self.reload = reload
         guard let project else { return }
         name = project.name
@@ -173,11 +194,11 @@ final class ProjectFormModel: Identifiable {
             return false
         }
         errorKey = nil
-        let saved: UUID? = await write.run(context, reload: reload) { [context, project] in
+        let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, project] key in
             if let project {
-                await context.api.updateProject(context.scope, id: project.id, stamp: project.stamp, fields)
+                await context.currentWorkAPI.updateProject(context.scope, key: key, id: project.id, stamp: project.stamp, fields)
             } else {
-                await context.api.createProject(context.scope, fields)
+                await context.currentWorkAPI.createProject(context.scope, key: key, fields)
             }
         }
         return saved != nil

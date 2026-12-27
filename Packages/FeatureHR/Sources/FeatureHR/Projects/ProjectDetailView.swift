@@ -8,8 +8,8 @@ struct ProjectDetailView: View {
     @State private var confirmsArchive = false
     @Environment(\.dismiss) private var dismiss
 
-    init(context: HRFeatureContext, id: UUID, listChanged: @escaping @MainActor () async -> Void) {
-        _model = State(initialValue: ProjectDetailModel(context: context, id: id, listChanged: listChanged))
+    init(context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(), listChanged: @escaping @MainActor () async -> Void) {
+        _model = State(initialValue: ProjectDetailModel(context: context, id: id, write: write, listChanged: listChanged))
     }
 
     private var copy: WorkCopy {
@@ -64,14 +64,15 @@ struct ProjectDetailView: View {
             Picker(copy("filter"), selection: status(project)) {
                 ForEach(choices(project), id: \.self) { Text(ProjectStatusText.name($0, copy)).tag($0) }
             }
-            .disabled(model.write.isSending)
+            .disabled(model.write.isLocked)
             .accessibilityIdentifier("project-status")
             Button(copy("edit")) { form = model.form() }
+                .disabled(model.write.isLocked)
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("project-edit")
             Button(copy("archive"), role: .destructive) { confirmsArchive = true }
                 .frame(minHeight: CGFloat.five.minTapTarget)
-                .disabled(model.write.isSending)
+                .disabled(model.write.isLocked)
                 .accessibilityIdentifier("project-archive")
             OnceWriteNotice(write: model.write, language: copy.language)
         }

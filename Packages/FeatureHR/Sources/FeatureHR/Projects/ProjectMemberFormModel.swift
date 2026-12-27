@@ -21,13 +21,18 @@ final class ProjectMemberFormModel: Identifiable {
         self.choices = choices
         self.reload = reload
         write = SafeWrite { member, key in
-            await context.api.addProjectMember(context.scope, key: key, project: project, member)
+            guard context.isCurrent(),
+                  case let .success(detail) = await context.currentWorkAPI.project(context.scope, id: project),
+                  context.isCurrent(), detail.project.id == project, detail.canChangeMembers else {
+                return .failure(APIProblem(.denied))
+            }
+            return await context.currentWorkAPI.addProjectMember(context.scope, key: key, project: project, member)
         }
     }
 
     private var member: NewProjectMember? {
         let text = role.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let employeeID, !isRoleTooLong else { return nil }
+        guard context.isCurrent(), let employeeID, !isRoleTooLong, choices.contains(where: { $0.id == employeeID }) else { return nil }
         return NewProjectMember(employeeID: employeeID, role: text.isEmpty ? nil : text)
     }
 

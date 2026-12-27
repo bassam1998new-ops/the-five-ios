@@ -34,15 +34,35 @@ struct HiringLinksPage: View {
                     .accessibilityIdentifier("link-new")
                 }
             }
+            filters
             results
         }
         .searchable(text: $model.query, prompt: copy("links.search"))
         .refreshable { await model.reload() }
-        .task { await model.reload() }
+        .task(id: model.question) { await model.reload() }
         .sheet(isPresented: $adding) {
             HiringLinkForm(model: model, language: language)
         }
         .accessibilityIdentifier("hiring-links")
+    }
+
+    private var filters: some View {
+        Section {
+            Picker(copy("candidates.role"), selection: $model.filterRole) {
+                Text(copy("filter.allRoles")).tag(UUID?.none)
+                ForEach(model.roles.value?.roles ?? []) { role in
+                    Text(role.title).tag(UUID?.some(role.id))
+                }
+            }
+            .accessibilityIdentifier("links-role-filter")
+            Picker(copy("roles.filter"), selection: $model.filterStatus) {
+                Text(copy("roles.filter.all")).tag(String?.none)
+                ForEach(["active", "paused", "archived"], id: \.self) {
+                    Text(copy.linkStatus($0)).tag(String?.some($0))
+                }
+            }
+            .accessibilityIdentifier("links-status-filter")
+        }
     }
 
     private var results: some View {
@@ -54,7 +74,7 @@ struct HiringLinksPage: View {
             }
             if let list = model.list.value {
                 if model.rows.isEmpty {
-                    HiringNote(copy(list.links.isEmpty ? "links.empty" : "list.noMatch"))
+                    HiringNote(copy(list.links.isEmpty && !model.pages.isPartial ? "links.empty" : "list.noMatch"))
                         .accessibilityIdentifier("links-empty")
                 }
                 ForEach(model.rows) { link in

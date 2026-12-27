@@ -83,36 +83,59 @@ public enum TaskListStatus: String, Sendable {
     case open, done
 }
 
+public struct TaskReadPage: Sendable, Equatable {
+    public let tasks: [WorkTask]
+    /// The server gives no total. A full page means another explicit answer is needed.
+    public let nextOffset: Int?
+}
+
 public extension LiveAPI {
-    /// The server pages in hundreds. Ten pages is far beyond one person's list.
-    func tasks(_ scope: SessionScope, _ status: TaskListStatus) async -> Result<[WorkTask], APIProblem> {
-        await read(scope) { client in
-            var found: [WorkTask] = []
-            for page in 0 ..< 10 {
-                let data = try await client.listTasks(
-                    query: .init(status: status == .open ? .open : .done, limit: 100, offset: page * 100)
-                ).ok.body.json.data
-                found += try data.tasks.map { item in
-                    let due = try TasksWire.due(
-                        day: item.dueLocalDate, clock: item.dueLocalTime, instant: item.dueAt, zone: item.dueTimeZone
-                    )
-                    return try WorkTask(
-                        id: AttendanceWire.id(item.id), ownerID: AttendanceWire.id(item.ownerId), title: item.title,
-                        notes: WorkToolsWire.text(item.notes), priority: TaskPriority(item.priority.rawValue),
-                        dueDay: due.day, dueTime: due.clock, dueZone: item.dueTimeZone,
-                        doneAt: AttendanceWire.instant(ifPresent: item.doneAt), version: item.version
-                    )
-                }
-                if data.tasks.count < 100 {
-                    break
-                }
+    func taskPage(_ scope: SessionScope, _ status: TaskListStatus, offset: Int = 0) async -> Result<TaskReadPage, APIProblem> {
+        guard offset >= 0, offset <= Int.max - 100 else { return .failure(APIProblem(.invalid)) }
+        return await read(scope) { client in
+            let data = try await client.listTasks(
+                query: .init(status: status == .open ? .open : .done, limit: 100, offset: offset)
+            ).ok.body.json.data
+            guard data.tasks.count <= 100 else { throw APIProblem(.unreachable) }
+            let tasks = try data.tasks.map { item in
+                let due = try TasksWire.due(
+                    day: item.dueLocalDate, clock: item.dueLocalTime, instant: item.dueAt, zone: item.dueTimeZone
+                )
+                return try WorkTask(
+                    id: AttendanceWire.id(item.id), ownerID: AttendanceWire.id(item.ownerId), title: item.title,
+                    notes: WorkToolsWire.text(item.notes), priority: TaskPriority(item.priority.rawValue),
+                    dueDay: due.day, dueTime: due.clock, dueZone: item.dueTimeZone,
+                    doneAt: AttendanceWire.instant(ifPresent: item.doneAt), version: item.version
+                )
             }
-            return found
+            guard Set(tasks.map(\.id)).count == tasks.count,
+                  tasks.allSatisfy({ $0.isDone == (status == .done) }) else {
+                throw APIProblem(.unreachable)
+            }
+            return TaskReadPage(tasks: tasks, nextOffset: tasks.count == 100 ? offset + 100 : nil)
         }
     }
 
-    func createTask(_ scope: SessionScope, _ fields: TaskFields) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    /// Legacy caller convenience. The native task page uses the explicit raw-offset window.
+    func tasks(_ scope: SessionScope, _ status: TaskListStatus) async -> Result<[WorkTask], APIProblem> {
+        var found: [WorkTask] = []
+        var offset = 0
+        var known = Set<UUID>()
+        for _ in 0 ..< 10 {
+            switch await taskPage(scope, status, offset: offset) {
+            case let .success(page):
+                found += page.tasks.filter { known.insert($0.id).inserted }
+                guard let next = page.nextOffset else { return .success(found) }
+                offset = next
+            case let .failure(problem): return .failure(problem)
+            }
+        }
+        // Never claim an incomplete bounded result is all of a person's tasks.
+        return .failure(APIProblem(.unreachable))
+    }
+
+    func createTask(_ scope: SessionScope, key: UUID = UUID(), _ fields: TaskFields) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let priority: Components.Schemas.CreateTaskRequest.priorityPayload =
                 switch fields.priority {
                 case .low: .low
@@ -130,9 +153,9 @@ public extension LiveAPI {
 
     /// `version` is the one the person was looking at; a newer task is refused with a conflict.
     func updateTask(
-        _ scope: SessionScope, id: UUID, version: Int, _ fields: TaskFields
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, version: Int, _ fields: TaskFields
     ) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             let priority: Components.Schemas.UpdateTaskRequest.priorityPayload? =
                 switch fields.priority {
                 case .low: .low
@@ -150,27 +173,33 @@ public extension LiveAPI {
                     ))
                 ).ok.body.json.data
             }
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 
-    func setTaskDone(_ scope: SessionScope, id: UUID, version: Int, done: Bool) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func setTaskDone(_ scope: SessionScope, key: UUID = UUID(), id: UUID, version: Int, done: Bool) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let data = try await client.updateTask(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(done: done, expectedVersion: version))
             ).ok.body.json.data
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 
-    func archiveTask(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func archiveTask(_ scope: SessionScope, key: UUID = UUID(), id: UUID) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let data = try await client.deleteTask(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: key)
             ).ok.body.json.data
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 }

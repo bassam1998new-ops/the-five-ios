@@ -19,7 +19,7 @@ struct TasksPage: View {
         List {
             header
             RecordRows(load: model.list, language: copy.language, retry: model.load) { _ in
-                if model.sections.isEmpty {
+                if model.sections.isEmpty, model.nextOffset == nil {
                     FiveEmptyRow(systemName: "checklist", text: copy("empty.\(model.view.rawValue)"))
                         .accessibilityIdentifier("tasks-empty")
                 }
@@ -27,6 +27,16 @@ struct TasksPage: View {
                     Section(copy("group.\(section.group.rawValue)")) {
                         ForEach(section.tasks) { row($0, overdue: section.group == .overdue) }
                     }
+                }
+                if model.nextOffset != nil {
+                    HiringNote(copy.shared("truncated", copy.number(model.list.value?.count ?? 0)))
+                    if let problem = model.moreProblem {
+                        LiveProblemView(problem: problem, language: copy.language, retry: model.more)
+                    }
+                    Button(copy.shared("more")) { Task { await model.more() } }
+                        .disabled(model.isLoadingMore)
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                        .accessibilityIdentifier("tasks-more")
                 }
             }
         }
@@ -66,11 +76,12 @@ struct TasksPage: View {
                     .accessibilityIdentifier("tasks-mine")
             }
             Button {
-                form = TaskFormModel(context: model.context, task: nil, reload: model.load)
+                form = TaskFormModel(context: model.context, task: nil, write: model.write, reload: model.load)
             } label: {
                 Label(copy("add"), systemImage: "plus")
                     .frame(minHeight: CGFloat.five.minTapTarget)
             }
+            .disabled(model.write.isLocked || !model.context.isCurrent())
             .accessibilityIdentifier("tasks-add")
             OnceWriteNotice(write: model.write, language: copy.language)
         }
@@ -85,20 +96,21 @@ struct TasksPage: View {
                     .font(.title3)
                     .frame(minWidth: CGFloat.five.minTapTarget, minHeight: CGFloat.five.minTapTarget)
             }
-            .disabled(model.write.isSending)
+            .disabled(model.write.isLocked)
             .accessibilityLabel(copy(task.isDone ? "reopen" : "complete", task.title))
             .accessibilityIdentifier("tasks-toggle")
             Button {
                 model.write.clear()
-                form = TaskFormModel(context: model.context, task: task, reload: model.load)
+                form = TaskFormModel(context: model.context, task: task, write: model.write, reload: model.load)
             } label: {
                 TaskRow(task: task, overdue: overdue, copy: copy)
             }
+            .disabled(model.write.isLocked)
             .accessibilityIdentifier("tasks-row")
         }
         .buttonStyle(.borderless)
         .swipeActions {
-            Button(copy("archive"), role: .destructive) { archiving = task }
+            Button(copy("archive"), role: .destructive) { archiving = task }.disabled(model.write.isLocked)
         }
     }
 }
