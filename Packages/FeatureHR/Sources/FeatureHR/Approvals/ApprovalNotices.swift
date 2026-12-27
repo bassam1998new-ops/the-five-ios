@@ -15,9 +15,12 @@ struct ApprovalNotices: View {
             Section {
                 switch notice {
                 case let .decided(id, verdict):
-                    Label(copy("done.\(verdict.rawValue).\(id.kind.rawValue)"), systemImage: "checkmark.circle")
+                    let confirmation = copy("done.\(verdict.rawValue).\(id.kind.rawValue)")
+                    Label(confirmation, systemImage: "checkmark.circle")
                         .font(Font.five.body)
                         .foregroundStyle(Color.five.ink)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(confirmation)
                         .accessibilityIdentifier("approvals-decided")
                 case let .asked(id):
                     Label(copy("asked.\(id.kind.rawValue)"), systemImage: "paperplane")

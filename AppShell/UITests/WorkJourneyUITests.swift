@@ -54,9 +54,11 @@ final class WorkJourneyUITests: XCTestCase {
         journey.expect(journey.element("approval-detail"))
         journey.tap("approval-approve")
         journey.confirm("Confirm approve")
-        let receipt = journey.element("approvals-decided")
-        journey.expect(receipt)
-        XCTAssertTrue(receipt.label.contains("Leave approved"))
+        let receipt = journey.app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND label == %@", "approvals-decided", "Leave approved")
+        ).firstMatch
+        journey.expect(receipt, "Exact Leave approved receipt")
+        XCTAssertEqual(receipt.label, "Leave approved")
         journey.expect(journey.element("requests-inbox"))
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: journey.element(rowID))
         wait(for: [gone], timeout: 15)
