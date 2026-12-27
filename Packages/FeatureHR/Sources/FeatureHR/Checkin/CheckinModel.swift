@@ -46,7 +46,7 @@ final class CheckinModel {
     }
 
     var isAvailable: Bool {
-        flow.isAvailable
+        context.isCurrent() && flow.isAvailable
     }
 
     var faceSession: FaceSession? {
@@ -72,11 +72,17 @@ final class CheckinModel {
         localCamera = nil
     }
 
+    /// A retained same-scope attempt is not a lease for the page that originally opened it.
+    private func permits(_ epoch: UUID) -> Bool {
+        context.isCurrent() && flow.permits(epoch)
+    }
+
     private func access(_ epoch: UUID) -> CheckinScopedAccess {
-        context.api.checkinAccess(context.scope) { [weak flow] in flow?.permits(epoch) == true }
+        context.api.checkinAccess(context.scope) { [weak self] in self?.permits(epoch) == true }
     }
 
     func load() async {
+        guard context.isCurrent() else { return }
         // A replaced page has only identity, not the old proof or face pass.
         if let attempt, !attempt.recoveryOnly, !hasRetriableDraft {
             flow.interrupt()
@@ -86,9 +92,9 @@ final class CheckinModel {
             flow.interrupt()
         }
         let epoch = flow.epoch
-        guard flow.permits(epoch) else { return }
+        guard permits(epoch) else { return }
         let today = WorkplaceTime.day(of: now())
-        if case let .success(detail) = await access(epoch).day(today), flow.permits(epoch) {
+        if case let .success(detail) = await access(epoch).day(today), permits(epoch) {
             flow.suggested = detail.day.checkInAt != nil && detail.day.checkOutAt == nil ? .checkOut : .checkIn
         }
     }
@@ -96,11 +102,11 @@ final class CheckinModel {
     /// Shows where the person is, without starting anything.
     func checkLocation() async {
         let epoch = flow.epoch
-        guard canBegin, flow.permits(epoch) else { return }
+        guard canBegin, permits(epoch) else { return }
         flow.stage = .ready
         flow.isLocating = true
         defer {
-            if flow.epoch == epoch {
+            if context.isCurrent(), flow.epoch == epoch {
                 flow.isLocating = false
             }
         }
@@ -109,24 +115,24 @@ final class CheckinModel {
 
     func begin(_ kind: PunchKind) async {
         let epoch = flow.epoch
-        guard canBegin, flow.permits(epoch) else { return }
+        guard canBegin, permits(epoch) else { return }
         flow.kind = kind
         flow.stage = .busy(.locating)
-        guard let fix = await locate(epoch), flow.permits(epoch) else { return }
+        guard let fix = await locate(epoch), permits(epoch) else { return }
         switch place?.state {
         case .outside: flow.stage = .stopped(.reason("outside_pin"))
         case .stale: flow.stage = .stopped(.reason("gps_stale"))
         case .unavailable: flow.stage = .stopped(.reason("gps_inaccurate"))
         default:
             let cameraAllowed = await device.face.cameraAllowed()
-            guard flow.permits(epoch) else { return }
+            guard permits(epoch) else { return }
             guard cameraAllowed else { flow.stage = .stopped(.cameraDenied); return }
             await start(kind, proof: .location(fix), epoch: epoch)
         }
     }
 
     func scanCode(for kind: PunchKind) {
-        guard canBegin, flow.permits(flow.epoch) else { return }
+        guard canBegin, permits(flow.epoch) else { return }
         flow.holdLocalProof { [weak self] in self?.clearLocalProof() }
         localCamera = flow.presentCamera()
         flow.kind = kind
@@ -136,7 +142,7 @@ final class CheckinModel {
     func scanEnded(_ end: CodeScanEnd, presentation: UUID?, epoch expected: UUID? = nil) async {
         let epoch = expected ?? flow.epoch
         guard case let .scanning(kind) = stage, let presentation, cameraPresentation == presentation,
-              flow.permits(epoch) else { return }
+              permits(epoch) else { return }
         flow.releaseLocalProof()
         switch end {
         case .cancelled: flow.stage = .ready
@@ -146,7 +152,7 @@ final class CheckinModel {
             guard let code = Self.officeCode(in: text) else { flow.stage = .stopped(.notACode); return }
             flow.stage = .busy(.readingCode)
             let reply = await access(epoch).redeem(code, kind: kind)
-            guard flow.permits(epoch) else { return }
+            guard permits(epoch) else { return }
             switch reply {
             case let .success(redemption): await start(kind, proof: .officeCode(redemption: redemption), epoch: epoch)
             case let .failure(refusal): stop(refusal, epoch: epoch)
@@ -157,7 +163,7 @@ final class CheckinModel {
     func faceEnded(_ end: FaceCheckEnd, presentation: UUID?, epoch expected: UUID? = nil) async {
         let epoch = expected ?? flow.epoch
         guard case .faceCheck = stage, let presentation, cameraPresentation == presentation,
-              flow.permits(epoch), attempt?.recoveryOnly == false, faceSession != nil else { return }
+              permits(epoch), attempt?.recoveryOnly == false, faceSession != nil else { return }
         flow.endCamera()
         localCamera = nil
         localFace = nil
@@ -176,14 +182,14 @@ final class CheckinModel {
     /// No lookup by retry key is published; an unidentified attempt remains unresolved.
     func checkAgain() async {
         let epoch = flow.epoch
-        guard canCheckAgain, flow.permits(epoch), let current = attempt else { return }
+        guard canCheckAgain, permits(epoch), let current = attempt else { return }
         flow.stage = .busy(.checking)
         guard let id = current.id else {
             await send(current, again: true, epoch: epoch)
             return
         }
         let reply = await access(epoch).status(id)
-        guard flow.permits(epoch), attempt?.key == current.key else { return }
+        guard permits(epoch), attempt?.key == current.key else { return }
         switch reply {
         case let .success(outcome):
             guard sameID(outcome.attemptID, id) else { flow.stage = .unsettled(.noAnswer); return }
@@ -210,9 +216,9 @@ final class CheckinModel {
 
 private extension CheckinModel {
     private func locate(_ epoch: UUID) async -> DeviceFix? {
-        guard flow.permits(epoch) else { return nil }
+        guard permits(epoch) else { return nil }
         let result = await device.location.current()
-        guard flow.permits(epoch) else { return nil }
+        guard permits(epoch) else { return nil }
         switch result {
         case let .failure(failure):
             flow.place = nil
@@ -225,7 +231,7 @@ private extension CheckinModel {
             return nil
         case let .success(fix):
             let answer = await access(epoch).location(fix)
-            guard flow.permits(epoch) else { return nil }
+            guard permits(epoch) else { return nil }
             switch answer {
             case let .success(place):
                 flow.place = place
@@ -239,7 +245,7 @@ private extension CheckinModel {
     }
 
     private func start(_ kind: PunchKind, proof: CheckinProof, epoch: UUID) async {
-        guard flow.permits(epoch), attempt == nil else { return }
+        guard permits(epoch), attempt == nil else { return }
         let fresh = Attempt(key: UUID(), kind: kind)
         flow.holdLocalProof { [weak self] in self?.clearLocalProof() }
         localDraft = CheckinDraft(kind: kind, reportedAt: now(), proof: proof)
@@ -265,41 +271,41 @@ private extension CheckinModel {
     }
 
     private func send(_ current: Attempt, again: Bool, epoch: UUID) async {
-        guard flow.permits(epoch), !current.recoveryOnly, attempt?.key == current.key,
+        guard permits(epoch), !current.recoveryOnly, attempt?.key == current.key,
               localDraftKey == current.key, let draft = localDraft else { return }
         switch await access(epoch).start(key: current.key, draft) {
         case let .success(.faceCheck(id, session)):
             guard rememberID(id, key: current.key) else {
-                if flow.permits(epoch) {
+                if permits(epoch) {
                     flow.stage = .unsettled(.noAnswer)
                 }
                 return
             }
-            guard flow.permits(epoch) else { return }
+            guard permits(epoch) else { return }
             localFace = session
             localFaceEpoch = epoch
             localCamera = flow.presentCamera()
             flow.stage = .faceCheck
         case let .success(.processing(id)):
             guard rememberID(id, key: current.key) else {
-                if flow.permits(epoch) {
+                if permits(epoch) {
                     flow.stage = .unsettled(.noAnswer)
                 }
                 return
             }
-            guard flow.permits(epoch) else { return }
+            guard permits(epoch) else { return }
             flow.stage = .unsettled(.processing)
         case let .failure(refusal):
-            guard flow.permits(epoch), attempt?.key == current.key else { return }
+            guard permits(epoch), attempt?.key == current.key else { return }
             stop(refusal, epoch: epoch, sentBefore: again, discardFirst: !again && current.id == nil)
         }
     }
 
     private func confirm(_ epoch: UUID) async {
-        guard let current = attempt, let id = current.id, !current.recoveryOnly, flow.permits(epoch) else { return }
+        guard let current = attempt, let id = current.id, !current.recoveryOnly, permits(epoch) else { return }
         flow.stage = .busy(.confirming)
         let reply = await access(epoch).confirm(id)
-        guard flow.permits(epoch), attempt?.key == current.key else { return }
+        guard permits(epoch), attempt?.key == current.key else { return }
         switch reply {
         case .success:
             attempt?.confirmed = true
@@ -309,7 +315,7 @@ private extension CheckinModel {
     }
 
     private func commit(_ epoch: UUID) async {
-        guard let current = attempt, let id = current.id, !current.recoveryOnly, flow.permits(epoch) else { return }
+        guard let current = attempt, let id = current.id, !current.recoveryOnly, permits(epoch) else { return }
         flow.stage = .busy(.saving)
         let reply = await access(epoch).commit(id)
         guard !flow.isRetired, attempt?.key == current.key else { return }
@@ -319,21 +325,21 @@ private extension CheckinModel {
             // A verified original receipt may settle the exact action, even if its feature just closed.
             settle(outcome)
         case let .failure(refusal):
-            guard flow.permits(epoch) else { return }
+            guard permits(epoch) else { return }
             await recover(refusal, epoch: epoch)
         }
     }
 
     /// A healthy lost answer is read once. Feature retirement always stops automatic recovery.
     private func recover(_ refusal: CheckinRefusal, epoch: UUID) async {
-        guard flow.permits(epoch) else { return }
+        guard permits(epoch) else { return }
         guard Self.isLost(refusal), let current = attempt, let id = current.id, !current.recoveryOnly else {
             stop(refusal, epoch: epoch)
             return
         }
         flow.stage = .busy(.checking)
         let reply = await access(epoch).status(id)
-        guard flow.permits(epoch), attempt?.key == current.key else { return }
+        guard permits(epoch), attempt?.key == current.key else { return }
         switch reply {
         case let .success(outcome) where sameID(outcome.attemptID, id) && outcome.status != .open: settle(outcome)
         case let .failure(problem) where problem.isFeatureUnavailable: stop(problem, epoch: epoch)

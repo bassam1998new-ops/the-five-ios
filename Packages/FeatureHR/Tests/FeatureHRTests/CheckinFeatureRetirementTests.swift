@@ -98,6 +98,55 @@ struct CheckinFeatureRetirementTests {
         }
     }
 
+    @Test func aRetiredPageCannotActOrInterruptTheReplacementInTheNewSharedEpoch() async throws {
+        let me = try await SignedIn(.employee, server: PreviewServer(enabling: ["checkin", "home"]))
+        let authority = try #require(await me.session.authority(for: me.scope))
+        func context(_ retirement: HRFeatureRetirement) -> HRFeatureContext {
+            HRFeatureContext(
+                scope: me.scope, api: me.api, space: .employee, organizationName: authority.organizationName,
+                employeeID: authority.employeeID, destinations: [.employee(.checkIn)], features: [.checkin],
+                language: .english, open: { _ in }, report: { _ in },
+                account: HRAccountActions(setLanguage: { _ in }, signOut: {}),
+                authorityRevision: authority.revision, retirement: retirement
+            )
+        }
+        let oldLease = HRFeatureRetirement()
+        let sensors = CheckinSensorProbe()
+        let device = CheckinDevice(location: sensors, face: sensors, scanner: sensors)
+        let flow = CheckinFlowStore(
+            scope: me.scope, authorityRevision: authority.revision, employeeID: authority.employeeID,
+            enabled: true, current: { true }
+        )
+        let old = CheckinModel(context: context(oldLease), device: device, flow: flow)
+        let oldEpoch = flow.epoch
+        // The shell leaves Check-in, retires the page, then admits a new page in the same scope.
+        flow.interrupt()
+        oldLease.retire()
+        flow.resumePresentation()
+        let replacement = CheckinModel(context: context(HRFeatureRetirement()), device: device, flow: flow)
+        let currentEpoch = flow.epoch
+        #expect(currentEpoch != oldEpoch && replacement.canBegin && !old.isAvailable)
+        let before = await me.server.requests
+
+        // These stand in for the old view's unstructured callbacks starting only after retirement.
+        await old.begin(.checkIn)
+        await old.checkLocation()
+        old.scanCode(for: .checkOut)
+        await old.load()
+        #expect(flow.stage == .ready && flow.epoch == currentEpoch && !flow.hasUnresolvedAttempt)
+        #expect(sensors.locations == 0 && sensors.cameras == 0)
+        #expect(await me.server.requests == before)
+
+        replacement.scanCode(for: .checkIn)
+        let presentation = try #require(replacement.cameraPresentation)
+        await old.load()
+        #expect(flow.stage == .scanning(.checkIn) && flow.epoch == currentEpoch)
+        #expect(replacement.cameraPresentation == presentation)
+        #expect(await me.server.requests == before)
+        await replacement.scanEnded(.cancelled, presentation: presentation)
+        #expect(replacement.canBegin)
+    }
+
     @Test func realLocalFlagChangeDuringLocationStopsBeforeCameraOrWire() async throws {
         let page = try await fixture()
         let calls = await page.me.server.requests
