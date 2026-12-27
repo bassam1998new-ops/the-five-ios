@@ -48,12 +48,18 @@ private actor HeldDossierWire: ClientTransport {
 }
 
 @MainActor
+private final class DossierReports {
+    var kinds: [APIProblem.Kind] = []
+}
+
+@MainActor
 private final class DossierFixture {
     static let features: Set<HRServerFeature> = [.people, .documents, .uploads, .leave, .leaveTeam]
     let me: SignedIn
     let wire: HeldDossierWire
     let context: HRFeatureContext
     let owner = PersonDossierAdmissionOwner()
+    let reports: DossierReports
     let employee = UUID(uuidString: "00000000-0000-4000-8000-000000000201") ?? UUID()
     var documentsEnabled = true
 
@@ -64,6 +70,8 @@ private final class DossierFixture {
             address: "https://preview.example.invalid", build: 1, observability: Observability(),
             language: { "en" }, transport: wire
         ))
+        let reports = DossierReports()
+        self.reports = reports
         let authority = try #require(await me.session.authority(for: me.scope))
         let pages = HRWorkspaceAccess.grants(authority: authority, features: Self.features)
             .first(where: { $0.space == .management })?.destinations ?? []
@@ -74,7 +82,7 @@ private final class DossierFixture {
                 authority: authority,
                 features: Self.features
             ),
-            language: .english, open: { _ in }, report: { _ in },
+            language: .english, open: { _ in }, report: { reports.kinds.append($0.kind) },
             account: HRAccountActions(setLanguage: { _ in }, signOut: {})
         )
         owner.becameActive()
@@ -93,10 +101,11 @@ private final class DossierFixture {
         })
     }
 
-    func record() async throws -> PersonModel {
-        let model = try PersonModel(context: context, id: employee, dossier: admission())
+    func record(_ subject: UUID? = nil) async throws -> PersonModel {
+        let requested = subject ?? employee
+        let model = try PersonModel(context: context, id: requested, dossier: admission())
         await model.load()
-        try #require(model.record.value?.id == employee && model.recordAdmission != nil)
+        try #require(model.record.value?.id == requested && model.recordAdmission != nil)
         return model
     }
 
@@ -262,6 +271,50 @@ struct PersonDossierAdmissionTests {
         await access.confirmed(.resetSignIn)
         #expect(await fixture.me.server.requests == calls)
         #expect(await fixture.me.server.writeKeys.count == 1)
+    }
+
+    @Test func selectedAccessLostAnswerCannotReplayThroughAReplacementOfTheSameRecord() async throws {
+        let fixture = try await DossierFixture(holding: "never")
+        let record = try await fixture.record()
+        let old = try #require(record.recordAdmission)
+        let access = record.access
+        await fixture.me.server.failNext("/sign-in/reset", .answerLost)
+        await access.perform(.resetSignIn)
+        #expect(access.change.unconfirmedDraft == .resetSignIn)
+        let keys = await fixture.me.server.writeKeys
+        try #require(keys.count == 1)
+        await record.load()
+        let fresh = try #require(record.recordAdmission)
+        #expect(fresh !== old && old.isRetired && fresh.isCurrent)
+        let calls = await fixture.me.server.requests
+        #expect(await access.change.retry() == nil)
+        #expect(access.change.unconfirmedDraft == .resetSignIn && !access.change.isSaved)
+        #expect(await fixture.me.server.writeKeys == keys)
+        #expect(await fixture.me.server.requests == calls && fresh.isCurrent)
+    }
+
+    @Test func aRetiredInviteRefusalDoesNotReportAgainstAFreshSelectedLease() async throws {
+        let fixture = try await DossierFixture(holding: "postPeopleIdInvite")
+        let subject = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000250"))
+        let record = try await fixture.record(subject)
+        let old = try #require(record.recordAdmission)
+        let access = record.access
+        try #require(access.signIn.value?.canInvite == true)
+        await fixture.me.server.failNext("/invite", .refused(status: 401, code: "unauthenticated"))
+        let sending = Task { await access.send(.link) }
+        defer {
+            Task { await fixture.wire.release() }
+            sending.cancel()
+        }
+        try #require(await fixture.wire.waitForResponse())
+        await record.load()
+        let fresh = try #require(record.recordAdmission)
+        #expect(fresh !== old && old.isRetired && fresh.isCurrent)
+        let calls = await fixture.me.server.requests
+        await fixture.wire.release()
+        await sending.value
+        #expect(access.invite == nil && fresh.isCurrent && fixture.reports.kinds.isEmpty)
+        #expect(await fixture.me.server.requests == calls)
     }
 
     @Test func `uncertain registration retains its exact draft but cannot replay after retirement`() async throws {

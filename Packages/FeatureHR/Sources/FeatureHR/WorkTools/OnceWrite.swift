@@ -37,7 +37,7 @@ final class OnceWrite {
     @discardableResult
     func run<Receipt: Sendable>(
         _ context: HRFeatureContext, reload: @MainActor () async -> Void,
-        _ send: @MainActor () async -> Result<Receipt, APIProblem>
+        reports: @MainActor () -> Bool = { true }, _ send: @MainActor () async -> Result<Receipt, APIProblem>
     ) async -> Receipt? {
         guard !isSending else { return nil }
         phase = .sending
@@ -48,7 +48,7 @@ final class OnceWrite {
             return receipt
         case let .failure(problem):
             phase = problem.leavesWriteUnconfirmed ? .unconfirmed : .refused(problem)
-            context.noteEmployeeProblem(problem)
+            if reports() { context.noteEmployeeProblem(problem) }
             if problem.leavesWriteUnconfirmed || [.conflict, .notFound].contains(problem.kind) {
                 await reload()
             }

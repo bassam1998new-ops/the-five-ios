@@ -26,6 +26,14 @@ public struct PersonDossierAccess: Sendable {
         await admitted(.record).personSignIn(scope, id: employee)
     }
 
+    public func invite(_ delivery: InviteDelivery) async -> Result<PersonInvite, APIProblem> {
+        await admitted(.record).invitePerson(scope, id: employee, delivery)
+    }
+
+    public func changeSignIn(_ change: PersonAccessChange, key: UUID) async -> Result<PersonAccessChange, APIProblem> {
+        await admitted(.record).changePersonAccess(scope, key: key, id: employee, change)
+    }
+
     public func leaveHistory(offset: Int) async -> Result<LeaveHistory, APIProblem> {
         await admitted(.leave).employeeLeaveHistory(scope, employee: employee, offset: offset)
     }

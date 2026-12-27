@@ -2,6 +2,24 @@ import CoreNetwork
 import Foundation
 import Observation
 
+/// A retry keeps the exact original selected-record lease, even when that employee is selected again.
+@MainActor
+private final class SelectedAccessLeases {
+    var current: PersonDossierAdmission?
+    var intent: PersonDossierAdmission?
+
+    func admits(_ selected: PersonDossierAdmission?, employee: UUID) -> Bool {
+        guard let selected, current === selected, selected.employee == employee else { return false }
+        return selected.checkCurrent()
+    }
+
+    func access(_ context: HRFeatureContext, employee: UUID, selected: PersonDossierAdmission) -> PersonDossierAccess {
+        context.api.personDossier(context.scope, employee: employee) { area in
+            self.admits(selected, employee: employee) && selected.allows(area)
+        }
+    }
+}
+
 /// One person's sign-in state and what is done about it from their page.
 @MainActor
 @Observable
@@ -10,8 +28,7 @@ public final class PersonAccessModel: PersonDossierRetiring {
     public let id: UUID
     public private(set) var signIn = LiveLoad<PersonSignIn>()
     private let requiresDossier: Bool
-    @ObservationIgnored private var admission: PersonDossierAdmission?
-    @ObservationIgnored private var changeAdmission: PersonDossierAdmission?
+    @ObservationIgnored private let leases: SelectedAccessLeases
     let write = OnceWrite()
     public let change: SafeWrite<PersonAccessChange, PersonAccessChange>
     /// The change the server confirmed last.
@@ -23,8 +40,18 @@ public final class PersonAccessModel: PersonDossierRetiring {
         self.context = context
         self.id = id
         self.requiresDossier = requiresDossier
+        let leases = SelectedAccessLeases()
+        self.leases = leases
         change = SafeWrite { change, key in
-            await context.api.changePersonAccess(context.scope, key: key, id: id, change)
+            guard requiresDossier else {
+                return await context.api.changePersonAccess(context.scope, key: key, id: id, change)
+            }
+            guard let selected = leases.intent, leases.admits(selected, employee: id) else {
+                return .failure(APIProblem(.signedOut))
+            }
+            let answer = await leases.access(context, employee: id, selected: selected).changeSignIn(change, key: key)
+            _ = selected.checkCurrent()
+            return answer
         }
     }
 
@@ -33,11 +60,11 @@ public final class PersonAccessModel: PersonDossierRetiring {
         signIn.value?.canRemoveAccess == true && signIn.value?.status == .invited
     }
 
-    public func load() async { await read(for: admission) }
+    public func load() async { await read(for: leases.current) }
 
     func read(admission: PersonDossierAdmission) async {
         guard requiresDossier, admission.employee == id, admission.checkCurrent() else { return }
-        self.admission = admission
+        leases.current = admission
         admission.follow(self)
         await read(for: admission)
     }
@@ -45,18 +72,14 @@ public final class PersonAccessModel: PersonDossierRetiring {
     /// A callback belongs to the lease that started it, not a newer selection of the same UUID.
     private func stillAdmitted(_ selected: PersonDossierAdmission?) -> Bool {
         if !requiresDossier { return true }
-        guard let selected, admission === selected, selected.employee == id else { return false }
-        return selected.checkCurrent()
+        return leases.admits(selected, employee: id)
     }
 
     private func read(for selected: PersonDossierAdmission?) async {
         guard stillAdmitted(selected) else { return }
         let problem = await signIn.load {
             guard let selected else { return await context.api.personSignIn(context.scope, id: id) }
-            let scoped = context.api.personDossier(context.scope, employee: id) { area in
-                self.admission === selected && selected.allows(area) && selected.employee == self.id
-            }
-            let answer = await scoped.signIn()
+            let answer = await leases.access(context, employee: id, selected: selected).signIn()
             guard stillAdmitted(selected), !Task.isCancelled else { return .failure(APIProblem(.denied)) }
             return answer
         }
@@ -68,22 +91,29 @@ public final class PersonAccessModel: PersonDossierRetiring {
     }
 
     public func send(_ delivery: InviteDelivery) async {
-        guard signIn.value?.canInvite == true, !change.isSending else { return }
-        let selected = admission
+        let selected = leases.current
+        guard stillAdmitted(selected), signIn.value?.canInvite == true, !change.isSending else { return }
         invite = nil
         changed = nil
         let answer = await write.run(
-            context, reload: { await read(for: selected) },
-            { await context.api.invitePerson(context.scope, id: id, delivery) }
+            context, reload: { await read(for: selected) }, reports: { stillAdmitted(selected) },
+            {
+                guard requiresDossier else { return await context.api.invitePerson(context.scope, id: id, delivery) }
+                guard let selected, stillAdmitted(selected) else { return .failure(APIProblem(.signedOut)) }
+                let answer = await leases.access(context, employee: id, selected: selected).invite(delivery)
+                _ = selected.checkCurrent()
+                return answer
+            }
         )
         if stillAdmitted(selected) { invite = answer }
     }
 
     public func perform(_ next: PersonAccessChange) async {
+        let current = leases.current
         let allowed = next == .resetSignIn ? signIn.value?.canResetSignIn == true : canCancelInvitation
-        guard allowed, !write.isSending else { return }
-        if !change.isSending, change.unconfirmedDraft == nil { changeAdmission = admission }
-        let selected = changeAdmission
+        guard stillAdmitted(current), allowed, !write.isSending else { return }
+        if !change.isSending, change.unconfirmedDraft == nil { leases.intent = current }
+        let selected = leases.intent
         invite = nil
         changed = nil
         await change.send(next)
@@ -96,7 +126,7 @@ public final class PersonAccessModel: PersonDossierRetiring {
     }
 
     /// After the server's receipt, including one reached by checking again.
-    public func confirmed(_ done: PersonAccessChange) async { await confirmed(done, for: changeAdmission) }
+    public func confirmed(_ done: PersonAccessChange) async { await confirmed(done, for: leases.intent) }
 
     private func confirmed(_ done: PersonAccessChange, for selected: PersonDossierAdmission?) async {
         guard stillAdmitted(selected) else { return }
