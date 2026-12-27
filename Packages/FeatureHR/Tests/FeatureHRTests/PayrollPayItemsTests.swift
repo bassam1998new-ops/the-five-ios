@@ -75,13 +75,11 @@ struct PayrollPayItemsTests {
     @Test func changedInputAndRevokedRightsNeverSubmitReviewedAmount() async throws {
         let (owner, model) = try await fromRun()
         model.ask(bonus)
-        let other = try #require(try PayItemIntent(snapshot: #require(model.list.value),
-                                                   change: .add(
-                                                       kind: .deduction,
-                                                       label: "Other",
-                                                       minor: 20,
-                                                       installments: nil
-                                                   )))
+        let snapshot = try #require(model.list.value)
+        let other = try #require(PayItemIntent(
+            snapshot: snapshot,
+            change: .add(kind: .deduction, label: "Other", minor: 20, installments: nil)
+        ))
         _ = try await owner.api.changePayItem(owner.scope, key: UUID(), other).get()
         await model.confirm()
         #expect(model.changed && model.review == nil && !model.write.isSaved)
