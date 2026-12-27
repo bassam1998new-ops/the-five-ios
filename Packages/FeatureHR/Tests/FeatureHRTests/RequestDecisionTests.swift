@@ -1,4 +1,4 @@
-import CoreNetwork
+@testable import CoreNetwork
 @testable import FeatureHR
 import Foundation
 import Testing
@@ -42,6 +42,47 @@ struct RequestDecisionTests {
         #expect(keys.count == 2 && Set(keys).count == 1)
     }
 
+    @Test func anExplicitlyRefusedPendingRowCannotReplayAnOriginalDecision() async throws {
+        let server = PreviewServer()
+        let model = try await inbox(server)
+        guard case let .details(details) = try item(model, .details),
+              case let .service(service) = try item(model, .service) else {
+            Issue.record("The synthetic pending request rows are missing")
+            return
+        }
+        // The current inbox filters these out. A supplied explicit denial must still fail closed.
+        let denied: [ApprovalItem] = [
+            .details(.init(
+                id: details.id, field: details.field, value: details.value, reason: details.reason,
+                status: .pending, note: details.note, sentAt: details.sentAt, employeeName: details.employeeName,
+                canCancel: details.canCancel, canDecide: false
+            )),
+            .service(.init(
+                id: service.id, detail: service.detail, status: .pending, startDay: service.startDay,
+                endDay: service.endDay, amountEGP: service.amountEGP, reason: service.reason,
+                note: service.note, proofName: service.proofName, sentAt: service.sentAt,
+                employeeName: service.employeeName, canCancel: service.canCancel, canDecide: false
+            )),
+        ]
+        for row in denied {
+            let original: Result<Bool, APIProblem> = await model.intents.run(
+                row.id, intent: .decision(.init(verdict: .reject, note: "Synthetic reason")),
+                proposedKey: UUID(), canStart: true
+            ) { _, _ in .failure(APIProblem(.outcomeUnknown)) }
+            #expect(original == .failure(APIProblem(.outcomeUnknown)))
+        }
+        model.load.replace(denied)
+        for row in denied {
+            #expect(!model.canRecoverOriginal(row.id) && !model.recoverable.contains(row.id))
+            await model.recover(row.id)
+        }
+        #expect(await server.writeKeys.isEmpty)
+        #expect(model.intents.uncertainIDs.count == 2)
+        model.load.replace([])
+        // An omitted row remains eligible only for checking its original exact key.
+        #expect(denied.allSatisfy { model.recoverable.contains($0.id) })
+    }
+
     @Test func aRequestSomeoneElseAnsweredSaysSo() async throws {
         let server = PreviewServer()
         let first = try await inbox(server)
@@ -68,6 +109,30 @@ struct RequestDecisionTests {
             await access.serviceProofLink(employee.scope, id: own.id, filename: own.proofName ?? "proof")
         }, stillCurrent: { mine.canOpenProof(own) })
         #expect(mine.proof.url != nil)
+    }
+
+    @Test func reloadingTheSameServiceRowRetiresOnlyItsPrivateProofCopy() async throws {
+        let model = try await inbox()
+        let row = try item(model, .service)
+        guard case let .service(request) = row else {
+            Issue.record("Missing synthetic service request")
+            return
+        }
+        let access = model.api.managementAdmitted { model.currentItem(row.id) == row }
+        await model.requestProof.openScopedProof(
+            request.id, using: access,
+            link: { await access.serviceProofLink(model.scope, id: request.id, filename: request.proofName ?? "proof") },
+            stillCurrent: { model.currentItem(row.id) == row }
+        )
+        let privateCopy = try #require(model.requestProof.url)
+        let unrelated = RemoteFilePreview(api: model.api, scope: model.scope, report: { _ in })
+        await unrelated.openProof(of: request)
+        let otherCopy = try #require(unrelated.url)
+        #expect(privateCopy != otherCopy)
+        await model.reload()
+        #expect(model.currentItem(row.id) == row)
+        #expect(model.requestProof.url == nil && !FileManager.default.fileExists(atPath: privateCopy.path))
+        #expect(unrelated.url == otherCopy && FileManager.default.fileExists(atPath: otherCopy.path))
     }
 
     @Test func theWebsitesLinksOpenTheRightPage() {

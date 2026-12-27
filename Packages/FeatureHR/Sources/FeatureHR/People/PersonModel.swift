@@ -51,7 +51,11 @@ public final class PersonModel: PersonDossierRetiring {
         record = LiveLoad()
         write.retire()
         form = nil
-        documentUpload = nil
+        // The child retires its protected draft, but an already-started or unknown original
+        // registration retains its exact handle and receipt rather than becoming a false refusal.
+        if let documentUpload, !documentUpload.isBusy, documentUpload.write.unconfirmedDraft == nil {
+            self.documentUpload = nil
+        }
         savedKey = nil
         statusRecord = nil
         access.retireDossier()
@@ -137,15 +141,19 @@ public final class PersonModel: PersonDossierRetiring {
             await record.load(fresh: true) { .failure(APIProblem(.denied)) }
             return
         }
-        let scoped = context.api.personDossier(context.scope, employee: id) { dossier.allows($0) }
+        let scoped = context.api.personDossier(context.scope, employee: id) { [weak self] area in
+            guard let self else { return false }
+            return context.isCurrent() && recordTicket == current && dossier.allows(area)
+        }
         let problem = await record.load(fresh: true) {
             let answer = await scoped.person()
-            guard dossier.checkCurrent(), self.recordTicket == current, !Task.isCancelled else {
+            guard self.context.isCurrent(), dossier.checkCurrent(), self.recordTicket == current,
+                  !Task.isCancelled else {
                 return .failure(APIProblem(.denied))
             }
             return answer
         }
-        guard dossier.checkCurrent(), recordTicket == current, !Task.isCancelled else { return }
+        guard context.isCurrent(), dossier.checkCurrent(), recordTicket == current, !Task.isCancelled else { return }
         context.noteEmployeeProblem(problem)
         if record.value?.id == id, problem == nil, dossier.isCurrent {
             let selected = dossier.selected(id)

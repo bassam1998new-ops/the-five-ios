@@ -154,6 +154,8 @@ final class ApprovalsModel {
 
     func reload(fresh: Bool = false) async {
         guard isCurrent() else { return }
+        // The next authorized read may change the same row's proof, not merely remove its ID.
+        requestProof.invalidateScoped()
         let source = source
         let status = status
         let opensPayslipQuestions = opensPayslipQuestions
@@ -318,8 +320,14 @@ final class ApprovalsModel {
               intents.intent(id) != nil, source == .inbox || id.kind == .leave else { return false }
         // A still-visible pending row explicitly refused for this caller does not re-admit a write.
         // An absent or terminal row may be the exact already-committed original, checked by its key.
-        if let item = currentItem(id), case let .leave(request) = item,
-           request.status == .pending, !request.canDecide { return false }
+        if let item = currentItem(id) {
+            switch item {
+            case let .leave(request) where request.status == .pending && !request.canDecide: return false
+            case let .details(request) where request.status == .pending && !request.canDecide: return false
+            case let .service(request) where request.status == .pending && !request.canDecide: return false
+            default: break
+            }
+        }
         return true
     }
 

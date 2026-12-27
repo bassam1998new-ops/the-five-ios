@@ -47,6 +47,27 @@ private actor HeldDossierWire: ClientTransport {
     }
 }
 
+/// Retire only the route when an actual synthetic credential returns, before the generated GET sends.
+private struct RetiringPersonReadAuthorization: SessionAuthorizationProviding {
+    let base: AuthSession
+    let route: HRFeatureRetirement
+
+    func authorizedCredential(for scope: SessionScope) async throws -> SessionCredential {
+        let credential = try await base.authorizedCredential(for: scope)
+        await route.retire()
+        return credential
+    }
+
+    func refreshCredential(after rejected: SessionCredential) async throws -> SessionCredential {
+        try await base.refreshCredential(after: rejected)
+    }
+
+    func isCurrent(_ scope: SessionScope) async -> Bool { await base.isCurrent(scope) }
+    func owns(_ scope: SessionScope) async -> Bool { await base.owns(scope) }
+    func prepareRead(for scope: SessionScope) async -> Bool { await base.prepareRead(for: scope) }
+    func rejectCredential(_ rejected: SessionCredential) async { await base.rejectCredential(rejected) }
+}
+
 @MainActor
 private final class DossierReports {
     var kinds: [APIProblem.Kind] = []
@@ -180,6 +201,29 @@ struct PersonDossierAdmissionTests {
         #expect(model.preview.url == newer && model.preview.problem == nil)
         #expect(FileManager.default.fileExists(atPath: newer.path))
         #expect(try Data(contentsOf: newer) == newerBytes)
+    }
+
+    @Test func retiredPersonRouteCannotSendWithItsReturningCredential() async throws {
+        let me = try await SignedIn(.owner, server: PreviewServer(enabling: ["people"]))
+        let authority = try #require(await me.session.authority(for: me.scope))
+        let connection = try #require(ServerConnection.preview(me.server))
+        let route = HRFeatureRetirement()
+        let dossier = PersonDossierAdmission { _ in true }
+        let context = HRFeatureContext(
+            scope: me.scope, api: connection.api(authorization: RetiringPersonReadAuthorization(
+                base: me.session, route: route
+            )), space: .management, organizationName: authority.organizationName,
+            employeeID: authority.employeeID, destinations: [.management(.people)], features: [.people],
+            language: .english, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {}), retirement: route
+        )
+        let employee = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000201"))
+        let record = PersonModel(context: context, id: employee, dossier: dossier)
+        let requests = await me.server.requests
+        await record.load()
+        #expect(route.isRetired && dossier.isCurrent)
+        #expect(record.record.value == nil && record.recordAdmission == nil)
+        #expect(await me.server.requests == requests)
     }
 
     @Test func `missing or refreshing person never admits the managed picker`() async throws {
