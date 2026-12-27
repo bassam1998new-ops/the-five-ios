@@ -131,11 +131,12 @@ struct CheckinFeatureRetirementTests {
         await page.me.server.failNext("/v1/checkin/attempts", .answerLost)
         await page.model.begin(.checkIn)
         let original = try #require(page.flow.attempt)
-        #expect(original.id == nil && page.model.canCheckAgain)
+        #expect(original.id == nil && page.model.canCheckAgain && page.model.hasRetriableDraft)
         await page.me.server.failNext("/v1/checkin/attempts", .refused(status: 501, code: "not_available"))
         await page.model.checkAgain()
         #expect(!page.model.isAvailable && page.flow.attempt?.key == original.key)
-        #expect(page.flow.attempt?.draft == original.draft && page.model.unidentifiedRecovery)
+        #expect(page.flow.attempt?.kind == original.kind && page.model.unidentifiedRecovery)
+        #expect(!page.model.hasRetriableDraft)
         #expect(page.refresh.requests == 1)
         await checkNoNewCalls(page)
         page.flow.publish(enabled: false)
@@ -171,6 +172,55 @@ struct CheckinFeatureRetirementTests {
         #expect(calls == ["GET /v1/checkin/attempts/\(id)"])
         #expect(page.flow.attempt?.key == prior.key && page.flow.attempt?.id == id)
         #expect(page.model.stage == .unsettled(.processing) && !page.model.canBegin)
+    }
+
+    @Test func retiringTheFeatureClearsThePageLocalFacePassAndNoNewPageCanAdoptIt() async throws {
+        let page = try await fixture()
+        await page.model.begin(.checkIn)
+        #expect(page.model.faceSession != nil && page.flow.attempt?.id != nil)
+        let original = try #require(page.flow.attempt)
+        let reopened = CheckinModel(context: page.model.context, device: page.model.device, flow: page.flow)
+        #expect(reopened.faceSession == nil)
+        page.flow.publish(enabled: false)
+        #expect(page.model.faceSession == nil && reopened.faceSession == nil)
+        #expect(!page.model.hasRetriableDraft && !reopened.hasRetriableDraft)
+        #expect(page.flow.attempt?.key == original.key && page.flow.attempt?.recoveryOnly == true)
+        page.flow.publish(enabled: true)
+        #expect(reopened.faceSession == nil && !reopened.canBegin && reopened.canCheckAgain)
+        let calls = await page.me.server.requests.filter { $0.contains("/v1/checkin/") }
+        await reopened.load()
+        #expect(await page.me.server.requests.filter { $0.contains("/v1/checkin/") } == calls)
+    }
+
+    @Test func aReplacedUnidentifiedPageCannotRecoverTheOriginalPrivateProof() async throws {
+        let page = try await fixture()
+        await page.me.server.failNext("/v1/checkin/attempts", .answerLost)
+        await page.model.begin(.checkIn)
+        let original = try #require(page.flow.attempt)
+        #expect(original.id == nil && page.model.hasRetriableDraft)
+        let reopened = CheckinModel(context: page.model.context, device: page.model.device, flow: page.flow)
+        await reopened.load()
+        #expect(!page.model.hasRetriableDraft && !reopened.hasRetriableDraft)
+        #expect(page.flow.attempt?.key == original.key && reopened.unidentifiedRecovery)
+        let requests = await page.me.server.requests
+        await reopened.checkAgain()
+        await reopened.begin(.checkIn)
+        #expect(await page.me.server.requests == requests)
+    }
+
+    @Test func orphanedFacePageDoesNotRestartTheProviderOrAnyMutation() async throws {
+        let page = try await fixture()
+        await page.model.begin(.checkIn)
+        #expect(page.flow.stage == .faceCheck && page.model.faceSession != nil && page.model.hasRetriableDraft)
+        let prior = try #require(page.flow.attempt)
+        let calls = await page.me.server.requests.filter { $0.contains("/v1/checkin/") }
+        let reopened = CheckinModel(context: page.model.context, device: page.model.device, flow: page.flow)
+        #expect(reopened.faceSession == nil && !reopened.hasRetriableDraft)
+        await reopened.load()
+        #expect(page.model.faceSession == nil && reopened.faceSession == nil && !page.model.hasRetriableDraft)
+        #expect(page.flow.attempt?.key == prior.key && page.flow.attempt?.recoveryOnly == true)
+        #expect(reopened.canCheckAgain && !reopened.canBegin)
+        #expect(await page.me.server.requests.filter { $0.contains("/v1/checkin/") } == calls)
     }
 
     @Test func lostCommitWithUnavailableStatusIsLaterConfirmedWithoutAnotherCommit() async throws {

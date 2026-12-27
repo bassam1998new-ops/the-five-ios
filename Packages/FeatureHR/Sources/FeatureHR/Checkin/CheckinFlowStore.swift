@@ -17,7 +17,7 @@ enum CheckinStage: Equatable {
     case ready
     case busy(CheckinBusy)
     case scanning(PunchKind)
-    case faceCheck(FaceSession)
+    case faceCheck
     case done(CheckinOutcome)
     case waitingHR(CheckinOutcome)
     case stopped(CheckinNotice)
@@ -26,7 +26,7 @@ enum CheckinStage: Equatable {
 
 struct CheckinAttempt {
     let key: UUID
-    let draft: CheckinDraft
+    let kind: PunchKind
     var id: String?
     var faceFinished = false
     var confirmed = false
@@ -48,6 +48,8 @@ public final class CheckinFlowStore {
     private var contradicted = false
     @ObservationIgnored private let current: @MainActor @Sendable () -> Bool
     @ObservationIgnored private let featureRefused: @MainActor () -> Void
+    /// Weak page-local clear callback only. The root store never contains proof or provider passes.
+    @ObservationIgnored private var clearLocalProof: (@MainActor () -> Void)?
 
     var stage = CheckinStage.ready
     var place: CheckinPlace?
@@ -124,12 +126,26 @@ public final class CheckinFlowStore {
         featureRefused()
     }
 
+    func holdLocalProof(_ clear: @escaping @MainActor () -> Void) {
+        releaseLocalProof()
+        clearLocalProof = clear
+    }
+
+    func releaseLocalProof() {
+        let clear = clearLocalProof
+        clearLocalProof = nil
+        clear?()
+    }
+
     public func interrupt() {
+        releaseLocalProof()
         epoch = UUID()
         place = nil
         isLocating = false
         if attempt != nil {
             attempt?.recoveryOnly = true
+            attempt?.faceFinished = false
+            attempt?.confirmed = false
             stage = .unsettled(.noAnswer)
         } else {
             stage = .stopped(.reason("not_available"))
@@ -140,5 +156,34 @@ public final class CheckinFlowStore {
         isRetired = true
         attempt = nil
         interrupt()
+    }
+}
+
+/// The shared state exposes only display values, never the page-local proof.
+extension CheckinModel {
+    var stage: Stage {
+        flow.stage
+    }
+
+    var place: CheckinPlace? {
+        flow.place
+    }
+
+    var isLocating: Bool {
+        flow.isLocating
+    }
+
+    var kind: PunchKind {
+        flow.kind
+    }
+
+    var suggested: PunchKind {
+        flow.suggested
+    }
+
+    static func officeCode(in text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidates = [trimmed] + trimmed.split(whereSeparator: { "/?=&#".contains($0) }).map(String.init).reversed()
+        return candidates.first { $0.wholeMatch(of: /[A-Za-z0-9_-]{43}/) != nil }
     }
 }

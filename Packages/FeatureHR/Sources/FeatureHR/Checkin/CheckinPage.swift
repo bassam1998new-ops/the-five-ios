@@ -61,7 +61,8 @@ struct CheckinPage: View {
             get: {
                 guard model.isAvailable else { return false }
                 return switch model.stage {
-                case .scanning, .faceCheck: true
+                case .scanning: true
+                case .faceCheck: model.faceSession != nil
                 default: false
                 }
             },
@@ -78,9 +79,11 @@ struct CheckinPage: View {
                 model.device.scanner.screen(language: model.context.language.rawValue) { end in
                     Task { await model.scanEnded(end, epoch: epoch) }
                 }
-            case let .faceCheck(session):
-                model.device.face.screen(session, language: model.context.language.rawValue) { end in
-                    Task { await model.faceEnded(end, epoch: epoch) }
+            case .faceCheck:
+                if let session = model.faceSession {
+                    model.device.face.screen(session, language: model.context.language.rawValue) { end in
+                        Task { await model.faceEnded(end, epoch: epoch) }
+                    }
                 }
             default:
                 EmptyView()
