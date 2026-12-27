@@ -80,16 +80,35 @@ final class WorkJourneyUITests: XCTestCase {
         XCTAssertFalse(journey.button("approval-approve").exists)
     }
 
-    @MainActor func testOpenThePayslipPDF() {
+    @MainActor func testOpenThePayslipPDF() throws {
         let journey = AppJourney(self, "en", person: "employee", features: AppJourney.everyFeature)
         let bar = journey.app.tabBars.firstMatch
         journey.expect(bar)
         bar.buttons.element(boundBy: 2).tap()
         journey.tap("payslip-row")
+
+        // Use the selected detail's month, not a date hardcoded into the test fixture.
+        let month = journey.app.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND label MATCHES %@", "payslip-detail", "[A-Za-z]+ [0-9]{4}"
+        )).firstMatch
+        journey.expect(month, "selected payslip month")
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMM y")
+        let date = try XCTUnwrap(formatter.date(from: month.label), "The selected payslip must show its month")
+        formatter.dateFormat = "yyyy-MM"
+        let title = "payslip-\(formatter.string(from: date))"
         journey.tap("payslip-pdf")
-        // The system viewer titles the page with the file's name.
-        let title = NSPredicate(format: "identifier BEGINSWITH 'payslip-2' OR label BEGINSWITH 'payslip-2'")
-        journey.expect(journey.app.descendants(matching: .any).matching(title).firstMatch)
+
+        // The slow Mac's failure hierarchy showed Quick Look after the generic title wait expired.
+        // Bound only this modal's readiness; keep other screens' wait unchanged.
+        let close = journey.button("QLOverlayDoneButtonAccessibilityIdentifier")
+        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not open")
+        journey.expect(journey.app.navigationBars.matching(identifier: title).firstMatch, "selected payslip title")
+        let pdf = journey.app.otherElements.matching(identifier: "QLPDFViewControllerViewAccessibilityIdentifier")
+        journey.expect(pdf.firstMatch, "Quick Look PDF viewer")
         journey.capture("payslip-pdf")
     }
 
