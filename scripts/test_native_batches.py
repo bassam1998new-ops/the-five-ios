@@ -206,7 +206,7 @@ class BatchEvidenceTests(unittest.TestCase):
 
 
     def unit_export(self, counts, native_exit=0, manifest=(), *, succeeded=True,
-                    directory=True, extra_file=None):
+                    directory=True, extra_file=None, extra_directory=None, symlink_file=None):
         # These are synthetic portable inputs, not real XCTest results. The live script still
         # requires both successful xcresulttool commands from the exact unit-only invocation.
         source = self.root / "unit-attachments"
@@ -215,7 +215,13 @@ class BatchEvidenceTests(unittest.TestCase):
             if manifest is not None:
                 (source / "manifest.json").write_text(json.dumps(manifest))
             if extra_file is not None:
-                (source / extra_file).write_bytes(png(1))
+                (source / extra_file).write_bytes(b"synthetic generic attachment")
+            if extra_directory is not None:
+                (source / extra_directory).mkdir()
+            if symlink_file is not None:
+                outside = self.root / "outside.txt"
+                outside.write_text("synthetic outside export")
+                (source / symlink_file).symlink_to(outside)
         summary = self.root / "unit-result.json"
         summary.write_text(json.dumps(counts))
         unit = native_batch_plan.plan()["a-unit"]
@@ -236,7 +242,10 @@ class BatchEvidenceTests(unittest.TestCase):
     def test_unit_manifest_has_exact_30_passes_and_no_named_images(self):
         generic = [{"attachments": [{"suggestedHumanReadableName": "_generic",
                                       "exportedFileName": "never-copied.png"}]}]
-        self.assertTrue(self.unit_export(self.unit_counts(), manifest=generic))
+        with patch.object(Path, "read_bytes", side_effect=AssertionError("Generic attachment must not be read")), \
+                patch.object(app_evidence.shutil, "copyfile", side_effect=AssertionError("Generic attachment must not be copied")):
+            self.assertTrue(self.unit_export(self.unit_counts(), manifest=generic, extra_file="never-copied.png"))
+        self.assertTrue((self.root / "unit-attachments" / "never-copied.png").is_file())
         unit = self.source / (PREFIX + "a-unit")
         self.assertEqual([path.name for path in unit.iterdir()], ["manifest.json"])
         receipt = json.loads((unit / "manifest.json").read_text())
@@ -314,6 +323,35 @@ class BatchEvidenceTests(unittest.TestCase):
                     self.unit_export(self.unit_counts(), **arguments)
                 self.assertFalse((self.source / (PREFIX + "a-unit")).exists())
 
+    def test_unit_attachment_records_require_names_safe_actual_files_and_no_symlinks(self):
+        generic = {"suggestedHumanReadableName": "Generic", "exportedFileName": "generic.txt"}
+        for record, extra in (
+            ({}, {}),
+            ({"suggestedHumanReadableName": "Generic"}, {}),
+            ({"exportedFileName": "generic.txt"}, {"extra_file": "generic.txt"}),
+            (dict(generic, suggestedHumanReadableName=" "), {"extra_file": "generic.txt"}),
+            (dict(generic, suggestedHumanReadableName=1), {"extra_file": "generic.txt"}),
+            (dict(generic, exportedFileName=""), {}),
+            (dict(generic, exportedFileName=" "), {"extra_file": " "}),
+            (dict(generic, exportedFileName="../outside.txt"), {}),
+            (dict(generic, exportedFileName="/outside.txt"), {}),
+            (dict(generic, exportedFileName="sub/generic.txt"), {}),
+            (dict(generic, exportedFileName="sub\\generic.txt"), {}),
+            (dict(generic, exportedFileName=".."), {}),
+            (dict(generic, exportedFileName="manifest.json"), {}),
+            (dict(generic, exportedFileName="bad\x00.txt"), {}),
+            (generic, {}),
+            (generic, {"extra_directory": "generic.txt"}),
+            (generic, {"symlink_file": "generic.txt"}),
+        ):
+            with self.subTest(record=record, extra=extra), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                self.source = self.root / "source"
+                self.source.mkdir()
+                with self.assertRaises(ValueError):
+                    self.unit_export(self.unit_counts(), manifest=[{"attachments": [record]}], **extra)
+                self.assertFalse((self.source / (PREFIX + "a-unit")).exists())
+
     def test_unit_export_proof_is_not_optional_in_aggregate(self):
         self.assertTrue(self.unit_export(self.unit_counts()))
         unit = self.source / (PREFIX + "a-unit") / "manifest.json"
@@ -337,7 +375,7 @@ class BatchEvidenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "named checkpoint"):
                     self.unit_export(self.unit_counts(), manifest=[{"attachments": [
                         {"suggestedHumanReadableName": name + "_0.png", "exportedFileName": "wrong.png"},
-                    ]}])
+                    ]}], extra_file="wrong.png")
                 self.assertFalse((self.source / (PREFIX + "a-unit")).exists())
         with tempfile.TemporaryDirectory() as directory:
             self.root = Path(directory)

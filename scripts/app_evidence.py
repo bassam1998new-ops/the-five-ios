@@ -5,6 +5,7 @@ import os
 import plistlib
 import re
 import shutil
+import stat
 import struct
 import sys
 import zlib
@@ -106,6 +107,22 @@ def unit_attachment_groups(source, export_succeeded):
     return (), "empty-directory"
 
 
+def validate_unit_attachment(source, attachment, suggested):
+    """Validate each actual exported record without reading or copying the generic attachment."""
+    exported = attachment.get("exportedFileName")
+    if not suggested.strip() or type(exported) is not str or not exported.strip():
+        raise ValueError("Missing unit attachment name or exported file")
+    if (Path(exported).name != exported or exported in (".", "..", "manifest.json")
+            or "\\" in exported or any(ord(char) < 32 or ord(char) == 127 for char in exported)):
+        raise ValueError("Invalid unit attachment basename")
+    try:
+        mode = (source / exported).lstat().st_mode
+    except OSError:
+        raise ValueError("Missing or unreadable unit attachment file") from None
+    if not stat.S_ISREG(mode):
+        raise ValueError("Invalid unit attachment file; expected regular non-symlink file")
+
+
 def export(source, target, summary, sha, device, runtime, native_exit, minimum=1, *, unit_export_succeeded=False):
     unit_only = BATCH == "a-unit"
     if unit_only:
@@ -133,6 +150,8 @@ def export(source, target, summary, sha, device, runtime, native_exit, minimum=1
             suggested = attachment.get("suggestedHumanReadableName", "")
             if type(suggested) is not str:
                 raise ValueError("Invalid attachment name")
+            if unit_only:
+                validate_unit_attachment(source, attachment, suggested)
             match = pattern.match(suggested) if pattern else None
             if not match:
                 if BATCH_PLAN and all_pattern.match(suggested):
