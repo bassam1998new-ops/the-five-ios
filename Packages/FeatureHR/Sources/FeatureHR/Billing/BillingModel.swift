@@ -63,7 +63,8 @@ final class BillingModel {
         let scope = context.scope
         let allowed = context.space == .management && context.has(.billing) && context.can(.management(.settings))
         self.read = read ?? context.api.billingReadAccess(scope) { [weak admission] in
-            allowed && admission?.scope == scope && admission?.isCurrent == true
+            guard allowed, let admission, admission.scope == scope else { return false }
+            return admission.checkCurrent()
         }
     }
 
@@ -75,13 +76,9 @@ final class BillingModel {
         file.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
     }
 
-    private var admitted: Bool {
-        context.space == .management && context.has(.billing) && context.can(.management(.settings))
-            && admission.scope == context.scope && admission.isCurrent
-    }
-
     /// An expired/retired local feature is not a reason to reset an otherwise valid session.
     private func authorityProblem(_ currentScope: Bool) -> APIProblem? {
+        admission.checkCurrent()
         if !admitted { return APIProblem(.notAvailable) }
         return currentScope ? nil : APIProblem(.signedOut)
     }
@@ -152,6 +149,7 @@ final class BillingModel {
     }
 
     func loadMore() async {
+        admission.checkCurrent()
         guard admitted else {
             retireDisplay()
             return
@@ -193,6 +191,7 @@ final class BillingModel {
     }
 
     func open(_ invoice: BillingInvoice) async {
+        admission.checkCurrent()
         guard admitted else {
             retireDisplay()
             return
@@ -217,7 +216,11 @@ final class BillingModel {
         }
         // Pagination may have replaced this exact row while the scope check was suspended.
         guard requireListed(invoice) else { return }
-        let result = await read.pdf(invoice.id)
+        let rowCheck = BillingPDFRowCheck { [weak self] in
+            guard let self else { return false }
+            return isCurrent(ticket, asked) && stillListed(invoice)
+        }
+        let result = await read.pdf(invoice.id, rowCheck)
         let currentAfter = await read.scopeIsCurrent()
         await finishOpen(result, invoice: invoice, ticket: ticket, asked: asked, currentScope: currentAfter)
     }
@@ -307,6 +310,11 @@ final class BillingModel {
 }
 
 extension BillingModel {
+    private var admitted: Bool {
+        context.space == .management && context.has(.billing) && context.can(.management(.settings))
+            && admission.scope == context.scope && admission.isCurrent
+    }
+
     func canOpen(_ invoice: BillingInvoice) -> Bool {
         openingID == nil && stillListed(invoice)
     }

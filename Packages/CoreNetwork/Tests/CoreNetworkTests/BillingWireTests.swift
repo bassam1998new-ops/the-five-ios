@@ -127,7 +127,7 @@ extension BillingWireTests {
         admission.active = false
         #expect(await access.summary().failure?.kind == .signedOut)
         #expect(await access.invoices(0).failure?.kind == .signedOut)
-        #expect(await access.pdf(UUID()).failure?.kind == .signedOut)
+        #expect(await access.pdf(UUID(), BillingPDFRowCheck { true }).failure?.kind == .signedOut)
         #expect(await me.server.requests == before)
         #expect(await me.session.owns(me.scope))
     }
@@ -145,7 +145,7 @@ extension BillingWireTests {
             await me.server.failNext("/pdf", .refused(status: 401, code: "unauthenticated"))
         }
         let before = await me.server.requests.count
-        #expect(await access.pdf(invoiceID).failure?.kind == .signedOut)
+        #expect(await access.pdf(invoiceID, BillingPDFRowCheck { true }).failure?.kind == .signedOut)
         #expect(!admission.active)
         let actual = await Array(me.server.requests.dropFirst(before))
         #expect(actual == ["GET /v1/billing/invoices/\(invoiceID.uuidString.lowercased())/pdf"])

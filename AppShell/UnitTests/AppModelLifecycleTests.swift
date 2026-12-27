@@ -329,12 +329,50 @@ extension AppModelTests {
         let replacement = try #require(app.billingAdmission(in: restored, space: .management))
         #expect(restored.scope == before.scope && replacement !== lease && replacement.isCurrent && lease.isRetired)
         #expect(!billing.canOpen(invoice) && billing.summary.value == nil)
+        #expect(app.billingAdmission(in: disabled, space: .management) == nil && replacement.isCurrent)
         let freshBilling = BillingModel(context: context, admission: replacement)
         await freshBilling.load()
         #expect(freshBilling.summary.value != nil && freshBilling.invoices.value != nil)
         app.choose(.employee, in: restored)
         #expect(replacement.isRetired && app.billingAdmission(in: restored, space: .management) == nil)
         #expect(freshBilling.summary.value == nil && freshBilling.invoices.value == nil)
+    }
+
+    @Test func expiringAStillPresentWorkspaceRetiresBillingAndItsOpenFileBeforeReconfirmation() async throws {
+        let clock = Clock()
+        let server = PreviewServer(enabling: ["company", "billing"])
+        let app = try app(server, person: .owner, clock: clock)
+        await app.activate()
+        try #require(await wait { app.workspace != nil })
+        let original = try #require(app.workspace)
+        let lease = try #require(app.billingAdmission(in: original, space: .management))
+        let context = HRFeatureContext(
+            scope: original.scope, api: app.api, space: .management, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: Set(app.destinations(in: original, space: .management)),
+            features: original.features, language: app.language, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let billing = BillingModel(context: context, admission: lease)
+        await billing.load()
+        let invoice = try #require(billing.invoices.value?.invoices.first { $0.hasPDF })
+        await billing.open(invoice)
+        let file = try #require(billing.previewURL)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        clock.advance(AppModel.accessLifetime + 1)
+        // The configuration/session read has not started, and the expired workspace is still present.
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        let calls = await server.requests
+        #expect(app.billingAdmission(in: original, space: .management) == nil)
+        #expect(lease.isRetired && billing.previewURL == nil && !FileManager.default.fileExists(atPath: file.path))
+        #expect(billing.summary.value == nil && billing.invoices.value == nil && !billing.canOpen(invoice))
+        await billing.open(invoice)
+        await billing.load()
+        #expect(await server.requests == calls)
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        await app.confirmAccess()
+        let restored = try #require(app.workspace)
+        let fresh = try #require(app.billingAdmission(in: restored, space: .management))
+        #expect(restored.scope == original.scope && fresh !== lease && lease.isRetired && fresh.isCurrent)
     }
 
     @Test func changingSpaceTellsTheScreen() async throws {

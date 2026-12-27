@@ -32,9 +32,16 @@ public final class BillingAdmission {
         self.scope == scope && self.authorityRevision == authorityRevision && isCurrent
     }
 
+    /// Use at an explicit admission/action boundary, never from the observed computed getter.
+    @discardableResult
+    func checkCurrent() -> Bool {
+        if !isCurrent { retire() }
+        return !isRetired
+    }
+
     /// Track loaded models, never retain a disappeared page or write into a newly mounted model.
     func follow(_ model: BillingModel) {
-        guard isCurrent else {
+        guard checkCurrent() else {
             model.retireDisplay()
             return
         }
@@ -45,6 +52,7 @@ public final class BillingAdmission {
     }
 
     func retire() {
+        guard !isRetired else { return }
         isRetired = true
         models.forEach { $0.value?.retireDisplay() }
         models = []
@@ -68,6 +76,8 @@ public final class BillingAdmissionOwner {
     public func admission(
         scope: SessionScope, authorityRevision: Int, permits: @escaping @MainActor @Sendable () -> Bool
     ) -> BillingAdmission? {
+        // Check the existing admission's own predicate, not the possibly stale requesting snapshot.
+        retireIfInvalid()
         guard enabled, permits() else { return nil }
         if let current, current.matches(scope: scope, authorityRevision: authorityRevision) {
             return current
@@ -76,6 +86,10 @@ public final class BillingAdmissionOwner {
         let next = BillingAdmission(scope: scope, authorityRevision: authorityRevision, permits: permits)
         current = next
         return next
+    }
+
+    public func retireIfInvalid() {
+        if let current, !current.checkCurrent() { self.current = nil }
     }
 
     public func retire() {

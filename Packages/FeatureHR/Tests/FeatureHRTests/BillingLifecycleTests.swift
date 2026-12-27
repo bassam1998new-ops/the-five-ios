@@ -5,7 +5,7 @@ import Testing
 
 /// Put the real generated PDF result behind a deterministic barrier to exercise a stale response.
 @MainActor
-private final class BillingPDFGate {
+final class BillingPDFGate {
     private var release: CheckedContinuation<Void, Never>?
     private var finished = false
     private var armed = false
@@ -70,8 +70,8 @@ struct BillingLifecycleTests {
         let fixture = try await fixture()
         let access = fixture.read
         let read = BillingReadAccess(
-            summary: access.summary, invoices: access.invoices, pdf: { id in
-                let result = await access.pdf(id)
+            summary: access.summary, invoices: access.invoices, pdf: { id, rowIsCurrent in
+                let result = await access.pdf(id, rowIsCurrent)
                 if let gate { await gate.hold() }
                 return result
             }, scopeIsCurrent: access.scopeIsCurrent
@@ -274,8 +274,8 @@ extension BillingLifecycleTests {
         let gate = BillingPDFGate()
         let access = fixture.read
         let read = BillingReadAccess(
-            summary: access.summary, invoices: access.invoices, pdf: { id in
-                let result = await access.pdf(id)
+            summary: access.summary, invoices: access.invoices, pdf: { id, rowIsCurrent in
+                let result = await access.pdf(id, rowIsCurrent)
                 await gate.hold()
                 return result
             }, scopeIsCurrent: access.scopeIsCurrent
