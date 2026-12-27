@@ -162,11 +162,15 @@ struct PersonDossierAdmissionTests {
         try #require(await fixture.wire.waitForResponse())
         await model.load()
         #expect(model.rows.contains(document) && model.preview.url == nil && model.preview.openingID == nil)
+        await model.open(document)
+        let newer = try #require(model.preview.url)
+        let newerBytes = try Data(contentsOf: newer)
+        #expect(model.preview.presentedID == document.id)
         await fixture.wire.release()
         await opening.value
-        #expect(model.preview.url == nil && model.preview.problem == nil)
-        await model.open(document)
-        #expect(model.preview.url != nil && model.preview.presentedID == document.id)
+        #expect(model.preview.url == newer && model.preview.problem == nil)
+        #expect(FileManager.default.fileExists(atPath: newer.path))
+        #expect(try Data(contentsOf: newer) == newerBytes)
     }
 
     @Test func `missing or refreshing person never admits the managed picker`() async throws {
@@ -234,6 +238,30 @@ struct PersonDossierAdmissionTests {
         }
         #expect(rows
             .contains { $0.id == id && $0.title == "Reviewed sample dossier" && $0.employeeID == fixture.employee })
+    }
+
+    @Test func retiredSignInCallbacksKeepAnOriginalReceiptWithoutAnUnscopedReload() async throws {
+        let fixture = try await DossierFixture(holding: "postPeopleIdSigninReset")
+        let person = try await fixture.record()
+        let access = person.access
+        try #require(access.signIn.value?.canResetSignIn == true)
+        let sent = Task { await access.perform(.resetSignIn) }
+        defer {
+            Task { await fixture.wire.release() }
+            sent.cancel()
+        }
+        try #require(await fixture.wire.waitForResponse())
+        let calls = await fixture.me.server.requests
+        fixture.owner.suspend()
+        #expect(access.signIn.value == nil && access.invite == nil)
+        await access.load()
+        #expect(await fixture.me.server.requests == calls)
+        await fixture.wire.release()
+        await sent.value
+        #expect(access.change.isSaved && access.changed == nil && access.signIn.value == nil)
+        await access.confirmed(.resetSignIn)
+        #expect(await fixture.me.server.requests == calls)
+        #expect(await fixture.me.server.writeKeys.count == 1)
     }
 
     @Test func `uncertain registration retains its exact draft but cannot replay after retirement`() async throws {

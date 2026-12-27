@@ -15,7 +15,7 @@ public final class PersonModel: PersonDossierRetiring {
     public let context: HRFeatureContext
     public let id: UUID
     public private(set) var record = LiveLoad<PersonRecord>()
-    public private(set) var access: PersonAccessModel
+    public let access: PersonAccessModel
     let dossier: PersonDossierAdmission?
     private(set) var recordAdmission: PersonDossierAdmission?
     @ObservationIgnored private var recordTicket = UUID()
@@ -37,7 +37,7 @@ public final class PersonModel: PersonDossierRetiring {
         self.id = id
         self.dossier = dossier
         self.onSaved = onSaved
-        access = PersonAccessModel(context: context, id: id)
+        access = PersonAccessModel(context: context, id: id, requiresDossier: dossier != nil)
         write = SafeWrite { status, key in
             await context.api.setPersonStatus(context.scope, key: key, id: id, status)
         }
@@ -49,8 +49,7 @@ public final class PersonModel: PersonDossierRetiring {
         recordAdmission?.retireDossier()
         recordAdmission = nil
         record = LiveLoad()
-        access.forget()
-        access = PersonAccessModel(context: context, id: id)
+        access.retireDossier()
     }
 
     /// The server's answer for this record.
@@ -97,7 +96,8 @@ public final class PersonModel: PersonDossierRetiring {
     }
 
     func beginDocumentUpload() {
-        guard canUploadDocument, let recordAdmission, documentUpload == nil else { return }
+        guard dossier?.checkCurrent() == true, canUploadDocument, let recordAdmission,
+              documentUpload == nil else { return }
         documentUpload = DocumentUploadModel(context: context, for: id, admission: recordAdmission)
     }
 
@@ -118,19 +118,19 @@ public final class PersonModel: PersonDossierRetiring {
         recordTicket = current
         recordAdmission?.retireDossier()
         recordAdmission = nil
-        guard dossier.isCurrent else {
+        guard dossier.checkCurrent() else {
             await record.load(fresh: true) { .failure(APIProblem(.denied)) }
             return
         }
         let scoped = context.api.personDossier(context.scope, employee: id) { dossier.allows($0) }
         let problem = await record.load(fresh: true) {
             let answer = await scoped.person()
-            guard dossier.isCurrent, self.recordTicket == current, !Task.isCancelled else {
+            guard dossier.checkCurrent(), self.recordTicket == current, !Task.isCancelled else {
                 return .failure(APIProblem(.denied))
             }
             return answer
         }
-        guard dossier.isCurrent, recordTicket == current, !Task.isCancelled else { return }
+        guard dossier.checkCurrent(), recordTicket == current, !Task.isCancelled else { return }
         context.noteEmployeeProblem(problem)
         if record.value?.id == id, problem == nil, dossier.isCurrent {
             let selected = dossier.selected(id)

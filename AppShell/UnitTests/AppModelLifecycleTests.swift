@@ -249,6 +249,50 @@ extension AppModelTests {
         #expect(flow.isRetired && !flow.hasUnresolvedAttempt && !flow.isAvailable)
     }
 
+    @Test func expiringAStillPresentWorkspaceRetiresTheSelectedDossierAndItsFile() async throws {
+        let clock = Clock()
+        let server = PreviewServer(enabling: ["people", "documents", "uploads", "leave"])
+        let app = try app(server, person: .owner, clock: clock)
+        await app.activate()
+        try #require(await wait { app.workspace != nil })
+        app.personDossiers.becameActive()
+        let original = try #require(app.workspace)
+        let admission = try #require(app.personDossierAdmission(in: original, space: .management))
+        let context = HRFeatureContext(
+            scope: original.scope, api: app.api, space: .management, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: Set(app.destinations(in: original, space: .management)),
+            features: original.features, capabilities: app.capabilities(in: original), language: app.language,
+            open: { _ in }, report: { _ in }, account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let employee = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000201"))
+        let person = PersonModel(context: context, id: employee, dossier: admission)
+        await person.load()
+        let selected = try #require(person.recordAdmission)
+        let documents = DocumentsModel(context: context, audience: .person(employee), admission: selected)
+        await documents.load()
+        let document = try #require(documents.rows.first)
+        await documents.open(document)
+        let file = try #require(documents.preview.url)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        clock.advance(AppModel.accessLifetime + 1)
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        let calls = await server.requests
+        #expect(app.personDossierAdmission(in: original, space: .management) == nil)
+        #expect(admission.isRetired && selected.isRetired && person.record.value == nil)
+        #expect(documents.rows.isEmpty && documents.preview.url == nil && !FileManager.default
+            .fileExists(atPath: file.path))
+        await documents.open(document)
+        await documents.load()
+        await person.load()
+        #expect(await server.requests == calls)
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        await app.confirmAccess()
+        let restored = try #require(app.workspace)
+        let fresh = try #require(app.personDossierAdmission(in: restored, space: .management))
+        #expect(restored.scope == original.scope && fresh !== admission && fresh.isCurrent && admission.isRetired)
+        #expect(app.personDossierAdmission(in: restored, space: .employee) == nil && fresh.isCurrent)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

@@ -64,16 +64,17 @@ final class PersonLeaveDetailsModel: PersonDossierRetiring {
         nextOffset = 0
         moreProblem = nil
         isLoadingMore = false
-        guard admitted else {
+        guard admission?.checkCurrent() == true, admitted else {
             await clear(with: APIProblem(.denied), ticket: current)
             return
         }
         let first = await history.load(fresh: true) {
             let answer = await scoped.leaveHistory(offset: 0)
-            guard admitted, ticket == current, !Task.isCancelled else { return .failure(APIProblem(.denied)) }
+            guard admission?.checkCurrent() == true, admitted, ticket == current,
+                  !Task.isCancelled else { return .failure(APIProblem(.denied)) }
             return answer
         }
-        guard admitted, ticket == current, !Task.isCancelled else { return }
+        guard admission?.checkCurrent() == true, admitted, ticket == current, !Task.isCancelled else { return }
         nextOffset = history.value?.items.count ?? 0
         if let first, Self.removesAuthority(first) {
             await clear(with: first, ticket: current)
@@ -84,14 +85,15 @@ final class PersonLeaveDetailsModel: PersonDossierRetiring {
         // the rest immediately. An absent or duplicated employee does not become an empty balance.
         let balanceProblem = await balances.load(fresh: true) {
             let answer = await scoped.leaveBalances(year: year)
-            guard admitted, ticket == current, !Task.isCancelled else { return .failure(APIProblem(.denied)) }
+            guard admission?.checkCurrent() == true, admitted, ticket == current,
+                  !Task.isCancelled else { return .failure(APIProblem(.denied)) }
             return answer.flatMap { ledger in
                 let matches = ledger.people.filter { $0.id == personID }
                 if matches.count > 1 { return .failure(APIProblem(.unreachable)) }
                 return .success(matches.isEmpty ? .notReturned : .visible(ledger.balances(of: personID)))
             }
         }
-        guard admitted, ticket == current, !Task.isCancelled else { return }
+        guard admission?.checkCurrent() == true, admitted, ticket == current, !Task.isCancelled else { return }
         if let balanceProblem {
             // History and balances have separate web authority. A missing/denied balance never hides
             // a positively returned history; a retired session or app version does remove both.
@@ -103,12 +105,14 @@ final class PersonLeaveDetailsModel: PersonDossierRetiring {
     }
 
     func loadMore() async {
-        guard admitted, !isLoadingMore, !history.isLoading, let shown = history.value, shown.hasMore else { return }
+        guard admission?.checkCurrent() == true, admitted, !isLoadingMore, !history.isLoading,
+              let shown = history.value,
+              shown.hasMore else { return }
         let current = ticket, offset = nextOffset
         isLoadingMore = true
         moreProblem = nil
         let answer = await scoped.leaveHistory(offset: offset)
-        guard admitted, ticket == current else { return }
+        guard admission?.checkCurrent() == true, admitted, ticket == current else { return }
         isLoadingMore = false
         guard !Task.isCancelled else { return }
         switch answer {

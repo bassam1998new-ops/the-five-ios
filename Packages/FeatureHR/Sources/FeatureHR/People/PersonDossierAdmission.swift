@@ -21,12 +21,17 @@ private struct WeakDossierModel {
 public final class PersonDossierAdmission: PersonDossierRetiring {
     public let id = UUID()
     let employee: UUID?
+    private let parent: PersonDossierAdmission?
     private let permits: @MainActor @Sendable (PersonDossierOperation) -> Bool
     public private(set) var isRetired = false
     @ObservationIgnored private var models: [WeakDossierModel] = []
 
-    init(employee: UUID? = nil, permits: @escaping @MainActor @Sendable (PersonDossierOperation) -> Bool) {
+    init(
+        employee: UUID? = nil, parent: PersonDossierAdmission? = nil,
+        permits: @escaping @MainActor @Sendable (PersonDossierOperation) -> Bool
+    ) {
         self.employee = employee
+        self.parent = parent
         self.permits = permits
     }
 
@@ -36,8 +41,15 @@ public final class PersonDossierAdmission: PersonDossierRetiring {
         !isRetired && permits(area)
     }
 
+    /// At explicit action boundaries, expire the original owner, not a different requesting snapshot.
+    @discardableResult
+    func checkCurrent() -> Bool {
+        if parent?.checkCurrent() == false || !isCurrent { retireDossier() }
+        return !isRetired
+    }
+
     func follow(_ model: any PersonDossierRetiring) {
-        guard isCurrent else {
+        guard checkCurrent() else {
             model.retireDossier()
             return
         }
@@ -48,7 +60,7 @@ public final class PersonDossierAdmission: PersonDossierRetiring {
     }
 
     func selected(_ employee: UUID) -> PersonDossierAdmission {
-        let selected = PersonDossierAdmission(employee: employee) { area in self.allows(area) }
+        let selected = PersonDossierAdmission(employee: employee, parent: self) { area in self.allows(area) }
         follow(selected)
         return selected
     }
@@ -96,6 +108,8 @@ public final class PersonDossierAdmissionOwner {
         scope: SessionScope, revision: Int,
         permits: @escaping @MainActor @Sendable (PersonDossierOperation) -> Bool
     ) -> PersonDossierAdmission? {
+        // Expire the existing lease according to ITS own scope, never a stale requester's predicate.
+        retireIfInvalid()
         guard foreground, verified, permits(.record) else { return nil }
         if let core, core.scope == scope, core.revision == revision, core.admission.isCurrent {
             return core.admission
@@ -104,6 +118,10 @@ public final class PersonDossierAdmissionOwner {
         let next = PersonDossierAdmission(permits: permits)
         core = Entry(scope: scope, revision: revision, admission: next)
         return next
+    }
+
+    public func retireIfInvalid() {
+        if let core, !core.admission.checkCurrent() { self.core = nil }
     }
 
     public func retire() {
