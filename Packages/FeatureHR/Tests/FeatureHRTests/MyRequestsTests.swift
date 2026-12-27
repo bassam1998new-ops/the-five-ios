@@ -69,6 +69,28 @@ struct MyRequestsTests {
         #expect(keys.count == 3, "one upload address, then the request and its check")
         #expect(keys.count == 3 && keys[1] == keys[2])
     }
+
+    @Test func refreshingTheSameServiceRowClosesItsOldProofUntilExplicitlyReopened() async throws {
+        let page = try await open()
+        let item = try #require(page.services.value?.first)
+        let name = try #require(item.proofName)
+        func openProof() async {
+            let api = page.proofAccess(item)
+            await page.proof.openScopedProof(item.id, using: api, link: {
+                await api.serviceProofLink(page.context.scope, id: item.id, filename: name)
+            }, stillCurrent: { page.canOpenProof(item) })
+        }
+        await openProof()
+        let first = try #require(page.proof.url)
+        #expect(FileManager.default.fileExists(atPath: first.path))
+        await page.loadServices()
+        #expect(page.services.value?.contains(item) == true && page.canOpenProof(item))
+        #expect(page.proof.url == nil && !FileManager.default.fileExists(atPath: first.path))
+        await openProof()
+        #expect(page.proof.url != nil)
+        page.proof.invalidateScoped()
+    }
+
     @Test(arguments: [true, false])
     func anUncertainWithdrawalReadsTheSameRowOrRepeatsTheOriginalKey(answerLost: Bool) async throws {
         let server = PreviewServer(enabling: [.uploads])

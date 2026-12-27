@@ -74,13 +74,13 @@ final class MyRequestsModel {
 
     func loadServices() async {
         guard isAdmitted else { return }
+        // The same ID can now carry a different proof or no proof. Keep no old copy or flight
+        // while its owning list is refreshed; a current row can be opened explicitly again.
+        proof.invalidateScoped()
         let load = services
         let api = context.ownAPI(.requests)
         let problem = await load.load { await Self.readServices(context, api: api) }
         guard isAdmitted, services === load else { return }
-        if let id = proof.presentedID, problem != nil || load.value?.contains(where: { $0.id == id }) != true {
-            proof.invalidateScoped()
-        }
         context.noteEmployeeProblem(problem)
     }
 
