@@ -82,10 +82,26 @@ struct HiringOfferTimelineAPITests {
         #expect(await me.server.requests.count == count)
     }
 
-    private func wireAPI(_ me: SignedIn, _ data: String) -> LiveAPI {
+    @Test func anHTTP200FalseEnvelopeCannotExposeAValidLookingOfferTimeline() async throws {
+        let me = try await owner()
+        let app = try #require(UUID(uuidString: PreviewClock.id(7201)))
+        let data = """
+        {"applicationId":"\(app.uuidString.lowercased())","offer":{
+        "status":"signed","deliveryState":"sent","activated":true,
+        "sentAt":"2026-12-20T08:00:00Z","candidateSignedAt":"2026-12-21T11:00:00Z",
+        "expiresAt":"2026-12-31T23:00:00Z"}}
+        """
+        let valid = try await wireAPI(me, data).applicationOfferTimeline(me.scope, application: app).get()
+        #expect(valid.applicationID == app && valid.offer?.status == .signed)
+        #expect(valid.offer?.sentAt != nil && valid.offer?.candidateSignedAt != nil && valid.offer?.expiresAt != nil)
+        let refused = await wireAPI(me, data, ok: false).applicationOfferTimeline(me.scope, application: app)
+        #expect(refused == .failure(APIProblem(.unreachable)))
+    }
+
+    private func wireAPI(_ me: SignedIn, _ data: String, ok: Bool = true) -> LiveAPI {
         LiveAPI(
             serverURL: me.api.serverURL, network: me.api.network, authorization: me.session,
-            transport: OfferTimelineWireFixture(data: data, server: me.server)
+            transport: OfferTimelineWireFixture(data: data, server: me.server, ok: ok)
         )
     }
 }
@@ -93,6 +109,7 @@ struct HiringOfferTimelineAPITests {
 private struct OfferTimelineWireFixture: ClientTransport {
     let data: String
     let server: PreviewServer
+    let ok: Bool
 
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
@@ -101,7 +118,7 @@ private struct OfferTimelineWireFixture: ClientTransport {
             return try await server.send(request, body: body, baseURL: baseURL, operationID: operationID)
         }
         let payload = """
-        {"ok":true,"data":\(data),"meta":{"requestId":"synthetic","serverTime":"2026-12-26T00:00:00Z"}}
+        {"ok":\(ok),"data":\(data),"meta":{"requestId":"synthetic","serverTime":"2026-12-26T00:00:00Z"}}
         """
         return (.init(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(Data(payload.utf8)))
     }

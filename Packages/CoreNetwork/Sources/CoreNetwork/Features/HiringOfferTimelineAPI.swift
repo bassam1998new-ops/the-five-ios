@@ -30,9 +30,11 @@ public extension LiveAPI {
             )
         )
         return await checked.read(scope) { client in
-            let data = try await client.getHiringApplicationsIdOffertimeline(
+            let payload = try await client.getHiringApplicationsIdOffertimeline(
                 path: .init(id: application.uuidString.lowercased())
-            ).ok.body.json.data
+            ).ok.body.json
+            guard payload.ok else { throw APIProblem(.unreachable) }
+            let data = payload.data
             let id = try AttendanceWire.id(data.applicationId)
             guard id == application else { throw APIProblem(.unreachable) }
             guard let offer = data.offer else { return ApplicationOfferTimeline(applicationID: id, offer: nil) }
