@@ -93,6 +93,77 @@ struct HiringWorkToolsLifetimeTests {
         #expect(await signed.server.requests == requests)
     }
 
+    @Test(arguments: [false, true])
+    func anUnansweredTaskArchiveRetriesOnlyAnUnchangedExactRow(changed: Bool) async throws {
+        let signed = try await SignedIn(.owner, server: PreviewServer(enabling: ["tasks"]))
+        let current = try await context(signed, retirement: HRFeatureRetirement())
+        let model = TasksModel(context: current)
+        model.view = .open
+        await model.load()
+        let task = try #require(model.list.value?.first)
+        let route = "/v1/tasks/" + task.id.uuidString.lowercased()
+        await signed.server.failNext(route, .offline)
+        await model.archive(task)
+        #expect(model.write.phase == .unconfirmed && model.write.canRetryReviewed)
+        let originalKeys = await signed.server.writeKeys
+        if changed {
+            let fields = TaskFields(
+                title: "Newer reviewed sample task", notes: "", priority: .normal,
+                dueDay: nil, dueTime: nil
+            )
+            _ = try await signed.api.updateTask(signed.scope, id: task.id, version: task.version, fields).get()
+        }
+        let before = await signed.server.writeKeys
+        await model.write.retryReviewed()
+        let after = await signed.server.writeKeys
+        if changed {
+            #expect(after == before)
+            #expect(model.write.phase == .unconfirmed && model.write.retryReviewBlocked)
+            #expect(!model.write.savedEarlier && model.write.canRetryReviewed)
+            let rows = try await signed.api.tasks(signed.scope, .open).get()
+            #expect(rows.contains { $0.id == task.id && $0.version > task.version })
+        } else {
+            #expect(after.count == before.count + 1 && after.last == originalKeys.last)
+            #expect(model.write.savedEarlier && model.list.value?.contains { $0.id == task.id } == false)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func aChangedOrMissingCalendarEventNeverReplaysAnUnansweredDelete(answerLost: Bool) async throws {
+        let signed = try await SignedIn(.owner, server: PreviewServer(enabling: ["calendar"]))
+        let current = try await signed.context(features: [.calendar], space: .management)
+        let model = CalendarModel(context: current)
+        await model.load()
+        let event = try #require(model.range.value?.events.first { $0.applicationID == nil })
+        let route = "/v1/calendar/events/" + event.id.uuidString.lowercased()
+        await signed.server.failNext(route, answerLost ? .answerLost : .offline)
+        #expect(await !model.delete(event))
+        #expect(model.write.phase == .unconfirmed && model.write.canRetryReviewed)
+        if !answerLost {
+            let start = try #require(event.start)
+            let end = try #require(event.end)
+            let fields = CalendarEventFields(
+                title: "Newer sample meeting", kind: event.kind, start: start, end: end, place: event.place ?? ""
+            )
+            _ = try await signed.api.updateCalendarEvent(
+                signed.scope, id: event.id, stamp: event.stamp, fields, status: nil
+            ).get()
+        }
+        let before = await signed.server.writeKeys
+        await model.write.retryReviewed()
+        #expect(await signed.server.writeKeys == before)
+        #expect(model.write.phase == .unconfirmed && model.write.retryReviewBlocked)
+        #expect(!model.write.savedEarlier && model.write.canRetryReviewed)
+        let range = try await signed.api.calendarEvents(
+            signed.scope, from: model.question.interval.start, to: model.question.interval.end
+        ).get()
+        if answerLost {
+            #expect(!range.events.contains { $0.id == event.id }, "absence is not an original receipt")
+        } else {
+            #expect(range.events.contains { $0.id == event.id && $0.title == "Newer sample meeting" })
+        }
+    }
+
     @Test func assetAndHiringLinkFiltersKeepOnlyTheServerSelectedRecords() async throws {
         let signed = try await SignedIn(.owner, server: PreviewServer(enabling: ["assets", "hiring"]))
         let unfiltered = try await signed.api.assets(signed.scope, status: nil).get()

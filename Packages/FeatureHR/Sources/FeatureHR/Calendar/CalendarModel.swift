@@ -231,9 +231,28 @@ final class CalendarModel {
 
     func delete(_ event: CalendarEvent) async -> Bool {
         guard canChange(event) else { return false }
-        return await write.runReviewed(context, reload: load) { [context] key in
+        let interval = dayQuestion?.interval ?? question.interval
+        return await write.runReviewed(context, reload: load, retryReview: { [context] in
+            await Self.reviewDelete(event, interval: interval, context: context)
+        }) { [context] key in
             await context.currentWorkAPI.deleteCalendarEvent(context.scope, key: key, id: event.id)
         } != nil
+    }
+
+    /// The delete route has no CAS. Read the original range (including all statuses) and
+    /// require the exact still-manageable event and stamp; absence/capping is not a receipt.
+    private static func reviewDelete(
+        _ original: CalendarEvent, interval: DateInterval, context: HRFeatureContext
+    ) async -> Result<Bool, APIProblem> {
+        let answer = await context.currentWorkAPI.calendarEvents(
+            context.scope, from: interval.start, to: interval.end
+        )
+        guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+        return answer.map { range in
+            let matching = range.events.filter { $0.id == original.id }
+            return range.canManage && matching.count == 1 && matching.first == original
+                && original.applicationID == nil && !original.stamp.isEmpty
+        }
     }
 
     /// A new event starts at 10:00 on the selected date, today or the first day of the period.

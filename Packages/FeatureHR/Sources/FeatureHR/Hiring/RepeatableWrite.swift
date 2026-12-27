@@ -30,11 +30,13 @@ final class RepeatableWrite {
 
     private(set) var phase = Phase.idle
     @ObservationIgnored private var check: Check?
+    @ObservationIgnored private var retryReview: Check?
     @ObservationIgnored private var reviewed: (@MainActor () async -> Void)?
     @ObservationIgnored private var context: HRFeatureContext?
     @ObservationIgnored private var observer: UUID?
     private(set) var intent: RoleReviewedIntent?
     private(set) var savedByRetry = false
+    private(set) var retryReviewBlocked = false
     @ObservationIgnored private var key: UUID?
 
     var canRetryReviewed: Bool {
@@ -52,7 +54,7 @@ final class RepeatableWrite {
 
     @discardableResult
     func run<Receipt: Sendable>(
-        _ context: HRFeatureContext, intent: RoleReviewedIntent,
+        _ context: HRFeatureContext, intent: RoleReviewedIntent, retryReview: @escaping Check,
         _ send: @escaping @MainActor (UUID) async -> Result<Receipt, APIProblem>, check: @escaping Check
     ) async -> Result<Receipt, APIProblem>? {
         guard context.isCurrent(), !isSending else { return nil }
@@ -66,6 +68,7 @@ final class RepeatableWrite {
         self.intent = intent
         self.context = context
         self.check = check
+        self.retryReview = retryReview
         observer = context.onRetirement { [weak self] in self?.retire() }
         guard self.key == key, context.isCurrent() else {
             retire()
@@ -81,6 +84,21 @@ final class RepeatableWrite {
         guard self.key == key, context.isCurrent(), !isSending else { return nil }
         let wasUncertain = phase == .unchecked || phase == .found(false)
         phase = .sending
+        retryReviewBlocked = false
+        if wasUncertain {
+            guard let retryReview else { phase = .unchecked; return nil }
+            let review = await retryReview()
+            guard self.key == key, context.isCurrent(), !Task.isCancelled else {
+                if self.key == key { phase = .unchecked }
+                return nil
+            }
+            guard case .success(true) = review else {
+                retryReviewBlocked = true
+                phase = .unchecked
+                if case let .failure(problem) = review { context.noteWorkProblem(problem) }
+                return nil
+            }
+        }
         let result = await send(key)
         guard self.key == key, context.isCurrent(), !Task.isCancelled else {
             if self.key == key { phase = .unchecked }
@@ -124,8 +142,10 @@ final class RepeatableWrite {
         key = nil
         intent = nil
         check = nil
+        retryReview = nil
         reviewed = nil
         savedByRetry = false
+        retryReviewBlocked = false
         phase = .idle
     }
 
@@ -187,7 +207,9 @@ struct RepeatableWriteNotice: View {
                 .accessibilityIdentifier("write-retry-same")
             }
         case .unchecked:
-            failure(copy("recheck.failed"))
+            failure(write.retryReviewBlocked
+                ? FiveFeatureLocalization.text("write.replayHeld", language: language, table: "WorkTools")
+                : copy("recheck.failed"))
                 .accessibilityIdentifier("write-unchecked")
             Button(copy("recheck.action")) {
                 Task { await write.checkAgain() }

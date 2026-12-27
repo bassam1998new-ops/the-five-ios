@@ -263,7 +263,8 @@ struct HiringFormTests {
         #expect(form.update.phase == .found(false))
         #expect(form.canSave && !form.isSaved)
 
-        await setup.server.failNext("/hiring/roles/", .answerLost)
+        // The fresh exact retry review must succeed before the simulated lost PATCH answer.
+        await setup.server.failNext("/hiring/roles/", .answerLost, skipping: 1)
         await form.save()
         #expect(form.update.phase == .found(true))
         #expect(!form.canSave)
@@ -280,6 +281,38 @@ struct HiringFormTests {
         #expect(await setup.sent("POST", ending: "/archive") == 1)
         await model.actions[role.id]?.checkAgain()
         #expect(model.actions[role.id]?.phase == .found(true))
+    }
+
+    @Test(arguments: [false, true])
+    func aChangedRoleNeverReceivesItsUnconfirmedEditOrArchiveAgain(archive: Bool) async throws {
+        let setup = try await HiringSetup.open()
+        let model = RolesModel(context: setup.context)
+        await model.reload()
+        let role = try #require(model.rows.first { $0.status == .open })
+        await model.open(role.id)
+        let write: RepeatableWrite
+        if archive {
+            await setup.server.failNext("/archive", .offline)
+            await model.perform(.archive, on: role.id)
+            write = try #require(model.actions[role.id])
+        } else {
+            let form = model.form(editing: role)
+            form.city = "Original unsent city"
+            await setup.server.failNext("/hiring/roles/", .offline)
+            await form.save()
+            write = form.update
+        }
+        #expect(write.phase == .found(false) && write.intent != nil)
+
+        var fields = HiringRoleFields()
+        fields.city = "Newer sample city"
+        let newer = try await setup.signedIn.api.updateHiringRole(setup.signedIn.scope, id: role.id, fields).get()
+        let before = await setup.server.writeKeys
+        await write.retryReviewed()
+        #expect(await setup.server.writeKeys == before)
+        #expect(write.phase == .unchecked && write.retryReviewBlocked && write.intent != nil)
+        let current = try await setup.signedIn.api.hiringRole(setup.signedIn.scope, id: role.id).get()
+        #expect(current.role == newer && current.role.city == "Newer sample city" && current.role.status == .open)
     }
 
     @Test func aLostRoleCreateIsSentOnceAndTheListReloads() async throws {

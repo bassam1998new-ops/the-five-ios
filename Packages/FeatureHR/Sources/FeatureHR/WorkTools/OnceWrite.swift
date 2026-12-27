@@ -17,6 +17,7 @@ final class OnceWrite {
 
     private(set) var phase = Phase.idle
     private(set) var savedEarlier = false
+    private(set) var retryReviewBlocked = false
     @ObservationIgnored private var reviewed: (@MainActor () async -> Void)?
     @ObservationIgnored private var reviewedID: UUID?
     @ObservationIgnored private var observer: UUID?
@@ -67,6 +68,7 @@ final class OnceWrite {
     @discardableResult
     func runReviewed<Receipt: Sendable>(
         _ context: HRFeatureContext, reload: @escaping @MainActor () async -> Void,
+        retryReview: (@MainActor () async -> Result<Bool, APIProblem>)? = nil,
         _ send: @escaping @MainActor (UUID) async -> Result<Receipt, APIProblem>
     ) async -> Receipt? {
         guard !isLocked, reviewed == nil, context.isCurrent() else { return nil }
@@ -79,9 +81,9 @@ final class OnceWrite {
             return nil
         }
         reviewed = { [weak self] in
-            _ = await self?.attemptReviewed(id, context, reload, send)
+            _ = await self?.attemptReviewed(id, context, reload, retryReview, send)
         }
-        return await attemptReviewed(id, context, reload, send)
+        return await attemptReviewed(id, context, reload, retryReview, send)
     }
 
     func retryReviewed() async {
@@ -91,11 +93,26 @@ final class OnceWrite {
 
     private func attemptReviewed<Receipt: Sendable>(
         _ id: UUID, _ context: HRFeatureContext, _ reload: @MainActor () async -> Void,
+        _ retryReview: (@MainActor () async -> Result<Bool, APIProblem>)?,
         _ send: @MainActor (UUID) async -> Result<Receipt, APIProblem>
     ) async -> Receipt? {
         guard reviewedID == id, !isSending, context.isCurrent() else { return nil }
         let wasUncertain = phase == .unconfirmed
         phase = .sending
+        retryReviewBlocked = false
+        if wasUncertain, let retryReview {
+            let review = await retryReview()
+            guard reviewedID == id, context.isCurrent(), !Task.isCancelled else {
+                if reviewedID == id { phase = .unconfirmed }
+                return nil
+            }
+            guard case .success(true) = review else {
+                retryReviewBlocked = true
+                phase = .unconfirmed
+                if case let .failure(problem) = review { context.noteWorkProblem(problem) }
+                return nil
+            }
+        }
         let result = await send(id)
         guard reviewedID == id, context.isCurrent(), !Task.isCancelled else {
             if reviewedID == id { phase = .unconfirmed }
@@ -141,6 +158,7 @@ final class OnceWrite {
         observer = nil
         phase = .idle
         savedEarlier = false
+        retryReviewBlocked = false
     }
 
     func clear() {
@@ -173,7 +191,10 @@ struct OnceWriteNotice: View {
                 identifier: "write-refused"
             )
         case .unconfirmed:
-            notice(copy("write.unconfirmed"), identifier: "write-unconfirmed")
+            notice(
+                copy(write.retryReviewBlocked ? "write.replayHeld" : "write.unconfirmed"),
+                identifier: "write-unconfirmed"
+            )
             if write.canRetryReviewed {
                 Button(copy("write.retrySame")) {
                     Task { await write.retryReviewed() }

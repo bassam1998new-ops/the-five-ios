@@ -4495,13 +4495,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ضاع رد الخادم والتغيير غير موجود. يمكنك المحاولة مرة أخرى."
+            "value": "لا يعرض السجل الحالي التغيير المطلوب. ما زالت نتيجة الإجراء السابق غير مؤكدة."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The answer was lost and the change is not there. You can try again."
+            "value": "The current record does not show the requested change. The earlier result is still unconfirmed."
           }
         }
       }
@@ -4512,13 +4512,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ضاع رد الخادم، لكن التغيير محفوظ."
+            "value": "يعرض السجل الحالي التغيير المطلوب. لم يتم تأكيد الرد السابق."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The answer was lost, but the change is saved."
+            "value": "The current record shows the requested change. The earlier response was not confirmed."
           }
         }
       }

@@ -125,7 +125,9 @@ final class RolesModel {
         let write = reviewedWrite(id)
         guard !write.isLocked else { return }
         lastDone = nil
-        let result = await write.run(context, intent: .action(role, action)) { [weak self] key in
+        let result = await write.run(context, intent: .action(role, action), retryReview: { [weak self] in
+            await self?.reviewRole(role) ?? .failure(APIProblem(.denied))
+        }) { [weak self] key in
             await self?.send(action, id, key) ?? .failure(APIProblem(.denied))
         } check: { [weak self] in
             await self?.check(id) { $0.status == action.status } ?? .failure(APIProblem(.unreachable))
@@ -157,6 +159,13 @@ final class RolesModel {
         case .reopen: await api.setHiringRoleStatus(scope, key: key, id: id, .open).map(\.id)
         case .archive: await api.archiveHiringRole(scope, key: key, id: id)
         }
+    }
+
+    /// Before retrying an unconfirmed non-CAS mutation, only the exact reviewed role admits the resend.
+    func reviewRole(_ original: HiringRole) async -> Result<Bool, APIProblem> {
+        let result = await api.hiringRole(scope, id: original.id)
+        guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+        return result.map { $0.role == original }
     }
 
     /// Reads the role again and shows what it says now.
