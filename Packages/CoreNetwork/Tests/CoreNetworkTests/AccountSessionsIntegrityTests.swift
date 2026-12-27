@@ -20,10 +20,32 @@ struct AccountSessionsIntegrityTests {
 
     @Test func theCurrentSessionCannotBeRevokedByThisAdapter() async throws {
         let setup = try await fixture("wrong-receipt")
-        #expect(await setup.api.signOutSession(
-            setup.signedIn.scope, id: setup.signedIn.scope.sessionID
-        ) == .failure(APIProblem(.denied)))
+        let scope = setup.signedIn.scope
+        let before = await setup.signedIn.server.requests
+        #expect(await setup.api.signOutSession(scope, id: scope.sessionID) == .failure(APIProblem(.conflict)))
+        #expect(await setup.api.accountScopeIsCurrent(scope))
         #expect(await setup.transport.revocations == 0)
+        #expect(await setup.signedIn.server.requests == before)
+    }
+
+    @Test(arguments: ["", " ", " padded "])
+    func malformedDeviceIDsAreRejectedBeforeTransport(id: String) async throws {
+        let setup = try await fixture("wrong-receipt")
+        let before = await setup.signedIn.server.requests
+        #expect(await setup.api.signOutSession(setup.signedIn.scope, id: id) == .failure(APIProblem(.denied)))
+        #expect(await setup.transport.revocations == 0)
+        #expect(await setup.signedIn.server.requests == before)
+    }
+
+    @Test func retiredScopeCannotReportACurrentDeviceConflict() async throws {
+        let setup = try await fixture("wrong-receipt")
+        let scope = setup.signedIn.scope
+        #expect(await setup.signedIn.session.signOut() == .signedOut)
+        let before = await setup.signedIn.server.requests
+        #expect(await setup.api.signOutSession(scope, id: scope.sessionID) == .failure(APIProblem(.denied)))
+        #expect(await setup.api.accountScopeIsCurrent(scope) == false)
+        #expect(await setup.transport.revocations == 0)
+        #expect(await setup.signedIn.server.requests == before)
     }
 
     private struct Setup {

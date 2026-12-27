@@ -187,7 +187,12 @@ public extension LiveAPI {
 
     /// This route takes no key. Sending it twice cannot do more than sending it once.
     func signOutSession(_ scope: SessionScope, id: String) async -> Result<Bool, APIProblem> {
-        guard id != scope.sessionID, Optional(id).nonBlank == id else { return .failure(APIProblem(.denied)) }
+        guard Optional(id).nonBlank == id else { return .failure(APIProblem(.denied)) }
+        if id == scope.sessionID {
+            // A current device requires the separate sign-out action, not a device-list revocation.
+            let isCurrent = await accountScopeIsCurrent(scope)
+            return .failure(APIProblem(isCurrent ? .conflict : .denied))
+        }
         return await write(scope, key: UUID()) { client, _ in
             let receipt = try await client.revokeAccountSession(path: .init(id: id)).ok.body.json.data
             guard receipt.revoked, receipt.sessionId == id else { throw APIProblem(.unreachable) }

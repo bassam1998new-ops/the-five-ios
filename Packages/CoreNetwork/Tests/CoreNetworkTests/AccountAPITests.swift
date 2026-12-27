@@ -67,7 +67,11 @@ struct AccountAPITests {
         let me = try await SignedIn(.employee)
         let sessions = try await me.api.accountSessions(me.scope).get()
         let current = try #require(sessions.first { $0.isCurrent })
+        let before = await me.server.requests
         #expect(await me.api.signOutSession(me.scope, id: current.id).failure?.kind == .conflict)
+        #expect(await me.server.requests == before)
+        #expect(await me.api.accountScopeIsCurrent(me.scope))
+        #expect(try await me.api.accountSessions(me.scope).get() == sessions)
         #expect(await me.api.signOutSession(me.scope, id: PreviewClock.id(999)).failure?.kind == .notFound)
         #expect(try await me.api.signOutOtherSessions(me.scope, key: UUID()).get() == sessions.count - 1)
         #expect(try await me.api.accountSessions(me.scope).get().map(\.id) == [current.id])
