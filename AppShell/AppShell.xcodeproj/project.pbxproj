@@ -50,6 +50,7 @@
 		591E6D0A7F234BD8B25813A2 /* AppModelWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 591E6D0A7F234BD8B25813A1 /* AppModelWorkspace.swift */; };
 		A3945AFE2B6A401984343002 /* AppModelCheckin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3945AFE2B6A401984343001 /* AppModelCheckin.swift */; };
 		D8AA2E3F6B484FBA9DBD1122 /* AppModelLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8AA2E3F6B484FBA9DBD1121 /* AppModelLaunch.swift */; };
+		D8AA2E3F6B484FBA9DBD1142 /* AppModelNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8AA2E3F6B484FBA9DBD1141 /* AppModelNavigation.swift */; };
 		D0D10D211DAF7E3EE02ABD54 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 45DCA8314C310D34C3B9BEE5 /* InfoPlist.strings */; };
 		DA292C1B51E296048CEB1808 /* CoreContracts in Frameworks */ = {isa = PBXBuildFile; productRef = 806FCB8E2D635E581D054104 /* CoreContracts */; };
 		DB3E1937A7FC71CDC7A180E4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ADADFFC5AE0E45C880A51D1B /* Assets.xcassets */; };
@@ -130,6 +131,7 @@
 		591E6D0A7F234BD8B25813A1 /* AppModelWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelWorkspace.swift; sourceTree = "<group>"; };
 		A3945AFE2B6A401984343001 /* AppModelCheckin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelCheckin.swift; sourceTree = "<group>"; };
 		D8AA2E3F6B484FBA9DBD1121 /* AppModelLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelLaunch.swift; sourceTree = "<group>"; };
+		D8AA2E3F6B484FBA9DBD1141 /* AppModelNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelNavigation.swift; sourceTree = "<group>"; };
 		FDA26E19961281B41E3D89DE /* FeatureHR */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureHR; path = ../Packages/FeatureHR; sourceTree = SOURCE_ROOT; };
 		FE353E0E290E7AA3B71D54BB /* AccountJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountJourneyUITests.swift; sourceTree = "<group>"; };
 		FE8BA3D82471429A22ED59DC /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 				591E6D0A7F234BD8B25813A1 /* AppModelWorkspace.swift */,
 				A3945AFE2B6A401984343001 /* AppModelCheckin.swift */,
 				D8AA2E3F6B484FBA9DBD1121 /* AppModelLaunch.swift */,
+				D8AA2E3F6B484FBA9DBD1141 /* AppModelNavigation.swift */,
 				CC25F18590C36C48DA7AB211 /* AppPreferences.swift */,
 				20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */,
 				433F2239E287DFC03F78EFF9 /* DeviceAuthenticator.swift */,
@@ -416,6 +419,7 @@
 				591E6D0A7F234BD8B25813A2 /* AppModelWorkspace.swift in Sources */,
 				A3945AFE2B6A401984343002 /* AppModelCheckin.swift in Sources */,
 				D8AA2E3F6B484FBA9DBD1122 /* AppModelLaunch.swift in Sources */,
+				D8AA2E3F6B484FBA9DBD1142 /* AppModelNavigation.swift in Sources */,
 				11332699C0729AAC0F32BFD1 /* AppPreferences.swift in Sources */,
 				A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */,
 				C45BA4C5A3F1359199618110 /* DeviceAuthenticator.swift in Sources */,

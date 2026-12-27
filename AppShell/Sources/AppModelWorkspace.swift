@@ -140,11 +140,15 @@ extension AppModel {
             personDossiers.retire()
             billing.retire()
             interviewIntents.retire()
+            approvalIntents.retire()
+            payslipAvailability.retire()
+            clearNavigationIntent()
             deletions.retireActive()
             arrival = nil
             lifetimes.begin(workspace: workspace, space: space, destinations: destinations(in: workspace, space: space))
         }
         chosenSpace = (account(workspace), space)
+        if space == .employee { publishPayslipAvailability(in: workspace) }
     }
 
     /// Changes space, then opens a page there.
@@ -173,7 +177,8 @@ extension AppModel {
     /// The exact old space view cannot change a returned space, even with an identical account.
     @discardableResult
     func activatePage(
-        _ destination: HRSpaceDestination?, in workspace: Workspace, space: HRSpace, lease: HRFeatureRetirement
+        _ destination: HRSpaceDestination?, in workspace: Workspace, space: HRSpace, lease: HRFeatureRetirement,
+        renew: Bool = false
     ) -> Bool {
         guard featureRetirement(in: workspace, space: space) === lease,
               destination.map({ destinations(in: workspace, space: space).contains($0) }) ?? true else { return false }
@@ -181,7 +186,14 @@ extension AppModel {
            lifetimes.token(workspace: workspace.id, space: space, destination: .employee(.checkIn)) != nil {
             checkinState.interrupt()
         }
-        lifetimes.select(destination)
+        if lifetimes.selectedDestination != destination || renew {
+            if destination != .employee(.payslips) {
+                pendingPayslip = nil
+                selectedPayslip = nil
+            }
+            if pendingManagementRequest?.destination != destination { pendingManagementRequest = nil }
+        }
+        lifetimes.select(destination, renew: renew)
         return true
     }
 
@@ -228,8 +240,8 @@ final class WorkspaceFeatureLifetimes {
         }
     }
 
-    func select(_ destination: HRSpaceDestination?) {
-        guard route != destination else { return }
+    func select(_ destination: HRSpaceDestination?, renew: Bool = false) {
+        guard renew || route != destination else { return }
         let previous = page
         page = nil
         route = nil
@@ -237,6 +249,8 @@ final class WorkspaceFeatureLifetimes {
         route = destination
         page = destination == nil ? nil : HRFeatureRetirement()
     }
+
+    var selectedDestination: HRSpaceDestination? { route }
 
     func token(workspace: UUID, space: HRSpace, destination: HRSpaceDestination?) -> HRFeatureRetirement? {
         guard workspaceID == workspace, self.space == space else { return nil }

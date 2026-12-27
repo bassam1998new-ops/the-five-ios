@@ -37,6 +37,14 @@ public struct HRFeatureContext {
     public let shiftTemplateStore: ShiftTemplateStore?
     /// One original interview PATCH intent, shared only within the verified Hiring space.
     public let interviewIntentStore: InterviewIntentStore?
+    public let payslipPDFAvailability: PayslipPDFAvailability?
+    public let approvalIntentStore: ApprovalIntentStore?
+    public let managementRequestArrival: ManagementRequestRoute?
+    public let openManagementRequest: @MainActor (ManagementRequestRoute) -> Void
+    public let consumeManagementRequest: @MainActor (ManagementRequestRoute) -> Bool
+    public let requestedPayslipID: UUID?
+    public let consumeRequestedPayslip: @MainActor (UUID) -> Bool
+    public let notePayslipSelection: @MainActor (UUID?) -> Void
     private let admission: @MainActor () -> Bool
     private let retirement: HRFeatureRetirement?
     private let configurationRefresh: @MainActor () async -> Void
@@ -51,7 +59,13 @@ public struct HRFeatureContext {
         shiftTemplateStore: ShiftTemplateStore? = nil, interviewIntentStore: InterviewIntentStore? = nil,
         authorityRevision: Int = 0,
         admission: @escaping @MainActor () -> Bool = { true }, retirement: HRFeatureRetirement? = nil,
-        refreshConfiguration: @escaping @MainActor () async -> Void = {}
+        refreshConfiguration: @escaping @MainActor () async -> Void = {},
+        payslipPDFAvailability: PayslipPDFAvailability? = nil, approvalIntentStore: ApprovalIntentStore? = nil,
+        managementRequestArrival: ManagementRequestRoute? = nil,
+        openManagementRequest: @escaping @MainActor (ManagementRequestRoute) -> Void = { _ in },
+        consumeManagementRequest: @escaping @MainActor (ManagementRequestRoute) -> Bool = { _ in true },
+        requestedPayslipID: UUID? = nil, consumeRequestedPayslip: @escaping @MainActor (UUID) -> Bool = { _ in true },
+        notePayslipSelection: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
         self.scope = scope
         self.api = api
@@ -71,6 +85,14 @@ public struct HRFeatureContext {
         self.payslipQuestionStore = payslipQuestionStore
         self.shiftTemplateStore = shiftTemplateStore
         self.interviewIntentStore = interviewIntentStore
+        self.payslipPDFAvailability = payslipPDFAvailability
+        self.approvalIntentStore = approvalIntentStore
+        self.managementRequestArrival = managementRequestArrival
+        self.openManagementRequest = openManagementRequest
+        self.consumeManagementRequest = consumeManagementRequest
+        self.requestedPayslipID = requestedPayslipID
+        self.consumeRequestedPayslip = consumeRequestedPayslip
+        self.notePayslipSelection = notePayslipSelection
         self.admission = admission
         self.retirement = retirement
         configurationRefresh = refreshConfiguration

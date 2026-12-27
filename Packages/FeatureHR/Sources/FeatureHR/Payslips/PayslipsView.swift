@@ -29,7 +29,11 @@ public struct PayslipsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
         }
-        .task { await model.load() }
+        .task {
+            await model.load()
+            restoreOwnSelection()
+        }
+        .onChange(of: opened) { _, selection in model.context.notePayslipSelection(selection) }
         .refreshable { await model.load() }
         .navigationDestination(item: $opened) { id in
             PayslipDetailView(model: model, id: id)
@@ -38,6 +42,14 @@ public struct PayslipsView: View {
             // The owner also retires its copy if the navigation detail is covered by Quick Look.
             if phase == .background { model.retireForBackground() }
         }
+    }
+
+    private func restoreOwnSelection() {
+        let context = model.context
+        guard context.isCurrent(), let id = context.requestedPayslipID, context.consumeRequestedPayslip(id),
+              model.payslips.problem == nil, !model.payslips.isLoading,
+              model.payslips.value?.contains(where: { $0.id == id }) == true else { return }
+        opened = id
     }
 
     @ViewBuilder

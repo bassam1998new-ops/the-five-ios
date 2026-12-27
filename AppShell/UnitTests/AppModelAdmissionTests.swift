@@ -182,4 +182,42 @@ extension AppModelTests {
         #expect(model.space(in: regranted) == .management && old.isRetired)
         #expect(!model.isCurrentWorkspace(original))
     }
+
+    @Test func backgroundRestoresOnlyTheExactFreshOwnPayslipSelection() async throws {
+        let server = PreviewServer(enabling: ["payslip_pdf"])
+        let model = try app(server, person: .employee)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let original = try #require(model.workspace)
+        let toolbar = try #require(model.featureRetirement(in: original, space: .employee))
+        #expect(model.activatePage(.employee(.payslips), in: original, space: .employee, lease: toolbar))
+        let lease = try #require(model.featureRetirement(
+            in: original, space: .employee, destination: .employee(.payslips)
+        ))
+        guard case let .success(rows) = await model.api.myPayslips(original.scope) else {
+            Issue.record("Expected the current own list")
+            return
+        }
+        let id = try #require(rows.first?.id)
+        model.noteOwnPayslipSelection(id, in: original, lease: lease)
+        model.setForeground(false)
+        #expect(model.workspace == nil && lease.isRetired)
+        model.setForeground(true)
+        await model.activate()
+        let fresh = try #require(model.workspace)
+        #expect(fresh.id != original.id && fresh.scope == original.scope)
+        #expect(model.takeArrival() == .employee(.payslips) && model.pendingPayslip == id)
+        let freshToolbar = try #require(model.featureRetirement(in: fresh, space: .employee))
+        #expect(model.activatePage(.employee(.payslips), in: fresh, space: .employee, lease: freshToolbar))
+        #expect(model.consumeRequestedPayslip(id) && !model.consumeRequestedPayslip(id))
+        let freshLease = try #require(model.featureRetirement(
+            in: fresh, space: .employee, destination: .employee(.payslips)
+        ))
+        model.noteOwnPayslipSelection(id, in: fresh, lease: freshLease)
+        model.setForeground(false)
+        await server.setLaunchFeature("payslip_pdf", enabled: false)
+        model.setForeground(true)
+        await model.activate()
+        #expect(model.pendingPayslip == nil && freshLease.isRetired)
+    }
 }

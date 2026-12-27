@@ -38,6 +38,7 @@ extension AppModel {
         let answer = await configuration.load()
         guard foreground, activationID == id, !Task.isCancelled else { return }
         expireBeforeChecking()
+        if answer.gate == .unavailable { clearNavigationIntent() }
         if answer.gate == .unavailable, hasCurrentConfiguration() {
             await confirmAccess()
             return
@@ -48,11 +49,17 @@ extension AppModel {
         }
         let enabled = HRServerFeature.enabled(answer.enabledFeatures)
         checkinState.notePublishedFlag(enabled.contains(.checkin))
+        if let workspace, !enabled.contains(.payslipPDF), space(in: workspace) == .employee {
+            payslipAvailability.publish(
+                scope: workspace.scope, employeeID: workspace.employeeID,
+                authorityRevision: workspace.authorityRevision, flag: false
+            )
+        }
         billing.notePublishedFlag(enabled.contains(.billing))
         if enabled != features {
             invalidateConfirmation()
             clearAvailableUpdates()
-            withdrawWorkspace(preservingCheckinIntent: true)
+            withdrawWorkspace(preservingCheckinIntent: true, preservingPayslipAvailability: true)
         }
         configurationUntil = now().addingTimeInterval(Self.accessLifetime)
         features = enabled
@@ -75,6 +82,7 @@ extension AppModel {
     }
 
     func closeConfiguration(_ gate: MobileLaunchGate) {
+        clearNavigationIntent()
         invalidateConfirmation()
         configurationUntil = nil
         authorityUntil = nil
@@ -87,12 +95,13 @@ extension AppModel {
     /// Backgrounded content loses its active lease before any later foreground recheck can return.
     func setForeground(_ active: Bool) {
         guard foreground != active else { return }
+        if !active { rememberBackgroundNavigation() }
         foreground = active
         invalidateConfirmation()
         if !active {
             personDossiers.enteredBackground()
             invalidateActivation()
-            withdrawWorkspace()
+            withdrawWorkspace(preservingPayslipAvailability: true)
             authorityUntil = nil
         }
     }

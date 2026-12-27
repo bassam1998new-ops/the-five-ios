@@ -84,6 +84,7 @@ struct ApprovalsPage: View {
             await model.reload()
             return
         }
+        guard context.isCurrent(), context.consumeManagementRequest(arrival) else { return }
         openingArrival = true
         defer { openingArrival = false }
         let target: ApprovalItem.ID

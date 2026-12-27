@@ -95,7 +95,7 @@ struct SpaceView: View {
     private func page(_ destination: HRSpaceDestination) -> some View {
         if let lease = model.featureRetirement(in: workspace, space: space, destination: destination),
            current(lease), model.destinations(in: workspace, space: space).contains(destination) {
-            let pageContext = context(lease: lease)
+            let pageContext = context(lease: lease, destination: destination)
             let dossier = destination == .management(.people)
                 ? model.personDossierAdmission(in: workspace, space: space) : nil
             let billing = destination == .management(.settings) ? model.billingAdmission(in: workspace, space: space) : nil
@@ -134,7 +134,7 @@ struct SpaceView: View {
             && model.featureRetirement(in: workspace, space: space) === spaceLease
     }
 
-    private func context(lease: HRFeatureRetirement) -> HRFeatureContext {
+    private func context(lease: HRFeatureRetirement, destination: HRSpaceDestination? = nil) -> HRFeatureContext {
         let permits: @MainActor () -> Bool = { current(lease) }
         return HRFeatureContext(
             scope: workspace.scope, api: model.api, space: space, organizationName: workspace.organizationName,
@@ -153,7 +153,21 @@ struct SpaceView: View {
             shiftTemplateStore: model.shiftTemplateStore(in: workspace, space: space),
             interviewIntentStore: model.interviewIntentStore(in: workspace, space: space),
             authorityRevision: workspace.authorityRevision, admission: permits, retirement: lease,
-            refreshConfiguration: { if permits() { await model.activate() } }
+            refreshConfiguration: { if permits() { await model.activate() } },
+            payslipPDFAvailability: space == .employee ? model.payslipAvailability : nil,
+            approvalIntentStore: model.approvalIntentStore(in: workspace, space: space),
+            managementRequestArrival: model.pendingManagementRequest?.destination == destination ? model.pendingManagementRequest : nil,
+            openManagementRequest: { if permits() { openManagementRequest($0) } },
+            consumeManagementRequest: { permits() && destination == $0.destination && model.consumeManagementRequest($0) },
+            requestedPayslipID: destination == .employee(.payslips) ? model.pendingPayslip : nil,
+            consumeRequestedPayslip: {
+                permits() && destination == .employee(.payslips) && model.consumeRequestedPayslip($0)
+            },
+            notePayslipSelection: {
+                if permits(), destination == .employee(.payslips) {
+                    model.noteOwnPayslipSelection($0, in: workspace, lease: lease)
+                }
+            }
         )
     }
 
@@ -182,14 +196,20 @@ struct SpaceView: View {
         paths[target] = path
     }
 
-    private func open(_ destination: HRSpaceDestination) {
+    private func openManagementRequest(_ request: ManagementRequestRoute) {
+        guard let target = model.prepareManagementRequest(request, in: workspace) else { return }
+        if target.space == space { open(target, renew: true) }
+    }
+
+    private func open(_ destination: HRSpaceDestination, renew: Bool = false) {
         guard current(spaceLease) else { return }
         guard model.destinations(in: workspace, space: space).contains(destination) else {
             model.open(destination, in: workspace)
             return
         }
         let target = destination.entry.tab
-        guard model.activatePage(destination, in: workspace, space: space, lease: spaceLease) else { return }
+        guard model.activatePage(destination, in: workspace, space: space, lease: spaceLease, renew: renew)
+        else { return }
         paths[target] = rootPage(of: target) == destination ? [] : [destination]
         tab = target
     }

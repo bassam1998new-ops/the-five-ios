@@ -29,6 +29,11 @@ final class AppModel {
     private(set) var session: SessionState = .validating
     private(set) var workspace: Workspace? {
         didSet {
+            if !preservingPayslipAvailability, workspace == nil {
+                payslipAvailability.retire()
+            }
+            // Publication of a new workspace compares exact scope/revision/employee in the owner;
+            // a transient nil during background cannot unlock an unchanged canonical refusal.
             if preservingCheckinIntent, workspace == nil {
                 checkinState.interrupt()
             } else {
@@ -42,6 +47,10 @@ final class AppModel {
             personDossiers.retire()
             billing.retire()
             interviewIntents.retire()
+            approvalIntents.retire()
+            pendingManagementRequest = nil
+            pendingPayslip = nil
+            selectedPayslip = nil
             if workspace == nil {
                 deletions.retireActive()
             } else if oldValue != nil {
@@ -117,6 +126,13 @@ final class AppModel {
     @ObservationIgnored let billing = BillingAdmissionOwner()
     @ObservationIgnored let interviewIntents = InterviewIntentStoreOwner()
     @ObservationIgnored private var preservingCheckinIntent = false
+    @ObservationIgnored private var preservingPayslipAvailability = false
+    @ObservationIgnored let payslipAvailability = PayslipPDFAvailability()
+    @ObservationIgnored let approvalIntents = ApprovalIntentStoreOwner()
+    @ObservationIgnored var savedNavigation: WorkspaceNavigationIntent?
+    @ObservationIgnored var pendingManagementRequest: ManagementRequestRoute?
+    @ObservationIgnored var pendingPayslip: UUID?
+    @ObservationIgnored var selectedPayslip: UUID?
     /// Observed: the screen follows it when the space changes.
     var chosenSpace: (account: WorkspaceAccount, space: HRSpace)?
 
@@ -147,11 +163,13 @@ final class AppModel {
 
 extension AppModel {
     /// The launch coordinator can withdraw presentation, but only the session owner builds it.
-    func withdrawWorkspace(preservingCheckinIntent: Bool = false) {
+    func withdrawWorkspace(preservingCheckinIntent: Bool = false, preservingPayslipAvailability: Bool = false) {
         self.preservingCheckinIntent = preservingCheckinIntent
+        self.preservingPayslipAvailability = preservingPayslipAvailability
         personDossiers.suspend()
         workspace = nil
         self.preservingCheckinIntent = false
+        self.preservingPayslipAvailability = false
         accessUnverified = session.isAuthorized
     }
 
@@ -232,6 +250,7 @@ extension AppModel {
         }
         deletions.follow(next)
         clearAvailableUpdates()
+        clearNavigationIntent()
         authorityUntil = nil
         workspace = nil
         accessUnverified = false
@@ -288,6 +307,10 @@ extension AppModel {
             workspace = candidate
         }
         personDossiers.verifiedWorkspace()
+        if let workspace {
+            publishPayslipAvailability(in: workspace)
+            restoreNavigation(in: workspace)
+        }
         if lookUpNotes {
             scheduleNotesLookup(scope, epoch: epoch)
         }
@@ -329,6 +352,7 @@ extension AppModel {
 
     func signOut() {
         signingOut = true
+        clearNavigationIntent()
         authorityUntil = nil
         invalidateConfirmation()
         screenLock.reset()
@@ -354,6 +378,7 @@ extension AppModel {
     func report(_ problem: APIProblem) {
         switch problem.kind {
         case .signedOut, .denied:
+            clearNavigationIntent()
             invalidateConfirmation()
             workspace = nil
             authorityUntil = nil
