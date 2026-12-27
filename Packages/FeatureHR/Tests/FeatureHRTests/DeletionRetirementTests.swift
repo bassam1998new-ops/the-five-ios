@@ -12,23 +12,31 @@ struct DeletionRetirementTests {
     @MainActor
     private final class HeldAnswer {
         private var response: CheckedContinuation<Void, Never>?
-        private var arrived: CheckedContinuation<Void, Never>?
+        private var released = false
 
         func hold(_ result: DeleteAnswer) async -> DeleteAnswer {
-            await withCheckedContinuation { continuation in
-                response = continuation
-                arrived?.resume()
-                arrived = nil
+            if !released, !Task.isCancelled {
+                await withCheckedContinuation { response = $0 }
             }
             return result
         }
 
-        func waitForAnswer() async {
-            guard response == nil else { return }
-            await withCheckedContinuation { arrived = $0 }
+        func waitForAnswer() async -> Bool {
+            for _ in 0 ..< 400 {
+                if response != nil {
+                    return true
+                }
+                do {
+                    try await Task.sleep(for: .milliseconds(25))
+                } catch {
+                    return false
+                }
+            }
+            return false
         }
 
         func release() {
+            released = true
             response?.resume()
             response = nil
         }
@@ -63,7 +71,11 @@ struct DeletionRetirementTests {
         let model = fixture.model
         let held = fixture.held
         let send = Task { await model.submit() }
-        await held.waitForAnswer()
+        defer {
+            held.release()
+            send.cancel()
+        }
+        try #require(await held.waitForAnswer())
         model.retireAuthority()
         #expect(model.write.isSending && model.receipt == nil)
         #expect(model.state.value == nil && model.typed.isEmpty && !model.canSubmit)
@@ -85,7 +97,11 @@ struct DeletionRetirementTests {
         let model = fixture.model
         let held = fixture.held
         let send = Task { await model.submit() }
-        await held.waitForAnswer()
+        defer {
+            held.release()
+            send.cancel()
+        }
+        try #require(await held.waitForAnswer())
         model.discard()
         held.release()
         await send.value
@@ -106,7 +122,11 @@ struct DeletionRetirementTests {
         let held = fixture.held
         await me.server.failNext("/v1/account/deletion", .answerLost)
         let send = Task { await model.submit() }
-        await held.waitForAnswer()
+        defer {
+            held.release()
+            send.cancel()
+        }
+        try #require(await held.waitForAnswer())
         model.retireAuthority()
         held.release()
         await send.value

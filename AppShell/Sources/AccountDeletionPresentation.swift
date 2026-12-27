@@ -1,6 +1,8 @@
 import CoreAuth
+import CoreContracts
 import CoreNetwork
 import FeatureHR
+import Foundation
 import Observation
 
 /// The root sheet owns this one flow. A workspace going away must not erase the outcome of
@@ -16,14 +18,28 @@ final class AccountDeletionPresentation {
     private(set) var flow: AccountDeletionFlow?
     var shows = false
     @ObservationIgnored private var admission: Admission?
+    @ObservationIgnored private var activeLease: UUID?
 
     func open(
-        scope: SessionScope, access: AccountDeletionAccess, report: @escaping @MainActor (APIProblem) -> Void
+        scope: SessionScope, api: LiveAPI, remainsAdmitted: @escaping @MainActor @Sendable () -> Bool,
+        report: @escaping @MainActor (APIProblem) -> Void
     ) {
         if admission != .active(scope) {
             clear()
             admission = .active(scope)
-            flow = AccountDeletionFlow(access: access, report: report)
+            let lease = UUID()
+            activeLease = lease
+            let permits: @MainActor @Sendable () -> Bool = { [weak self] in
+                guard let self, activeLease == lease else { return false }
+                guard remainsAdmitted() else {
+                    retireActive()
+                    return false
+                }
+                return true
+            }
+            flow = AccountDeletionFlow(
+                access: api.accountDeletion(scope, whileAdmitted: permits), permits: permits, report: report
+            )
         }
         shows = true
     }
@@ -64,6 +80,7 @@ final class AccountDeletionPresentation {
     /// Workspace expiry or replacement can also retire active access without an auth signal.
     func retireActive(keepingOutcome: Bool = true) {
         guard case .active = admission else { return }
+        activeLease = nil
         if keepingOutcome, shows, flow?.holdsOutcome == true {
             flow?.retireAuthority()
         } else {
@@ -85,9 +102,28 @@ final class AccountDeletionPresentation {
     }
 
     func clear() {
+        activeLease = nil
         flow?.discard()
         shows = false
         flow = nil
         admission = nil
+    }
+}
+
+extension AppModel {
+    /// The same current account and authority generation must still have a valid account page.
+    /// Capture only authority metadata, not the retiring workspace or its private content.
+    func deletionAdmission(in snapshot: Workspace) -> @MainActor @Sendable () -> Bool {
+        let scope = snapshot.scope
+        let revision = snapshot.authorityRevision
+        let features = snapshot.features
+        return { [weak self] in
+            guard let self, let current = workspace, session == .authorized(scope), current.scope == scope,
+                  current.authorityRevision == revision, current.features == features,
+                  let space = space(in: current)
+            else { return false }
+            return destinations(in: current, space: space)
+                .contains(space == .employee ? .employee(.me) : .management(.profile))
+        }
     }
 }

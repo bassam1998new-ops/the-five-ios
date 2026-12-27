@@ -237,14 +237,11 @@ extension AppModel {
     }
 
     func openAccountDeletion(in workspace: Workspace, space: HRSpace) {
-        guard session == .authorized(workspace.scope), self.space(in: workspace) == space,
-              destinations(in: workspace, space: space)
-              .contains(space == .employee ? .employee(.me) : .management(.profile))
-        else { return }
-        deletions
-            .open(scope: workspace.scope, access: api.accountDeletion(workspace.scope)) { [weak self] in
-                self?.report($0)
-            }
+        let admits = deletionAdmission(in: workspace)
+        guard self.space(in: workspace) == space, admits() else { return }
+        deletions.open(scope: workspace.scope, api: api, remainsAdmitted: admits) { [weak self] in
+            self?.report($0)
+        }
     }
 
     func accountDeletionClosed() {

@@ -8,8 +8,11 @@ import SwiftUI
 public final class AccountDeletionFlow {
     let model: DeletionModel
 
-    public init(access: AccountDeletionAccess, report: @escaping @MainActor (APIProblem) -> Void) {
-        model = DeletionModel(access: access, report: report)
+    public init(
+        access: AccountDeletionAccess, permits: @escaping @MainActor @Sendable () -> Bool = { true },
+        report: @escaping @MainActor (APIProblem) -> Void
+    ) {
+        model = DeletionModel(access: access, permits: permits, report: report)
     }
 
     /// True once something was sent whose outcome the person must still see.

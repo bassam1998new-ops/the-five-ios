@@ -26,12 +26,15 @@ final class DeletionModel {
     @ObservationIgnored private let gate: DeletionAccessGate
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
 
-    init(access: AccountDeletionAccess, report: @escaping @MainActor (APIProblem) -> Void) {
-        let gate = DeletionAccessGate(access: access)
+    init(
+        access: AccountDeletionAccess, permits: @escaping @MainActor @Sendable () -> Bool = { true },
+        report: @escaping @MainActor (APIProblem) -> Void
+    ) {
+        let gate = DeletionAccessGate(access: access, permits: permits)
         self.gate = gate
         self.report = report
         write = SafeWrite { _, key in
-            guard let access = gate.access else { return .failure(.init(.signedOut)) }
+            guard let access = gate.access, gate.permits() else { return .failure(.init(.signedOut)) }
             return await access.delete(key)
         }
     }
@@ -58,7 +61,7 @@ final class DeletionModel {
 
     func load() async {
         // The account may be gone already. Asking about it again would only end the session.
-        guard !isLocked, let access = gate.access else { return }
+        guard !isLocked, gate.permits(), let access = gate.access else { return }
         let problem = await state.load { await access.state() }
         if !authorityRetired, let problem, problem.affectsAccount {
             report(problem)
@@ -66,14 +69,15 @@ final class DeletionModel {
     }
 
     func submit() async {
-        guard canSubmit else { return }
+        // Check local workspace admission before SafeWrite marks the operation as sent.
+        guard canSubmit, gate.permits() else { return }
         isStillHere = false
         await send()
     }
 
     /// Only reads. Asking again to delete could remove an account the person now wants to keep.
     func check() async {
-        guard isUnconfirmed, !isChecking, !authorityRetired, let access = gate.access else { return }
+        guard isUnconfirmed, !isChecking, !authorityRetired, gate.permits(), let access = gate.access else { return }
         isChecking = true
         defer { isChecking = false }
         let problem = await state.load { await access.state() }
@@ -98,6 +102,7 @@ final class DeletionModel {
         guard !authorityRetired else { return }
         authorityRetired = true
         gate.access = nil
+        gate.permits = { false }
         typed = ""
         state = LiveLoad<AccountDeletionState>()
         isStillHere = false
@@ -140,8 +145,10 @@ final class DeletionModel {
 @MainActor
 private final class DeletionAccessGate {
     var access: AccountDeletionAccess?
+    var permits: @MainActor @Sendable () -> Bool
 
-    init(access: AccountDeletionAccess) {
+    init(access: AccountDeletionAccess, permits: @escaping @MainActor @Sendable () -> Bool) {
         self.access = access
+        self.permits = permits
     }
 }

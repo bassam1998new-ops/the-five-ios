@@ -155,6 +155,30 @@ extension AppModelTests {
         #expect(await server.writeKeys.isEmpty)
     }
 
+    @Test func expiryBeforeReconfirmationRefusesAnUnsentDeletion() async throws {
+        let server = PreviewServer()
+        let clock = Clock()
+        let model = try app(server, person: .employee, clock: clock)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let original = try #require(model.workspace)
+        model.openAccountDeletion(in: original, space: .employee)
+        let flow = try #require(model.accountDeletion)
+        await flow.model.load()
+        flow.model.typed = "DELETE"
+        #expect(flow.model.canSubmit)
+
+        // No access confirmation has had a chance to run yet; the still-present workspace has expired.
+        clock.advance(AppModel.accessLifetime + 1)
+        #expect(model.workspace == original && model.session == .authorized(original.scope))
+        let requests = await server.requests
+        await flow.model.submit()
+        #expect(model.accountDeletion == nil && !model.showsAccountDeletion)
+        #expect(flow.model.authorityRetired && flow.model.state.value == nil && flow.model.typed.isEmpty)
+        #expect(await server.requests == requests)
+        #expect(await server.writeKeys.isEmpty)
+    }
+
     @Test func onlyHeldOutcomeSurvivesValidatingUnavailableAndSignedOut() async throws {
         let server = PreviewServer()
         let model = try app(server, person: .employee)
@@ -162,7 +186,7 @@ extension AppModelTests {
         #expect(await wait { model.workspace != nil })
         let scope = try #require(model.workspace?.scope)
         let presentation = AccountDeletionPresentation()
-        presentation.open(scope: scope, access: model.api.accountDeletion(scope)) { _ in }
+        presentation.open(scope: scope, api: model.api, remainsAdmitted: { true }, report: { _ in })
         let flow = try #require(presentation.flow)
         await flow.model.load()
         flow.model.typed = "DELETE"
