@@ -36,7 +36,7 @@ final class PersonLeaveDetailsModel {
 
     /// A returned balance proves only that the ledger includes the person, never that history is exhaustive.
     var hasReturnedBalance: Bool {
-        guard case .some(.visible(_)) = balances.value else { return false }
+        guard case .some(.visible) = balances.value else { return false }
         return balances.problem == nil
     }
 
