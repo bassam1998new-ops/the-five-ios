@@ -17,7 +17,11 @@ struct ApplicationOfferTests {
     private func setup(candidate index: Int = 0) async throws -> Setup {
         let signedIn = try await SignedIn(.owner, server: PreviewServer(enabling: ["hiring"]))
         let context = try await signedIn.context(
-            features: [.hiring], destinations: [.management(.candidates), .management(.pipeline), .management(.roles)]
+            features: [.hiring], destinations: [
+                .management(.candidates),
+                .management(.hiringPipeline),
+                .management(.roles),
+            ]
         )
         let parent = CandidatesModel(context: context)
         await parent.reload()
