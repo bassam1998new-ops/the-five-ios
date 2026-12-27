@@ -36,11 +36,12 @@ final class PageTourUITests: XCTestCase {
 private extension PageTourUITests {
     func tour(_ language: String, person: String, space: String, tabs: [TourTab]) {
         let journey = AppJourney(self, language, person: person, features: AppJourney.everyFeature)
+        let management = space == "management"
         for tab in tabs {
-            guard open(tab, among: tabs, journey: journey) else { return }
+            guard open(tab, among: tabs, journey: journey, management: management) else { return }
             let prefix = "\(space)-\(tab.root.name)"
             journey.capture(prefix)
-            guard openRows(tab, journey: journey, prefix: prefix) else { return }
+            guard openRows(tab, journey: journey, prefix: prefix, management: management) else { return }
         }
     }
 
@@ -55,18 +56,18 @@ private extension PageTourUITests {
     /// One element-bound collection prior to each tab tap. Sorting preserves duplicate identities;
     /// the actual matching button, not a newly evaluated index or first match, receives the tap.
     func tabButton(
-        _ tab: TourTab, among tabs: [TourTab], bar: XCUIElement, language: String
+        _ tab: TourTab, among tabs: [TourTab], bar: XCUIElement, journey: AppJourney, management: Bool
     ) -> XCUIElement? {
         let buttons = bar.buttons.allElementsBoundByAccessibilityElement.map {
-            (element: $0, identity: "\($0.identifier):\($0.label)")
+            (element: $0, identity: journey.nativeTabIdentity($0, management: management))
         }
         let actual = buttons.reduce(into: [String]()) { $0.append($1.identity) }.sorted()
-        let expected = tabs.map { "\($0.symbol):\($0.root.title(language))" }.sorted()
+        let expected = tabs.map { "\($0.symbol):\($0.root.title(journey.language))" }.sorted()
         guard actual == expected else {
             XCTFail("Expected exact native tab identities \(expected), got \(actual)")
             return nil
         }
-        let matches = buttons.filter { $0.identity == "\(tab.symbol):\(tab.root.title(language))" }
+        let matches = buttons.filter { $0.identity == "\(tab.symbol):\(tab.root.title(journey.language))" }
         guard matches.count == 1, let button = matches.first?.element,
               button.isHittable, button.frame.intersects(bar.frame)
         else {
@@ -76,18 +77,19 @@ private extension PageTourUITests {
         return button
     }
 
-    func open(_ tab: TourTab, among tabs: [TourTab], journey: AppJourney) -> Bool {
+    func open(_ tab: TourTab, among tabs: [TourTab], journey: AppJourney, management: Bool = false) -> Bool {
         guard let bar = tabBar(journey),
-              let button = tabButton(tab, among: tabs, bar: bar, language: journey.language) else { return false }
+              let button = tabButton(tab, among: tabs, bar: bar, journey: journey, management: management)
+        else { return false }
         button.tap()
-        return ready(tab.root, tab: tab, journey: journey)
+        return ready(tab.root, tab: tab, journey: journey, management: management)
     }
 
     /// The expected catalogue rows are independent of which lazy list rows the first snapshot creates.
-    func openRows(_ tab: TourTab, journey: AppJourney, prefix: String) -> Bool {
+    func openRows(_ tab: TourTab, journey: AppJourney, prefix: String, management: Bool) -> Bool {
         for page in tab.pages {
             guard openRow(page, journey: journey),
-                  ready(page, tab: tab, journey: journey) else { return false }
+                  ready(page, tab: tab, journey: journey, management: management) else { return false }
             journey.capture("\(prefix)-\(page.name)")
             guard goBack(from: page, to: tab.root, journey: journey) else { return false }
         }
@@ -148,7 +150,7 @@ private extension PageTourUITests {
     }
 
     /// Wait for actual content before the old loading/problem gate; validate the active page afterward.
-    func ready(_ page: TourPage, tab: TourTab, journey: AppJourney) -> Bool {
+    func ready(_ page: TourPage, tab: TourTab, journey: AppJourney, management: Bool) -> Bool {
         guard exists(navigationQuery(page, journey: journey).firstMatch, "navigation to \(page.name)") else {
             return false
         }
@@ -157,9 +159,9 @@ private extension PageTourUITests {
               settled(page, journey: journey) else { return false }
         // A first-match wait is not acceptance: check the actual active view now.
         guard let bar = tabBar(journey), let nav = navigationBar(page, journey: journey) else { return false }
-        let selectedMatches = bar.buttons.matching(NSPredicate(
-            format: "identifier == %@ AND label == %@", tab.symbol, tab.root.title(journey.language)
-        )).allElementsBoundByAccessibilityElement
+        let selectedMatches = bar.buttons.allElementsBoundByAccessibilityElement.filter {
+            journey.nativeTabIdentity($0, management: management) == "\(tab.symbol):\(tab.root.title(journey.language))"
+        }
         guard let selected = oneHittable(selectedMatches, note: tab.root.name), selected.isSelected else {
             XCTFail("The \(tab.root.name) tab must be selected while viewing \(page.name)")
             return false

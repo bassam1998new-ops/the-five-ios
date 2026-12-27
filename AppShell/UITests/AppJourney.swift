@@ -85,6 +85,17 @@ struct AppJourney {
         return target.frame.midY > keyboard.frame.minY - suggestionsHeight
     }
 
+    /// Apple Silicon exposed an empty native AX identifier for the selected Arabic Management Home tab.
+    /// The product supplies the house symbol; no other tab, language or unselected state gets an alternate identity.
+    func nativeTabIdentity(_ button: XCUIElement, management: Bool) -> String {
+        let identifier = button.identifier
+        let label = button.label
+        if management, language == "ar", identifier.isEmpty, label == "الرئيسية", button.isSelected {
+            return "house:\(label)"
+        }
+        return "\(identifier):\(label)"
+    }
+
     /// The last tab is the person's own page in the employee space.
     func openLastTab() {
         let bar = app.tabBars.firstMatch
