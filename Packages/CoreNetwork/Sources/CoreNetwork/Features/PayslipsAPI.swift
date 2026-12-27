@@ -1,5 +1,6 @@
 import CoreAuth
 import Foundation
+import HTTPTypes
 import OpenAPIRuntime
 
 public struct PayslipSummary: Sendable, Equatable, Hashable, Identifiable {
@@ -173,15 +174,26 @@ public extension LiveAPI {
     /// The bytes of the caller's own payslip as a PDF. Only offered when the server turns the feature on.
     /// They are private: nothing on the way keeps a copy.
     func myPayslipPDF(_ scope: SessionScope, id: UUID) async -> Result<Data, APIProblem> {
-        await read(scope) { client in
+        await reviewedPayslipPDF(scope, id: id).mapError(\.problem)
+    }
+
+    /// Only this operation preserves the exact canonical feature refusal, not arbitrary 501/other errors.
+    func reviewedPayslipPDF(_ scope: SessionScope, id: UUID) async -> Result<Data, PayslipPDFRefusal> {
+        do {
+            let client = network.generatedScopedClient(
+                serverURL: serverURL, scope: scope, authorization: authorization,
+                transport: transport, middlewares: [PayslipPDFProblemMiddleware()]
+            )
             let body = try await client.getMyPayslipPdf(path: .init(id: id.uuidString.lowercased())).ok.body.pdf
             let bytes = try await Data(collecting: body, upTo: 10 * 1024 * 1024)
-            // The generated response already admits application/pdf. A non-PDF or truncated answer
-            // must never be written to the system viewer as if it were a valid payslip document.
             guard bytes.starts(with: Data("%PDF-".utf8)),
                   bytes.suffix(1024).range(of: Data("%%EOF".utf8)) != nil
             else { throw APIProblem(.unreachable) }
-            return bytes
+            guard await authorization.owns(scope), !Task.isCancelled else { throw APIProblem(.signedOut) }
+            return .success(bytes)
+        } catch {
+            let underlying = (error as? ClientError)?.underlyingError ?? error
+            return .failure(underlying as? PayslipPDFRefusal ?? PayslipPDFRefusal(APIProblem(underlying)))
         }
     }
 
@@ -200,4 +212,33 @@ private func payslipSummary(
     return try PayslipSummary(
         id: employeeUUID(id), period: period, currency: employeeText(currency), net: employeeAmount(net), paidAt: paid
     )
+}
+
+public struct PayslipPDFRefusal: Error, Sendable, Equatable {
+    public let problem: APIProblem
+    public let isFeatureUnavailable: Bool
+
+    public init(_ problem: APIProblem, isFeatureUnavailable: Bool = false) {
+        self.problem = problem
+        self.isFeatureUnavailable = isFeatureUnavailable
+    }
+}
+
+private struct PayslipPDFProblemMiddleware: ClientMiddleware {
+    func intercept(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, content) = try await next(request, body, baseURL)
+        guard response.status.code >= 300 else { return (response, content) }
+        var envelope: Components.Schemas.ErrorEnvelope?
+        if let content, let data = try? await Data(collecting: content, upTo: 64 * 1024) {
+            envelope = try? JSONDecoder().decode(Components.Schemas.ErrorEnvelope.self, from: data)
+        }
+        throw PayslipPDFRefusal(
+            APIProblem(status: response.status.code, envelope: envelope),
+            isFeatureUnavailable: response.status.code == 501 && envelope?.ok == false
+                && envelope?.error.code == "not_available"
+        )
+    }
 }
