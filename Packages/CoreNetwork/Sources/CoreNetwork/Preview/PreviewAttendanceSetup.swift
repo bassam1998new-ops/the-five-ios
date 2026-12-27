@@ -85,8 +85,10 @@ enum PreviewAttendanceSetup {
                 "lastOut": .null, "lateMin": late.map(PreviewJSON.number) ?? .null,
             ]
         }
-        let rows = [row(0, "present", "07:00", nil), row(1, "present", "07:25", 25),
-                    row(2, "on_leave", nil, nil)]
+        let rows = [
+            row(0, "present", "07:00", nil), row(1, "present", "07:25", 25),
+            row(2, "on_leave", nil, nil),
+        ]
         var result: PreviewJSON = [
             "date": .string(date), "evaluatedForCairoDate": .string(PreviewClock.day(0)),
             "numbers": ["present": 2, "late": 1, "missing": 0, "pending": 0, "onLeave": 1],

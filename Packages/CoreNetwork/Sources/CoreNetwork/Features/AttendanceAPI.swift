@@ -214,10 +214,10 @@ public extension LiveAPI {
                     workedMinutes: item.workedMinutes, placeName: item.placeName
                 )
             }
+            let summary = data.summary
+            let counts = [summary.present, summary.late, summary.absent, summary.leave, summary.totalMinutes]
             guard days.allSatisfy({ $0.day.hasPrefix(month + "-") }), Set(days.map(\.day)).count == days.count,
-                  [data.summary.present, data.summary.late, data.summary.absent, data.summary.leave,
-                   data.summary.totalMinutes].allSatisfy({ $0 >= 0 }),
-                  days.allSatisfy({ ($0.workedMinutes ?? 0) >= 0 })
+                  counts.allSatisfy({ $0 >= 0 }), days.allSatisfy({ ($0.workedMinutes ?? 0) >= 0 })
             else { throw APIProblem(.unreachable) }
             return AttendanceMonth(
                 month: data.month, present: data.summary.present, late: data.summary.late,

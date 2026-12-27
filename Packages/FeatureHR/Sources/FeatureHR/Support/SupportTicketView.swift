@@ -20,7 +20,7 @@ struct SupportTicketView: View {
                     if model.canReply { answer }
                 }
             } else {
-                LiveStateView(model.thread, language: copy.language, retry: { await model.load() }) { _ in
+                LiveStateView(model.thread, language: copy.language, retry: model.load) { _ in
                     EmptyView()
                 }
             }

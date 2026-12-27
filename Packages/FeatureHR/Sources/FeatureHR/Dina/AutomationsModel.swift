@@ -103,6 +103,12 @@ final class AutomationsModel {
 
         let response = await api.pauseDinaAutomation(context.scope, key: key, id: reviewed.id)
         guard admitted, !Task.isCancelled else { return }
+        await settle(response, reviewed: reviewed, key: key)
+    }
+
+    private func settle(
+        _ response: Result<UUID, APIProblem>, reviewed: AutomationPause, key: UUID
+    ) async {
         switch response {
         case .success:
             await load()

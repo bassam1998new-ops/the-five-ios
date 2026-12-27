@@ -50,18 +50,20 @@ extension ApprovalsModel {
             guard let self, isCurrent() else { return .failure(APIProblem(.denied)) }
             let canStart = original.map { $0.canDecide && currentItem(id) == $0 } ?? false
             guard canStart || canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
-            let result = await intents.run(id, intent: .question(draft), proposedKey: key, canStart: canStart) {
-                originalKey, retry in
-                if retry {
-                    switch await Self.landed(draft, on: id, api: self.api, scope: self.scope) {
-                    case let .success(receipt?): return .success(receipt)
-                    case .success(nil): break
-                    case let .failure(problem): return .failure(problem)
+            let result = await intents.run(
+                id, intent: .question(draft), proposedKey: key, canStart: canStart,
+                send: { originalKey, retry in
+                    if retry {
+                        switch await Self.landed(draft, on: id, api: self.api, scope: self.scope) {
+                        case let .success(receipt?): return .success(receipt)
+                        case .success(nil): break
+                        case let .failure(problem): return .failure(problem)
+                        }
                     }
+                    guard self.isCurrent() else { return .failure(APIProblem(.denied)) }
+                    return await self.sendQuestion(id, draft, key: originalKey)
                 }
-                guard self.isCurrent() else { return .failure(APIProblem(.denied)) }
-                return await self.sendQuestion(id, draft, key: originalKey)
-            }
+            )
             if case let .failure(problem) = result, problem.kind != .savedEarlier {
                 await askFailed(id, problem)
             }

@@ -200,9 +200,8 @@ struct InterviewDetailView: View {
     @ViewBuilder
     private func actions(_ interview: HiringInterview) -> some View {
         let intent = model.intent(id)
-        if model.canChange, intent?.isLocked != true, interview.status.isOpen,
-           interview.canReschedule || interview.canRecordOutcome || interview.canCancel
-        {
+        let offersChange = interview.canReschedule || interview.canRecordOutcome || interview.canCancel
+        if model.canChange, intent?.isLocked != true, interview.status.isOpen, offersChange {
             Section {
                 if interview.canReschedule {
                     FiveButton(copy("interview.action.reschedule"), role: .secondary) {

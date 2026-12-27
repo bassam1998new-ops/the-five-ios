@@ -75,6 +75,10 @@ struct ApplicationInterviewDetailPage: View {
         Binding(get: { review != nil }, set: { if !$0 { review = nil } })
     }
 
+    private func mayOpenMeeting(_ row: HiringInterview, link: URL) -> Bool {
+        row.status.isOpen && ApplicationInterviewDraft.isPlaceValid(link.absoluteString)
+    }
+
     private func facts(_ row: HiringInterview) -> some View {
         Section {
             Text(row.title ?? copy.kind(row.kind))
@@ -87,9 +91,7 @@ struct ApplicationInterviewDetailPage: View {
             HiringFact(copy("interview.starts"), copy.when(row.startsAt))
             HiringFact(copy("interview.ends"), row.endsAt.map { copy.when($0) })
             HiringFact(copy("interview.place"), row.locationOrLink)
-            if let link = row.meetingLink, row.status.isOpen,
-               ApplicationInterviewDraft.isPlaceValid(link.absoluteString)
-            {
+            if let link = row.meetingLink, mayOpenMeeting(row, link: link) {
                 Link(destination: link) {
                     Label(copy("interview.openLink"), systemImage: "video")
                         .frame(minHeight: CGFloat.five.minTapTarget)

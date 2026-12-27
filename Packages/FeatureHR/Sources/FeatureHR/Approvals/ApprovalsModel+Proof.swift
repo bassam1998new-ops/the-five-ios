@@ -30,9 +30,7 @@ extension ApprovalsModel {
         }
         for id in missing { proofModels.removeValue(forKey: id)?.retire() }
         // A previously open service proof belongs only to its still-admitted row.
-        if let id = requestProof.presentedID,
-           currentItem(.init(kind: .service, id: id)) == nil
-        {
+        if let id = requestProof.presentedID, currentItem(.init(kind: .service, id: id)) == nil {
             requestProof.invalidateScoped()
         }
     }

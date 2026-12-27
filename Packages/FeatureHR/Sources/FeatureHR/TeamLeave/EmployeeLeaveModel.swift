@@ -86,8 +86,8 @@ final class EmployeeLeaveModel {
                 return .failure(APIProblem(.denied))
             }
             let id = ApprovalItem.ID(kind: .leave, id: undo.id)
-            return await intents.run(id, intent: .withdrawal(undo), proposedKey: key, canStart: row.canUndo) {
-                originalKey, _ in
+            let intent = ApprovalIntent.withdrawal(undo)
+            return await intents.run(id, intent: intent, proposedKey: key, canStart: row.canUndo) { originalKey, _ in
                 await self.context.managementAPI.undoLeaveApproval(self.context.scope, key: originalKey, undo)
             }
         }

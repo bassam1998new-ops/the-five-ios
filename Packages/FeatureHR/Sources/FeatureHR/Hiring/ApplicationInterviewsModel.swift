@@ -311,12 +311,11 @@ extension CandidatesModel {
         let selection = ApplicationInterviewSelection(
             candidateID: candidate, roleID: application.roleID, applicationID: application.id
         )
-        if let existing = applicationInterviewModels[application.id], existing.selection == selection,
-           !existing.hasRetired
-        {
+        let prior = applicationInterviewModels[application.id]
+        if let existing = prior, existing.selection == selection, !existing.hasRetired {
             return existing
         }
-        applicationInterviewModels[application.id]?.retire()
+        prior?.retire()
         let history = ApplicationInterviewsModel(context: interviews.context, selection: selection)
         applicationInterviewModels[application.id] = history
         return history

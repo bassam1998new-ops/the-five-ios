@@ -63,9 +63,9 @@ public final class InterviewIntentStoreOwner {
 
     public init() {}
 
-    public func store(scope: SessionScope, authorityRevision: Int, space: HRSpace,
-                      isCurrent: Bool) -> InterviewIntentStore
-    {
+    public func store(
+        scope: SessionScope, authorityRevision: Int, space: HRSpace, isCurrent: Bool
+    ) -> InterviewIntentStore {
         guard isCurrent else {
             let stale = InterviewIntentStore(scope: scope, authorityRevision: authorityRevision, space: space)
             stale.retire()
@@ -139,9 +139,10 @@ final class InterviewIntent {
 
     /// The lock is claimed before awaiting a read, so another entry path cannot start a competing PATCH.
     @discardableResult
-    func submit(_ draft: ApplicationInterviewDraft, selection: ApplicationInterviewSelection? = nil,
-                context: HRFeatureContext, verify: Verify) async -> Bool
-    {
+    func submit(
+        _ draft: ApplicationInterviewDraft, selection: ApplicationInterviewSelection? = nil,
+        context: HRFeatureContext, verify: Verify
+    ) async -> Bool {
         guard context.isCurrent(), draft.id == id, !isLocked,
               selection == nil || selection?.applicationID == draft.applicationID
         else {

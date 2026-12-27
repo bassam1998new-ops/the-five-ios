@@ -10,9 +10,7 @@ struct WorkspaceView: View {
     let workspace: Workspace
 
     var body: some View {
-        if let space = model.space(in: workspace),
-           let lease = model.featureRetirement(in: workspace, space: space)
-        {
+        if let space = model.space(in: workspace), let lease = model.featureRetirement(in: workspace, space: space) {
             SpaceView(
                 model: model, workspace: workspace, space: space, spaceLease: lease,
                 destinations: model.destinations(in: workspace, space: space)
@@ -94,9 +92,8 @@ struct SpaceView: View {
 
     @ViewBuilder
     private func page(_ destination: HRSpaceDestination) -> some View {
-        if let lease = model.featureRetirement(in: workspace, space: space, destination: destination),
-           current(lease), model.destinations(in: workspace, space: space).contains(destination)
-        {
+        let lease = model.featureRetirement(in: workspace, space: space, destination: destination)
+        if let lease, current(lease), model.destinations(in: workspace, space: space).contains(destination) {
             let pageContext = context(lease: lease, destination: destination)
             let dossier = destination == .management(.people)
                 ? model.personDossierAdmission(in: workspace, space: space) : nil
@@ -224,11 +221,13 @@ struct SpaceView: View {
         guard tab != .home, let destination = rootPage(of: tab) else { return copy(tab.titleKey) }
         return copy(destination.entry.titleKey)
     }
+}
 
+private extension SpaceView {
     // MARK: Toolbar
 
     @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
+    var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { spaceMenu }
         if SearchModel.isAvailable(context) {
             ToolbarItem(placement: .topBarTrailing) {
@@ -240,7 +239,7 @@ struct SpaceView: View {
     }
 
     @ViewBuilder
-    private var spaceMenu: some View {
+    var spaceMenu: some View {
         let spaces = model.spaces(in: workspace)
         if spaces.count > 1 {
             Menu {
@@ -272,7 +271,7 @@ struct SpaceView: View {
         }
     }
 
-    private var accountMenu: some View {
+    var accountMenu: some View {
         Menu {
             Section(workspace.organizationName) {
                 Button(copy("shell.languageEnglish")) { if current(spaceLease) { model.language = .english } }
@@ -289,7 +288,7 @@ struct SpaceView: View {
     }
 
     @ViewBuilder
-    private var updateNotice: some View {
+    var updateNotice: some View {
         if let url = model.recommendedUpdate {
             HStack(spacing: CGFloat.five.space12) {
                 Text(workspaceCopy("gate.recommended"))
@@ -312,25 +311,25 @@ struct SpaceView: View {
 
     // MARK: Copy
 
-    private func name(_ space: HRSpace) -> String {
+    func name(_ space: HRSpace) -> String {
         switch space {
         case .management: copy("space.management")
         case .employee: copy(workspace.employeeID == nil ? "space.work" : "space.employee")
         }
     }
 
-    private func shortName(_ space: HRSpace) -> String {
+    func shortName(_ space: HRSpace) -> String {
         switch space {
         case .management: copy("space.managementCompact")
         case .employee: copy(workspace.employeeID == nil ? "space.work" : "space.employeeCompact")
         }
     }
 
-    private func copy(_ key: String) -> String {
+    func copy(_ key: String) -> String {
         FiveLocalization.text(key, language: model.language)
     }
 
-    private func workspaceCopy(_ key: String) -> String {
+    func workspaceCopy(_ key: String) -> String {
         FiveFeatureLocalization.text(key, language: model.language, table: "Workspace")
     }
 }

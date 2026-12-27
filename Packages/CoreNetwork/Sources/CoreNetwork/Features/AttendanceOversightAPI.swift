@@ -112,8 +112,8 @@ public extension LiveAPI {
                   ServerDate.isDay(data.evaluatedForCairoDate) else { throw APIProblem(.unreachable) }
             let people = try data.people.map { row in
                 try selectedDayRow(
-                    id: row.employeeId, name: row.name, state: row.state, firstIn: row.firstIn,
-                    lastOut: row.lastOut, lateMin: row.lateMin
+                    id: row.employeeId, name: row.name, state: row.state,
+                    readings: (row.firstIn, row.lastOut), lateMin: row.lateMin
                 )
             }
             guard Set(people.map(\.id)).count == people.count else { throw APIProblem(.unreachable) }
@@ -129,9 +129,9 @@ public extension LiveAPI {
         }
     }
 
-    func selectedTeamDay(_ scope: SessionScope, person: UUID,
-                         date: String) async -> Result<SelectedTeamDay, APIProblem>
-    {
+    func selectedTeamDay(
+        _ scope: SessionScope, person: UUID, date: String
+    ) async -> Result<SelectedTeamDay, APIProblem> {
         guard ServerDate.isDay(date) else { return .failure(APIProblem(.invalid)) }
         return await read(scope) { client in
             let response = try await client.getAttendanceTeamDay(
@@ -142,8 +142,8 @@ public extension LiveAPI {
             else { throw APIProblem(.unreachable) }
             guard let selected = data.person else { throw APIProblem(.notFound) }
             let row = try selectedDayRow(
-                id: selected.employeeId, name: selected.name, state: selected.state, firstIn: selected.firstIn,
-                lastOut: selected.lastOut, lateMin: selected.lateMin
+                id: selected.employeeId, name: selected.name, state: selected.state,
+                readings: (selected.firstIn, selected.lastOut), lateMin: selected.lateMin
             )
             guard row.id == person else { throw APIProblem(.unreachable) }
             // This route can also return the all-org projection. Never retain it for the selected person.
@@ -186,13 +186,13 @@ private func checkedLateMinutes(_ value: Double?) throws -> Int? {
 }
 
 private func selectedDayRow(
-    id: String, name: String, state: String, firstIn: String?, lastOut: String?, lateMin: Double?
+    id: String, name: String, state: String, readings: (firstIn: String?, lastOut: String?), lateMin: Double?
 ) throws -> TeamDayRow {
     let late = try checkedLateMinutes(lateMin)
     return try TeamDayRow(
         id: AttendanceWire.id(id), name: employeeText(name),
         state: TeamDayState(word: state, lateMinutes: late),
-        firstIn: AttendanceWire.clock(firstIn), lastOut: AttendanceWire.clock(lastOut), lateMinutes: late
+        firstIn: AttendanceWire.clock(readings.firstIn), lastOut: AttendanceWire.clock(readings.lastOut), lateMinutes: late
     )
 }
 

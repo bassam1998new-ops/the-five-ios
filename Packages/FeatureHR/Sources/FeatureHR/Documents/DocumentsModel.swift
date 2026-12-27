@@ -162,10 +162,11 @@ final class DocumentsModel: PersonDossierRetiring {
         guard !Task.isCancelled, documents === load,
               audience != .mine || (admitsOwn && !isBackgrounded) else { return }
         note(problem)
-        if let presented = preview.presentedID,
-           problem != nil || documents.value?.contains(where: { $0.id == presented }) != true
-        {
-            if audience == .mine { preview.invalidateScoped() } else { preview.url = nil }
+        if let presented = preview.presentedID {
+            let stillListed = documents.value?.contains(where: { $0.id == presented }) == true
+            if problem != nil || !stillListed {
+                if audience == .mine { preview.invalidateScoped() } else { preview.url = nil }
+            }
         }
         if audience == .everyone, documents.value != nil {
             names = await context.peopleNames()

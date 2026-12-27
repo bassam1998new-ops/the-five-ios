@@ -301,9 +301,8 @@ extension AppModel {
         accessUnverified = false
         let enabled = updatesScope == scope ? features : features.subtracting([.releaseNotes])
         let candidate = Workspace.admitted(scope: scope, record: record, features: enabled, validUntil: validUntil)
-        if let previous = workspace, previous.entitlements.isValid(at: now()),
-           previous.hasSameAuthority(as: candidate)
-        {
+        let previous = workspace
+        if let previous, previous.entitlements.isValid(at: now()), previous.hasSameAuthority(as: candidate) {
             workspace = candidate.withIdentity(previous.id)
         } else {
             workspace = candidate

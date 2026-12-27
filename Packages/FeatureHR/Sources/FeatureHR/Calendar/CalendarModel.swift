@@ -233,11 +233,14 @@ final class CalendarModel {
     func delete(_ event: CalendarEvent) async -> Bool {
         guard canChange(event) else { return false }
         let interval = dayQuestion?.interval ?? question.interval
-        return await write.runReviewed(context, reload: load, retryReview: { [context] in
-            await Self.reviewDelete(event, interval: interval, context: context)
-        }) { [context] key in
+        let submit: @MainActor (UUID) async -> Result<UUID, APIProblem> = { [context] key in
             await context.currentWorkAPI.deleteCalendarEvent(context.scope, key: key, id: event.id)
-        } != nil
+        }
+        return await write.runReviewed(
+            context, reload: load, retryReview: { [context] in
+                await Self.reviewDelete(event, interval: interval, context: context)
+            }, submit
+        ) != nil
     }
 
     /// The delete route has no CAS. Read the original range (including all statuses) and
@@ -261,9 +264,7 @@ final class CalendarModel {
         write.clear()
         let day = selectedDay ?? WorkplaceTime.day(of: period.contains(now()) ? now() : period.interval.start)
         let start = WorkplaceTime.instant(day: day, clock: "10:00") ?? now()
-        return CalendarFormModel(context: context, event: event, start: start,
-                                 write: write)
-        { [weak self] saved, status in
+        let finished: @MainActor (Date?, CalendarEventStatus?) async -> Void = { [weak self] saved, status in
             if let saved {
                 self?.show(saved)
             }
@@ -272,6 +273,9 @@ final class CalendarModel {
             }
             await self?.load()
         }
+        return CalendarFormModel(
+            context: context, event: event, start: start, write: write, finished: finished
+        )
     }
 }
 

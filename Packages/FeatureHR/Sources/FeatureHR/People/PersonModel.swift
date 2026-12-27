@@ -171,8 +171,9 @@ public final class PersonModel: PersonDossierRetiring {
         savedKey = nil
         form = PersonFormModel(
             context: context, person: person,
-            stillCurrent: { [weak self] in self?.canEdit == true && self?.record.value == person }
-        ) { [weak self] in await self?.detailsSaved() }
+            stillCurrent: { [weak self] in self?.canEdit == true && self?.record.value == person },
+            onSaved: { [weak self] in await self?.detailsSaved() }
+        )
     }
 
     public func setStatus(_ status: PersonStatus) async {

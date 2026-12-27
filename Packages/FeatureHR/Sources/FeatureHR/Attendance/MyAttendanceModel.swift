@@ -93,10 +93,11 @@ final class MyAttendanceModel {
             current: { [weak self] in
                 guard let self, isAdmitted, corrections.problem == nil, !corrections.isLoading else { return nil }
                 return corrections.value?.first { $0.id == correction }
+            },
+            reload: { [weak self] in
+                await self?.loadCorrections()
             }
-        ) { [weak self] in
-            await self?.loadCorrections()
-        }
+        )
         proofs[correction] = model
         return model
     }

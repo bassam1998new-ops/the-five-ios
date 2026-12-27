@@ -108,24 +108,6 @@ final class DinaChatModel {
         }
     }
 
-    func loadLimits() async {
-        guard admitted else { return }
-        let ticket = UUID()
-        limitsTicket = ticket
-        let result = await api().dinaLimits(context.scope)
-        guard admitted, limitsTicket == ticket, !Task.isCancelled else { return }
-        switch result {
-        case let .success(value): limits = value
-        case let .failure(problem):
-            // A count that may be out of date is not shown.
-            limits = nil
-            // Only the owner and HR may see usage, so a refusal just leaves it out.
-            if problem.kind != .denied {
-                note(problem)
-            }
-        }
-    }
-
     func startNew() async {
         guard admitted else { return }
         let running = halt()
@@ -142,32 +124,6 @@ final class DinaChatModel {
         await cancel(running)
         guard admitted, epoch == selection, conversationID == id else { return }
         await reloadHistory()
-    }
-
-    func reloadHistory() async {
-        guard admitted, let id = conversationID else { return }
-        let history = history
-        let ticket = UUID()
-        historyTicket = ticket
-        let selection = epoch
-        let api = api()
-        var bounded = false
-        let problem = await history.load { [context] in
-            let result = await api.dinaConversation(context.scope, id: id)
-            if case let .success(value) = result { bounded = value.reachedServerBound }
-            return result.map(\.messages)
-        }
-        guard admitted, !Task.isCancelled, historyTicket == ticket, epoch == selection,
-              conversationID == id, self.history === history
-        else {
-            return
-        }
-        if let problem {
-            note(problem)
-        } else if entries.isEmpty, let messages = history.value {
-            historyBound = bounded
-            entries = messages.map { Entry(id: $0.id, mine: $0.author == .person, text: $0.text) }
-        }
     }
 
     func send() async {
@@ -318,5 +274,51 @@ final class DinaChatModel {
         forget()
         accessLost()
         context.report(problem)
+    }
+}
+
+extension DinaChatModel {
+    func loadLimits() async {
+        guard admitted else { return }
+        let ticket = UUID()
+        limitsTicket = ticket
+        let result = await api().dinaLimits(context.scope)
+        guard admitted, limitsTicket == ticket, !Task.isCancelled else { return }
+        switch result {
+        case let .success(value): limits = value
+        case let .failure(problem):
+            // A count that may be out of date is not shown.
+            limits = nil
+            // Only the owner and HR may see usage, so a refusal just leaves it out.
+            if problem.kind != .denied {
+                note(problem)
+            }
+        }
+    }
+
+    func reloadHistory() async {
+        guard admitted, let id = conversationID else { return }
+        let history = history
+        let ticket = UUID()
+        historyTicket = ticket
+        let selection = epoch
+        let api = api()
+        var bounded = false
+        let problem = await history.load { [context] in
+            let result = await api.dinaConversation(context.scope, id: id)
+            if case let .success(value) = result { bounded = value.reachedServerBound }
+            return result.map(\.messages)
+        }
+        guard admitted, !Task.isCancelled, historyTicket == ticket, epoch == selection,
+              conversationID == id, self.history === history
+        else {
+            return
+        }
+        if let problem {
+            note(problem)
+        } else if entries.isEmpty, let messages = history.value {
+            historyBound = bounded
+            entries = messages.map { Entry(id: $0.id, mine: $0.author == .person, text: $0.text) }
+        }
     }
 }

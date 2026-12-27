@@ -145,12 +145,15 @@ final class SupportFormModel: Identifiable {
         guard context.has(.support), !write.isLocked else { return false }
         let sending = write
         let request = request
-        let saved: UUID? = await sending.run(context, reload: { [weak self] in
-            guard let self, context.has(.support), write === sending else { return }
-            await reload()
-        }) { [access] in
+        let submit: @MainActor () async -> Result<UUID, APIProblem> = { [access] in
             await access.createSupportTicket(request)
         }
+        let saved: UUID? = await sending.run(
+            context, reload: { [weak self] in
+                guard let self, context.has(.support), write === sending else { return }
+                await reload()
+            }, submit
+        )
         return context.has(.support) && write === sending && !Task.isCancelled && saved != nil
     }
 

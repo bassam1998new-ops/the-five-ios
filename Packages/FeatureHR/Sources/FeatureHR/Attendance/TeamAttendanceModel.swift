@@ -100,9 +100,10 @@ final class PersonMonthModel {
     private(set) var shownMonth: String
     private let latest: String
 
-    init(context: HRFeatureContext, person: TeamPerson, month: String, initialDay: String? = nil,
-         latestMonth: String? = nil)
-    {
+    init(
+        context: HRFeatureContext, person: TeamPerson, month: String, initialDay: String? = nil,
+        latestMonth: String? = nil
+    ) {
         self.context = context
         self.person = person
         shownMonth = month

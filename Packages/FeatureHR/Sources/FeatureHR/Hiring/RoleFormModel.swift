@@ -195,14 +195,16 @@ final class RoleFormModel {
         let fields = changes
         guard let original else { return await create(fields, owner) }
         let id = original.id
-        let result = await update.run(owner.context, intent: .fields(original, fields), retryReview: { [weak owner] in
-            await owner?.reviewRole(original) ?? .failure(APIProblem(.denied))
-        }) { [weak owner] key in
-            guard let owner else { return .failure(APIProblem(.denied)) }
-            return await owner.api.updateHiringRole(owner.scope, key: key, id: id, fields)
-        } check: { [weak owner] in
-            await owner?.check(id) { fields.isApplied(to: $0) } ?? .failure(APIProblem(.denied))
-        }
+        let result = await update.run(
+            owner.context, intent: .fields(original, fields), retryReview: { [weak owner] in
+                await owner?.reviewRole(original) ?? .failure(APIProblem(.denied))
+            }, send: { [weak owner] key in
+                guard let owner else { return .failure(APIProblem(.denied)) }
+                return await owner.api.updateHiringRole(owner.scope, key: key, id: id, fields)
+            }, check: { [weak owner] in
+                await owner?.check(id) { fields.isApplied(to: $0) } ?? .failure(APIProblem(.denied))
+            }
+        )
         switch result {
         case let .success(role):
             isSaved = true

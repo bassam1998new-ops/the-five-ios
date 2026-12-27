@@ -51,9 +51,10 @@ final class ProjectDetailModel {
     private var pendingMember: ProjectMemberFormModel?
     private let listChanged: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(),
-         listChanged: @escaping @MainActor () async -> Void)
-    {
+    init(
+        context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(),
+        listChanged: @escaping @MainActor () async -> Void
+    ) {
         self.context = context
         self.id = id
         self.write = write
@@ -176,9 +177,10 @@ final class ProjectFormModel: Identifiable {
     private(set) var errorKey: String?
     private let reload: @MainActor () async -> Void
 
-    init(context: HRFeatureContext, project: Project?, write: OnceWrite = OnceWrite(),
-         reload: @escaping @MainActor () async -> Void)
-    {
+    init(
+        context: HRFeatureContext, project: Project?, write: OnceWrite = OnceWrite(),
+        reload: @escaping @MainActor () async -> Void
+    ) {
         self.context = context
         self.project = project
         self.write = write

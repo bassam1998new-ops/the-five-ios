@@ -131,9 +131,9 @@ final class HiringPages<Question: HiringQuestion, Rows: HiringList> where Rows.R
         await collectPages(question, wanted, read).map(\.rows)
     }
 
-    private func collectPages(_ question: Question, _ wanted: Int,
-                              _ read: Read) async -> Result<Collected, APIProblem>
-    {
+    private func collectPages(
+        _ question: Question, _ wanted: Int, _ read: Read
+    ) async -> Result<Collected, APIProblem> {
         var rows: [Rows.Row] = []
         var known: Set<UUID> = []
         var offset = 0

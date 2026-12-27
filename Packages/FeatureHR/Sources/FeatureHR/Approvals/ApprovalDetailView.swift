@@ -156,35 +156,14 @@ struct ApprovalDetailView: View {
         }
     }
 
-    @ViewBuilder
-    private func optionalFact(_ key: String, _ value: String?) -> some View {
-        if let value, !value.isEmpty {
-            fact(key, value)
-        }
-    }
-
-    private func fact(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(copy(key))
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-            Text(value)
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.ink)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
-    }
-
     private func withdrawalSummary(_ request: TeamLeaveRequest) -> String {
         "\(copy.name(.leave(request))) · \(copy.day(request.startDate)) – \(copy.day(request.endDate))"
     }
 
     @ViewBuilder
     private func withdrawalRow(_ item: ApprovalItem) -> some View {
-        if case let .leave(request) = item, request.canUndo, model.currentItem(id) == item,
-           !model.intents.isOpen(id), model.withdrawal.isOpen(to: request.id)
-        {
+        let canWithdraw = model.currentItem(id) == item && !model.intents.isOpen(id)
+        if case let .leave(request) = item, request.canUndo, canWithdraw, model.withdrawal.isOpen(to: request.id) {
             Section {
                 Button(LeaveCopy(language: language).text("undo.button"), role: .destructive) {
                     model.withdrawal.clear()
@@ -267,5 +246,27 @@ struct ApprovalDetailView: View {
             }
             .accessibilityIdentifier("approval-reject")
         }
+    }
+}
+
+private extension ApprovalDetailView {
+    @ViewBuilder
+    func optionalFact(_ key: String, _ value: String?) -> some View {
+        if let value, !value.isEmpty {
+            fact(key, value)
+        }
+    }
+
+    func fact(_ key: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy(key))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            Text(value)
+                .font(Font.five.body)
+                .foregroundStyle(Color.five.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }

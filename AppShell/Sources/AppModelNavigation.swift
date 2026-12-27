@@ -62,9 +62,8 @@ extension AppModel {
               destinations(in: workspace, space: savedNavigation.space).contains(savedNavigation.destination)
         else { return }
         arrival = savedNavigation.destination
-        if savedNavigation.destination == .employee(.payslips), workspace.employeeID != nil,
-           workspace.features.contains(.payslips), workspace.features.contains(.payslipPDF)
-        {
+        let restoresPayslip = savedNavigation.destination == .employee(.payslips) && workspace.employeeID != nil
+        if restoresPayslip, workspace.features.contains(.payslips), workspace.features.contains(.payslipPDF) {
             pendingPayslip = savedNavigation.payslipID
         }
     }

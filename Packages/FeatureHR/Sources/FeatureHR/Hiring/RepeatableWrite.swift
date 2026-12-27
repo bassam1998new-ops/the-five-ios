@@ -55,7 +55,7 @@ final class RepeatableWrite {
     @discardableResult
     func run<Receipt: Sendable>(
         _ context: HRFeatureContext, intent: RoleReviewedIntent, retryReview: @escaping Check,
-        _ send: @escaping @MainActor (UUID) async -> Result<Receipt, APIProblem>, check: @escaping Check
+        send: @escaping @MainActor (UUID) async -> Result<Receipt, APIProblem>, check: @escaping Check
     ) async -> Result<Receipt, APIProblem>? {
         guard context.isCurrent(), !isSending else { return nil }
         if let previous = self.intent {
@@ -86,18 +86,7 @@ final class RepeatableWrite {
         phase = .sending
         retryReviewBlocked = false
         if wasUncertain {
-            guard let retryReview else { phase = .unchecked; return nil }
-            let review = await retryReview()
-            guard self.key == key, context.isCurrent(), !Task.isCancelled else {
-                if self.key == key { phase = .unchecked }
-                return nil
-            }
-            guard case .success(true) = review else {
-                retryReviewBlocked = true
-                phase = .unchecked
-                if case let .failure(problem) = review { context.noteWorkProblem(problem) }
-                return nil
-            }
+            guard await verifyRetry(key, context) else { return nil }
         }
         let result = await send(key)
         guard self.key == key, context.isCurrent(), !Task.isCancelled else {
@@ -123,6 +112,22 @@ final class RepeatableWrite {
             finish(.refused(problem))
         }
         return result
+    }
+
+    private func verifyRetry(_ key: UUID, _ context: HRFeatureContext) async -> Bool {
+        guard let retryReview else { phase = .unchecked; return false }
+        let review = await retryReview()
+        guard self.key == key, context.isCurrent(), !Task.isCancelled else {
+            if self.key == key { phase = .unchecked }
+            return false
+        }
+        guard case .success(true) = review else {
+            retryReviewBlocked = true
+            phase = .unchecked
+            if case let .failure(problem) = review { context.noteWorkProblem(problem) }
+            return false
+        }
+        return true
     }
 
     func retryReviewed() async {

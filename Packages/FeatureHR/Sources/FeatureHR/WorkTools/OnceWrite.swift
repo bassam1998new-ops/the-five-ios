@@ -101,17 +101,7 @@ final class OnceWrite {
         phase = .sending
         retryReviewBlocked = false
         if wasUncertain, let retryReview {
-            let review = await retryReview()
-            guard reviewedID == id, context.isCurrent(), !Task.isCancelled else {
-                if reviewedID == id { phase = .unconfirmed }
-                return nil
-            }
-            guard case .success(true) = review else {
-                retryReviewBlocked = true
-                phase = .unconfirmed
-                if case let .failure(problem) = review { context.noteWorkProblem(problem) }
-                return nil
-            }
+            guard await reviewedRetryAllowed(id, context, retryReview) else { return nil }
         }
         let result = await send(id)
         guard reviewedID == id, context.isCurrent(), !Task.isCancelled else {
@@ -132,9 +122,7 @@ final class OnceWrite {
                 guard reviewedID == id, context.isCurrent() else { return nil }
                 finishReviewed(context)
                 savedEarlier = true
-            } else if problem.leavesWriteUnconfirmed || (wasUncertain
-                && [.tooMany, .signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind))
-            {
+            } else if remainsUnconfirmed(problem, wasUncertain: wasUncertain) {
                 phase = .unconfirmed
                 context.noteWorkProblem(problem)
                 await reload()
@@ -146,6 +134,28 @@ final class OnceWrite {
             }
             return nil
         }
+    }
+
+    private func reviewedRetryAllowed(
+        _ id: UUID, _ context: HRFeatureContext, _ reviewRequest: @MainActor () async -> Result<Bool, APIProblem>
+    ) async -> Bool {
+        let review = await reviewRequest()
+        guard reviewedID == id, context.isCurrent(), !Task.isCancelled else {
+            if reviewedID == id { phase = .unconfirmed }
+            return false
+        }
+        guard case .success(true) = review else {
+            retryReviewBlocked = true
+            phase = .unconfirmed
+            if case let .failure(problem) = review { context.noteWorkProblem(problem) }
+            return false
+        }
+        return true
+    }
+
+    private func remainsUnconfirmed(_ problem: APIProblem, wasUncertain: Bool) -> Bool {
+        problem.leavesWriteUnconfirmed || (wasUncertain
+            && [.tooMany, .signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind))
     }
 
     private func finishReviewed(_ context: HRFeatureContext) {

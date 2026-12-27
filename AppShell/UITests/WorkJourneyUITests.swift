@@ -80,137 +80,6 @@ final class WorkJourneyUITests: XCTestCase {
         XCTAssertFalse(journey.button("approval-approve").exists)
     }
 
-    /// Home lays out the requests button before the asynchronous list and dashboard settle.
-    /// Do not query hittability on the transient invalid frame or use an unbound fallback element.
-    @MainActor
-    private func openLoadedManagementRequests(_ journey: AppJourney) -> Bool {
-        let app = journey.app
-        let buttons = app.buttons.matching(NSPredicate(
-            format: "identifier == %@ AND label == %@", "management-open-requests", "See all requests"
-        ))
-        let deadline = Date().addingTimeInterval(30)
-        var priorFrame: CGRect?
-        var scrolled = false
-        while Date() < deadline {
-            if let viewport = loadedManagementViewport(journey, requireCount: !scrolled) {
-                let matches = buttons.allElementsBoundByAccessibilityElement
-                if matches.count == 1, let button = matches.first, button.exists {
-                    let frame = button.frame
-                    if usable(frame), viewport.contains(CGPoint(x: frame.midX, y: frame.midY)) {
-                        if priorFrame == frame, button.isHittable {
-                            button.tap()
-                            return true
-                        }
-                        priorFrame = frame
-                    } else if usable(frame), frame.midY >= viewport.maxY, !scrolled {
-                        app.swipeUp(velocity: .slow)
-                        scrolled = true
-                        priorFrame = nil
-                    } else {
-                        priorFrame = nil
-                    }
-                } else if matches.isEmpty, !scrolled {
-                    app.swipeUp(velocity: .slow)
-                    scrolled = true
-                    priorFrame = nil
-                } else {
-                    priorFrame = nil
-                }
-            } else {
-                priorFrame = nil
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        }
-        XCTFail("The loaded Management Home must expose one visible, hittable See all requests button")
-        return false
-    }
-
-    @MainActor
-    private func loadedManagementViewport(_ journey: AppJourney, requireCount: Bool) -> CGRect? {
-        let app = journey.app
-        // After the single scroll, the already-observed count may be virtualized offscreen.
-        guard journey.element("management-home").exists,
-              !requireCount || journey.element("management-needs-you-count").exists,
-              !journey.element("live-loading").exists, !journey.element("live-problem").exists else { return nil }
-        let navs = app.navigationBars.matching(identifier: "Home").allElementsBoundByAccessibilityElement
-        let bars = app.tabBars.allElementsBoundByAccessibilityElement
-        guard navs.count == 1, let nav = navs.first, bars.count == 1, let bar = bars.first else { return nil }
-        let home = bar.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "house", "Home"))
-            .allElementsBoundByAccessibilityElement
-        guard home.count == 1, home.first?.isSelected == true else { return nil }
-        let screen = app.frame
-        let navFrame = nav.frame
-        let barFrame = bar.frame
-        guard usable(screen), usable(navFrame), usable(barFrame), screen.intersects(navFrame),
-              screen.intersects(barFrame) else { return nil }
-        let top = max(screen.minY, navFrame.maxY)
-        var bottom = min(screen.maxY, barFrame.minY - 20)
-        let keyboard = app.keyboards.firstMatch
-        if keyboard.exists, usable(keyboard.frame) {
-            bottom = min(bottom, keyboard.frame.minY - 44)
-        }
-        let viewport = CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
-        return usable(viewport) ? viewport : nil
-    }
-
-    private func usable(_ frame: CGRect) -> Bool {
-        !frame.isNull && !frame.isInfinite && !frame.isEmpty &&
-            frame.minX.isFinite && frame.minY.isFinite && frame.maxX.isFinite && frame.maxY.isFinite
-    }
-
-    @MainActor
-    private func returnToApprovedInbox(_ journey: AppJourney) {
-        // The page attempts an automatic return on decision, but the native run retained the
-        // detail with its receipt and gone state. Functional QA does not establish auto-return.
-        let receipt = NSPredicate(format: "identifier == %@ AND label == %@", "approvals-decided", "Leave approved")
-        let requestsBar = journey.app.navigationBars.matching(identifier: "Requests").firstMatch
-        let inbox = journey.element("requests-inbox")
-        let detailBar = journey.app.navigationBars.matching(identifier: "Request details").firstMatch
-        let detail = journey.element("approval-detail")
-        let detailReceipt = detail.descendants(matching: .any).matching(receipt).firstMatch
-        let gone = detail.staticTexts.matching(NSPredicate(
-            format: "identifier == %@ AND label == %@", "approval-gone", "This request is no longer waiting."
-        )).firstMatch
-        let approve = detail.buttons.matching(identifier: "approval-approve").firstMatch
-
-        func atInbox() -> Bool {
-            requestsBar.exists && inbox.exists && !detailBar.exists
-        }
-
-        func backFromDecidedDetail() -> Bool {
-            guard detailBar.exists, detail.exists, detailReceipt.exists, gone.exists, !approve.exists else {
-                return false
-            }
-            // Check the live route again; the detail may have popped while its decision state was queried.
-            guard !atInbox(), detailBar.exists else { return false }
-            let backs = detailBar.buttons.matching(NSPredicate(
-                format: "identifier == %@ AND label == %@", "BackButton", "Requests"
-            )).allElementsBoundByAccessibilityElement
-            guard backs.count == 1, let back = backs.first, back.isHittable else { return false }
-            back.tap()
-            return true
-        }
-
-        // Wait for either a genuinely returned inbox or an exact decided detail with one usable Back.
-        let deadline = Date().addingTimeInterval(15)
-        var returnedOrTapped = false
-        while Date() < deadline {
-            if atInbox() || backFromDecidedDetail() {
-                returnedOrTapped = true
-                break
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        }
-        XCTAssertTrue(returnedOrTapped || atInbox(), "Neither the Requests inbox nor a decided detail was ready")
-        journey.expect(requestsBar, "Requests navigation")
-        journey.expect(inbox)
-        let dismissed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: detailBar)
-        wait(for: [dismissed], timeout: 15)
-        XCTAssertTrue(atInbox(), "The Requests inbox must be current")
-        journey.expect(inbox.descendants(matching: .any).matching(receipt).firstMatch, "receipt in inbox")
-        journey.settle("inbox after approval")
-    }
-
     @MainActor func testOpenThePayslipPDF() throws {
         let journey = AppJourney(self, "en", person: "employee", features: AppJourney.everyFeature)
         let bar = journey.app.tabBars.firstMatch
@@ -310,5 +179,138 @@ final class WorkJourneyUITests: XCTestCase {
         journey.expect(journey.element("delete-done"))
         journey.tap("delete-sign-out")
         journey.expect(journey.button("auth-sign-in"))
+    }
+}
+
+private extension WorkJourneyUITests {
+    /// Home lays out the requests button before the asynchronous list and dashboard settle.
+    /// Do not query hittability on the transient invalid frame or use an unbound fallback element.
+    @MainActor
+    func openLoadedManagementRequests(_ journey: AppJourney) -> Bool {
+        let app = journey.app
+        let buttons = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@", "management-open-requests", "See all requests"
+        ))
+        let deadline = Date().addingTimeInterval(30)
+        var priorFrame: CGRect?
+        var scrolled = false
+        while Date() < deadline {
+            if let viewport = loadedManagementViewport(journey, requireCount: !scrolled) {
+                let matches = buttons.allElementsBoundByAccessibilityElement
+                if matches.count == 1, let button = matches.first, button.exists {
+                    let frame = button.frame
+                    if usable(frame), viewport.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                        if priorFrame == frame, button.isHittable {
+                            button.tap()
+                            return true
+                        }
+                        priorFrame = frame
+                    } else if usable(frame), frame.midY >= viewport.maxY, !scrolled {
+                        app.swipeUp(velocity: .slow)
+                        scrolled = true
+                        priorFrame = nil
+                    } else {
+                        priorFrame = nil
+                    }
+                } else if matches.isEmpty, !scrolled {
+                    app.swipeUp(velocity: .slow)
+                    scrolled = true
+                    priorFrame = nil
+                } else {
+                    priorFrame = nil
+                }
+            } else {
+                priorFrame = nil
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTFail("The loaded Management Home must expose one visible, hittable See all requests button")
+        return false
+    }
+
+    @MainActor
+    func loadedManagementViewport(_ journey: AppJourney, requireCount: Bool) -> CGRect? {
+        let app = journey.app
+        // After the single scroll, the already-observed count may be virtualized offscreen.
+        guard journey.element("management-home").exists,
+              !requireCount || journey.element("management-needs-you-count").exists,
+              !journey.element("live-loading").exists, !journey.element("live-problem").exists else { return nil }
+        let navs = app.navigationBars.matching(identifier: "Home").allElementsBoundByAccessibilityElement
+        let bars = app.tabBars.allElementsBoundByAccessibilityElement
+        guard navs.count == 1, let nav = navs.first, bars.count == 1, let bar = bars.first else { return nil }
+        let home = bar.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "house", "Home"))
+            .allElementsBoundByAccessibilityElement
+        guard home.count == 1, home.first?.isSelected == true else { return nil }
+        let screen = app.frame
+        let navFrame = nav.frame
+        let barFrame = bar.frame
+        guard usable(screen), usable(navFrame), usable(barFrame), screen.intersects(navFrame),
+              screen.intersects(barFrame) else { return nil }
+        let top = max(screen.minY, navFrame.maxY)
+        var bottom = min(screen.maxY, barFrame.minY - 20)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists, usable(keyboard.frame) {
+            bottom = min(bottom, keyboard.frame.minY - 44)
+        }
+        let viewport = CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
+        return usable(viewport) ? viewport : nil
+    }
+
+    func usable(_ frame: CGRect) -> Bool {
+        !frame.isNull && !frame.isInfinite && !frame.isEmpty &&
+            frame.minX.isFinite && frame.minY.isFinite && frame.maxX.isFinite && frame.maxY.isFinite
+    }
+
+    @MainActor
+    func returnToApprovedInbox(_ journey: AppJourney) {
+        // The page attempts an automatic return on decision, but the native run retained the
+        // detail with its receipt and gone state. Functional QA does not establish auto-return.
+        let receipt = NSPredicate(format: "identifier == %@ AND label == %@", "approvals-decided", "Leave approved")
+        let requestsBar = journey.app.navigationBars.matching(identifier: "Requests").firstMatch
+        let inbox = journey.element("requests-inbox")
+        let detailBar = journey.app.navigationBars.matching(identifier: "Request details").firstMatch
+        let detail = journey.element("approval-detail")
+        let detailReceipt = detail.descendants(matching: .any).matching(receipt).firstMatch
+        let gone = detail.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@", "approval-gone", "This request is no longer waiting."
+        )).firstMatch
+        let approve = detail.buttons.matching(identifier: "approval-approve").firstMatch
+
+        func atInbox() -> Bool {
+            requestsBar.exists && inbox.exists && !detailBar.exists
+        }
+
+        func backFromDecidedDetail() -> Bool {
+            guard detailBar.exists, detail.exists, detailReceipt.exists, gone.exists, !approve.exists else {
+                return false
+            }
+            // Check the live route again; the detail may have popped while its decision state was queried.
+            guard !atInbox(), detailBar.exists else { return false }
+            let backs = detailBar.buttons.matching(NSPredicate(
+                format: "identifier == %@ AND label == %@", "BackButton", "Requests"
+            )).allElementsBoundByAccessibilityElement
+            guard backs.count == 1, let back = backs.first, back.isHittable else { return false }
+            back.tap()
+            return true
+        }
+
+        // Wait for either a genuinely returned inbox or an exact decided detail with one usable Back.
+        let deadline = Date().addingTimeInterval(15)
+        var returnedOrTapped = false
+        while Date() < deadline {
+            if atInbox() || backFromDecidedDetail() {
+                returnedOrTapped = true
+                break
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTAssertTrue(returnedOrTapped || atInbox(), "Neither the Requests inbox nor a decided detail was ready")
+        journey.expect(requestsBar, "Requests navigation")
+        journey.expect(inbox)
+        let dismissed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: detailBar)
+        wait(for: [dismissed], timeout: 15)
+        XCTAssertTrue(atInbox(), "The Requests inbox must be current")
+        journey.expect(inbox.descendants(matching: .any).matching(receipt).firstMatch, "receipt in inbox")
+        journey.settle("inbox after approval")
     }
 }

@@ -21,9 +21,10 @@ private enum EmployeeModuleFixture {
         let pdf: PayslipPDFAvailability
     }
 
-    static func fixture(_ person: PreviewPerson = .employee,
-                        refresh: @escaping @MainActor () async -> Void = {}) async throws -> Fixture
-    {
+    static func fixture(
+        _ person: PreviewPerson = .employee,
+        refresh: @escaping @MainActor () async -> Void = {}
+    ) async throws -> Fixture {
         let user = try await SignedIn(person, server: PreviewServer(enabling: features))
         let base = try await user.context(features: features, destinations: destinations)
         let authority = try #require(await user.session.authority(for: user.scope))

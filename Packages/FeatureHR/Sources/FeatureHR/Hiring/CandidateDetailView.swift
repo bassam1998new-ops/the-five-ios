@@ -192,6 +192,11 @@ struct CandidateDetailView: View {
         }
         .frame(minHeight: CGFloat.five.minTapTarget)
         .accessibilityIdentifier("candidate-scorecards")
+        applicationActions(candidate, application)
+    }
+
+    @ViewBuilder
+    private func applicationActions(_ candidate: HiringCandidate, _ application: HiringApplication) -> some View {
         if !application.isArchived, !candidate.isArchived {
             if model.isBusy(application.id) {
                 HiringNote(copy("move.busy"))

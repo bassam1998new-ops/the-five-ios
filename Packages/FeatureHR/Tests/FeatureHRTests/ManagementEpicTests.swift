@@ -75,9 +75,10 @@ struct ManagementEpicTests {
         let id = ApprovalItem.ID(kind: .leave, id: UUID())
         let draft = ApprovalIntent.decision(.init(verdict: .reject, note: "Synthetic reason"))
         let key = UUID()
-        let first: Result<Bool, APIProblem> = await original.run(id, intent: draft, proposedKey: key, canStart: true) {
-            _, _ in .failure(APIProblem(.outcomeUnknown))
-        }
+        let first: Result<Bool, APIProblem> = await original.run(
+            id, intent: draft, proposedKey: key, canStart: true,
+            send: { _, _ in .failure(APIProblem(.outcomeUnknown)) }
+        )
         #expect(first == .failure(APIProblem(.outcomeUnknown)))
         #expect(original.uncertainIDs == [id])
         let replacement = owner.store(scope: me.scope, authorityRevision: 8, space: .management, isCurrent: true)
@@ -87,10 +88,12 @@ struct ManagementEpicTests {
             id,
             intent: draft,
             proposedKey: UUID(),
-            canStart: true
-        ) {
-            _, _ in Issue.record("Retired store sent"); return .success(true)
-        }
+            canStart: true,
+            send: { _, _ in
+                Issue.record("Retired store sent")
+                return .success(true)
+            }
+        )
         #expect(denied == .failure(APIProblem(.denied)))
     }
 

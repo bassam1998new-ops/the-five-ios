@@ -90,9 +90,9 @@ public struct TaskReadPage: Sendable, Equatable {
 }
 
 public extension LiveAPI {
-    func taskPage(_ scope: SessionScope, _ status: TaskListStatus,
-                  offset: Int = 0) async -> Result<TaskReadPage, APIProblem>
-    {
+    func taskPage(
+        _ scope: SessionScope, _ status: TaskListStatus, offset: Int = 0
+    ) async -> Result<TaskReadPage, APIProblem> {
         guard offset >= 0, offset <= Int.max - 100 else { return .failure(APIProblem(.invalid)) }
         return await read(scope) { client in
             let data = try await client.listTasks(
@@ -182,9 +182,9 @@ public extension LiveAPI {
         }
     }
 
-    func setTaskDone(_ scope: SessionScope, key: UUID = UUID(), id: UUID, version: Int,
-                     done: Bool) async -> Result<UUID, APIProblem>
-    {
+    func setTaskDone(
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, version: Int, done: Bool
+    ) async -> Result<UUID, APIProblem> {
         await write(scope, key: key) { client, key in
             let data = try await client.updateTask(
                 path: .init(id: id.uuidString.lowercased()),

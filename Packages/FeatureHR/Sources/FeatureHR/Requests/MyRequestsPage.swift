@@ -62,10 +62,9 @@ struct MyRequestsPage: View {
                     ForEach(items) { item in
                         ServiceRequestRow(
                             item: item, copy: copy, isBusy: model.cancellationLocked, preview: model.proof,
-                            access: model.proofAccess(item), stillCurrent: { model.canOpenProof(item) }
-                        ) {
-                            await model.cancel(item)
-                        }
+                            access: model.proofAccess(item), stillCurrent: { model.canOpenProof(item) },
+                            cancel: { await model.cancel(item) }
+                        )
                     }
                 }
             }

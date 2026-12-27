@@ -88,11 +88,12 @@ public final class PeopleModel {
     public func beginAdding() {
         guard context.isCurrent(), canAdd, adding?.isLocked != true else { return }
         adding = PersonFormModel(
-            context: context, stillCurrent: { [weak self] in self?.canAdd == true }
-        ) { [weak self] in
-            await self?.load()
-            await self?.loadDepartments()
-        }
+            context: context, stillCurrent: { [weak self] in self?.canAdd == true },
+            onSaved: { [weak self] in
+                await self?.load()
+                await self?.loadDepartments()
+            }
+        )
     }
 
     public var isFiltered: Bool {

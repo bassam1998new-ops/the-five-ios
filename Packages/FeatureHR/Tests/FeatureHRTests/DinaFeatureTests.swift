@@ -5,37 +5,6 @@ import DesignSystem
 import Foundation
 import Testing
 
-/// Answers that the test writes one event at a time.
-@MainActor
-private final class Script {
-    private(set) var asks: [DinaAsk] = []
-    private var answer: AsyncStream<DinaStreamEvent>.Continuation?
-
-    func ask(_ request: DinaAsk) -> AsyncStream<DinaStreamEvent> {
-        asks.append(request)
-        let (stream, continuation) = AsyncStream<DinaStreamEvent>.makeStream()
-        answer = continuation
-        return stream
-    }
-
-    func send(_ events: DinaStreamEvent...) {
-        events.forEach { answer?.yield($0) }
-    }
-
-    func close() {
-        answer?.finish()
-    }
-}
-
-@MainActor
-private func eventually(_ condition: () -> Bool) async {
-    for _ in 0 ..< 1000 where !condition() {
-        await Task.yield()
-        try? await Task.sleep(for: .milliseconds(2))
-    }
-    #expect(condition())
-}
-
 @MainActor
 @Suite("Dina")
 struct DinaFeatureTests {
@@ -71,14 +40,14 @@ struct DinaFeatureTests {
 
     @Test func stopEndsTheAnswerHereAndOnTheServer() async throws {
         let (owner, context) = try await setup()
-        let script = Script()
+        let script = DinaTestScript()
         let chat = DinaChatModel(context: context, ask: script.ask)
         chat.draft = "Long question"
         let sending = Task { await chat.send() }
-        await eventually { !script.asks.isEmpty }
+        await dinaTestEventually { !script.asks.isEmpty }
         #expect(chat.entries.last?.state == .thinking && !chat.canSend)
         script.send(.started(runID: UUID(), conversationID: UUID()), .text("Part"))
-        await eventually { chat.entries.last?.state == .answering }
+        await dinaTestEventually { chat.entries.last?.state == .answering }
 
         await owner.server.failNext("/v1/dina/runs", .offline)
         await chat.stop()
@@ -238,7 +207,7 @@ struct DinaFeatureTests {
             features: [.dina], language: .english, open: { _ in }, report: { _ in },
             account: original.account, retirement: retirement
         )
-        let script = Script()
+        let script = DinaTestScript()
         let hub = DinaModel(context: context, ask: script.ask)
         let memories = DinaMemoryModel(context: context)
         let files = DinaFilesModel(context: context)
@@ -260,18 +229,13 @@ struct DinaFeatureTests {
             script.close()
             running.cancel()
         }
-        await eventually { !script.asks.isEmpty }
+        await dinaTestEventually { !script.asks.isEmpty }
         script.send(.started(runID: UUID(), conversationID: UUID()), .text("Private partial"))
-        await eventually { hub.chat.entries.last?.state == .answering }
+        await dinaTestEventually { hub.chat.entries.last?.state == .answering }
         memories.draft = "Private memory draft"
         let requests = await owner.server.requests
         retirement.retire()
-        #expect(hub.isRetired && hub.chat.isRetired && hub.conversations.value == nil)
-        #expect(hub.chat.entries.isEmpty && hub.chat.draft.isEmpty && hub.chat.limits == nil)
-        #expect(memories.isRetired && memories.draft.isEmpty && memories.memories.value == nil)
-        #expect(files.isRetired && files.files.value == nil && files.previewURL == nil)
-        #expect(!FileManager.default.fileExists(atPath: temporary.path))
-        #expect(automations.isRetired && automations.automations.value == nil)
+        expectDinaRetired(hub, memories, files, automations, temporary: temporary)
         script.send(.text("Late private"), .ended(.complete))
         script.close()
         await running.value
@@ -414,4 +378,17 @@ extension DinaFeatureTests {
             #expect(english.contains("%@") || !arabic.contains("%@"), "\(key)")
         }
     }
+}
+
+@MainActor
+private func expectDinaRetired(
+    _ hub: DinaModel, _ memories: DinaMemoryModel, _ files: DinaFilesModel,
+    _ automations: AutomationsModel, temporary: URL
+) {
+    #expect(hub.isRetired && hub.chat.isRetired && hub.conversations.value == nil)
+    #expect(hub.chat.entries.isEmpty && hub.chat.draft.isEmpty && hub.chat.limits == nil)
+    #expect(memories.isRetired && memories.draft.isEmpty && memories.memories.value == nil)
+    #expect(files.isRetired && files.files.value == nil && files.previewURL == nil)
+    #expect(!FileManager.default.fileExists(atPath: temporary.path))
+    #expect(automations.isRetired && automations.automations.value == nil)
 }

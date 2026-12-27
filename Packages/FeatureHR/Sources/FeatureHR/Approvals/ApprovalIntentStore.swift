@@ -101,9 +101,9 @@ public final class ApprovalIntentStoreOwner {
 
     public init() {}
 
-    public func store(scope: SessionScope, authorityRevision: Int, space: HRSpace,
-                      isCurrent: Bool) -> ApprovalIntentStore
-    {
+    public func store(
+        scope: SessionScope, authorityRevision: Int, space: HRSpace, isCurrent: Bool
+    ) -> ApprovalIntentStore {
         guard isCurrent, space == .management else {
             let stale = ApprovalIntentStore(scope: scope, authorityRevision: authorityRevision, space: space)
             stale.retire()

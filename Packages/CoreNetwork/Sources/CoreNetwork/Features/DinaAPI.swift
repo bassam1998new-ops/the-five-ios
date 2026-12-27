@@ -209,11 +209,11 @@ public extension LiveAPI {
             let response = try await client.listDinaMemories(query: .init(scope: filter.rawValue)).ok.body.json
             guard response.ok else { throw APIProblem(.unreachable) }
             let memories = try response.data.memories.map { item in
-                try DinaWire.memory(
+                try DinaWire.memory(.init(
                     id: item.id, owner: item.scope == .company ? .company : .personal,
                     kind: item.kind, text: item.content, sensitivity: item.sensitivity,
                     createdAt: item.createdAt, expiresAt: item.expiresAt, updatedAt: item.updatedAt
-                )
+                ))
             }
             guard Set(memories.map(\.id)).count == memories.count,
                   memories.allSatisfy({ filter == .all || (filter == .personal && $0.owner == .personal)
@@ -233,11 +233,11 @@ public extension LiveAPI {
             let data = response.data
             guard response.ok, data.scope == .personal, data.content == text,
                   data.kind == "context", data.sensitivity == "summary",
-                  let receipt = try? DinaWire.memory(
+                  let receipt = try? DinaWire.memory(.init(
                       id: data.id, owner: .personal, kind: data.kind, text: data.content,
                       sensitivity: data.sensitivity, createdAt: data.createdAt,
                       expiresAt: data.expiresAt, updatedAt: data.updatedAt
-                  )
+                  ))
             else { throw APIProblem(.outcomeUnknown) }
             return receipt.id
         }
@@ -338,17 +338,26 @@ enum DinaWire {
         return try DinaConversation(id: employeeUUID(id), title: title, createdAt: created, updatedAt: updated)
     }
 
-    static func memory(
-        id: String, owner: DinaMemory.Owner, kind: String, text: String, sensitivity: String,
-        createdAt: String, expiresAt: String, updatedAt: String
-    ) throws -> DinaMemory {
-        let created = try employeeInstant(createdAt)
-        let updated = try employeeInstant(updatedAt)
-        let expires = try employeeInstant(expiresAt)
+    struct MemoryFields {
+        let id: String
+        let owner: DinaMemory.Owner
+        let kind: String
+        let text: String
+        let sensitivity: String
+        let createdAt: String
+        let expiresAt: String
+        let updatedAt: String
+    }
+
+    static func memory(_ fields: MemoryFields) throws -> DinaMemory {
+        let created = try employeeInstant(fields.createdAt)
+        let updated = try employeeInstant(fields.updatedAt)
+        let expires = try employeeInstant(fields.expiresAt)
         guard updated >= created, expires > created else { throw APIProblem(.unreachable) }
         return try DinaMemory(
-            id: employeeUUID(id), owner: owner, kind: employeeText(kind), text: employeeText(text),
-            sensitivity: employeeText(sensitivity), createdAt: created, expiresAt: expires, updatedAt: updated
+            id: employeeUUID(fields.id), owner: fields.owner, kind: employeeText(fields.kind),
+            text: employeeText(fields.text), sensitivity: employeeText(fields.sensitivity),
+            createdAt: created, expiresAt: expires, updatedAt: updated
         )
     }
 

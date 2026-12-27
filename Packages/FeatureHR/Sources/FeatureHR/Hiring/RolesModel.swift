@@ -125,13 +125,15 @@ final class RolesModel {
         let write = reviewedWrite(id)
         guard !write.isLocked else { return }
         lastDone = nil
-        let result = await write.run(context, intent: .action(role, action), retryReview: { [weak self] in
-            await self?.reviewRole(role) ?? .failure(APIProblem(.denied))
-        }) { [weak self] key in
-            await self?.send(action, id, key) ?? .failure(APIProblem(.denied))
-        } check: { [weak self] in
-            await self?.check(id) { $0.status == action.status } ?? .failure(APIProblem(.unreachable))
-        }
+        let result = await write.run(
+            context, intent: .action(role, action), retryReview: { [weak self] in
+                await self?.reviewRole(role) ?? .failure(APIProblem(.denied))
+            }, send: { [weak self] key in
+                await self?.send(action, id, key) ?? .failure(APIProblem(.denied))
+            }, check: { [weak self] in
+                await self?.check(id) { $0.status == action.status } ?? .failure(APIProblem(.unreachable))
+            }
+        )
         switch result {
         case .success:
             lastDone = (id, action)

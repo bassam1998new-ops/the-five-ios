@@ -101,7 +101,7 @@ extension AppModelTests {
         await server.setLaunchMaintenance(true)
         model.setForeground(true)
         await model.activate()
-        guard case .blocked(.maintenance(_, _)) = model.phase else {
+        guard case .blocked(.maintenance) = model.phase else {
             Issue.record("Expected the exact maintenance gate")
             return
         }
@@ -134,7 +134,7 @@ extension AppModelTests {
         await model.activate()
         await hold.release()
         await flight.value
-        guard case .blocked(.maintenance(_, _)) = model.phase else {
+        guard case .blocked(.maintenance) = model.phase else {
             Issue.record("Late configuration replaced the new maintenance decision")
             return
         }

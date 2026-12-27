@@ -126,9 +126,8 @@ extension AppModel {
     }
 
     func clearUnavailableSpaceChoice(in workspace: Workspace) {
-        if let chosenSpace,
-           chosenSpace.account != account(workspace) || !spaces(in: workspace).contains(chosenSpace.space)
-        {
+        guard let chosenSpace else { return }
+        if chosenSpace.account != account(workspace) || !spaces(in: workspace).contains(chosenSpace.space) {
             self.chosenSpace = nil
         }
     }
@@ -184,9 +183,9 @@ extension AppModel {
     ) -> Bool {
         guard featureRetirement(in: workspace, space: space) === lease,
               destination.map({ destinations(in: workspace, space: space).contains($0) }) ?? true else { return false }
-        if destination != .employee(.checkIn),
-           lifetimes.token(workspace: workspace.id, space: space, destination: .employee(.checkIn)) != nil
-        {
+        let checkin = HRSpaceDestination.employee(.checkIn)
+        let leavingCheckin = destination != checkin
+        if leavingCheckin, lifetimes.token(workspace: workspace.id, space: space, destination: checkin) != nil {
             checkinState.interrupt()
         }
         if lifetimes.selectedDestination != destination || renew {

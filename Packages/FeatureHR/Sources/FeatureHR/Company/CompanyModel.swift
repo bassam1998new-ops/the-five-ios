@@ -109,17 +109,7 @@ final class CompanyModel {
             // Check the current grant before replaying the exact pending request with its original key.
             await load()
         }
-        guard canWrite, let base else { return }
-        let change: CompanyChange
-        if let pending = write.unconfirmedDraft {
-            change = pending
-        } else {
-            let changed = changes
-            guard conflicts.isEmpty, !changed.isEmpty else { return }
-            errors = Self.validate(changed)
-            guard errors.isEmpty else { return }
-            change = CompanyChange(values: changed, stamp: base.stamp)
-        }
+        guard canWrite, let base, let change = requestToSave(from: base) else { return }
         await write.send(change)
         guard context.has(.company), !Task.isCancelled else { return }
         if write.isSaved {
@@ -135,6 +125,15 @@ final class CompanyModel {
                 await load()
             }
         }
+    }
+
+    private func requestToSave(from base: CompanySettings) -> CompanyChange? {
+        if let pending = write.unconfirmedDraft { return pending }
+        let changed = changes
+        guard conflicts.isEmpty, !changed.isEmpty else { return nil }
+        errors = Self.validate(changed)
+        guard errors.isEmpty else { return nil }
+        return CompanyChange(values: changed, stamp: base.stamp)
     }
 
     /// A confirmed save makes the draft the new starting point.
