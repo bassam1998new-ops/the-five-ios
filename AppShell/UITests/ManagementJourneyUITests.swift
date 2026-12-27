@@ -91,9 +91,12 @@ final class ManagementJourneyUITests: XCTestCase {
         journey.expect(reviewed)
         XCTAssertEqual(reviewed.label, instruction)
         journey.tap("dina-memory-add-confirm")
-        let notice = journey.reach("dina-memory-notice")
-        journey.expect(notice)
-        XCTAssertEqual(notice.label, language == "ar" ? "تمت إضافة الذكرى." : "Memory added.")
+        let notice = journey.app.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@",
+            "dina-memory-notice", language == "ar" ? "تمت إضافة الذكرى." : "Memory added."
+        )).firstMatch
+        // This exact notice requires a fresh read of the saved personal memory; it is not a button to reach.
+        XCTAssertTrue(notice.waitForExistence(timeout: 15), "Missing verified memory addition notice")
     }
 
     @MainActor func testReportChartsEN() {
