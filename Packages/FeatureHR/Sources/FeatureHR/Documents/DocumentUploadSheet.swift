@@ -18,9 +18,18 @@ struct DocumentUploadSheet: View {
                     EmployeeNote(text: LiveCopy.title(APIProblem(.denied), language: copy.language))
                 } else if model.write.isSaved {
                     receipt
-                } else {
+                } else if model.isAdmitted {
                     fields
                     actions
+                } else {
+                    Section {
+                        if model.write.unconfirmedDraft != nil || model.write.isSending {
+                            Text(LiveCopy.text("live.unconfirmed.title", copy.language))
+                                .accessibilityIdentifier("write-unconfirmed")
+                        } else {
+                            Text(LiveCopy.title(APIProblem(.denied), language: copy.language))
+                        }
+                    }
                 }
             }
             .navigationTitle(copy("upload.button"))
@@ -93,12 +102,12 @@ struct DocumentUploadSheet: View {
                 problemText(problem.message ?? copy("upload.failed"))
             }
             LiveWriteNotice(model.write, language: copy.language) { _ in
-                Task { await uploaded() }
+                Task { if model.isAdmitted { await uploaded() } }
             }
             if model.write.unconfirmedDraft == nil {
                 Button(model.isBusy ? copy("upload.busy") : copy("upload.submit")) {
                     Task {
-                        if await model.submit() {
+                        if await model.submit(), model.isAdmitted {
                             await uploaded()
                         }
                     }

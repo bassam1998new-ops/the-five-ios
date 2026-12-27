@@ -11,11 +11,14 @@ enum PersonRecordArea: String, CaseIterable {
 /// One person's record and the single change that may be under way for it.
 @MainActor
 @Observable
-public final class PersonModel {
+public final class PersonModel: PersonDossierRetiring {
     public let context: HRFeatureContext
     public let id: UUID
-    public let record = LiveLoad<PersonRecord>()
-    public let access: PersonAccessModel
+    public private(set) var record = LiveLoad<PersonRecord>()
+    public private(set) var access: PersonAccessModel
+    let dossier: PersonDossierAdmission?
+    private(set) var recordAdmission: PersonDossierAdmission?
+    @ObservationIgnored private var recordTicket = UUID()
     public let write: SafeWrite<PersonStatus, UUID>
     /// The copy key for the change the server confirmed last.
     public private(set) var savedKey: String?
@@ -26,14 +29,28 @@ public final class PersonModel {
     private var sent: PersonStatus?
     @ObservationIgnored private let onSaved: @MainActor () async -> Void
 
-    public init(context: HRFeatureContext, id: UUID, onSaved: @escaping @MainActor () async -> Void = {}) {
+    public init(
+        context: HRFeatureContext, id: UUID, dossier: PersonDossierAdmission? = nil,
+        onSaved: @escaping @MainActor () async -> Void = {}
+    ) {
         self.context = context
         self.id = id
+        self.dossier = dossier
         self.onSaved = onSaved
         access = PersonAccessModel(context: context, id: id)
         write = SafeWrite { status, key in
             await context.api.setPersonStatus(context.scope, key: key, id: id, status)
         }
+        dossier?.follow(self)
+    }
+
+    func retireDossier() {
+        recordTicket = UUID()
+        recordAdmission?.retireDossier()
+        recordAdmission = nil
+        record = LiveLoad()
+        access.forget()
+        access = PersonAccessModel(context: context, id: id)
     }
 
     /// The server's answer for this record.
@@ -57,12 +74,10 @@ public final class PersonModel {
 
     /// The record itself admits only its verified subject and the independently allowed page.
     var recordAreas: [PersonRecordArea] {
-        guard context.space == .management, context.can(.management(.people)),
-              record.value?.id == id, record.problem == nil
-        else { return [.overview] }
+        guard let admission = recordAdmission, verifiedRecord else { return [.overview] }
         var areas: [PersonRecordArea] = [.overview]
-        if context.has(.leave), context.can(.management(.leaves)) { areas.append(.leaves) }
-        if context.has(.documents), context.can(.management(.documents)) { areas.append(.documents) }
+        if admission.allows(.leave) { areas.append(.leaves) }
+        if admission.allows(.documents) { areas.append(.documents) }
         return areas
     }
 
@@ -72,25 +87,55 @@ public final class PersonModel {
         return pages.map(HRSpaceDestination.management).filter(context.can)
     }
 
+    private var verifiedRecord: Bool {
+        record.value?.id == id && record.problem == nil && !record.isLoading
+            && recordAdmission?.isCurrent == true
+    }
+
     var canUploadDocument: Bool {
-        context.may(.uploadEmployeeDocuments)
+        verifiedRecord && recordAdmission?.allows(.upload) == true
     }
 
     func beginDocumentUpload() {
-        guard canUploadDocument, documentUpload == nil else { return }
-        documentUpload = DocumentUploadModel(context: context, for: id)
+        guard canUploadDocument, let recordAdmission, documentUpload == nil else { return }
+        documentUpload = DocumentUploadModel(context: context, for: id, admission: recordAdmission)
     }
 
     func endDocumentUpload() {
-        if documentUpload?.write.unconfirmedDraft == nil {
-            documentUpload = nil
+        if let documentUpload, !documentUpload.isBusy, documentUpload.write.unconfirmedDraft == nil {
+            self.documentUpload = nil
         }
     }
 
     public func load() async {
-        await context.noteEmployeeProblem(record.load { await context.api.person(context.scope, id: id) })
-        if record.value != nil {
-            await access.load()
+        // Older non-dossier callers keep the original Overview read, but cannot admit the new sections.
+        guard let dossier else {
+            await context.noteEmployeeProblem(record.load { await context.api.person(context.scope, id: id) })
+            if record.value != nil { await access.load() }
+            return
+        }
+        let current = UUID()
+        recordTicket = current
+        recordAdmission?.retireDossier()
+        recordAdmission = nil
+        guard dossier.isCurrent else {
+            await record.load(fresh: true) { .failure(APIProblem(.denied)) }
+            return
+        }
+        let scoped = context.api.personDossier(context.scope, employee: id) { dossier.allows($0) }
+        let problem = await record.load(fresh: true) {
+            let answer = await scoped.person()
+            guard dossier.isCurrent, self.recordTicket == current, !Task.isCancelled else {
+                return .failure(APIProblem(.denied))
+            }
+            return answer
+        }
+        guard dossier.isCurrent, recordTicket == current, !Task.isCancelled else { return }
+        context.noteEmployeeProblem(problem)
+        if record.value?.id == id, problem == nil, dossier.isCurrent {
+            let selected = dossier.selected(id)
+            recordAdmission = selected
+            await access.read(admission: selected)
         }
     }
 

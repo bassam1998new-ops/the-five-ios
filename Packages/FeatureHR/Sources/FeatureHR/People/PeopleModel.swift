@@ -9,6 +9,7 @@ public final class PeopleModel {
     public static let maximumPage = 100
 
     public let context: HRFeatureContext
+    let dossier: PersonDossierAdmission?
     public let directory = LiveLoad<PeoplePage>()
     public var query = PeopleQuery()
     /// The server's answer on adding, false until it says so.
@@ -23,8 +24,9 @@ public final class PeopleModel {
     private var loaded: PeopleQuery?
     @ObservationIgnored private var people: [UUID: PersonModel] = [:]
 
-    public init(context: HRFeatureContext, pageSize: Int = 50) {
+    public init(context: HRFeatureContext, pageSize: Int = 50, dossier: PersonDossierAdmission? = nil) {
         self.context = context
+        self.dossier = dossier
         self.pageSize = pageSize
     }
 
@@ -123,7 +125,7 @@ public final class PeopleModel {
         if let model = people[id] {
             return model
         }
-        let model = PersonModel(context: context, id: id) { [weak self] in
+        let model = PersonModel(context: context, id: id, dossier: dossier) { [weak self] in
             // Only a directory that has been read needs reading again.
             guard self?.directory.value != nil else { return }
             await self?.load()

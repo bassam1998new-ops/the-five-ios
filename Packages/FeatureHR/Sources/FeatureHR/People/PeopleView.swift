@@ -7,8 +7,8 @@ public struct PeopleView: View {
     @State private var opened: UUID?
     @State private var isAdding = false
 
-    public init(context: HRFeatureContext) {
-        _model = State(initialValue: PeopleModel(context: context))
+    public init(context: HRFeatureContext, dossier: PersonDossierAdmission? = nil) {
+        _model = State(initialValue: PeopleModel(context: context, dossier: dossier))
     }
 
     private var copy: PeopleCopy {

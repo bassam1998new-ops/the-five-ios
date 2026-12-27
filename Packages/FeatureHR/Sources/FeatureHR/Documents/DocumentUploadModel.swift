@@ -6,7 +6,7 @@ import Observation
 /// The bytes go to storage, then the record is registered.
 @MainActor
 @Observable
-final class DocumentUploadModel {
+final class DocumentUploadModel: PersonDossierRetiring {
     static let limit = 10 * 1024 * 1024
     /// The server takes less from a person adding to their own record.
     static let ownLimit = 5 * 1024 * 1024
@@ -27,28 +27,56 @@ final class DocumentUploadModel {
     private(set) var uploadProblem: APIProblem?
     /// Where the chosen file already is, so trying again does not send it twice.
     private var storedPath: String?
-    private let own: Bool
-    private let admittedAPI: LiveAPI
+    private let admission: PersonDossierAdmission?
+    private let scoped: PersonDossierAccess?
+    private let managed: Bool
+    private let admittedAPI: LiveAPI?
 
     /// Another person's record needs the capability for it.
-    init(context: HRFeatureContext, for person: UUID? = nil) {
+    init(context: HRFeatureContext, for person: UUID? = nil, admission: PersonDossierAdmission? = nil) {
         self.context = context
-        own = person == nil
-        let isOwn = person == nil || person == context.employeeID
-        employeeID = isOwn ? context.employeeID : context.may(.uploadEmployeeDocuments) ? person : nil
-        let api = person == nil ? context.ownAPI(.documents, requiring: [.documents, .uploads]) : context.api
-        admittedAPI = api
-        write = SafeWrite { document, key in
-            if person == nil, document.employeeID != context.employeeID { return .failure(APIProblem(.denied)) }
-            return await api.registerDocument(context.scope, key: key, document)
+        self.admission = admission
+        managed = person != nil
+        if let person {
+            employeeID = admission?.employee == person && admission?.allows(.upload) == true ? person : nil
+            let access = context.api.personDossier(context.scope, employee: person) { area in
+                admission?.employee == person && admission?.allows(area) == true
+            }
+            scoped = access
+            admittedAPI = nil
+            write = SafeWrite { document, key in
+                guard admission?.checkCurrent() == true else { return .failure(APIProblem(.signedOut)) }
+                let answer = await access.register(document, key: key)
+                // An original returned receipt is still true even if this check retires the form.
+                _ = admission?.checkCurrent()
+                return answer
+            }
+        } else {
+            employeeID = context.employeeID
+            scoped = nil
+            let api = context.ownAPI(.documents, requiring: [.documents, .uploads])
+            admittedAPI = api
+            write = SafeWrite { document, key in
+                guard document.employeeID == context.employeeID else { return .failure(APIProblem(.denied)) }
+                return await api.registerDocument(context.scope, key: key, document)
+            }
         }
-        if own { _ = context.onRetirement { [weak self] in self?.retireOwnUpload() } }
+        admission?.follow(self)
+        if !managed { _ = context.onRetirement { [weak self] in self?.retireOwnUpload() } }
     }
 
-    var isOwnUploadAdmitted: Bool { !own || context.admitsOwn(.documents, requiring: [.documents, .uploads]) }
+    var isAdmitted: Bool {
+        guard let employeeID else { return false }
+        return managed ? admission?.employee == employeeID && admission?.allows(.upload) == true
+            : isOwnUploadAdmitted
+    }
+
+    var isOwnUploadAdmitted: Bool {
+        managed || context.admitsOwn(.documents, requiring: [.documents, .uploads])
+    }
 
     func retireOwnUpload() {
-        guard own else { return }
+        guard !managed else { return }
         file = nil
         storedPath = nil
         title = ""
@@ -57,13 +85,23 @@ final class DocumentUploadModel {
         write.retire()
     }
 
+    func retireDossier() {
+        guard managed else { return }
+        file = nil
+        storedPath = nil
+        title = ""
+        rejection = nil
+        uploadProblem = nil
+        // Never erase an already-started registration's real receipt or uncertain same-key outcome.
+    }
+
     /// A contract is added by HR, not by the person it is with.
     var kinds: [DocumentKind] {
         employeeID == context.employeeID ? Self.kinds : DocumentKind.known
     }
 
     private var managesDocuments: Bool {
-        !own && context.may(.uploadEmployeeDocuments)
+        managed && isAdmitted
     }
 
     var sizeLimit: Int {
@@ -88,7 +126,7 @@ final class DocumentUploadModel {
     }
 
     func choose(_ url: URL) {
-        guard isOwnUploadAdmitted, !isBusy, write.unconfirmedDraft == nil else { return }
+        guard admission?.checkCurrent() != false, isAdmitted, !isBusy, write.unconfirmedDraft == nil else { return }
         file = nil
         storedPath = nil
         uploadProblem = nil
@@ -108,7 +146,9 @@ final class DocumentUploadModel {
     /// True once the server has confirmed the record.
     func submit() async -> Bool {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isOwnUploadAdmitted, let file, let employeeID, !isBusy, write.unconfirmedDraft == nil else {
+        guard admission?.checkCurrent() != false, isAdmitted, let file, let employeeID, !isBusy,
+              write.unconfirmedDraft == nil
+        else {
             return false
         }
         guard (1 ... 200).contains(name.count) else {
@@ -117,7 +157,8 @@ final class DocumentUploadModel {
         }
         rejection = nil
         uploadProblem = nil
-        guard let path = await stored(file), isOwnUploadAdmitted, !Task.isCancelled else { return false }
+        guard let path = await stored(file), admission?.checkCurrent() != false, isAdmitted,
+              !Task.isCancelled else { return false }
         let document = DocumentRegistration(
             employeeID: employeeID, title: name, kind: kind, storagePath: path,
             contentType: file.contentType, byteSize: file.data.count,
@@ -138,10 +179,15 @@ final class DocumentUploadModel {
         }
         isUploading = true
         defer { isUploading = false }
-        let person = managesDocuments ? employeeID : nil
-        let result = await admittedAPI.uploadDocumentFile(context.scope, file, managedFor: person)
-        guard isOwnUploadAdmitted, !Task.isCancelled else { return nil }
-        switch result {
+        let answer: Result<String, APIProblem> = if let scoped {
+            await scoped.upload(file)
+        } else if let admittedAPI {
+            await admittedAPI.uploadDocumentFile(context.scope, file, managedFor: nil)
+        } else {
+            .failure(APIProblem(.denied))
+        }
+        guard admission?.checkCurrent() != false, isAdmitted, !Task.isCancelled else { return nil }
+        switch answer {
         case let .success(path):
             storedPath = path
             return path
@@ -153,7 +199,7 @@ final class DocumentUploadModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        guard isAdmitted, let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
         context.report(problem)
     }
 }

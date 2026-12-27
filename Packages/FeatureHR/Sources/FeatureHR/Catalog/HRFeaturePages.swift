@@ -1,4 +1,5 @@
 import CoreContracts
+import CoreNetwork
 import SwiftUI
 
 /// The screen of every page in the catalogue.
@@ -6,7 +7,8 @@ import SwiftUI
 public enum HRFeaturePages {
     @ViewBuilder
     public static func page(
-        _ destination: HRSpaceDestination, context: HRFeatureContext, checkinFlow: CheckinFlowStore? = nil
+        _ destination: HRSpaceDestination, context: HRFeatureContext, checkinFlow: CheckinFlowStore? = nil,
+        personDossierAdmission: PersonDossierAdmission? = nil
     ) -> some View {
         switch destination {
         case .employee(.home): EmployeeHomeView(context: context)
@@ -25,7 +27,12 @@ public enum HRFeaturePages {
         case .management(.reports): ReportsPage(context: context)
         case .management(.audit): AuditLogPage(context: context)
         case .employee(.me), .management(.profile): AccountPage(context: context)
-        case .management(.people): PeopleView(context: context)
+        case .management(.people):
+            if let personDossierAdmission, personDossierAdmission.isCurrent {
+                PeopleView(context: context, dossier: personDossierAdmission)
+            } else {
+                LiveProblemView(problem: APIProblem(.denied), language: context.language, retry: {})
+            }
         case .management(.hiringPipeline): PipelinePage(context: context)
         case .management(.candidates): CandidatesPage(context: context)
         case .management(.roles): RolesPage(context: context)

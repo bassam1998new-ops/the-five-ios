@@ -11,9 +11,12 @@ struct DocumentsPage: View {
     @Environment(\.scenePhase) private var scenePhase
     private let person: PersonModel?
 
-    init(context: HRFeatureContext, audience: DocumentsAudience, person: PersonModel? = nil) {
+    init(
+        context: HRFeatureContext, audience: DocumentsAudience, person: PersonModel? = nil,
+        admission: PersonDossierAdmission? = nil
+    ) {
         self.person = person
-        _model = State(initialValue: DocumentsModel(context: context, audience: audience))
+        _model = State(initialValue: DocumentsModel(context: context, audience: audience, admission: admission))
     }
 
     private var copy: DocumentsCopy {
@@ -81,7 +84,10 @@ struct DocumentsPage: View {
                 requestedDocument = nil
             }
         }
-        .onDisappear { requestedDocument = nil }
+        .onDisappear {
+            requestedDocument = nil
+            if model.preview.url == nil { model.retireDossier() }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .background, model.audience == .mine {
                 requestedDocument = nil

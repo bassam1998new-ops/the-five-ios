@@ -27,7 +27,21 @@ struct PersonDossierTests {
         )
     }
 
-    @Test func managementDocumentsNeedsAllButTheEmployeeOwnPageIsUnchanged() {
+    private func dossier(_ context: HRFeatureContext) -> PersonDossierAdmission {
+        PersonDossierAdmission { area in
+            guard context.space == .management, context.can(.management(.people)), context.has(.people) else {
+                return false
+            }
+            switch area {
+            case .record: return true
+            case .leave: return context.has(.leave) && context.can(.management(.leaves))
+            case .documents: return context.has(.documents) && context.can(.management(.documents))
+            case .upload: return context.may(.uploadEmployeeDocuments) && context.can(.management(.documents))
+            }
+        }
+    }
+
+    @Test func `management documents needs all but the employee own page is unchanged`() {
         let employee = UUID()
         for reach in [SectionReach.all, .team, .mine, .none] {
             let reaches: [String: SectionReach] = ["home": .all, "people": .all, "documents": reach]
@@ -54,35 +68,43 @@ struct PersonDossierTests {
         #expect(!limitedPages.contains(.employee(.documents)))
     }
 
-    @Test func onlyTheVerifiedPersonAndIndependentlyAdmittedTabsBecomeAvailable() async throws {
+    @Test func `only the verified person and independently admitted tabs become available`() async throws {
         let server = PreviewServer(enabling: features)
         let owner = try await SignedIn(.owner, server: server)
         let mona = try id("201")
         let context = try await context(owner)
-        let model = PersonModel(context: context, id: mona)
+        let model = PersonModel(context: context, id: mona, dossier: dossier(context))
         #expect(model.recordAreas == [.overview])
         await model.load()
         #expect(model.record.value?.id == mona)
         #expect(model.recordAreas == [.overview, .leaves, .documents])
         #expect(!model.relatedPages.contains(.management(.leaves)) && !model.relatedPages
             .contains(.management(.documents)))
-        let absent = PersonModel(context: context, id: UUID())
+        let absent = PersonModel(context: context, id: UUID(), dossier: dossier(context))
         await absent.load()
         #expect(absent.recordAreas == [.overview])
         await server.setReach("documents", "team", for: .owner)
         let changed = try await SignedIn(.owner, server: server)
         let scoped = try await self.context(changed)
-        let narrowed = PersonModel(context: scoped, id: mona)
+        let narrowed = PersonModel(context: scoped, id: mona, dossier: dossier(scoped))
         await narrowed.load()
         #expect(narrowed.recordAreas == [.overview, .leaves])
     }
 
-    @Test func documentsAreScopedToThisRecordAndOpenOnlyTheirOwnListedFile() async throws {
+    @Test func `documents are scoped to this record and open only their own listed file`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         let context = try await context(owner)
         let mona = try id("201"), omar = try id("202")
-        let first = DocumentsModel(context: context, audience: .person(mona))
-        let second = DocumentsModel(context: context, audience: .person(omar))
+        let first = DocumentsModel(
+            context: context,
+            audience: .person(mona),
+            admission: dossier(context).selected(mona)
+        )
+        let second = DocumentsModel(
+            context: context,
+            audience: .person(omar),
+            admission: dossier(context).selected(omar)
+        )
         await first.load()
         await second.load()
         #expect(first.rows.count == 2 && first.rows.allSatisfy { $0.employeeID == mona })
@@ -102,14 +124,18 @@ struct PersonDossierTests {
         #expect(first.preview.url == nil && !FileManager.default.fileExists(atPath: copy.path))
     }
 
-    @Test func theExistingReviewedUploadRefreshesOnlyTheSelectedRecord() async throws {
+    @Test func `the existing reviewed upload refreshes only the selected record`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         let context = try await context(owner)
         let mona = try id("201"), omar = try id("202")
-        let record = PersonModel(context: context, id: mona)
+        let record = PersonModel(context: context, id: mona, dossier: dossier(context))
         await record.load()
-        let documents = DocumentsModel(context: context, audience: .person(mona))
-        let other = DocumentsModel(context: context, audience: .person(omar))
+        let documents = DocumentsModel(context: context, audience: .person(mona), admission: record.recordAdmission)
+        let other = DocumentsModel(
+            context: context,
+            audience: .person(omar),
+            admission: dossier(context).selected(omar)
+        )
         await documents.load()
         record.beginDocumentUpload()
         let upload = try #require(record.documentUpload)
@@ -135,11 +161,11 @@ struct PersonDossierTests {
         #expect(keys[1] == keys[2])
     }
 
-    @Test func leavePagesAreExactAndUnreturnedBalancesDoNotBecomeZero() async throws {
+    @Test func `leave pages are exact and unreturned balances do not become zero`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         let context = try await context(owner)
         let mona = try id("201"), unreturned = try id("250")
-        let first = PersonLeaveDetailsModel(context: context, person: mona)
+        let first = PersonLeaveDetailsModel(context: context, person: mona, admission: dossier(context).selected(mona))
         await first.load()
         #expect(first.hasReturnedBalance)
         #expect(first.history.value?.items.count == 3 && first.history.value?.hasMore == true)
@@ -148,18 +174,20 @@ struct PersonDossierTests {
         #expect(history.items.count == 4 && !history.hasMore)
         #expect(history.items.allSatisfy { $0.request.employeeID == mona })
         #expect(Set(history.items.map(\.id)).count == 4)
-        let absent = PersonLeaveDetailsModel(context: context, person: unreturned)
+        let record = PersonModel(context: context, id: unreturned, dossier: dossier(context))
+        await record.load()
+        let absent = PersonLeaveDetailsModel(context: context, person: unreturned, admission: record.recordAdmission)
         await absent.load()
         #expect(absent.balances.value == .notReturned && !absent.hasReturnedBalance)
         #expect(absent.history.value?.items.isEmpty == true)
         #expect(await owner.server.writeKeys.isEmpty)
     }
 
-    @Test func aDeniedBalanceIsIndependentButARevokedHistoryPageClearsBoth() async throws {
+    @Test func `a denied balance is independent but A revoked history page clears both`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         let context = try await context(owner)
         let mona = try id("201")
-        let model = PersonLeaveDetailsModel(context: context, person: mona)
+        let model = PersonLeaveDetailsModel(context: context, person: mona, admission: dossier(context).selected(mona))
         await owner.server.failNext("/v1/leave/team/balances", .refused(status: 403, code: "forbidden"))
         await model.load()
         #expect(model.history.value?.items.count == 3 && model.balances.problem?.kind == .denied)
@@ -168,7 +196,7 @@ struct PersonDossierTests {
         #expect(model.history.value == nil && model.balances.value == nil && model.history.problem?.kind == .denied)
     }
 
-    @Test func theEmployeeSpaceCannotAskForAColleaguesRecordSections() async throws {
+    @Test func `the employee space cannot ask for A colleagues record sections`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
         let context = try await context(owner, space: .employee)
         let mona = try id("201")

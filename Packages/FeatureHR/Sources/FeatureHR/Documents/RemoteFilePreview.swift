@@ -25,6 +25,7 @@ final class RemoteFilePreview {
     }
 
     private let folder = DocumentPreviewFile.folder()
+    @ObservationIgnored private var flight: UUID?
     @ObservationIgnored private var scopedFlight: UUID?
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
@@ -57,6 +58,59 @@ final class RemoteFilePreview {
             case let .failure(problem): return .failure(problem)
             }
         }
+    }
+
+    func invalidateDossier() {
+        flight = nil
+        openingID = nil
+        url = nil
+        failedID = nil
+        problem = nil
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func openSelectedDocument(
+        _ id: UUID, using access: PersonDossierAccess, stillListed: @escaping @MainActor @Sendable () -> Bool
+    ) async {
+        guard openingID == nil, stillListed() else { return }
+        let current = UUID()
+        flight = current
+        openingID = id
+        problem = nil
+        failedID = nil
+        defer {
+            if flight == current {
+                flight = nil
+                openingID = nil
+            }
+        }
+        let result = await access.download(id, stillListed: stillListed)
+        // The original document preview also rechecks the actual session owner before its private write.
+        if case .success = result, await !api.documentScopeIsCurrent(scope) {
+            guard flight == current, stillListed(), !Task.isCancelled else { return }
+            failed(APIProblem(.signedOut), id: id)
+            return
+        }
+        // Final local check, private write and publication are one uninterrupted MainActor segment.
+        // A stale same-name flight never writes or deletes the next flight's copy.
+        guard flight == current, stillListed(), !Task.isCancelled else { return }
+        switch result {
+        case let .success(file):
+            if let copy = try? DocumentPreviewFile.write(file.data, named: file.name, in: folder) {
+                url = copy
+                presentedID = id
+            } else {
+                failed(APIProblem(.unreachable), id: id)
+            }
+        case let .failure(problem):
+            failed(problem, id: id)
+        }
+    }
+
+    private func failed(_ failure: APIProblem, id: UUID) {
+        problem = failure
+        failedID = id
+        if [.signedOut, .denied, .updateRequired].contains(failure.kind) { report(failure) }
     }
 
     /// Retire only this preview and its in-flight publication, never another model or saved file.
@@ -147,11 +201,7 @@ final class RemoteFilePreview {
             url = copy
             presentedID = id
         case let .failure(failure):
-            problem = failure
-            failedID = id
-            if [.signedOut, .denied, .updateRequired].contains(failure.kind) {
-                report(failure)
-            }
+            failed(failure, id: id)
         }
     }
 

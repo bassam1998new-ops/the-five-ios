@@ -16,7 +16,7 @@ struct PersonDocumentUpload: View {
     var body: some View {
         FiveButton(copy("upload.button"), role: .secondary) {
             model.beginDocumentUpload()
-            isShown = true
+            isShown = model.documentUpload != nil
         }
         .accessibilityIdentifier("person-upload-document")
         .sheet(isPresented: $isShown, onDismiss: model.endDocumentUpload) {

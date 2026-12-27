@@ -78,12 +78,12 @@ struct PersonView: View {
     }
 
     @ViewBuilder private var areaContent: some View {
-        if let person = model.record.value, activeArea == .leaves {
-            PersonLeaveDetailsPage(context: model.context, person: person)
-                .id(person.id)
-        } else if let person = model.record.value, activeArea == .documents {
-            DocumentsPage(context: model.context, audience: .person(person.id), person: model)
-                .id(person.id)
+        if let admission = model.recordAdmission, let person = model.record.value, activeArea == .leaves {
+            PersonLeaveDetailsPage(context: model.context, person: person, admission: admission)
+                .id(admission.id)
+        } else if let admission = model.recordAdmission, let person = model.record.value, activeArea == .documents {
+            DocumentsPage(context: model.context, audience: .person(person.id), person: model, admission: admission)
+                .id(admission.id)
         } else {
             overview
         }

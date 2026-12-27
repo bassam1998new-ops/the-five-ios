@@ -18,7 +18,7 @@ struct PersonDocumentUploadTests {
         )
     }
 
-    @Test func onlyAReachOverEveryoneAllowsIt() {
+    @Test func `only A reach over everyone allows it`() {
         func granted(_ reach: SectionReach, on: Set<HRServerFeature>) -> Set<HRCapability> {
             HRWorkspaceAccess.capabilities(authority: authority(reach), features: on)
         }
@@ -29,16 +29,38 @@ struct PersonDocumentUploadTests {
         #expect(granted(.all, on: [.uploads]).isEmpty, "documents are off")
     }
 
+    private func management(_ owner: SignedIn) async throws -> HRFeatureContext {
+        let authority = try #require(await owner.session.authority(for: owner.scope))
+        let pages = HRWorkspaceAccess.grants(authority: authority, features: features)
+            .first(where: { $0.space == .management })?.destinations ?? []
+        return HRFeatureContext(
+            scope: owner.scope, api: owner.api, space: .management, organizationName: authority.organizationName,
+            employeeID: authority.employeeID, destinations: pages, features: features,
+            capabilities: HRWorkspaceAccess.capabilities(authority: authority, features: features), language: .english,
+            open: { _ in }, report: { _ in }, account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+    }
+
+    private func selected(_ context: HRFeatureContext, _ id: UUID) -> PersonModel {
+        let dossier = PersonDossierAdmission { area in
+            guard context.space == .management, context.can(.management(.people)) else { return false }
+            return area == .record || (area == .upload && context.may(.uploadEmployeeDocuments))
+        }
+        return PersonModel(context: context, id: id, dossier: dossier)
+    }
+
     private func card(_ ending: String = "pdf") throws -> URL {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).\(ending)")
         try Data("%PDF-1.4".utf8).write(to: file)
         return file
     }
 
-    @Test func theFileGoesOnTheChosenRecord() async throws {
+    @Test func `the file goes on the chosen record`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
-        let context = try await owner.context(features: features, capabilities: [.uploadEmployeeDocuments])
-        let person = PersonModel(context: context, id: mona)
+        let context = try await management(owner)
+        let person = selected(context, mona)
+        #expect(!person.canUploadDocument)
+        await person.load()
         person.beginDocumentUpload()
         let upload = try #require(person.documentUpload)
         #expect(upload.kinds.contains(.contract) && upload.kinds.contains(.workPermit))
@@ -54,7 +76,7 @@ struct PersonDocumentUploadTests {
         #expect(person.documentUpload == nil)
     }
 
-    @Test func withoutTheCapabilityNothingIsSent() async throws {
+    @Test func `without the capability nothing is sent`() async throws {
         let employee = try await SignedIn(.employee, server: PreviewServer(enabling: features))
         let context = try await employee.context(features: features)
         let someoneElse = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000202"))
@@ -69,7 +91,7 @@ struct PersonDocumentUploadTests {
         #expect(await employee.server.writeKeys.isEmpty)
     }
 
-    @Test func onlyWhoManagesDocumentsSendsAnOfficeFile() async throws {
+    @Test func `only who manages documents sends an office file`() async throws {
         let employee = try await SignedIn(.employee, server: PreviewServer(enabling: features))
         let upload = try await DocumentUploadModel(context: employee.context(features: features, destinations: [.employee(.documents)]))
         let file = try card("docx")
@@ -80,16 +102,22 @@ struct PersonDocumentUploadTests {
         #expect(!upload.kinds.contains(.workPermit))
 
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
-        let context = try await owner.context(features: features, capabilities: [.uploadEmployeeDocuments])
-        let managed = DocumentUploadModel(context: context, for: mona)
+        let context = try await management(owner)
+        let person = selected(context, mona)
+        await person.load()
+        person.beginDocumentUpload()
+        let managed = try #require(person.documentUpload)
         managed.choose(text)
         #expect(managed.file == nil && managed.rejection == "upload.invalidType.register")
     }
 
-    @Test func aRefusalByTheServerIsKeptOnTheForm() async throws {
+    @Test func `a refusal by the server is kept on the form`() async throws {
         let owner = try await SignedIn(.owner, server: PreviewServer(enabling: features))
-        let context = try await owner.context(features: features, capabilities: [.uploadEmployeeDocuments])
-        let upload = DocumentUploadModel(context: context, for: mona)
+        let context = try await management(owner)
+        let person = selected(context, mona)
+        await person.load()
+        person.beginDocumentUpload()
+        let upload = try #require(person.documentUpload)
         let file = try card()
         defer { try? FileManager.default.removeItem(at: file) }
         upload.choose(file)

@@ -12,26 +12,44 @@ enum PersonLeaveBalance: Sendable, Equatable {
 /// or records/withdraws leave. The website's record leaves tab is likewise a view of one employee.
 @MainActor
 @Observable
-final class PersonLeaveDetailsModel {
+final class PersonLeaveDetailsModel: PersonDossierRetiring {
     let context: HRFeatureContext
     let personID: UUID
-    let balances = LiveLoad<PersonLeaveBalance>()
-    let history = LiveLoad<LeaveHistory>()
+    private(set) var balances = LiveLoad<PersonLeaveBalance>()
+    private(set) var history = LiveLoad<LeaveHistory>()
+    private let admission: PersonDossierAdmission?
+    private let scoped: PersonDossierAccess
     private(set) var isLoadingMore = false
     private(set) var moreProblem: APIProblem?
     let year: Int
     @ObservationIgnored private var ticket = UUID()
     @ObservationIgnored private var nextOffset = 0
 
-    init(context: HRFeatureContext, person: UUID, year: Int = LeaveDay.today().year) {
+    init(
+        context: HRFeatureContext, person: UUID, admission: PersonDossierAdmission? = nil,
+        year: Int = LeaveDay.today().year
+    ) {
         self.context = context
         personID = person
         self.year = year
+        self.admission = admission
+        scoped = context.api.personDossier(context.scope, employee: person) { area in
+            admission?.employee == person && admission?.allows(area) == true
+        }
+        admission?.follow(self)
     }
 
     private var admitted: Bool {
-        context.space == .management && context.has(.leave)
-            && context.can(.management(.people)) && context.can(.management(.leaves))
+        admission?.employee == personID && admission?.allows(.leave) == true
+    }
+
+    func retireDossier() {
+        ticket = UUID()
+        history = LiveLoad()
+        balances = LiveLoad()
+        nextOffset = 0
+        isLoadingMore = false
+        moreProblem = nil
     }
 
     /// A returned balance proves only that the ledger includes the person, never that history is exhaustive.
@@ -50,10 +68,12 @@ final class PersonLeaveDetailsModel {
             await clear(with: APIProblem(.denied), ticket: current)
             return
         }
-        let first = await history.load(fresh: true) { [context, personID] in
-            await context.api.employeeLeaveHistory(context.scope, employee: personID, offset: 0)
+        let first = await history.load(fresh: true) {
+            let answer = await scoped.leaveHistory(offset: 0)
+            guard admitted, ticket == current, !Task.isCancelled else { return .failure(APIProblem(.denied)) }
+            return answer
         }
-        guard ticket == current, !Task.isCancelled else { return }
+        guard admitted, ticket == current, !Task.isCancelled else { return }
         nextOffset = history.value?.items.count ?? 0
         if let first, Self.removesAuthority(first) {
             await clear(with: first, ticket: current)
@@ -62,14 +82,16 @@ final class PersonLeaveDetailsModel {
         }
         // The current contract offers only a team ledger. Keep the exact matching row and discard
         // the rest immediately. An absent or duplicated employee does not become an empty balance.
-        let balanceProblem = await balances.load(fresh: true) { [context, personID, year] in
-            await context.api.teamLeaveBalances(context.scope, year: year).flatMap { ledger in
+        let balanceProblem = await balances.load(fresh: true) {
+            let answer = await scoped.leaveBalances(year: year)
+            guard admitted, ticket == current, !Task.isCancelled else { return .failure(APIProblem(.denied)) }
+            return answer.flatMap { ledger in
                 let matches = ledger.people.filter { $0.id == personID }
                 if matches.count > 1 { return .failure(APIProblem(.unreachable)) }
                 return .success(matches.isEmpty ? .notReturned : .visible(ledger.balances(of: personID)))
             }
         }
-        guard ticket == current, !Task.isCancelled else { return }
+        guard admitted, ticket == current, !Task.isCancelled else { return }
         if let balanceProblem {
             // History and balances have separate web authority. A missing/denied balance never hides
             // a positively returned history; a retired session or app version does remove both.
@@ -85,8 +107,8 @@ final class PersonLeaveDetailsModel {
         let current = ticket, offset = nextOffset
         isLoadingMore = true
         moreProblem = nil
-        let answer = await context.api.employeeLeaveHistory(context.scope, employee: personID, offset: offset)
-        guard ticket == current else { return }
+        let answer = await scoped.leaveHistory(offset: offset)
+        guard admitted, ticket == current else { return }
         isLoadingMore = false
         guard !Task.isCancelled else { return }
         switch answer {

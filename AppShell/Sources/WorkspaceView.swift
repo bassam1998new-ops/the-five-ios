@@ -96,15 +96,20 @@ struct SpaceView: View {
         if let lease = model.featureRetirement(in: workspace, space: space, destination: destination),
            current(lease), model.destinations(in: workspace, space: space).contains(destination) {
             let pageContext = context(lease: lease)
+            let dossier = destination == .management(.people)
+                ? model.personDossierAdmission(in: workspace, space: space) : nil
             let content = HRFeaturePages.page(
                 destination, context: pageContext,
-                checkinFlow: destination == .employee(.checkIn) ? model.checkinFlow(in: workspace) : nil
+                checkinFlow: destination == .employee(.checkIn) ? model.checkinFlow(in: workspace) : nil,
+                personDossierAdmission: dossier
             )
             .navigationTitle(copy(destination.entry.titleKey))
             if destination == .management(.requests) || destination == .management(.home) {
                 content.id(pageContext.payslipQuestionStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.attendance) {
                 content.id(pageContext.shiftTemplateStore?.id ?? lease.id).id(lease.id)
+            } else if destination == .management(.people) {
+                content.id(dossier?.id ?? lease.id).id(lease.id)
             } else {
                 content.id(lease.id)
             }
@@ -194,7 +199,9 @@ struct SpaceView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { spaceMenu }
         if SearchModel.isAvailable(context) {
-            ToolbarItem(placement: .topBarTrailing) { HRSearchButton(context: context) }
+            ToolbarItem(placement: .topBarTrailing) {
+                HRSearchButton(context: context, dossier: model.personDossierAdmission(in: workspace, space: space))
+            }
         }
         ToolbarItem(placement: .topBarTrailing) { HRNotificationsButton(context: context) }
         ToolbarItem(placement: .topBarTrailing) { accountMenu }

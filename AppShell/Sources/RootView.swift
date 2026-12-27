@@ -55,6 +55,7 @@ struct RootView: View {
                     guard scenePhase == .active else { return }
                     model.setForeground(true)
                     await model.activate()
+                    guard !Task.isCancelled else { return }
                     await model.keepAccessFresh()
                 }
         } else {

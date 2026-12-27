@@ -30,10 +30,13 @@ enum DocumentStatusFilter: String, CaseIterable {
 
 @MainActor
 @Observable
-final class DocumentsModel {
+final class DocumentsModel: PersonDossierRetiring {
     let context: HRFeatureContext
     let audience: DocumentsAudience
     private(set) var documents = LiveLoad<[EmployeeDocument]>()
+    private let admission: PersonDossierAdmission?
+    private let scoped: PersonDossierAccess?
+    @ObservationIgnored private var readGeneration = UUID()
     private var isBackgrounded = false
     @ObservationIgnored private var ownPreviewTicket = UUID()
     /// Empty when the person may not see names, or they could not be read.
@@ -44,12 +47,31 @@ final class DocumentsModel {
     let preview: RemoteFilePreview
     private let now: () -> Date
 
-    init(context: HRFeatureContext, audience: DocumentsAudience, now: @escaping () -> Date = Date.init) {
+    init(
+        context: HRFeatureContext, audience: DocumentsAudience, admission: PersonDossierAdmission? = nil,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.context = context
         self.audience = audience
         self.now = now
+        self.admission = admission
+        if case let .person(id) = audience {
+            scoped = context.api.personDossier(context.scope, employee: id) { area in
+                admission?.employee == id && admission?.allows(area) == true
+            }
+        } else {
+            scoped = nil
+        }
         preview = RemoteFilePreview(api: context.api, scope: context.scope, report: context.report)
+        admission?.follow(self)
         if audience == .mine { _ = context.onRetirement { [weak self] in self?.retireOwn() } }
+    }
+
+    func retireDossier() {
+        guard scoped != nil else { return }
+        readGeneration = UUID()
+        documents = LiveLoad()
+        preview.invalidateDossier()
     }
 
     var admitsOwn: Bool { context.admitsOwn(.documents, requiring: [.documents]) }
@@ -98,8 +120,8 @@ final class DocumentsModel {
     }
 
     private var admitsPerson: Bool {
-        personID == nil || (context.space == .management && context.has(.documents)
-            && context.can(.management(.people)) && context.can(.management(.documents)))
+        guard let personID else { return true }
+        return admission?.employee == personID && admission?.allows(.documents) == true
     }
 
     /// The generated route returns at most the newest 100, without a total or continuation token.
@@ -123,25 +145,22 @@ final class DocumentsModel {
     }
 
     func load() async {
-        guard admitsPerson else {
-            await documents.load(fresh: true) { .failure(APIProblem(.denied)) }
-            preview.url = nil
+        if let scoped {
+            await loadSelected(scoped)
             return
         }
         let owner = requestedEmployee
         // A personal page without an employee record would otherwise ask for everyone.
-        guard audience == .everyone || owner != nil else { return }
-        guard audience != .mine || (admitsOwn && !isBackgrounded) else { return }
-        // A new check of a person's record closes the old private copy before fetching anything.
-        if personID != nil { preview.url = nil }
+        guard audience == .everyone || (owner != nil && admitsOwn && !isBackgrounded) else { return }
         let load = documents
         let api: LiveAPI = if audience == .mine {
             context.ownAPI(.documents, requiring: [.documents]) { [weak self] in
                 self?.admitsOwn == true && self?.isBackgrounded == false
             }
         } else { context.api }
-        let problem = await load.load(fresh: personID != nil) { await api.documents(context.scope, employeeID: owner) }
-        guard !Task.isCancelled, documents === load, audience != .mine || (admitsOwn && !isBackgrounded) else { return }
+        let problem = await load.load { await api.documents(context.scope, employeeID: owner) }
+        guard !Task.isCancelled, documents === load,
+              audience != .mine || (admitsOwn && !isBackgrounded) else { return }
         note(problem)
         if let presented = preview.presentedID,
            problem != nil || documents.value?.contains(where: { $0.id == presented }) != true {
@@ -152,11 +171,39 @@ final class DocumentsModel {
         }
     }
 
+    private func loadSelected(_ scoped: PersonDossierAccess) async {
+        let current = UUID()
+        readGeneration = current
+        preview.invalidateDossier()
+        guard admission?.checkCurrent() == true, admitsPerson else {
+            await documents.load(fresh: true) { .failure(APIProblem(.denied)) }
+            return
+        }
+        let problem = await documents.load(fresh: true) {
+            let answer = await scoped.documents()
+            guard admission?.checkCurrent() == true, admitsPerson, readGeneration == current, !Task.isCancelled else {
+                return .failure(APIProblem(.denied))
+            }
+            return answer
+        }
+        guard admission?.checkCurrent() == true, admitsPerson, readGeneration == current,
+              !Task.isCancelled else { return }
+        note(problem)
+    }
+
     func open(_ document: EmployeeDocument) async {
-        guard admitsPerson, documents.value?.contains(document) == true,
+        guard admission?.checkCurrent() != false, admitsPerson, documents.value?.contains(document) == true,
               audience == .everyone || document.employeeID == requestedEmployee
         else { return }
-        if audience == .mine {
+        if let scoped {
+            let current = readGeneration
+            await preview.openSelectedDocument(document.id, using: scoped) { [weak self] in
+                guard let self else { return false }
+                return admission?.checkCurrent() == true && admitsPerson && readGeneration == current && !documents
+                    .isLoading
+                    && documents.value?.contains(document) == true
+            }
+        } else if audience == .mine {
             guard isCurrentOwn(document) else { return }
             let ticket = UUID()
             ownPreviewTicket = ticket

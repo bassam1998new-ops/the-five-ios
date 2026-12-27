@@ -39,6 +39,7 @@ final class AppModel {
             arrival = nil
             payslipQuestions.retire()
             shiftTemplates.retire()
+            personDossiers.retire()
             if workspace == nil {
                 deletions.retireActive()
             } else if oldValue != nil {
@@ -110,6 +111,7 @@ final class AppModel {
     @ObservationIgnored let payslipQuestions = PayslipQuestionStoreOwner()
     @ObservationIgnored let shiftTemplates = ShiftTemplateStoreOwner()
     @ObservationIgnored let checkinState = CheckinWorkspaceFlow()
+    @ObservationIgnored let personDossiers = PersonDossierAdmissionOwner()
     @ObservationIgnored private var preservingCheckinIntent = false
     /// Observed: the screen follows it when the space changes.
     var chosenSpace: (account: WorkspaceAccount, space: HRSpace)?
@@ -143,6 +145,7 @@ extension AppModel {
     /// The launch coordinator can withdraw presentation, but only the session owner builds it.
     func withdrawWorkspace(preservingCheckinIntent: Bool = false) {
         self.preservingCheckinIntent = preservingCheckinIntent
+        personDossiers.suspend()
         workspace = nil
         self.preservingCheckinIntent = false
         accessUnverified = session.isAuthorized
@@ -280,6 +283,7 @@ extension AppModel {
         } else {
             workspace = candidate
         }
+        personDossiers.verifiedWorkspace()
         if lookUpNotes {
             scheduleNotesLookup(scope, epoch: epoch)
         }

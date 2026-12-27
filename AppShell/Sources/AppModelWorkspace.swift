@@ -1,6 +1,7 @@
 import CoreAuth
 import CoreContracts
 import CoreEntitlements
+import CoreNetwork
 import FeatureHR
 import Foundation
 import Observation
@@ -127,6 +128,7 @@ extension AppModel {
             checkinState.interrupt()
             payslipQuestions.retire()
             shiftTemplates.retire()
+            personDossiers.retire()
             deletions.retireActive()
             arrival = nil
             lifetimes.begin(workspace: workspace, space: space, destinations: destinations(in: workspace, space: space))
@@ -243,5 +245,28 @@ final class WorkspaceFeatureLifetimes {
         space = nil
         formerPage?.retire()
         formerToolbar?.retire()
+    }
+}
+
+/// The selected person's read/upload scopes depend on the live workspace, not the captured page context.
+extension AppModel {
+    func personDossierAdmission(in snapshot: Workspace, space: HRSpace) -> PersonDossierAdmission? {
+        personDossiers.admission(scope: snapshot.scope, revision: snapshot.authorityRevision) { [weak self] area in
+            guard let self, phase == .running, session == .authorized(snapshot.scope),
+                  isCurrentWorkspace(snapshot), space == .management, self.space(in: snapshot) == space,
+                  destinations(in: snapshot, space: space).contains(.management(.people)),
+                  snapshot.features.contains(.people) else { return false }
+            let pages = destinations(in: snapshot, space: space)
+            switch area {
+            case .record: return true
+            case .leave: return snapshot.features.contains(.leave) && pages.contains(.management(.leaves))
+            case .documents:
+                return snapshot.features.contains(.documents) && pages.contains(.management(.documents))
+            case .upload:
+                return snapshot.features.isSuperset(of: [.documents, .uploads])
+                    && pages.contains(.management(.documents))
+                    && capabilities(in: snapshot).contains(.uploadEmployeeDocuments)
+            }
+        }
     }
 }

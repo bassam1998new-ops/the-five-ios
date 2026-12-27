@@ -11,6 +11,8 @@ extension AppModel {
     func activate() async {
         expireBeforeChecking()
         guard foreground else { return }
+        personDossiers.becameActive()
+        personDossiers.retireIfInvalid()
         if let activation {
             await activation.value
             return
@@ -86,6 +88,7 @@ extension AppModel {
         foreground = active
         invalidateConfirmation()
         if !active {
+            personDossiers.enteredBackground()
             invalidateActivation()
             withdrawWorkspace()
             authorityUntil = nil
@@ -125,6 +128,7 @@ extension AppModel {
     func confirmAccess() async {
         expireBeforeChecking()
         guard foreground, !signingOut else { return }
+        personDossiers.retireIfInvalid()
         guard hasCurrentConfiguration() else {
             if activationID == nil {
                 await activate()

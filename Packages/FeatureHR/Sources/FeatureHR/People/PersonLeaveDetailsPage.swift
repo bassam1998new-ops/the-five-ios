@@ -7,9 +7,9 @@ struct PersonLeaveDetailsPage: View {
     @State private var model: PersonLeaveDetailsModel
     private let name: String
 
-    init(context: HRFeatureContext, person: PersonRecord) {
+    init(context: HRFeatureContext, person: PersonRecord, admission: PersonDossierAdmission) {
         name = person.name
-        _model = State(initialValue: PersonLeaveDetailsModel(context: context, person: person.id))
+        _model = State(initialValue: PersonLeaveDetailsModel(context: context, person: person.id, admission: admission))
     }
 
     private var copy: LeaveCopy { LeaveCopy(language: model.context.language) }

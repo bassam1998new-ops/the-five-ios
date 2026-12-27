@@ -29,8 +29,19 @@ public final class PersonAccessModel {
         signIn.value?.canRemoveAccess == true && signIn.value?.status == .invited
     }
 
-    public func load() async {
-        let problem = await signIn.load { await context.api.personSignIn(context.scope, id: id) }
+    public func load() async { await read() }
+
+    func read(admission: PersonDossierAdmission? = nil) async {
+        let problem = await signIn.load {
+            guard let admission else { return await context.api.personSignIn(context.scope, id: id) }
+            let scoped = context.api.personDossier(context.scope, employee: id) { area in
+                admission.employee == self.id && admission.allows(area)
+            }
+            let answer = await scoped.signIn()
+            guard admission.isCurrent, !Task.isCancelled else { return .failure(APIProblem(.denied)) }
+            return answer
+        }
+        guard admission?.isCurrent != false else { return }
         // A refusal here only means the person may not manage this sign-in; the record stays.
         if let problem, problem.kind != .denied {
             context.noteEmployeeProblem(problem)
