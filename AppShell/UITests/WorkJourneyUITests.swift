@@ -89,40 +89,56 @@ final class WorkJourneyUITests: XCTestCase {
             format: "identifier == %@ AND label == %@", "management-open-requests", "See all requests"
         ))
         let deadline = Date().addingTimeInterval(30)
-        var priorFrame: CGRect?
         var scrolled = false
+        var lastObservation = "No settled Management Home viewport"
         while Date() < deadline {
             if let viewport = loadedManagementViewport(journey, requireCount: !scrolled) {
                 let matches = buttons.allElementsBoundByAccessibilityElement
+                lastObservation = "Exact button candidates: \(matches.count), viewport: \(viewport)"
                 if matches.count == 1, let button = matches.first, button.exists {
                     let frame = button.frame
+                    lastObservation += ", frame: \(frame)"
                     if usable(frame), viewport.contains(CGPoint(x: frame.midX, y: frame.midY)) {
-                        if priorFrame == frame, button.isHittable {
-                            button.tap()
+                        // A real qualified frame can arrive at the deadline after slow AX queries.
+                        // Confirm it once now instead of requiring another full polling iteration.
+                        if let confirmed = confirmLoadedManagementRequests(
+                            journey, buttons: buttons, frame: frame, requireCount: !scrolled
+                        ) {
+                            confirmed.tap()
                             return true
                         }
-                        priorFrame = frame
+                        lastObservation += ", second exact visible/hittable frame not established"
                     } else if usable(frame), frame.midY >= viewport.maxY, !scrolled {
                         app.swipeUp(velocity: .slow)
                         scrolled = true
-                        priorFrame = nil
-                    } else {
-                        priorFrame = nil
                     }
                 } else if matches.isEmpty, !scrolled {
                     app.swipeUp(velocity: .slow)
                     scrolled = true
-                    priorFrame = nil
-                } else {
-                    priorFrame = nil
                 }
-            } else {
-                priorFrame = nil
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
-        XCTFail("The loaded Management Home must expose one visible, hittable See all requests button")
+        XCTFail(
+            "The loaded Management Home must expose one visible, hittable See all requests button. \(lastObservation)"
+        )
         return false
+    }
+
+    @MainActor
+    private func confirmLoadedManagementRequests(
+        _ journey: AppJourney, buttons: XCUIElementQuery, frame: CGRect, requireCount: Bool
+    ) -> XCUIElement? {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        // Re-establish the same loaded/selected Home and exact unique button, never a fallback.
+        guard let viewport = loadedManagementViewport(journey, requireCount: requireCount) else { return nil }
+        let matches = buttons.allElementsBoundByAccessibilityElement
+        guard matches.count == 1, let button = matches.first, button.exists else { return nil }
+        let currentFrame = button.frame
+        guard usable(currentFrame), currentFrame == frame,
+              viewport.contains(CGPoint(x: currentFrame.midX, y: currentFrame.midY)),
+              button.isHittable else { return nil }
+        return button
     }
 
     @MainActor
