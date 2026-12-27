@@ -64,6 +64,7 @@ final class TaskFormModel: Identifiable {
     }
 
     func save() async -> Bool {
+        guard context.isCurrent(), !write.savedEarlier else { return false }
         guard let fields else {
             errorKey = invalidKey
             return false

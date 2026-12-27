@@ -112,7 +112,7 @@ struct HiringLinkForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                fields.disabled(model.isLocked)
+                fields.disabled(model.isLocked || model.write.savedEarlier)
                 sendSection
             }
             .navigationTitle(copy("link.new"))
@@ -161,7 +161,7 @@ struct HiringLinkForm: View {
             if model.write.isSending {
                 ProgressView(copy("action.saving"))
                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-            } else if model.write.phase != .unconfirmed {
+            } else if model.write.phase != .unconfirmed, !model.write.savedEarlier {
                 FiveButton(copy("action.save")) {
                     Task {
                         await model.save()

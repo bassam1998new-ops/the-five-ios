@@ -184,6 +184,17 @@ struct ApplicationOfferTests {
         }
     }
 
+    @Test func revokedParentNeverReopensTheOldOfferRoute() async throws {
+        let setup = try await setup()
+        let offer = model(setup)
+        await offer.load()
+        await setup.parent.tell(APIProblem(.denied))
+        let before = await offerReadCount(setup)
+        await offer.load()
+        #expect(offer.phase == .failed(APIProblem(.denied)))
+        #expect(await offerReadCount(setup) == before)
+    }
+
     @Test func openingAnotherApplicationRetiresThePreviousRecord() async throws {
         let setup = try await setup()
         let first = model(setup)
@@ -203,6 +214,10 @@ struct ApplicationOfferTests {
         first.retire()
         #expect(second.phase == .current(record))
         #expect(setup.parent.activeOffer === second)
+        let before = await offerReadCount(setup)
+        await first.load()
+        #expect(await offerReadCount(setup) == before)
+        #expect(second.phase == .current(record) && setup.parent.activeOffer === second)
     }
 }
 

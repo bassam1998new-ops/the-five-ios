@@ -59,7 +59,7 @@ struct ApplicationInterviewsPage: View {
                     .accessibilityIdentifier("application-interview-unloaded")
             }
         }
-        if snapshot.rows.isEmpty {
+        if snapshot.total == 0 {
             Section {
                 HiringNote(copy("applicationInterview.empty"), symbol: "calendar")
                     .accessibilityIdentifier("application-interviews-empty")
@@ -84,12 +84,14 @@ struct ApplicationInterviewsPage: View {
                         copy.number(snapshot.rows.count),
                         copy.number(snapshot.total)
                     ))
-                    Button(copy(model.isLoadingMore ? "list.loadingMore" : "list.more")) {
-                        Task { await model.more() }
+                    if snapshot.hasMore {
+                        Button(copy(model.isLoadingMore ? "list.loadingMore" : "list.more")) {
+                            Task { await model.more() }
+                        }
+                        .disabled(model.isLoadingMore)
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                        .accessibilityIdentifier("application-interviews-more")
                     }
-                    .disabled(model.isLoadingMore)
-                    .frame(minHeight: CGFloat.five.minTapTarget)
-                    .accessibilityIdentifier("application-interviews-more")
                 }
             }
         }

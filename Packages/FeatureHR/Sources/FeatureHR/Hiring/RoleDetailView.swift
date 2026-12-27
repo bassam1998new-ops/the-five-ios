@@ -92,9 +92,9 @@ struct RoleDetailView: View {
               model.detail.problem == nil else { return }
         switch await model.api.hiringCandidates(model.scope, roleID: id, limit: 1) {
         case .success:
-            if !Task.isCancelled { canReviewCandidates = true }
+            if model.context.isCurrent(), !Task.isCancelled { canReviewCandidates = true }
         case let .failure(problem):
-            if problem.concernsSession { model.context.report(problem) }
+            if model.context.isCurrent(), problem.concernsSession { model.context.report(problem) }
         }
     }
 

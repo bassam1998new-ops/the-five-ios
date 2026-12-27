@@ -14,9 +14,13 @@ struct RoleFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                basics.disabled(form.isLocked)
-                terms.disabled(form.isLocked)
-                sendSection
+                if form.isRetired {
+                    Text(LiveCopy.title(APIProblem(.denied), language: language))
+                } else {
+                    basics.disabled(form.isLocked || form.creation.savedEarlier)
+                    terms.disabled(form.isLocked || form.creation.savedEarlier)
+                    sendSection
+                }
             }
             .navigationTitle(copy(form.original == nil ? "roles.new" : "role.action.edit"))
             .toolbar {
@@ -90,7 +94,7 @@ struct RoleFormView: View {
             if form.isSending {
                 ProgressView(copy("action.saving"))
                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-            } else if form.canSave {
+            } else if form.canSave, !form.update.canRetryReviewed {
                 FiveButton(copy("action.save"), isDisabled: !form.hasChanges) {
                     Task {
                         await form.save()

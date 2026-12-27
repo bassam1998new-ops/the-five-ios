@@ -3,8 +3,8 @@ import DesignSystem
 import Observation
 import SwiftUI
 
-/// A change whose route takes no idempotency key. Sending it again could save it twice, so a lost
-/// answer is never resent: the page loads again and the person looks first.
+/// Legacy unkeyed calls only reread. Generated once-key calls may recover only the exact original
+/// reviewed request, after explicit retry, while its original scope is still admitted.
 @MainActor
 @Observable
 final class OnceWrite {
@@ -74,6 +74,10 @@ final class OnceWrite {
         let id = UUID()
         reviewedID = id
         observer = context.onRetirement { [weak self] in self?.retireReviewed() }
+        guard reviewedID == id, context.isCurrent() else {
+            retireReviewed()
+            return nil
+        }
         reviewed = { [weak self] in
             _ = await self?.attemptReviewed(id, context, reload, send)
         }
@@ -102,6 +106,7 @@ final class OnceWrite {
             await reload()
             guard reviewedID == id, context.isCurrent() else { return nil }
             finishReviewed(context)
+            savedEarlier = wasUncertain
             return receipt
         case let .failure(problem):
             if problem.kind == .savedEarlier {
@@ -113,11 +118,12 @@ final class OnceWrite {
             } else if problem.leavesWriteUnconfirmed || (wasUncertain
                 && [.tooMany, .signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind)) {
                 phase = .unconfirmed
+                context.noteWorkProblem(problem)
                 await reload()
             } else {
                 finishReviewed(context)
                 phase = .refused(problem)
-                context.noteEmployeeProblem(problem)
+                context.noteWorkProblem(problem)
                 if [.conflict, .notFound].contains(problem.kind) { await reload() }
             }
             return nil

@@ -17,6 +17,7 @@ final class InterviewsModel {
     private(set) var notice: Notice?
     /// New times that could not be checked stay, so the sheet reopens where it was.
     private var forms: [UUID: InterviewFormModel] = [:]
+    private var newForm: InterviewFormModel?
 
     @ObservationIgnored let context: HRFeatureContext
     @ObservationIgnored let api: LiveAPI
@@ -28,6 +29,14 @@ final class InterviewsModel {
         api = context.currentWorkAPI
         scope = context.scope
         report = context.report
+        _ = context.onRetirement { [weak self] in self?.retireRead() }
+    }
+
+    private func retireRead() {
+        pages.retire(APIProblem(.denied))
+        forms = [:]
+        newForm = nil
+        notice = nil
     }
 
     var list: LiveLoad<HiringInterviewList> {
@@ -84,7 +93,10 @@ final class InterviewsModel {
     }
 
     func form(for seed: InterviewFormModel.Seed) -> InterviewFormModel {
-        InterviewFormModel(owner: self, seed: seed)
+        if let newForm, newForm.creation.isLocked { return newForm }
+        let form = InterviewFormModel(owner: self, seed: seed)
+        newForm = form
+        return form
     }
 
     func form(rescheduling interview: HiringInterview) -> InterviewFormModel {
@@ -157,8 +169,8 @@ final class InterviewsModel {
         guard canChange, !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
         switch result {
         case let .success(value):
-            list.replace(value)
-            guard let row = interview(draft.id), row.applicationID == draft.applicationID else {
+            guard let row = value.interviews.first(where: { $0.id == draft.id }),
+                  row.applicationID == draft.applicationID else {
                 return .failure(APIProblem(.notFound))
             }
             if let problem = await verifyCandidate(selection) { return .failure(problem) }
@@ -194,6 +206,7 @@ final class InterviewsModel {
     }
 
     func tell(_ problem: APIProblem) async {
+        guard context.isCurrent() else { retireRead(); return }
         if problem.concernsSession {
             report(problem)
         }

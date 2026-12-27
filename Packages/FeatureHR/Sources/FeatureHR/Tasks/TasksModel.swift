@@ -40,6 +40,7 @@ final class TasksModel {
     private(set) var moreProblem: APIProblem?
     private(set) var isLoadingMore = false
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var loadedStatus: TaskListStatus?
     let write = OnceWrite()
     var view = TasksView.myDay
     /// Someone who may see everyone's tasks still starts with their own.
@@ -95,11 +96,12 @@ final class TasksModel {
         let target = list
         let ticket = UUID()
         generation = ticket
+        loadedStatus = asked
         nextOffset = nil
         moreProblem = nil
         isLoadingMore = false
         guard context.isCurrent() else { retire(); return }
-        await context.noteEmployeeProblem(target.load(fresh: true) { [context] in
+        await context.noteWorkProblem(target.load(fresh: true) { [context] in
             let result = await context.currentWorkAPI.taskPage(context.scope, asked)
             guard generation == ticket, target === list, context.isCurrent(), !Task.isCancelled else {
                 return .failure(APIProblem(.unreachable))
@@ -112,15 +114,16 @@ final class TasksModel {
     }
 
     func more() async {
-        guard context.isCurrent(), !isLoadingMore, !list.isLoading,
+        guard context.isCurrent(), loadedStatus == status, !isLoadingMore, !list.isLoading,
               let offset = nextOffset, let previous = list.value else { return }
         let ticket = generation
         let target = list
         isLoadingMore = true
         moreProblem = nil
         let result = await context.currentWorkAPI.taskPage(context.scope, status, offset: offset)
-        guard generation == ticket, target === list, context.isCurrent(), !Task.isCancelled else { return }
+        guard generation == ticket else { return }
         isLoadingMore = false
+        guard loadedStatus == status, target === list, context.isCurrent(), !Task.isCancelled else { return }
         switch result {
         case let .success(page):
             var rows = previous
@@ -131,14 +134,20 @@ final class TasksModel {
             nextOffset = page.nextOffset
             target.replace(rows)
         case let .failure(problem):
-            if problem.removesAccess { retire() }
+            if problem.removesAccess {
+                retire()
+                list.retire(problem)
+            }
             moreProblem = problem
-            context.noteEmployeeProblem(problem)
+            context.noteWorkProblem(problem)
         }
     }
 
     func retire() {
         generation = UUID()
+        loadedStatus = nil
+        open.retire()
+        done.retire()
         open = LiveLoad()
         done = LiveLoad()
         nextOffset = nil

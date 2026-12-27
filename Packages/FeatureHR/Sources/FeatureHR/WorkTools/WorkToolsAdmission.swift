@@ -6,4 +6,9 @@ extension HRFeatureContext {
     var currentWorkAPI: LiveAPI {
         api.workToolsAdmitted { self.isCurrent() }
     }
+
+    func noteWorkProblem(_ problem: APIProblem?) {
+        guard isCurrent() else { return }
+        noteEmployeeProblem(problem)
+    }
 }

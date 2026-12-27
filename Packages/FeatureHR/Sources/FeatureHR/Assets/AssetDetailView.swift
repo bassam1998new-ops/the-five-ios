@@ -24,7 +24,11 @@ struct AssetDetailView: View {
 
     var body: some View {
         List {
-            if model.isUnconfirmed {
+            OnceWriteNotice(write: model.write, language: copy.language)
+            if model.isLoading {
+                ProgressView(FiveLocalization.text("common.loading", language: copy.language))
+                    .accessibilityIdentifier("live-loading")
+            } else if model.isUnconfirmed {
                 LiveProblemView(problem: model.problem ?? APIProblem(.unreachable), language: copy.language, retry: model.reload)
             } else if model.isGone {
                 Text(copy("gone"))
@@ -139,7 +143,6 @@ struct AssetDetailView: View {
                     .foregroundStyle(Color.five.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            OnceWriteNotice(write: model.write, language: copy.language)
         }
     }
 

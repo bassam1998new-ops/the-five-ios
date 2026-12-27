@@ -92,8 +92,9 @@ final class HiringPages<Question: HiringQuestion, Rows: HiringList> where Rows.R
         isLoadingMore = true
         moreProblem = nil
         let result = await read(question, pageSize, offset)
-        guard generation == ticket, question == asked, !load.isLoading, !Task.isCancelled else { return nil }
+        guard generation == ticket else { return nil }
         isLoadingMore = false
+        guard question == asked, !load.isLoading, !Task.isCancelled else { return nil }
         switch result {
         case let .success(page):
             guard let consumed = advance(page, offset: offset, limit: pageSize), page.total == previous.total else {
@@ -150,6 +151,16 @@ final class HiringPages<Question: HiringQuestion, Rows: HiringList> where Rows.R
             if offset == page.total || rows.count >= wanted { break }
         }
         return .success(Collected(rows: Rows(rows: rows, total: total ?? 0), offset: offset))
+    }
+
+    func retire(_ problem: APIProblem? = nil) {
+        generation = UUID()
+        asked = nil
+        consumedOffset = 0
+        isLoadingMore = false
+        hasLoaded = false
+        moreProblem = nil
+        load.retire(problem)
     }
 
     func refuse(_ problem: APIProblem) async {

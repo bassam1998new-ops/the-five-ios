@@ -27,6 +27,7 @@ final class RolesModel {
     private(set) var lastDone: (id: UUID, action: RoleAction)?
     /// An edit that could not be checked stays, so its sheet reopens where it was.
     private var forms: [UUID: RoleFormModel] = [:]
+    private var newForm: RoleFormModel?
 
     @ObservationIgnored let context: HRFeatureContext
     @ObservationIgnored let api: LiveAPI
@@ -39,6 +40,17 @@ final class RolesModel {
         api = context.currentWorkAPI
         scope = context.scope
         report = context.report
+        _ = context.onRetirement { [weak self] in self?.retireRead() }
+    }
+
+    private func retireRead() {
+        pages.retire(APIProblem(.denied))
+        detail.retire(APIProblem(.denied))
+        for write in actions.values { write.retire() }
+        actions = [:]
+        forms = [:]
+        newForm = nil
+        lastDone = nil
     }
 
     var list: LiveLoad<HiringRoleList> {
@@ -92,28 +104,34 @@ final class RolesModel {
     }
 
     func form(editing role: HiringRole?) -> RoleFormModel {
-        guard let role else { return RoleFormModel(owner: self, editing: nil) }
-        if let form = forms[role.id], form.isLocked {
+        guard let role else {
+            if let newForm, newForm.creation.isLocked { return newForm }
+            let form = RoleFormModel(owner: self, editing: nil)
+            newForm = form
             return form
         }
+        if let form = forms[role.id], form.update.isLocked {
+            return form
+        }
+        reviewedWrite(role.id).edited()
         let form = RoleFormModel(owner: self, editing: role)
         forms[role.id] = form
         return form
     }
 
     func perform(_ action: RoleAction, on id: UUID) async {
-        let write = actions[id] ?? RepeatableWrite()
+        guard context.isCurrent(), let role = detail.value?.role, role.id == id,
+              detail.problem == nil, !detail.isLoading, role.status != .archived else { return }
+        let write = reviewedWrite(id)
         guard !write.isLocked else { return }
-        actions[id] = write
         lastDone = nil
-        let result = await write.run {
-            await send(action, id)
+        let result = await write.run(context, intent: .action(role, action)) { [weak self] key in
+            await self?.send(action, id, key) ?? .failure(APIProblem(.denied))
         } check: { [weak self] in
             await self?.check(id) { $0.status == action.status } ?? .failure(APIProblem(.unreachable))
         }
         switch result {
         case .success:
-            actions[id] = nil
             lastDone = (id, action)
             await refresh(id)
         case let .failure(problem):
@@ -126,11 +144,18 @@ final class RolesModel {
         }
     }
 
-    private func send(_ action: RoleAction, _ id: UUID) async -> Result<UUID, APIProblem> {
+    func reviewedWrite(_ id: UUID) -> RepeatableWrite {
+        if let write = actions[id] { return write }
+        let write = RepeatableWrite()
+        actions[id] = write
+        return write
+    }
+
+    private func send(_ action: RoleAction, _ id: UUID, _ key: UUID) async -> Result<UUID, APIProblem> {
         switch action {
-        case .markFilled: await api.setHiringRoleStatus(scope, id: id, .placed).map(\.id)
-        case .reopen: await api.setHiringRoleStatus(scope, id: id, .open).map(\.id)
-        case .archive: await api.archiveHiringRole(scope, id: id)
+        case .markFilled: await api.setHiringRoleStatus(scope, key: key, id: id, .placed).map(\.id)
+        case .reopen: await api.setHiringRoleStatus(scope, key: key, id: id, .open).map(\.id)
+        case .archive: await api.archiveHiringRole(scope, key: key, id: id)
         }
     }
 
@@ -157,6 +182,7 @@ final class RolesModel {
     }
 
     func tell(_ problem: APIProblem) async {
+        guard context.isCurrent() else { retireRead(); return }
         if problem.concernsSession {
             report(problem)
         }
@@ -166,8 +192,10 @@ final class RolesModel {
     /// Drops everything when the problem means it may no longer be seen.
     func forget(_ problem: APIProblem) async {
         guard problem.removesAccess else { return }
+        for write in actions.values { write.retire() }
         actions = [:]
         forms = [:]
+        newForm = nil
         lastDone = nil
         await pages.refuse(problem)
         await detail.refuse(problem)

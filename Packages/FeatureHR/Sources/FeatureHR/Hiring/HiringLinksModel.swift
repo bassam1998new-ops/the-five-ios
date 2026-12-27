@@ -45,6 +45,18 @@ final class HiringLinksModel {
         api = context.currentWorkAPI
         scope = context.scope
         report = context.report
+        _ = context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        pages.retire(APIProblem(.denied))
+        rolePages.retire(APIProblem(.denied))
+        created = nil
+        roleID = nil
+        label = ""
+        labelArabic = ""
+        filterRole = nil
+        write.retireReviewed()
     }
 
     var list: LiveLoad<HiringLinkList> {
@@ -133,7 +145,8 @@ final class HiringLinksModel {
 
     func save() async {
         showsErrors = true
-        guard errors.isEmpty, !isLocked, let roleID else { return }
+        guard context.isCurrent(), errors.isEmpty, !isLocked, !write.savedEarlier, let roleID,
+              linkableRoles.contains(where: { $0.id == roleID }) else { return }
         let draft = HiringLinkDraft(
             roleID: roleID, label: HiringInput.clean(label),
             labelArabic: HiringInput.clean(labelArabic).nilIfEmpty, channel: channel, isDefault: isDefault
@@ -148,12 +161,13 @@ final class HiringLinksModel {
     }
 
     func edited() {
-        if !write.isLocked {
+        if !write.isLocked, !write.savedEarlier {
             write.clear()
         }
     }
 
     private func tell(_ problem: APIProblem) async {
+        guard context.isCurrent() else { retire(); return }
         if problem.concernsSession {
             report(problem)
         }

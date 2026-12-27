@@ -14,16 +14,16 @@ struct InterviewFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if form.isRetiredReschedule {
+                if form.isRetired {
                     Section {
                         HiringNote(LiveCopy.title(APIProblem(.denied), language: language), symbol: "lock.fill")
                             .accessibilityIdentifier("interview-form-retired")
                     }
                 } else {
                     if form.original == nil {
-                        who.disabled(form.isLocked)
+                        who.disabled(form.isLocked || form.creation.savedEarlier)
                     }
-                    when.disabled(form.isLocked)
+                    when.disabled(form.isLocked || form.creation.savedEarlier)
                     sendSection
                 }
             }

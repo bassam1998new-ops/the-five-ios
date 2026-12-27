@@ -81,6 +81,7 @@ struct AssetsPage: View {
             }
             if model.list.value?.canManage == true {
                 Button {
+                    model.write.clear()
                     form = AssetFormModel(context: model.context, asset: nil, write: model.write, reload: model.load)
                 } label: {
                     Label(copy("add"), systemImage: "plus")

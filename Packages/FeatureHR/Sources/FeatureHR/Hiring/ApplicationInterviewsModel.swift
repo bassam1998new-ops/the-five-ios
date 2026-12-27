@@ -66,6 +66,10 @@ final class ApplicationInterviewsModel {
         let editable: Bool
         let rows: [HiringInterview]
         let total: Int
+        let consumedOffset: Int
+        let rowOffsets: [UUID: Int]
+
+        var hasMore: Bool { consumedOffset < total }
     }
 
     enum Phase: Equatable {
@@ -151,20 +155,23 @@ final class ApplicationInterviewsModel {
         isLoadingMore = false
         guard let value = await readPage(offset: 0, ticket: ticket), current(ticket) else { return }
         phase = .current(value)
-        while let previous = snapshot, previous.rows.count < min(wanted, previous.total), current(ticket) {
+        for _ in 0 ..< 50 {
+            guard let previous = snapshot, previous.consumedOffset < min(wanted, previous.total),
+                  current(ticket) else { break }
             await more()
-            guard let next = snapshot, next.rows.count > previous.rows.count else { break }
+            guard let next = snapshot, next.consumedOffset > previous.consumedOffset else { break }
         }
     }
 
     func more() async {
-        guard let previous = snapshot, previous.rows.count < previous.total, !isLoadingMore else { return }
+        guard let previous = snapshot, previous.hasMore, !isLoadingMore else { return }
         let ticket = generation
         isLoadingMore = true
-        defer { if current(ticket) { isLoadingMore = false } }
-        guard let next = await readPage(offset: previous.rows.count, ticket: ticket), current(ticket) else { return }
+        defer { if generation == ticket { isLoadingMore = false } }
+        guard let next = await readPage(offset: previous.consumedOffset, ticket: ticket), current(ticket) else { return }
         guard next.total == previous.total, previous.editable == next.editable,
-              !next.rows.isEmpty, Set(previous.rows.map(\.id)).isDisjoint(with: next.rows.map(\.id)),
+              next.consumedOffset > previous.consumedOffset,
+              Set(previous.rows.map(\.id)).isDisjoint(with: next.rows.map(\.id)),
               previous.rows.count + next.rows.count <= next.total
         else {
             phase = .failed(APIProblem(.conflict))
@@ -172,9 +179,10 @@ final class ApplicationInterviewsModel {
         }
         phase = .current(Snapshot(
             candidateName: next.candidateName, editable: next.editable, rows: previous.rows + next.rows,
-            total: next.total
+            total: next.total, consumedOffset: next.consumedOffset,
+            rowOffsets: previous.rowOffsets.merging(next.rowOffsets) { first, _ in first }
         ))
-        visibleCount = max(visibleCount, previous.rows.count + next.rows.count)
+        visibleCount = max(visibleCount, next.consumedOffset)
     }
 
     func submit(_ draft: ApplicationInterviewDraft) async {
@@ -209,12 +217,9 @@ final class ApplicationInterviewsModel {
     }
 
     private func verify(_ draft: ApplicationInterviewDraft, ticket: UUID) async -> Result<HiringInterview, APIProblem> {
-        guard current(ticket), let value = snapshot,
-              let index = value.rows.firstIndex(where: { $0.id == draft.id })
-        else {
+        guard current(ticket), let offset = snapshot?.rowOffsets[draft.id] else {
             return .failure(APIProblem(.notFound))
         }
-        let offset = index / pageSize * pageSize
         guard let page = await readPage(offset: offset, ticket: ticket), current(ticket) else {
             return .failure(APIProblem(.unreachable))
         }
@@ -252,15 +257,19 @@ final class ApplicationInterviewsModel {
             let rows = value.interviews
             guard rows
                 .allSatisfy({ $0.applicationID == selection.applicationID && !$0.isArchived && !$0.stamp.isEmpty }),
-                rows.count <= pageSize, value.total >= offset + rows.count,
-                Set(rows.map(\.id)).count == rows.count,
-                !rows.isEmpty || offset == value.total
+                rows.count <= pageSize, offset >= 0, offset <= Int.max - pageSize,
+                value.total >= offset, value.total - offset >= rows.count,
+                Set(rows.map(\.id)).count == rows.count
             else {
                 phase = .failed(APIProblem(.unreachable))
                 return nil
             }
             guard let record = await candidate(ticket), current(ticket) else { return nil }
-            return Snapshot(candidateName: record.name, editable: record.editable, rows: rows, total: value.total)
+            return Snapshot(
+                candidateName: record.name, editable: record.editable, rows: rows, total: value.total,
+                consumedOffset: min(value.total, offset + pageSize),
+                rowOffsets: Dictionary(uniqueKeysWithValues: rows.map { ($0.id, offset) })
+            )
         case let .failure(problem):
             await fail(problem, ticket: ticket)
             return nil

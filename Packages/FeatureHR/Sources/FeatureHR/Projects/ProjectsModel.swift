@@ -29,7 +29,7 @@ final class ProjectsModel {
         // Another filter is another question: the old rows would be wrong under it.
         let fresh = loadedFilter.map { $0 != status } ?? false
         loadedFilter = status
-        await context.noteEmployeeProblem(
+        await context.noteWorkProblem(
             list.load(fresh: fresh) { [context] in await context.currentWorkAPI.projects(context.scope, status: status) }
         )
     }
@@ -45,6 +45,7 @@ final class ProjectDetailModel {
     let removal: SafeWrite<UUID, UUID>
     private(set) var names: [UUID: String] = [:]
     private(set) var isArchived = false
+    private var pendingMember: ProjectMemberFormModel?
     private let listChanged: @MainActor () async -> Void
 
     init(context: HRFeatureContext, id: UUID, write: OnceWrite = OnceWrite(),
@@ -60,14 +61,21 @@ final class ProjectDetailModel {
     }
 
     private func retire() {
+        detail.retire()
         detail = LiveLoad()
         names = [:]
         removal.retire()
+        pendingMember?.write.retire()
+        pendingMember = nil
+    }
+
+    var hasPendingMember: Bool {
+        pendingMember?.write.isSending == true || pendingMember?.write.unconfirmedDraft != nil
     }
 
     func load() async {
         guard context.isCurrent(), !isArchived else { return }
-        await context.noteEmployeeProblem(
+        await context.noteWorkProblem(
             detail.load { [context, id] in await context.currentWorkAPI.project(context.scope, id: id) }
         )
         guard context.isCurrent(), detail.problem == nil, let value = detail.value else {
@@ -112,25 +120,28 @@ final class ProjectDetailModel {
     }
 
     func remove(_ member: ProjectMember) async {
-        guard context.isCurrent(), !write.isLocked, detail.value?.canChangeMembers == true,
+        guard context.isCurrent(), !write.isLocked, !hasPendingMember, detail.value?.canChangeMembers == true,
               detail.value?.members.contains(member) == true, !detail.isLoading, detail.problem == nil else { return }
         await removal.send(member.id)
         if removal.isSaved {
             await load()
         } else if case let .refused(problem) = removal.phase {
-            context.noteEmployeeProblem(problem)
+            context.noteWorkProblem(problem)
             await load()
         }
     }
 
     /// The people who can still be put on the project, by name.
     func memberForm() -> ProjectMemberFormModel {
+        if hasPendingMember, let pendingMember { return pendingMember }
         removal.clear()
         let members = Set(detail.value?.members.map(\.employeeID) ?? [])
         let choices = names.filter { !members.contains($0.key) }
             .sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }
             .map { (id: $0.key, name: $0.value) }
-        return ProjectMemberFormModel(context: context, project: id, choices: choices, reload: load)
+        let form = ProjectMemberFormModel(context: context, project: id, choices: choices, reload: load)
+        pendingMember = form
+        return form
     }
 
     func form() -> ProjectFormModel {
@@ -189,6 +200,7 @@ final class ProjectFormModel: Identifiable {
     }
 
     func save() async -> Bool {
+        guard context.isCurrent(), !write.savedEarlier else { return false }
         guard let fields else {
             errorKey = datesReversed ? "error.dates" : "error.name"
             return false

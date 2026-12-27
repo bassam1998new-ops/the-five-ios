@@ -76,6 +76,7 @@ struct TasksPage: View {
                     .accessibilityIdentifier("tasks-mine")
             }
             Button {
+                model.write.clear()
                 form = TaskFormModel(context: model.context, task: nil, write: model.write, reload: model.load)
             } label: {
                 Label(copy("add"), systemImage: "plus")

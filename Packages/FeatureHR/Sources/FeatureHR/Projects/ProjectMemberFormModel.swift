@@ -28,6 +28,7 @@ final class ProjectMemberFormModel: Identifiable {
             }
             return await context.currentWorkAPI.addProjectMember(context.scope, key: key, project: project, member)
         }
+        _ = context.onRetirement { [weak self] in self?.write.retire() }
     }
 
     private var member: NewProjectMember? {
@@ -54,7 +55,7 @@ final class ProjectMemberFormModel: Identifiable {
     /// Also reached when an unanswered save is checked again.
     func finished() async -> Bool {
         if case let .refused(problem) = write.phase {
-            context.noteEmployeeProblem(problem)
+            context.noteWorkProblem(problem)
         }
         if write.isSaved || write.unconfirmedDraft == nil {
             await reload()

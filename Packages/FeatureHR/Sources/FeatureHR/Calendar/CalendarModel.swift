@@ -53,7 +53,8 @@ final class CalendarModel {
         self.now = now
         period = CalendarPeriod(span: .month, anchor: now())
         _ = context.onRetirement { [weak self] in
-            self?.range = LiveLoad()
+            self?.range.retire(APIProblem(.denied))
+            self?.loaded = nil
             self?.retireDayRange()
         }
     }
@@ -159,26 +160,28 @@ final class CalendarModel {
 
     private func retireDayRange() {
         loadedDay = nil
+        dayRange.retire()
         // A late answer owns only the old instance and cannot restore a different day.
         dayRange = LiveLoad<CalendarRange>()
     }
 
     func load() async {
+        guard context.isCurrent() else { return }
         let asked = question
         let fresh = loaded.map { $0 != asked } ?? false
         loaded = asked
         retireDayRange()
-        await context.noteEmployeeProblem(range.load(fresh: fresh) { [context] in
+        await context.noteWorkProblem(range.load(fresh: fresh) { [context] in
             await context.currentWorkAPI.calendarEvents(
                 context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
             )
         })
-        guard question == asked, !Task.isCancelled else { return }
+        guard context.isCurrent(), question == asked, !Task.isCancelled else { return }
         await loadSelectedDay()
     }
 
     func loadSelectedDay(force: Bool = false) async {
-        guard let asked = dayQuestion else { return }
+        guard context.isCurrent(), let asked = dayQuestion else { return }
         if isCurrentDayQuestion, dayRange.isLoading || (!force && (dayRange.value != nil || dayRange.problem != nil)) {
             return
         }
@@ -189,14 +192,14 @@ final class CalendarModel {
                 context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
             )
         }
-        guard reading === dayRange, dayQuestion == asked, !Task.isCancelled else { return }
+        guard context.isCurrent(), reading === dayRange, dayQuestion == asked, !Task.isCancelled else { return }
         if let problem {
             // Both reads use the same calendar grant. A denied or retired day must also clear
             // the month so restricted titles/counts cannot remain visible.
             if problem.kind == .denied || problem.kind == .signedOut {
                 await range.load(fresh: true) { .failure(problem) }
             }
-            context.noteEmployeeProblem(problem)
+            context.noteWorkProblem(problem)
         }
     }
 
@@ -306,6 +309,7 @@ final class CalendarFormModel: Identifiable {
     }
 
     func save() async -> Bool {
+        guard context.isCurrent(), !write.savedEarlier else { return false }
         errorKey = invalidKey
         guard context.isCurrent(), event?.applicationID == nil, let fields else { return false }
         let next = status == event?.status ? nil : status

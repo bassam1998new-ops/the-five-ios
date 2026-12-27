@@ -52,7 +52,7 @@ final class ApplicationOfferModel {
             return
         }
         if let previous = parent.activeOffer, previous !== self {
-            previous.retire()
+            previous.supersede()
         }
         parent.activeOffer = self
         let ticket = UUID()
@@ -89,6 +89,11 @@ final class ApplicationOfferModel {
         generation = UUID()
         phase = .idle
         if parent.activeOffer === self { parent.activeOffer = nil }
+    }
+
+    private func supersede() {
+        isInvalidated = true
+        retire()
     }
 
     /// Shared candidate access was withdrawn. Drop the recorded names and chronology immediately.

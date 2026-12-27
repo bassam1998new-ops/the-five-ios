@@ -269,6 +269,8 @@ struct HiringFormTests {
         #expect(!form.canSave)
         #expect(model.detail.value?.role.city == "Sample Town")
         #expect(await setup.sent("PATCH", ending: role.id.uuidString.lowercased()) == 2)
+        let editKeys = await setup.server.writeKeys
+        #expect(editKeys.count == 2 && Set(editKeys).count == 1)
 
         await setup.server.failNext("/archive", .answerLost)
         await setup.server.failNext("/hiring/roles/", .offline)
@@ -294,7 +296,15 @@ struct HiringFormTests {
         #expect(await setup.sent("POST", ending: "/hiring/roles") == 1)
         #expect(await setup.sent("GET", ending: "/hiring/roles") == 2)
         #expect(model.rows.filter { $0.title == "Sample Engineer" }.count == 1)
-        #expect(model.form(editing: nil).canSave, "a new sheet starts clean after the person has looked")
+        let reopened = model.form(editing: nil)
+        #expect(reopened === form && !reopened.canSave, "reopening cannot discard an unanswered create")
+        let before = await setup.server.writeKeys
+        await reopened.creation.retryReviewed()
+        #expect(reopened.creation.savedEarlier && !reopened.canSave)
+        #expect(await setup.server.writeKeys.count == before.count + 1)
+        #expect(await setup.server.writeKeys.last == before.last)
+        #expect(model.rows.filter { $0.title == "Sample Engineer" }.count == 1)
+        #expect(model.form(editing: nil).canSave, "only an explicit new form after recovery may start fresh")
     }
 
     @Test func aLostBookingIsSentOnceThenMovedAndCancelled() async throws {

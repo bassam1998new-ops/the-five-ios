@@ -27,6 +27,7 @@ struct ProjectsPage: View {
                 .accessibilityIdentifier("projects-filter")
                 if model.list.value?.canManage == true {
                     Button {
+                        model.write.clear()
                         form = ProjectFormModel(context: model.context, project: nil, write: model.write, reload: model.load)
                     } label: {
                         Label(copy("add"), systemImage: "plus")

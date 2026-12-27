@@ -84,6 +84,38 @@ struct RoleCandidateComparisonTests {
         #expect(compare.snapshot.value == nil)
     }
 
+    @Test func panelSummaryUsesOnlyVisibleApplicationScorecardsAndFailsSymmetrically() async throws {
+        let setup = try await setup()
+        let first = try await setup.signedIn.api.hiringCandidate(setup.signedIn.scope, id: setup.first).get()
+        let second = try await setup.signedIn.api.hiringCandidate(setup.signedIn.scope, id: setup.second).get()
+        let selectedFirst = try #require(first.applications.first { $0.roleID == setup.role })
+        let selectedSecond = try #require(second.applications.first { $0.roleID == setup.role })
+        let cardsA = try await setup.signedIn.api.applicationScorecards(
+            setup.signedIn.scope, application: selectedFirst.id
+        ).get()
+        let cardsB = try await setup.signedIn.api.applicationScorecards(
+            setup.signedIn.scope, application: selectedSecond.id
+        ).get()
+        let before = await setup.signedIn.server.writeKeys
+        let compare = RoleCandidateComparisonModel(
+            context: setup.context, roleID: setup.role, candidateIDs: [setup.first, setup.second]
+        )
+        await compare.load()
+        let current = try #require(compare.snapshot.value)
+        #expect(current.hasPanels)
+        #expect(current.first.panel?.count == cardsA.count && current.second.panel?.count == cardsB.count)
+        #expect(current.first.panel == RoleComparisonPanel(cardsA) && current.second.panel == RoleComparisonPanel(cardsB))
+        #expect(current.fields(differencesOnly: false).contains(.panelVotes))
+
+        let denied = "/hiring/applications/" + selectedSecond.id.uuidString.lowercased() + "/scorecards"
+        await setup.signedIn.server.failNext(denied, .refused(status: 403, code: "forbidden"))
+        await compare.load()
+        let held = try #require(compare.snapshot.value)
+        #expect(!held.hasPanels && held.first.panel == nil && held.second.panel == nil)
+        #expect(!held.fields(differencesOnly: false).contains(.panelMean))
+        #expect(await setup.signedIn.server.writeKeys == before)
+    }
+
     @Test func aDifferentRoleOrDuplicateSelectionNeverYieldsAPartialPair() async throws {
         let setup = try await setup()
         for ids in [[setup.first, setup.unrelated], [setup.first, setup.first]] {

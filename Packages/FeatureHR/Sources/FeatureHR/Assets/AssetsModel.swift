@@ -55,7 +55,7 @@ final class AssetsModel {
         let fresh = loadedFilter != asked
         loadedFilter = asked
         let target = list
-        await context.noteEmployeeProblem(target.load(fresh: fresh) { [context] in
+        await context.noteWorkProblem(target.load(fresh: fresh) { [context] in
             await context.currentWorkAPI.assets(
                 context.scope, status: asked.status, category: asked.category, assignedEmployeeID: asked.holder
             )
@@ -77,12 +77,14 @@ final class AssetDetailModel {
     let context: HRFeatureContext
     let write: OnceWrite
     private(set) var asset: Asset
-    let names: [UUID: String]
+    private(set) var names: [UUID: String]
     private(set) var isArchived = false
     private(set) var isGone = false
     private(set) var canManage: Bool
     private(set) var isUnconfirmed = false
     private(set) var problem: APIProblem?
+    private(set) var isLoading = false
+    @ObservationIgnored private var generation = UUID()
     private let listChanged: @MainActor () async -> Void
 
     init(
@@ -96,7 +98,10 @@ final class AssetDetailModel {
         self.canManage = canManage
         self.listChanged = listChanged
         _ = context.onRetirement { [weak self] in
+            self?.generation = UUID()
+            self?.isLoading = false
             self?.isUnconfirmed = true
+            self?.names = [:]
             self?.canManage = false
             self?.problem = APIProblem(.denied)
         }
@@ -104,13 +109,17 @@ final class AssetDetailModel {
 
     func reload() async {
         guard context.isCurrent(), !isArchived else { return }
+        let ticket = UUID()
+        generation = ticket
+        isLoading = true
         isUnconfirmed = true
         canManage = false
         problem = nil
+        defer { if generation == ticket { isLoading = false } }
         let api = context.currentWorkAPI
         switch await api.assets(context.scope, status: nil) {
         case let .success(list):
-            guard context.isCurrent() else { return }
+            guard context.isCurrent(), generation == ticket, !Task.isCancelled else { return }
             if let fresh = list.assets.first(where: { $0.id == asset.id }) {
                 asset = fresh
                 isUnconfirmed = false
@@ -123,7 +132,7 @@ final class AssetDetailModel {
                 // Use an exact existing category/status/holder only to narrow a capped result.
                 let narrow = await api.assets(context.scope, status: asset.status, category: asset.category,
                                               assignedEmployeeID: list.canManage ? asset.holderID : nil)
-                guard context.isCurrent() else { return }
+                guard context.isCurrent(), generation == ticket, !Task.isCancelled else { return }
                 if case let .success(current) = narrow, let found = current.assets.first(where: { $0.id == asset.id }) {
                     asset = found
                     canManage = current.canManage
@@ -132,8 +141,9 @@ final class AssetDetailModel {
                 } else { problem = APIProblem(.unreachable) }
             }
         case let .failure(failure):
+            guard context.isCurrent(), generation == ticket else { return }
             problem = APIProblem(failure.kind)
-            context.noteEmployeeProblem(failure)
+            context.noteWorkProblem(failure)
         }
         await listChanged()
     }
@@ -142,6 +152,9 @@ final class AssetDetailModel {
         guard context.isCurrent(), canManage, !isUnconfirmed, !isGone, move.isAllowed(from: asset.status) else { return }
         let current = asset
         let reviewedAt = Date()
+        if case let .assign(holder) = move {
+            guard names[holder] != nil else { return }
+        }
         await write.runReviewed(context, reload: reload) { [context] key in
             await context.currentWorkAPI.moveAsset(context.scope, key: key, id: current.id, stamp: current.stamp,
                                                    move, now: reviewedAt)
@@ -219,6 +232,7 @@ final class AssetFormModel: Identifiable {
     }
 
     func save() async -> Bool {
+        guard context.isCurrent(), !write.savedEarlier else { return false }
         errorKey = invalidKey
         guard let fields else { return false }
         let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, asset] key in

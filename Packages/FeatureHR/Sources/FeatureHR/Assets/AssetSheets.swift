@@ -44,7 +44,7 @@ struct AssetFormSheet: View {
     var body: some View {
         WorkFormSheet(
             title: copy(model.asset == nil ? "add" : "edit"), identifier: "asset-form", write: model.write,
-            copy: copy, save: model.save, close: close
+            copy: copy, save: model.save, close: close, isAdmitted: model.context.isCurrent()
         ) {
             Section {
                 WorkTextField(label: copy("name"), text: $model.name, identifier: "asset-form-name")

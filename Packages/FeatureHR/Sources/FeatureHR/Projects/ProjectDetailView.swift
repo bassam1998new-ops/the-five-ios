@@ -18,6 +18,7 @@ struct ProjectDetailView: View {
 
     var body: some View {
         List {
+            OnceWriteNotice(write: model.write, language: copy.language)
             RecordRows(load: model.detail, language: copy.language, retry: model.load) { detail in
                 summary(detail)
                 ProjectTeamSection(model: model, detail: detail, copy: copy)
@@ -74,7 +75,6 @@ struct ProjectDetailView: View {
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .disabled(model.write.isLocked)
                 .accessibilityIdentifier("project-archive")
-            OnceWriteNotice(write: model.write, language: copy.language)
         }
     }
 
@@ -95,7 +95,7 @@ struct ProjectFormSheet: View {
     var body: some View {
         WorkFormSheet(
             title: copy(model.project == nil ? "add" : "edit"), identifier: "project-form", write: model.write,
-            copy: copy, save: model.save, close: close
+            copy: copy, save: model.save, close: close, isAdmitted: model.context.isCurrent()
         ) {
             Section {
                 WorkTextField(label: copy("name"), text: $model.name, identifier: "project-form-name")
