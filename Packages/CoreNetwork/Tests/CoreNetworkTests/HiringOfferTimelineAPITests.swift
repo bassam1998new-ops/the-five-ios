@@ -46,21 +46,22 @@ struct HiringOfferTimelineAPITests {
         let id = app.uuidString.lowercased()
         let other = PreviewClock.id(7202)
         let base = #""status":"draft","deliveryState":"not_sent","activated":false"#
+        let offerPrefix = #"{"applicationId":"\#(id)","offer":{\#(base),"#
         let malformed = [
             #"{"applicationId":"\#(id)"}"#,
             #"{"applicationId":"\#(other)","offer":null}"#,
             #"{"applicationId":"\#(id)","offer":{\#(base),"candidateSignedAt":null,"expiresAt":null}}"#,
             #"{"applicationId":"\#(id)","offer":{\#(base),"sentAt":null,"expiresAt":null}}"#,
             #"{"applicationId":"\#(id)","offer":{\#(base),"sentAt":null,"candidateSignedAt":null}}"#,
-            #"{"applicationId":"\#(id)","offer":{\#(base),"sentAt":"not-a-date","candidateSignedAt":null,"expiresAt":null}}"#,
+            offerPrefix + #""sentAt":"not-a-date","candidateSignedAt":null,"expiresAt":null}}"#,
             #"{"applicationId":"\#(id)","offer":{\#(base),"sentAt":null,"candidateSignedAt":42,"expiresAt":null}}"#,
-            #"{"applicationId":"\#(id)","offer":{\#(base),"sentAt":null,"candidateSignedAt":null,"expiresAt":"not-a-date"}}"#,
+            offerPrefix + #""sentAt":null,"candidateSignedAt":null,"expiresAt":"not-a-date"}}"#,
         ]
         for data in malformed {
             let result = await wireAPI(me, data).applicationOfferTimeline(me.scope, application: app)
             #expect(result == .failure(APIProblem(.unreachable)))
         }
-        let explicitNull = #"{"applicationId":"\#(id)","offer":{\#(base),"sentAt":null,"candidateSignedAt":null,"expiresAt":null}}"#
+        let explicitNull = offerPrefix + #""sentAt":null,"candidateSignedAt":null,"expiresAt":null}}"#
         let result = try await wireAPI(me, explicitNull).applicationOfferTimeline(me.scope, application: app).get()
         #expect(result.offer != nil && result.offer?.sentAt == nil)
     }
