@@ -84,4 +84,68 @@ struct BillingCredentialAdmissionTests {
         #expect(!model.canOpen(shown) && model.canOpen(updated) == !removePDF)
         #expect(await me.session.owns(me.scope) && admission.isCurrent)
     }
+
+
+    private func pageContext(
+        _ base: HRFeatureContext, api: LiveAPI, retirement: HRFeatureRetirement
+    ) -> HRFeatureContext {
+        HRFeatureContext(
+            scope: base.scope, api: api, space: base.space, organizationName: base.organizationName,
+            employeeID: base.employeeID, destinations: base.destinations, features: base.features,
+            language: base.language, open: { _ in }, report: { _ in }, account: base.account,
+            retirement: retirement
+        )
+    }
+
+    @Test func retiringSettingsWhileHistoryWaitsForCredentialScrubsOnlyTheOriginalPage() async throws {
+        let me = try await SignedIn(.owner, server: PreviewServer(enabling: [.billing]))
+        let base = try await me.context(
+            features: [.billing], destinations: [.management(.settings)], space: .management
+        )
+        let admission = BillingAdmission(scope: base.scope, authorityRevision: 0) { true }
+        let gate = BillingPDFGate()
+        let connection = try #require(ServerConnection.preview(me.server))
+        let api = connection.api(authorization: BillingHeldAuthorization(base: me.session, gate: gate))
+        let oldPage = HRFeatureRetirement()
+        let original = BillingModel(context: pageContext(base, api: api, retirement: oldPage), admission: admission)
+        await original.load()
+        let invoice = try #require(original.invoices.value?.invoices.first { $0.hasPDF })
+        await original.open(invoice)
+        let file = try #require(original.previewURL)
+        let oldSummary = original.summary
+        let oldHistory = original.invoices
+        #expect(FileManager.default.fileExists(atPath: file.path) && oldHistory.value?.hasMore == true)
+
+        gate.arm()
+        let loading = Task { await original.loadMore() }
+        defer {
+            gate.finish()
+            loading.cancel()
+        }
+        try #require(await gate.waitForArrival())
+        let before = await me.server.requests
+        // Same signed-in Management workspace, but the original Settings route has gone away.
+        oldPage.retire()
+        #expect(admission.isCurrent && oldSummary.value == nil && oldHistory.value == nil)
+        #expect(original.previewURL == nil && !FileManager.default.fileExists(atPath: file.path))
+        gate.finish()
+        await loading.value
+        #expect(await me.server.requests == before)
+
+        let replacementPage = HRFeatureRetirement()
+        let replacement = BillingModel(
+            context: pageContext(base, api: api, retirement: replacementPage), admission: admission
+        )
+        await replacement.load()
+        #expect(replacement.summary.value != nil && replacement.invoices.value != nil)
+        let returned = await me.server.requests
+        await original.open(invoice)
+        await original.load()
+        await original.loadMore()
+        #expect(await me.server.requests == returned)
+        #expect(admission.isCurrent && replacement.summary.value != nil && replacement.invoices.value != nil)
+        #expect(original.summary.value == nil && original.invoices.value == nil)
+        replacementPage.retire()
+    }
+
 }

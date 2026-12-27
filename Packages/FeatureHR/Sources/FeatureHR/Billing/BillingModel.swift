@@ -61,11 +61,14 @@ final class BillingModel {
         self.context = context
         self.admission = admission
         let scope = context.scope
-        let allowed = context.space == .management && context.has(.billing) && context.can(.management(.settings))
         self.read = read ?? context.api.billingReadAccess(scope) { [weak admission] in
-            guard allowed, let admission, admission.scope == scope else { return false }
+            // The workspace may remain admitted while the original Settings page retires.
+            // Require the exact page lease again during credential preparation and every wire attempt.
+            guard context.space == .management, context.has(.billing), context.can(.management(.settings)),
+                  let admission, admission.scope == scope else { return false }
             return admission.checkCurrent()
         }
+        context.onRetirement { [weak self] in self?.retireDisplay() }
     }
 
     deinit {
@@ -85,8 +88,8 @@ final class BillingModel {
 
     private func resetReads() {
         generation = UUID()
-        summary = LiveLoad()
-        invoices = LiveLoad()
+        summary.retire()
+        invoices.retire()
         blocked.removeAll()
         moreProblem = nil
         isLoadingMore = false

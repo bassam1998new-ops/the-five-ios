@@ -19,6 +19,11 @@ struct CompanyPage: View {
         WorkCopy(language: model.context.language, table: "Company")
     }
 
+    private var billingIsOffered: Bool {
+        context.space == .management && context.has(.billing) && context.can(.management(.settings))
+            && billingAdmission?.isCurrent == true
+    }
+
     private static let sections: [(key: String, fields: [CompanyField])] = [
         ("names", [.name, .legalName, .legalNameAr, .industry, .teamSize]),
         ("contact", [.email, .emailFromName, .emailReplyTo, .phone]),
@@ -29,10 +34,10 @@ struct CompanyPage: View {
 
     var body: some View {
         Form {
-            if let billingAdmission, billingAdmission.isCurrent {
+            if billingIsOffered {
                 Section {
                     Button(copy("billing")) {
-                        if billingAdmission.isCurrent { showsBilling = true }
+                        if billingIsOffered { showsBilling = true }
                     }
                     .frame(minHeight: CGFloat.five.minTapTarget)
                     .accessibilityIdentifier("company-billing")
@@ -66,14 +71,14 @@ struct CompanyPage: View {
             AccessWaitingPage(context: model.context)
         }
         .navigationDestination(isPresented: $showsBilling) {
-            if let billingAdmission, billingAdmission.isCurrent {
+            if let billingAdmission, billingIsOffered {
                 BillingPage(context: context, admission: billingAdmission)
                     .id(billingAdmission.id)
             }
         }
         .onChange(of: billingAdmission?.id) { _, _ in showsBilling = false }
-        .onChange(of: billingAdmission?.isRetired) { _, _ in
-            if billingAdmission?.isCurrent != true { showsBilling = false }
+        .onChange(of: billingIsOffered) { _, offered in
+            if !offered { showsBilling = false }
         }
     }
 
