@@ -123,20 +123,26 @@ private func reportMonth(_ value: String) throws -> String {
     return value
 }
 
+private func reportAttendance(
+    _ data: Components.Schemas.GetReportsChartsResponse.dataPayload
+) throws -> [ReportCharts.Day]? {
+    try data.attendance?.days.map { day in
+        guard ServerDate.isDay(day.date) else { throw APIProblem(.unreachable) }
+        return try ReportCharts.Day(
+            date: day.date, present: reportCount(day.present), late: reportCount(day.late),
+            missingCheckout: reportCount(day.missingCheckout), onLeave: reportCount(day.onLeave),
+            expected: day.expected.map(reportCount)
+        )
+    }
+}
+
 public extension LiveAPI {
     func reportCharts(
         _ scope: SessionScope, includePaidPayroll: Bool, includeHiringExportPolicy: Bool = false
     ) async -> Result<ReportCharts, APIProblem> {
         await read(scope) { client in
             let data = try await client.getReportsCharts().ok.body.json.data
-            let attendance = try data.attendance?.days.map { day in
-                guard ServerDate.isDay(day.date) else { throw APIProblem(.unreachable) }
-                return try ReportCharts.Day(
-                    date: day.date, present: reportCount(day.present), late: reportCount(day.late),
-                    missingCheckout: reportCount(day.missingCheckout), onLeave: reportCount(day.onLeave),
-                    expected: day.expected.map(reportCount)
-                )
-            }
+            let attendance = try reportAttendance(data)
             let unavailable = Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
                 guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
                       includePaidPayroll || kind != .paidPayroll else { return nil }
