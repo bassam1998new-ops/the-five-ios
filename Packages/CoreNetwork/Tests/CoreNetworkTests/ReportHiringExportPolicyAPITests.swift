@@ -7,7 +7,7 @@ import Testing
 
 /// Only synthetic generated-client responses. The old fixture intentionally has no advisory policy.
 private enum HiringExportResponse: Sendable {
-    case both, missing, partial, totalOnly, unavailableMarker, unknown
+    case both, missing, partial, totalOnly, unavailableMarker, unknown, falseSuccess
 }
 
 private struct HiringPolicyWire: ClientTransport {
@@ -23,8 +23,9 @@ private struct HiringPolicyWire: ClientTransport {
         guard var envelope = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
               var data = envelope["data"] as? [String: Any] else { throw APIProblem(.unreachable) }
         switch scenario {
-        case .both:
+        case .both, .falseSuccess:
             data["hiringExportPolicy"] = ["funnel": "allowed", "recruiterLeaderboard": "blocked"]
+            if case .falseSuccess = scenario { envelope["ok"] = false }
         case .missing:
             data.removeValue(forKey: "hiringExportPolicy")
         case .partial:
@@ -68,6 +69,12 @@ struct ReportHiringExportPolicyAPITests {
         #expect(charts.paidPayroll == nil && !charts.unavailable.contains(.paidPayroll))
         let notRequested = try await read(.both, includePolicy: false).get()
         #expect(notRequested.hiringExportPolicy == nil && notRequested.paidPayroll == nil)
+    }
+
+    @Test func falseSuccessEnvelopeCannotAdmitAValidPositivePolicy() async throws {
+        // The same synthetic HTTP 200 fixture as the positive test, with only the success flag false.
+        let result = try await read(.falseSuccess)
+        #expect(result == .failure(APIProblem(.unreachable)))
     }
 
     @Test func missingPolicyOrMissingComponentStatusNeverMeansAllowed() async throws {

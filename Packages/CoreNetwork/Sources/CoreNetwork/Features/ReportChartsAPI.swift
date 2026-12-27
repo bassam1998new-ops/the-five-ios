@@ -136,12 +136,20 @@ private func reportAttendance(
     }
 }
 
+private func reportData(
+    _ payload: Components.Schemas.GetReportsChartsResponse
+) throws -> Components.Schemas.GetReportsChartsResponse.dataPayload {
+    guard payload.ok else { throw APIProblem(.unreachable) }
+    return payload.data
+}
+
 public extension LiveAPI {
     func reportCharts(
         _ scope: SessionScope, includePaidPayroll: Bool, includeHiringExportPolicy: Bool = false
     ) async -> Result<ReportCharts, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getReportsCharts().ok.body.json.data
+            let payload = try await client.getReportsCharts().ok.body.json
+            let data = try reportData(payload)
             let attendance = try reportAttendance(data)
             let unavailable = Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
                 guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
