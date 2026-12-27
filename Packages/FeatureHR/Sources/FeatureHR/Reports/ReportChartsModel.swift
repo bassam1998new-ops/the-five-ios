@@ -10,10 +10,16 @@ import Observation
 final class ReportChartsModel {
     let context: HRFeatureContext
     let charts = LiveLoad<ReportCharts>()
+    @ObservationIgnored private let access: BusinessPageAccess
     @ObservationIgnored private var generation = UUID()
 
     init(context: HRFeatureContext) {
         self.context = context
+        access = context.businessAccess(.reportCharts)
+        context.onRetirement { [weak self] in
+            self?.generation = UUID()
+            self?.charts.retire(APIProblem(.notAvailable))
+        }
     }
 
     var isOffered: Bool {
@@ -39,13 +45,12 @@ final class ReportChartsModel {
         let includeHiringExportPolicy = isHiringExportPolicyOffered
         // Salary visibility and advisory export policy can change independently of navigation.
         // Never retain either previous answer during a fresh read that has not yet verified it.
-        await context
-            .noteEmployeeProblem(charts.load(fresh: includePaidPayroll || includeHiringExportPolicy) { [context] in
-                await context.api.reportCharts(
-                    context.scope, includePaidPayroll: includePaidPayroll,
-                    includeHiringExportPolicy: includeHiringExportPolicy
-                )
-            })
+        let problem = await charts.load(fresh: true) {
+            await access.reportCharts(
+                includePaidPayroll: includePaidPayroll, includeHiringExportPolicy: includeHiringExportPolicy
+            )
+        }
+        context.noteBusinessProblem(problem)
     }
 
     /// The advisory status of the latest verified read, not permission to create or export anything.
@@ -61,7 +66,7 @@ final class ReportChartsModel {
         }
         guard visible else { return .unavailable }
         let asked = generation
-        guard await context.api.reportChartsScopeIsCurrent(context.scope),
+        guard await access.scopeIsCurrent(),
               asked == generation, !Task.isCancelled, isHiringExportPolicyOffered,
               !charts.isLoading, charts.problem == nil,
               charts.value == snapshot else { return .unavailable }

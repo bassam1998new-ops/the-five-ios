@@ -56,11 +56,17 @@ struct PaidPayrollFinanceSnapshot: Sendable, Equatable {
 final class PaidPayrollFinanceModel {
     let context: HRFeatureContext
     let summary = LiveLoad<PaidPayrollFinanceSnapshot>()
+    @ObservationIgnored private let access: BusinessPageAccess
     @ObservationIgnored private let now: () -> Date
 
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.now = now
+        access = context.api.businessPageAccess(context.scope) {
+            context.has(.finance) && context.has(.reportCharts)
+                && context.can(.management(.finance)) && context.canViewPaidPayrollReports
+        }
+        context.onRetirement { [weak self] in self?.summary.retire(APIProblem(.notAvailable)) }
     }
 
     /// The Finance catalogue must require both company-wide reaches. The server's reports
@@ -72,10 +78,10 @@ final class PaidPayrollFinanceModel {
 
     func load() async {
         guard isOffered else { return }
-        let result = await summary.load(fresh: true) { [context, now] in
+        let result = await summary.load(fresh: true) { [access, now] in
             // Use the reports component that explicitly enforces salary visibility, not the older
             // financeSummary endpoint. Do not keep unrelated report parts or historical amounts.
-            let response = await context.api.reportCharts(context.scope, includePaidPayroll: true)
+            let response = await access.reportCharts(includePaidPayroll: true)
             return response.flatMap { charts in
                 guard !charts.unavailable.contains(.paidPayroll), let payroll = charts.paidPayroll else {
                     return .failure(APIProblem(.notAvailable))
@@ -86,7 +92,7 @@ final class PaidPayrollFinanceModel {
                 return .success(current)
             }
         }
-        context.noteEmployeeProblem(result)
+        context.noteBusinessProblem(result)
     }
 }
 

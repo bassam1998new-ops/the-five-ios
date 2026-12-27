@@ -8,19 +8,25 @@ import SwiftUI
 final class ReportsModel {
     let context: HRFeatureContext
     let reports = LiveLoad<[ReportEntry]>()
+    @ObservationIgnored private let access: BusinessPageAccess
 
     init(context: HRFeatureContext) {
         self.context = context
+        access = context.businessAccess(.reports)
+        context.onRetirement { [weak self] in self?.reports.retire(APIProblem(.notAvailable)) }
     }
 
     func load() async {
+        guard context.has(.reports) else { return }
         let includePayroll = context.canViewPaidPayrollReports
-        await context.noteEmployeeProblem(reports.load {
-            let result = await context.api.reports(context.scope)
+        // Verify access again before displaying even a count from a protected report.
+        let problem = await reports.load(fresh: true) {
+            let result = await access.reports()
             return result.map { entries in
                 entries.filter { includePayroll || $0.key != .payrollSummary }
             }
-        })
+        }
+        context.noteBusinessProblem(problem)
     }
 
     /// Only reports the server offers, grouped in a fixed order.

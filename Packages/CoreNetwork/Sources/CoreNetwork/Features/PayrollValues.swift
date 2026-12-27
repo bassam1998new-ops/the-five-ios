@@ -56,11 +56,13 @@ public struct PayrollRunsPage: Sendable, Equatable {
     public var items: [PayrollRunSummary]
     public var page: Int
     public var hasMore: Bool
+    public let total: Int?
 
-    public init(items: [PayrollRunSummary], page: Int, hasMore: Bool) {
+    public init(items: [PayrollRunSummary], page: Int, hasMore: Bool, total: Int? = nil) {
         self.items = items
         self.page = page
         self.hasMore = hasMore
+        self.total = total
     }
 }
 
@@ -99,8 +101,12 @@ public struct PayrollRunDetail: Sendable, Equatable, Identifiable {
     public let reviewedAt: Date?
     public let approvedAt: Date?
     public let paidAt: Date?
+    /// Exact input and calculation revisions already carried by the published server response.
+    public let inputVersion: Int
     /// Which calculation these figures are. Nil when the run was never calculated.
     public let calculationVersion: Int?
+    public let calculationState: String
+    public let calculatedAt: Date?
     public let people: Int
     public let totals: PayrollAmounts
     public let lines: [PayrollLine]

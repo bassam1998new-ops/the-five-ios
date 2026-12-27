@@ -30,16 +30,22 @@ public struct ReportEntry: Sendable, Equatable, Identifiable {
 public extension LiveAPI {
     func reports(_ scope: SessionScope) async -> Result<[ReportEntry], APIProblem> {
         await read(scope) { client in
-            try await client.listReports().ok.body.json.data.reports.map { row in
+            let response = try await client.listReports().ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let rows = try response.data.reports.map { row in
                 guard let key = ReportEntry.Key(rawValue: row.key.rawValue),
                       let category = ReportEntry.Category(rawValue: row.category.rawValue),
                       row.recordCount.map({ $0 >= 0 }) ?? true
                 else { throw APIProblem(.unreachable) }
                 return try ReportEntry(
-                    id: employeeText(row.id), key: key, category: category, records: row.recordCount,
+                    id: employeeText(row.id), key: key, category: category,
+                    records: row.available ? row.recordCount : nil,
                     isAvailable: row.available
                 )
             }
+            guard Set(rows.map(\.id)).count == rows.count,
+                  Set(rows.map(\.key.rawValue)).count == rows.count else { throw APIProblem(.unreachable) }
+            return rows
         }
     }
 }

@@ -26,6 +26,7 @@ struct AuditPagination {
 final class AuditModel {
     let context: HRFeatureContext
     let log = LiveLoad<AuditPage>()
+    @ObservationIgnored private let access: BusinessPageAccess
     private(set) var filter = AuditFilter()
     private(set) var isLoadingMore = false
     private(set) var moreProblem: APIProblem?
@@ -35,18 +36,30 @@ final class AuditModel {
 
     init(context: HRFeatureContext) {
         self.context = context
+        access = context.businessAccess(.audit)
+        context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        generation += 1
+        log.retire(APIProblem(.notAvailable))
+        pagination = AuditPagination()
+        filter = AuditFilter()
+        isLoadingMore = false
+        moreProblem = nil
     }
 
     func load(fresh: Bool = false) async {
+        guard context.has(.audit) else { return }
         generation += 1
         let asked = generation
         isLoadingMore = false
         moreProblem = nil
         if fresh { pagination = AuditPagination() }
         let filter = filter
-        let problem = await log.load(fresh: fresh) { await context.api.auditTrail(context.scope, filter: filter) }
-        context.noteEmployeeProblem(problem)
-        guard asked == generation, !Task.isCancelled else { return }
+        let problem = await log.load(fresh: fresh) { await access.auditTrail(filter: filter) }
+        guard context.has(.audit), asked == generation, !Task.isCancelled else { return }
+        context.noteBusinessProblem(problem)
         if let problem, problem.kind == .updateRequired {
             pagination = AuditPagination()
             await log.load(fresh: true) { .failure(problem) }
@@ -58,25 +71,25 @@ final class AuditModel {
     }
 
     func apply(_ next: AuditFilter) async {
-        guard next != filter else { return }
+        guard context.has(.audit), next != filter else { return }
         filter = next
         await load(fresh: true)
     }
 
     func loadMore() async {
-        guard let shown = log.value, shown.hasMore, log.problem == nil, !isLoadingMore, !log.isLoading else { return }
+        guard context.has(.audit), let shown = log.value, shown.hasMore, log.problem == nil, !isLoadingMore, !log.isLoading else { return }
         let asked = generation
         isLoadingMore = true
         moreProblem = nil
-        let result = await context.api.auditTrail(context.scope, filter: filter, offset: pagination.nextOffset)
-        guard asked == generation else { return }
+        let result = await access.auditTrail(filter: filter, offset: pagination.nextOffset)
+        guard context.has(.audit), asked == generation else { return }
         isLoadingMore = false
         guard !Task.isCancelled else { return }
         switch result {
         case let .success(page):
             log.replace(pagination.append(page, to: shown))
         case let .failure(problem):
-            context.noteEmployeeProblem(problem)
+            context.noteBusinessProblem(problem)
             if [.denied, .signedOut, .notFound, .notAvailable, .updateRequired].contains(problem.kind) {
                 pagination = AuditPagination()
                 await log.load(fresh: true) { .failure(problem) }
@@ -89,6 +102,7 @@ final class AuditModel {
     /// Search only what has already been returned and rendered by this authorized query.
     /// Do not query guessed server parameters or reveal raw IDs/codes/metadata.
     func rows(_ page: AuditPage, search: String) -> [AuditEntry] {
+        guard context.has(.audit), log.value == page else { return [] }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return page.entries }
         let copy = AuditCopy(language: context.language)
@@ -103,7 +117,7 @@ final class AuditModel {
 
     /// The detail owns only an ID. A revoked, failed or replaced query must not preserve a row snapshot.
     func entry(_ id: String) -> AuditEntry? {
-        guard log.problem == nil, !log.isLoading else { return nil }
+        guard context.has(.audit), log.problem == nil, !log.isLoading else { return nil }
         return log.value?.entries.first { $0.id == id }
     }
 }

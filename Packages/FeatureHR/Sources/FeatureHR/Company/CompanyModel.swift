@@ -6,8 +6,9 @@ import Observation
 @Observable
 final class CompanyModel {
     let context: HRFeatureContext
-    private(set) var settings = LiveLoad<CompanySettings>()
+    let settings = LiveLoad<CompanySettings>()
     let write: SafeWrite<CompanyChange, String>
+    @ObservationIgnored private let access: BusinessPageAccess
     var draft: [CompanyField: String] = [:]
     private(set) var errors: [CompanyField: String] = [:]
     /// The values the draft started from.
@@ -15,21 +16,12 @@ final class CompanyModel {
 
     init(context: HRFeatureContext) {
         self.context = context
-        write = SafeWrite { [context] change, key in
-            await context.managementAPI.updateCompanySettings(context.scope, key: key, change)
+        let access = context.businessAccess(.company)
+        self.access = access
+        write = SafeWrite { change, key in
+            await access.updateCompanySettings(key: key, change)
         }
         context.onRetirement { [weak self] in self?.retire() }
-    }
-
-    private func retire() {
-        settings = LiveLoad()
-        write.retire()
-        draft = [:]
-        base = nil
-        errors = [:]
-        conflicts = []
-        needsRefresh = true
-        conflictedStamp = nil
     }
 
     private(set) var conflicts: Set<CompanyField> = []
@@ -47,7 +39,7 @@ final class CompanyModel {
     }
 
     var canWrite: Bool {
-        guard context.isCurrent(), let base, let current = settings.value else { return false }
+        guard context.has(.company), let base, let current = settings.value else { return false }
         return base.canManage && current.canManage && base.stamp == current.stamp
             && !needsRefresh && !settings.isLoading && settings.problem == nil && !write.isSending
     }
@@ -69,11 +61,10 @@ final class CompanyModel {
     }
 
     func load() async {
-        guard context.isCurrent(), !write.isSending else { return }
-        await context.reportManagementProblem(
-            settings.load { [context] in await context.managementAPI.companySettings(context.scope) }
-        )
-        guard context.isCurrent(), !Task.isCancelled, !settings.isLoading else { return }
+        guard context.has(.company), !write.isSending else { return }
+        let problem = await settings.load { await access.companySettings() }
+        guard context.has(.company), !Task.isCancelled, !settings.isLoading else { return }
+        context.noteBusinessProblem(problem)
         adopt()
     }
 
@@ -113,7 +104,7 @@ final class CompanyModel {
     }
 
     func save() async {
-        guard !write.isSending, !settings.isLoading else { return }
+        guard context.has(.company), !write.isSending, !settings.isLoading else { return }
         if write.unconfirmedDraft != nil {
             // Check the current grant before replaying the exact pending request with its original key.
             await load()
@@ -130,10 +121,11 @@ final class CompanyModel {
             change = CompanyChange(values: changed, stamp: base.stamp)
         }
         await write.send(change)
+        guard context.has(.company), !Task.isCancelled else { return }
         if write.isSaved {
             await saved()
         } else if let problem = write.problem {
-            context.noteEmployeeProblem(problem)
+            context.noteBusinessProblem(problem)
             if problem.kind == .conflict {
                 conflictedStamp = change.stamp
                 needsRefresh = true
@@ -147,6 +139,7 @@ final class CompanyModel {
 
     /// A confirmed save makes the draft the new starting point.
     func saved() async {
+        guard context.has(.company) else { return }
         draft = [:]
         base = nil
         conflicts = []
@@ -154,6 +147,17 @@ final class CompanyModel {
         conflictedStamp = nil
         needsRefresh = true
         await load()
+    }
+
+    private func retire() {
+        settings.retire(APIProblem(.notAvailable))
+        write.retire()
+        base = nil
+        draft = [:]
+        conflicts = []
+        errors = [:]
+        conflictedStamp = nil
+        needsRefresh = true
     }
 
     static func validate(_ values: [CompanyField: String]) -> [CompanyField: String] {

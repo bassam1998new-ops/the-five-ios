@@ -100,7 +100,7 @@ struct PayrollPayItemsPage: View {
             }
         }
         .sheet(item: $editor, onDismiss: { model.cancel() }, content: { mode in
-            if let value = model.list.value, !privacy.isHidden {
+            if model.eligible, let value = model.list.value, !privacy.isHidden {
                 PayrollPayItemEditor(mode: mode, personName: personName, snapshot: value, model: model, copy: copy)
             }
         })

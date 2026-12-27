@@ -37,7 +37,10 @@ final class PayrollRunModel {
         self.context = context
         self.id = id
         session = PayrollSession.of(context)
+        session.follow { [weak self] in self?.retireDisplay() }
     }
+
+    var admitted: Bool { session.isCurrent && context.has(.payroll) }
 
     var write: PayrollSession.ActionWrite {
         session.action(on: id)
@@ -61,20 +64,21 @@ final class PayrollRunModel {
     }
 
     var mayCalculate: Bool {
-        context.has(.payrollCalculate) && detail.value?.status == .draft && isSettled
+        admitted && context.has(.payrollCalculate) && detail.value?.status == .draft && isSettled
     }
 
     var mayReopen: Bool {
-        context.has(.payrollReopen) && [.reviewed, .approved].contains(detail.value?.status)
+        admitted && context.has(.payrollReopen) && [.reviewed, .approved].contains(detail.value?.status)
             && isSettled
     }
 
     var actions: [PayrollAction] {
-        guard let run = detail.value, isSettled else { return [] }
+        guard admitted, let run = detail.value, isSettled else { return [] }
         return PayrollAction.allowed(for: run.status)
     }
 
     var lines: [PayrollLine] {
+        guard admitted else { return [] }
         let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return (detail.value?.lines ?? []).filter { line in
             text.isEmpty || [line.name, line.code, line.jobTitle, line.branch]
@@ -83,35 +87,40 @@ final class PayrollRunModel {
     }
 
     func line(_ id: UUID) -> PayrollLine? {
-        detail.value?.lines.first { $0.id == id }
+        admitted ? detail.value?.lines.first { $0.id == id } : nil
     }
 
     func load() async {
+        guard admitted else { return }
+        delivery.retire()
         await reloadDetail()
-        guard detail.value != nil else { return }
-        let problem = await delivery.load { await context.api.payrollDelivery(context.scope, id: id) }
+        guard admitted, detail.value != nil, detail.problem == nil else { return }
+        let problem = await delivery.load(fresh: true) { await session.read.delivery(id: id) }
+        guard admitted, !Task.isCancelled else { return }
         await note(problem)
     }
 
     /// Refresh the run's authoritative roster before showing its delivery snapshot.
     /// The delivery endpoint can return only part of a large run.
     func refreshDelivery() async {
-        let runProblem = await detail.load { await context.api.payrollRun(context.scope, id: id) }
-        guard !Task.isCancelled else { return }
+        guard admitted else { return }
+        delivery.retire()
+        let runProblem = await detail.load(fresh: true) { await session.read.run(id: id) }
+        guard admitted, !Task.isCancelled else { return }
         await note(runProblem)
-        guard detail.value != nil, detail.problem == nil else {
+        guard admitted, detail.value != nil, detail.problem == nil else {
             await delivery.load(fresh: true) { .failure(detail.problem ?? APIProblem(.unreachable)) }
             return
         }
         let problem = await delivery.load(fresh: true) {
-            await context.api.payrollDelivery(context.scope, id: id)
+            await session.read.delivery(id: id)
         }
-        guard !Task.isCancelled else { return }
+        guard admitted, !Task.isCancelled else { return }
         await note(problem)
     }
 
     func ask(_ action: PayrollAction) {
-        guard let run = detail.value, !isBusy, actions.contains(action) else { return }
+        guard admitted, let run = detail.value, !isBusy, actions.contains(action) else { return }
         stop = nil
         asked = Self.fingerprint(run)
         change.clear()
@@ -121,11 +130,13 @@ final class PayrollRunModel {
 
     /// Reads the run once more, and sends only when it is still what the person agreed to.
     func confirm() async {
-        guard let action = asking, let asked, !isBusy else { return }
+        guard admitted, let action = asking, let asked, !isBusy else { return }
         isChecking = true
         defer { isChecking = false }
         asking = nil
-        switch await context.api.payrollRun(context.scope, id: id) {
+        let result = await session.read.run(id: id)
+        guard admitted, !Task.isCancelled else { return }
+        switch result {
         case let .failure(problem):
             stop = .notSent
             await note(problem)
@@ -149,11 +160,13 @@ final class PayrollRunModel {
     /// The same request with the same key. When the run has not moved but its figures have, the
     /// request is dropped, so figures nobody agreed to are never approved.
     func check() async {
-        guard let step = write.unconfirmedDraft, !isBusy else { return }
+        guard admitted, let step = write.unconfirmedDraft, !isBusy else { return }
         isChecking = true
         defer { isChecking = false }
         stop = nil
-        switch await context.api.payrollRun(context.scope, id: id) {
+        let result = await session.read.run(id: id)
+        guard admitted, !Task.isCancelled else { return }
+        switch result {
         case let .failure(problem):
             stop = .checkFailed
             await note(problem)
@@ -169,6 +182,109 @@ final class PayrollRunModel {
         }
     }
 
+    func export() async {
+        guard admitted, let run = detail.value, detail.problem == nil, !isExporting else { return }
+        removeExport()
+        let ticket = exportTicket
+        isExporting = true
+        defer { isExporting = false }
+        let result = await session.read.csv(id: id) { [weak self] in
+            guard let self else { return false }
+            return admitted && ticket == exportTicket && detail.problem == nil && detail.value == run
+        }
+        guard admitted, !Task.isCancelled, ticket == exportTicket, detail.value == run else { return }
+        switch result {
+        case let .success(data):
+            do {
+                exportURL = try PayrollExportFile.write(data, period: run.period)
+            } catch {
+                exportProblem = APIProblem(.unreachable)
+            }
+        case let .failure(problem):
+            exportProblem = problem
+            await note(problem)
+        }
+    }
+
+    func removeExport() {
+        exportTicket += 1
+        if let exportURL { PayrollExportFile.remove(file: exportURL) }
+        exportURL = nil
+        exportProblem = nil
+    }
+
+    private static func fingerprint(_ run: PayrollRunDetail) -> Int {
+        var hasher = Hasher()
+        hasher.combine(run.period)
+        hasher.combine(run.status)
+        hasher.combine(run.currency)
+        hasher.combine(run.inputVersion)
+        hasher.combine(run.calculationVersion)
+        hasher.combine(run.calculationState)
+        hasher.combine(run.calculatedAt)
+        hasher.combine(run.people)
+        hasher.combine(run.totals)
+        // Equal aggregate totals can hide changed individual lines.
+        for line in run.lines.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+            hasher.combine(line.id)
+            hasher.combine(line.employeeID)
+            hasher.combine(line.amounts)
+        }
+        return hasher.finalize()
+    }
+
+    private func settle() async {
+        guard admitted, !Task.isCancelled else { return }
+        let problem = write.problem
+        switch write.phase {
+        case .confirmed, .savedEarlier, .refused:
+            await load()
+        default:
+            break
+        }
+        // A refusal to approve is about this step, not about the page. The reload above decides that.
+        context.noteBusinessProblem(problem)
+    }
+
+    private func reloadDetail() async {
+        guard admitted else { return }
+        let problem = await detail.load(fresh: true) { await session.read.run(id: id) }
+        guard admitted, !Task.isCancelled else { return }
+        await note(problem)
+    }
+
+    private func retireDisplay() {
+        detail.retire(APIProblem(.notAvailable))
+        delivery.retire(APIProblem(.notAvailable))
+        asking = nil
+        asked = nil
+        search = ""
+        stop = nil
+        isChecking = false
+        isChangeMissing = false
+        isChangeFound = false
+        isExporting = false
+        removeExport()
+    }
+
+    private func note(_ problem: APIProblem?) async {
+        guard let problem else { return }
+        if context.payrollProblem(problem) {
+            session.retire()
+            detail.retire(problem)
+            delivery.retire(problem)
+        } else if problem.kind == .notFound {
+            // One missing run isn't a change to the workspace's payroll entitlement.
+            write.retire()
+            change.retire()
+            retireDisplay()
+            detail.retire(problem)
+            delivery.retire(problem)
+        }
+    }
+}
+
+extension PayrollRunModel {
     // MARK: Calculate and reopen
 
     func calculate() async {
@@ -184,7 +300,7 @@ final class PayrollRunModel {
     }
 
     private func start(_ kind: PayrollRunChange.Kind) async {
-        guard let run = detail.value, !isBusy else { return }
+        guard admitted, let run = detail.value, !isBusy else { return }
         stop = nil
         isChangeMissing = false
         isChangeFound = false
@@ -198,11 +314,13 @@ final class PayrollRunModel {
 
     /// After a lost answer the run is opened and looked at. Nothing is sent.
     func checkChange() async {
-        guard let draft = change.unconfirmedDraft, !isBusy else { return }
+        guard admitted, let draft = change.unconfirmedDraft, !isBusy else { return }
         isChecking = true
         defer { isChecking = false }
         stop = nil
-        switch await context.api.payrollRun(context.scope, id: id) {
+        let result = await session.read.run(id: id)
+        guard admitted, !Task.isCancelled else { return }
+        switch result {
         case let .failure(problem):
             stop = .checkFailed
             await note(problem)
@@ -222,81 +340,17 @@ final class PayrollRunModel {
 
     /// The person saw an unchanged run and asks again. The same key keeps it to one change.
     func sendChangeAgain() async {
-        guard isChangeMissing, change.unconfirmedDraft != nil, !isBusy else { return }
+        guard admitted, isChangeMissing, change.unconfirmedDraft != nil, !isBusy else { return }
         isChangeMissing = false
         await change.retry()
         await settleChange()
     }
 
     private func settleChange() async {
+        guard admitted, !Task.isCancelled else { return }
         let problem = change.problem
         // A lost answer also reads the run, so what was saved shows. The check is still the person's.
         await load()
-        context.noteEmployeeProblem(problem)
-    }
-
-    func export() async {
-        guard let run = detail.value, !isExporting else { return }
-        removeExport()
-        let ticket = exportTicket
-        isExporting = true
-        defer { isExporting = false }
-        let result = await context.api.payrollCSV(context.scope, id: id)
-        guard ticket == exportTicket else { return }
-        switch result {
-        case let .success(data):
-            do {
-                exportURL = try PayrollExportFile.write(data, period: run.period)
-            } catch {
-                exportProblem = APIProblem(.unreachable)
-            }
-        case let .failure(problem):
-            exportProblem = problem
-            await note(problem)
-        }
-    }
-
-    func removeExport() {
-        exportTicket += 1
-        exportURL = nil
-        exportProblem = nil
-        PayrollExportFile.remove()
-    }
-
-    private static func fingerprint(_ run: PayrollRunDetail) -> Int {
-        var hasher = Hasher()
-        hasher.combine(run.period)
-        hasher.combine(run.status)
-        hasher.combine(run.currency)
-        hasher.combine(run.calculationVersion)
-        hasher.combine(run.people)
-        hasher.combine(run.totals)
-        return hasher.finalize()
-    }
-
-    private func settle() async {
-        let problem = write.problem
-        switch write.phase {
-        case .confirmed, .savedEarlier, .refused:
-            await load()
-        default:
-            break
-        }
-        // A refusal to approve is about this step, not about the page. The reload above decides that.
-        context.noteEmployeeProblem(problem)
-    }
-
-    private func reloadDetail() async {
-        let problem = await detail.load { await context.api.payrollRun(context.scope, id: id) }
-        await note(problem)
-    }
-
-    private func note(_ problem: APIProblem?) async {
-        guard context.payrollProblem(problem), let problem else { return }
-        session.retire()
-        asking = nil
-        removeExport()
-        await detail.load(fresh: true) { .failure(problem) }
-        await delivery.load(fresh: true) { .failure(problem) }
+        context.noteBusinessProblem(problem)
     }
 }
