@@ -96,8 +96,11 @@ struct SpaceView: View {
         if let lease = model.featureRetirement(in: workspace, space: space, destination: destination),
            current(lease), model.destinations(in: workspace, space: space).contains(destination) {
             let pageContext = context(lease: lease)
-            let content = HRFeaturePages.page(destination, context: pageContext)
-                .navigationTitle(copy(destination.entry.titleKey))
+            let content = HRFeaturePages.page(
+                destination, context: pageContext,
+                checkinFlow: destination == .employee(.checkIn) ? model.checkinFlow(in: workspace) : nil
+            )
+            .navigationTitle(copy(destination.entry.titleKey))
             if destination == .management(.requests) || destination == .management(.home) {
                 content.id(pageContext.payslipQuestionStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.attendance) {

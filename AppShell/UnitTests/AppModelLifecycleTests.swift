@@ -200,6 +200,53 @@ extension AppModelTests {
         #expect(replacement.isRetired && model.workspace == nil)
     }
 
+    @Test func sameScopeCheckinFeatureOffAndOnRetainsOnlyTheOriginalStatusRecovery() async throws {
+        let server = PreviewServer(enabling: ["checkin", "home"])
+        let model = try app(server, person: .employee)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let original = try #require(model.workspace)
+        let flow = model.checkinFlow(in: original)
+        let context = HRFeatureContext(
+            scope: original.scope, api: model.api, space: .employee, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: Set(model.destinations(in: original, space: .employee)),
+            features: original.features, language: .english, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let checkin = CheckinModel(context: context, device: .preview, flow: flow)
+        await checkin.begin(.checkIn)
+        let attempt = try #require(flow.attempt)
+        let id = try #require(attempt.id)
+
+        // Config has already answered false, while an awaited session refresh has not yet rebuilt the workspace.
+        model.checkinState.notePublishedFlag(false)
+        #expect(model.workspace == original && !flow.isAvailable)
+        #expect(model.checkinFlow(in: original) === flow && !flow.isAvailable)
+        await server.setCheckinFeatureEnabled(false)
+        await model.activate()
+        let disabled = try #require(model.workspace)
+        #expect(disabled.scope == original.scope && !flow.isAvailable && !flow.isRetired)
+        #expect(!model.destinations(in: disabled, space: .employee).contains(.employee(.checkIn)))
+        #expect(flow.attempt?.key == attempt.key && flow.attempt?.recoveryOnly == true)
+        let before = await server.requests
+        await checkin.faceEnded(.finished)
+        await checkin.checkAgain()
+        #expect(await server.requests == before)
+
+        await server.setCheckinFeatureEnabled(true)
+        await model.activate()
+        let enabled = try #require(model.workspace)
+        #expect(enabled.scope == original.scope && flow.isAvailable)
+        #expect(model.checkinFlow(in: enabled) === flow)
+        let reopened = CheckinModel(context: context, device: .preview, flow: flow)
+        let count = await server.requests.count
+        await reopened.checkAgain()
+        #expect(await Array(server.requests.dropFirst(count)) == ["GET /v1/checkin/attempts/\(id)"])
+        #expect(flow.hasUnresolvedAttempt && !reopened.canBegin)
+        model.signOut()
+        #expect(flow.isRetired && !flow.hasUnresolvedAttempt && !flow.isAvailable)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

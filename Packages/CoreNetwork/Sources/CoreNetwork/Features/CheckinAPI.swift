@@ -69,11 +69,16 @@ public struct CheckinRefusal: Error, Sendable, Equatable {
     public let problem: APIProblem
     public let code: String?
     public let feedbackCodes: [String]
+    /// Only the canonical disabled route response, not an arbitrary operational refusal.
+    public let isFeatureUnavailable: Bool
 
-    public init(_ problem: APIProblem, code: String? = nil, feedbackCodes: [String] = []) {
+    public init(
+        _ problem: APIProblem, code: String? = nil, feedbackCodes: [String] = [], isFeatureUnavailable: Bool = false
+    ) {
         self.problem = problem
         self.code = code
         self.feedbackCodes = feedbackCodes
+        self.isFeatureUnavailable = isFeatureUnavailable
     }
 }
 
@@ -216,7 +221,9 @@ private struct CheckinProblemMiddleware: ClientMiddleware {
         throw CheckinRefusal(
             APIProblem(status: response.status.code, envelope: envelope),
             code: envelope?.error.code,
-            feedbackCodes: envelope?.error.feedbackCodes ?? []
+            feedbackCodes: envelope?.error.feedbackCodes ?? [],
+            isFeatureUnavailable: response.status.code == 501 && envelope?.ok == false
+                && envelope?.error.code == "not_available"
         )
     }
 }

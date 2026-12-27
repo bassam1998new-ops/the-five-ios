@@ -1684,6 +1684,23 @@
         }
       }
     },
+    "unsettled.unidentified": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تأكيد المحاولة أو العثور على معرّفها. راجع الحضور أو تواصل مع الموارد البشرية قبل بدء محاولة جديدة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We could not confirm or identify this attempt. Review Attendance or ask HR before starting again."
+          }
+        }
+      }
+    },
     "waiting.note": {
       "extractionState": "manual",
       "localizations": {

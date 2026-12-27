@@ -106,6 +106,15 @@ public actor PreviewServer: ClientTransport {
         state.checkin = scenario
     }
 
+    /// A fresh sample iOS configuration and its check-in route agree on this test-only switch.
+    public func setCheckinFeatureEnabled(_ enabled: Bool) {
+        if enabled {
+            state.features.insert("checkin")
+        } else {
+            state.features.remove("checkin")
+        }
+    }
+
     /// Changes the sample work schedule, so an earlier workday count is out of date.
     public func changeWorkSchedule() {
         state.tables["leaveSchedule", default: []].append(.null)

@@ -29,6 +29,11 @@ final class AppModel {
     private(set) var session: SessionState = .validating
     private(set) var workspace: Workspace? {
         didSet {
+            if preservingCheckinIntent, workspace == nil {
+                checkinState.interrupt()
+            } else {
+                checkinState.follow(workspace)
+            }
             guard oldValue?.id != workspace?.id || workspace == nil else { return }
             lifetimes.retire()
             arrival = nil
@@ -104,6 +109,8 @@ final class AppModel {
     @ObservationIgnored var arrival: HRSpaceDestination?
     @ObservationIgnored let payslipQuestions = PayslipQuestionStoreOwner()
     @ObservationIgnored let shiftTemplates = ShiftTemplateStoreOwner()
+    @ObservationIgnored let checkinState = CheckinWorkspaceFlow()
+    @ObservationIgnored private var preservingCheckinIntent = false
     /// Observed: the screen follows it when the space changes.
     var chosenSpace: (account: WorkspaceAccount, space: HRSpace)?
 
@@ -134,8 +141,10 @@ final class AppModel {
 
 extension AppModel {
     /// The launch coordinator can withdraw presentation, but only the session owner builds it.
-    func withdrawWorkspace() {
+    func withdrawWorkspace(preservingCheckinIntent: Bool = false) {
+        self.preservingCheckinIntent = preservingCheckinIntent
         workspace = nil
+        self.preservingCheckinIntent = false
         accessUnverified = session.isAuthorized
     }
 

@@ -48,6 +48,7 @@
 		4C91F8BE4D2A4CF0993381A2 /* AccountDeletionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C91F8BE4D2A4CF0993381A1 /* AccountDeletionPresentation.swift */; };
 		D0BC640F3E854EB71BE5F206 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68CD82F6DC116AFF077DE88 /* AppModel.swift */; };
 		591E6D0A7F234BD8B25813A2 /* AppModelWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 591E6D0A7F234BD8B25813A1 /* AppModelWorkspace.swift */; };
+		A3945AFE2B6A401984343002 /* AppModelCheckin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3945AFE2B6A401984343001 /* AppModelCheckin.swift */; };
 		D8AA2E3F6B484FBA9DBD1122 /* AppModelLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8AA2E3F6B484FBA9DBD1121 /* AppModelLaunch.swift */; };
 		D0D10D211DAF7E3EE02ABD54 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 45DCA8314C310D34C3B9BEE5 /* InfoPlist.strings */; };
 		DA292C1B51E296048CEB1808 /* CoreContracts in Frameworks */ = {isa = PBXBuildFile; productRef = 806FCB8E2D635E581D054104 /* CoreContracts */; };
@@ -127,6 +128,7 @@
 		4C91F8BE4D2A4CF0993381A1 /* AccountDeletionPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionPresentation.swift; sourceTree = "<group>"; };
 		F68CD82F6DC116AFF077DE88 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		591E6D0A7F234BD8B25813A1 /* AppModelWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelWorkspace.swift; sourceTree = "<group>"; };
+		A3945AFE2B6A401984343001 /* AppModelCheckin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelCheckin.swift; sourceTree = "<group>"; };
 		D8AA2E3F6B484FBA9DBD1121 /* AppModelLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelLaunch.swift; sourceTree = "<group>"; };
 		FDA26E19961281B41E3D89DE /* FeatureHR */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FeatureHR; path = ../Packages/FeatureHR; sourceTree = SOURCE_ROOT; };
 		FE353E0E290E7AA3B71D54BB /* AccountJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountJourneyUITests.swift; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 				4C91F8BE4D2A4CF0993381A1 /* AccountDeletionPresentation.swift */,
 				F68CD82F6DC116AFF077DE88 /* AppModel.swift */,
 				591E6D0A7F234BD8B25813A1 /* AppModelWorkspace.swift */,
+				A3945AFE2B6A401984343001 /* AppModelCheckin.swift */,
 				D8AA2E3F6B484FBA9DBD1121 /* AppModelLaunch.swift */,
 				CC25F18590C36C48DA7AB211 /* AppPreferences.swift */,
 				20A12E608EEDCB6C6FCC3CD6 /* AppShellApp.swift */,
@@ -411,6 +414,7 @@
 				4C91F8BE4D2A4CF0993381A2 /* AccountDeletionPresentation.swift in Sources */,
 				D0BC640F3E854EB71BE5F206 /* AppModel.swift in Sources */,
 				591E6D0A7F234BD8B25813A2 /* AppModelWorkspace.swift in Sources */,
+				A3945AFE2B6A401984343002 /* AppModelCheckin.swift in Sources */,
 				D8AA2E3F6B484FBA9DBD1122 /* AppModelLaunch.swift in Sources */,
 				11332699C0729AAC0F32BFD1 /* AppPreferences.swift in Sources */,
 				A3ABA9F19ABCE47443511FA4 /* AppShellApp.swift in Sources */,

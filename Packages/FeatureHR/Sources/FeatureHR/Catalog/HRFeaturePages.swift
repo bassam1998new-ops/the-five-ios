@@ -5,7 +5,9 @@ import SwiftUI
 @MainActor
 public enum HRFeaturePages {
     @ViewBuilder
-    public static func page(_ destination: HRSpaceDestination, context: HRFeatureContext) -> some View {
+    public static func page(
+        _ destination: HRSpaceDestination, context: HRFeatureContext, checkinFlow: CheckinFlowStore? = nil
+    ) -> some View {
         switch destination {
         case .employee(.home): EmployeeHomeView(context: context)
         case .employee(.leave): LeaveView(context: context)
@@ -44,7 +46,8 @@ public enum HRFeaturePages {
         case .management(.automations): AutomationsPage(context: context)
         case .employee(.checkIn):
             if let device = context.checkin {
-                CheckinPage(context: context, device: device)
+                CheckinPage(context: context, device: device, flow: checkinFlow)
+                    .id(checkinFlow?.id ?? context.scope.generation)
             }
         }
     }

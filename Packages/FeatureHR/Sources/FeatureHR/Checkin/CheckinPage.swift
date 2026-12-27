@@ -6,8 +6,8 @@ import SwiftUI
 struct CheckinPage: View {
     @State private var model: CheckinModel
 
-    init(context: HRFeatureContext, device: CheckinDevice) {
-        _model = State(initialValue: CheckinModel(context: context, device: device))
+    init(context: HRFeatureContext, device: CheckinDevice, flow: CheckinFlowStore? = nil) {
+        _model = State(initialValue: CheckinModel(context: context, device: device, flow: flow))
     }
 
     private var copy: CheckinCopy {
@@ -18,9 +18,11 @@ struct CheckinPage: View {
         ScrollView {
             VStack(spacing: CGFloat.five.space16) {
                 CheckinStatusCard(model: model, copy: copy)
-                CheckinPlaceCard(model: model, copy: copy)
-                if model.canBegin {
-                    actions
+                if model.isAvailable {
+                    CheckinPlaceCard(model: model, copy: copy)
+                    if model.canBegin {
+                        actions
+                    }
                 }
             }
             .padding(CGFloat.five.screenMargin)
@@ -57,7 +59,8 @@ struct CheckinPage: View {
     private var cameraOpen: Binding<Bool> {
         Binding(
             get: {
-                switch model.stage {
+                guard model.isAvailable else { return false }
+                return switch model.stage {
                 case .scanning, .faceCheck: true
                 default: false
                 }
@@ -68,17 +71,20 @@ struct CheckinPage: View {
 
     @ViewBuilder
     private var camera: some View {
-        switch model.stage {
-        case .scanning:
-            model.device.scanner.screen(language: model.context.language.rawValue) { end in
-                Task { await model.scanEnded(end) }
+        if model.isAvailable {
+            let epoch = model.flow.epoch
+            switch model.stage {
+            case .scanning:
+                model.device.scanner.screen(language: model.context.language.rawValue) { end in
+                    Task { await model.scanEnded(end, epoch: epoch) }
+                }
+            case let .faceCheck(session):
+                model.device.face.screen(session, language: model.context.language.rawValue) { end in
+                    Task { await model.faceEnded(end, epoch: epoch) }
+                }
+            default:
+                EmptyView()
             }
-        case let .faceCheck(session):
-            model.device.face.screen(session, language: model.context.language.rawValue) { end in
-                Task { await model.faceEnded(end) }
-            }
-        default:
-            EmptyView()
         }
     }
 }

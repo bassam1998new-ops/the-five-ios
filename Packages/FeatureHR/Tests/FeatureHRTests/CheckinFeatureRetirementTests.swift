@@ -1,0 +1,200 @@
+import CoreContracts
+import CoreNetwork
+import DesignSystem
+@testable import FeatureHR
+import Foundation
+import SwiftUI
+import Testing
+
+@MainActor
+private final class CheckinSensorProbe: LocationReading, FaceChecking, CodeScanning {
+    private(set) var locations = 0
+    private(set) var cameras = 0
+    var duringFix: (() -> Void)?
+
+    func current() async -> Result<DeviceFix, LocationFailure> {
+        locations += 1
+        duringFix?()
+        return .success(DeviceFix(latitude: 0, longitude: 0, accuracyMeters: 12, takenAt: Date()))
+    }
+
+    func cameraAllowed() async -> Bool {
+        cameras += 1
+        return true
+    }
+
+    func screen(_: FaceSession, language _: String, onEnd _: @escaping @MainActor (FaceCheckEnd) -> Void) -> AnyView {
+        AnyView(EmptyView())
+    }
+
+    func screen(language _: String, onEnd _: @escaping @MainActor (CodeScanEnd) -> Void) -> AnyView {
+        AnyView(EmptyView())
+    }
+}
+
+@MainActor
+private final class CheckinRefreshProbe {
+    private(set) var requests = 0
+    func refresh() {
+        requests += 1
+    }
+}
+
+@MainActor
+@Suite("Check-in feature retirement")
+struct CheckinFeatureRetirementTests {
+    private struct Fixture {
+        let me: SignedIn
+        let flow: CheckinFlowStore
+        let model: CheckinModel
+        let sensors: CheckinSensorProbe
+        let refresh: CheckinRefreshProbe
+    }
+
+    private func fixture(enabled: Bool = true) async throws -> Fixture {
+        let me = try await SignedIn(.employee, server: PreviewServer(enabling: ["checkin", "home"]))
+        let features: Set<HRServerFeature> = enabled ? [.checkin] : []
+        let context = try await me.context(
+            features: features,
+            destinations: [.employee(.checkIn), .employee(.attendance)]
+        )
+        let sensors = CheckinSensorProbe()
+        let refresh = CheckinRefreshProbe()
+        let flow = CheckinFlowStore(
+            scope: me.scope, authorityRevision: 1, employeeID: context.employeeID, enabled: enabled,
+            current: { true }, featureRefused: { refresh.refresh() }
+        )
+        let model = CheckinModel(
+            context: context, device: CheckinDevice(location: sensors, face: sensors, scanner: sensors), flow: flow
+        )
+        return Fixture(me: me, flow: flow, model: model, sensors: sensors, refresh: refresh)
+    }
+
+    private func checkNoNewCalls(_ fixture: Fixture) async {
+        let calls = await fixture.me.server.requests
+        let locations = fixture.sensors.locations
+        let cameras = fixture.sensors.cameras
+        await fixture.model.load()
+        await fixture.model.checkLocation()
+        await fixture.model.begin(.checkOut)
+        fixture.model.scanCode(for: .checkIn)
+        await fixture.model.scanEnded(.read(String(repeating: "a", count: 43)))
+        await fixture.model.faceEnded(.finished)
+        await fixture.model.checkAgain()
+        #expect(await fixture.me.server.requests == calls)
+        #expect(fixture.sensors.locations == locations && fixture.sensors.cameras == cameras)
+    }
+
+    @Test func initiallyOffHasNoDeviceOrNetworkActivityAndBilingualReason() async throws {
+        let page = try await fixture(enabled: false)
+        #expect(!page.model.canBegin && !page.model.isAvailable)
+        await checkNoNewCalls(page)
+        #expect(page.sensors.locations == 0 && page.sensors.cameras == 0)
+        #expect(!page.flow.hasUnresolvedAttempt && page.refresh.requests == 0)
+        for language in [FiveAppLanguage.english, .arabic] {
+            let copy = CheckinCopy(language: language)
+            #expect(copy.message(.reason("not_available")) != "reason.not_available")
+            #expect(copy("unsettled.unidentified") != "unsettled.unidentified")
+        }
+    }
+
+    @Test func realLocalFlagChangeDuringLocationStopsBeforeCameraOrWire() async throws {
+        let page = try await fixture()
+        let calls = await page.me.server.requests
+        page.sensors.duringFix = { page.flow.publish(enabled: false) }
+        await page.model.begin(.checkIn)
+        page.sensors.duringFix = nil
+        #expect(page.sensors.locations == 1 && page.sensors.cameras == 0)
+        #expect(!page.model.isAvailable && !page.model.canBegin)
+        #expect(await page.me.server.requests == calls)
+        await checkNoNewCalls(page)
+    }
+
+    @Test func exact501ClosesFeatureEvenIfRefreshedFlagStillClaimsOn() async throws {
+        let page = try await fixture()
+        await page.me.server.failNext("/v1/checkin/location", .refused(status: 501, code: "not_available"))
+        await page.model.begin(.checkIn)
+        #expect(!page.model.isAvailable && page.refresh.requests == 1 && !page.flow.hasUnresolvedAttempt)
+        #expect(page.sensors.cameras == 0)
+        page.flow.publish(enabled: true)
+        #expect(!page.model.canBegin)
+        await checkNoNewCalls(page)
+        #expect(page.refresh.requests == 1)
+        page.flow.publish(enabled: false)
+        page.flow.publish(enabled: true)
+        #expect(page.model.isAvailable && page.model.canBegin)
+        #expect(await page.me.server.writeKeys.isEmpty)
+    }
+
+    @Test func aLostStartThenCanonical501KeepsExactKeyAndNeverReplaysAfterRecovery() async throws {
+        let page = try await fixture()
+        await page.me.server.failNext("/v1/checkin/attempts", .answerLost)
+        await page.model.begin(.checkIn)
+        let original = try #require(page.flow.attempt)
+        #expect(original.id == nil && page.model.canCheckAgain)
+        await page.me.server.failNext("/v1/checkin/attempts", .refused(status: 501, code: "not_available"))
+        await page.model.checkAgain()
+        #expect(!page.model.isAvailable && page.flow.attempt?.key == original.key)
+        #expect(page.flow.attempt?.draft == original.draft && page.model.unidentifiedRecovery)
+        #expect(page.refresh.requests == 1)
+        await checkNoNewCalls(page)
+        page.flow.publish(enabled: false)
+        page.flow.publish(enabled: true)
+        #expect(page.model.isAvailable && !page.model.canCheckAgain && !page.model.canBegin)
+        let keys = await page.me.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
+        let restoredPage = CheckinModel(context: page.model.context, device: page.model.device, flow: page.flow)
+        let calls = await page.me.server.requests
+        await restoredPage.checkAgain()
+        await restoredPage.begin(.checkIn)
+        #expect(restoredPage.unidentifiedRecovery)
+        #expect(await page.me.server.requests == calls)
+    }
+
+    @Test func knownAttemptRecoveryOnlyReadsSameIDAndAnOldCameraCallbackCannotCommit() async throws {
+        let page = try await fixture()
+        await page.model.begin(.checkIn)
+        let prior = try #require(page.flow.attempt)
+        let id = try #require(prior.id)
+        let oldEpoch = page.flow.epoch
+        await page.me.server.failNext("/confirm", .refused(status: 501, code: "not_available"))
+        await page.model.faceEnded(.finished)
+        #expect(!page.model.isAvailable && page.flow.attempt?.recoveryOnly == true)
+        await checkNoNewCalls(page)
+        page.flow.publish(enabled: false)
+        page.flow.publish(enabled: true)
+        #expect(page.model.canCheckAgain && !page.model.canBegin)
+        let before = await page.me.server.requests.count
+        await page.model.faceEnded(.finished, epoch: oldEpoch)
+        await page.model.checkAgain()
+        let calls = await Array(page.me.server.requests.dropFirst(before))
+        #expect(calls == ["GET /v1/checkin/attempts/\(id)"])
+        #expect(page.flow.attempt?.key == prior.key && page.flow.attempt?.id == id)
+        #expect(page.model.stage == .unsettled(.processing) && !page.model.canBegin)
+    }
+
+    @Test func lostCommitWithUnavailableStatusIsLaterConfirmedWithoutAnotherCommit() async throws {
+        let page = try await fixture()
+        await page.model.begin(.checkIn)
+        let id = try #require(page.flow.attempt?.id)
+        await page.me.server.failNext("/commit", .answerLost)
+        // The confirm passes, the commit's own fault saves without an answer, then the status is off.
+        await page.me.server.failNext(
+            "/v1/checkin/attempts/\(id)",
+            .refused(status: 501, code: "not_available"),
+            skipping: 1
+        )
+        await page.model.faceEnded(.finished)
+        #expect(!page.model.isAvailable && page.flow.attempt?.recoveryOnly == true)
+        await checkNoNewCalls(page)
+        page.flow.publish(enabled: false)
+        page.flow.publish(enabled: true)
+        let before = await page.me.server.requests.count
+        await page.model.checkAgain()
+        let calls = await Array(page.me.server.requests.dropFirst(before))
+        #expect(calls == ["GET /v1/checkin/attempts/\(id)"])
+        guard case let .done(receipt) = page.model.stage else { Issue.record("Missing original receipt"); return }
+        #expect(receipt.attemptID == id && receipt.countsAsAttendance && !page.flow.hasUnresolvedAttempt)
+        #expect(await page.me.server.requests.filter { $0.hasSuffix("/commit") }.count == 1)
+    }
+}

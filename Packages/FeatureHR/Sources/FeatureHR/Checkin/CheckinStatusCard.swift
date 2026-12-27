@@ -9,6 +9,23 @@ struct CheckinStatusCard: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if model.isAvailable {
+            status
+        } else {
+            EmployeeCard(title: copy("stopped.title")) {
+                Text(copy.message(.reason("not_available")))
+                    .accessibilityIdentifier("checkin-feature-unavailable")
+                if model.flow.hasUnresolvedAttempt {
+                    EmployeeNote(text: copy("unsettled.noAnswer"))
+                }
+                EmployeeNote(text: copy("next.askHR"))
+                attendanceLink
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
         switch model.stage {
         case .ready, .scanning, .faceCheck:
             EmptyView()
@@ -25,10 +42,16 @@ struct CheckinStatusCard: View {
         case let .unsettled(reason):
             EmployeeCard(title: copy("unsettled.title")) {
                 EmployeeNote(text: copy(reason == .noAnswer ? "unsettled.noAnswer" : "unsettled.processing"))
-                FiveButton(copy("unsettled.check")) {
-                    Task { await model.checkAgain() }
+                if model.canCheckAgain {
+                    FiveButton(copy("unsettled.check")) {
+                        Task { await model.checkAgain() }
+                    }
+                    .accessibilityIdentifier("checkin-check-again")
+                } else if model.unidentifiedRecovery {
+                    EmployeeNote(text: copy("unsettled.unidentified"))
+                        .accessibilityIdentifier("checkin-unidentified")
+                    attendanceLink
                 }
-                .accessibilityIdentifier("checkin-check-again")
             }
         case let .stopped(notice):
             EmployeeCard(title: copy("stopped.title")) {

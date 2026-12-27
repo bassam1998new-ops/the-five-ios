@@ -44,10 +44,11 @@ extension AppModel {
             return
         }
         let enabled = HRServerFeature.enabled(answer.enabledFeatures)
+        checkinState.notePublishedFlag(enabled.contains(.checkin))
         if enabled != features {
             invalidateConfirmation()
             clearAvailableUpdates()
-            withdrawWorkspace()
+            withdrawWorkspace(preservingCheckinIntent: true)
         }
         configurationUntil = now().addingTimeInterval(Self.accessLifetime)
         features = enabled

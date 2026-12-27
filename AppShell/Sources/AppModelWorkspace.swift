@@ -124,6 +124,7 @@ extension AppModel {
     func choose(_ space: HRSpace, in workspace: Workspace) {
         guard spaces(in: workspace).contains(space) else { return }
         if space != self.space(in: workspace) {
+            checkinState.interrupt()
             payslipQuestions.retire()
             shiftTemplates.retire()
             deletions.retireActive()
@@ -163,6 +164,10 @@ extension AppModel {
     ) -> Bool {
         guard featureRetirement(in: workspace, space: space) === lease,
               destination.map({ destinations(in: workspace, space: space).contains($0) }) ?? true else { return false }
+        if destination != .employee(.checkIn),
+           lifetimes.token(workspace: workspace.id, space: space, destination: .employee(.checkIn)) != nil {
+            checkinState.interrupt()
+        }
         lifetimes.select(destination)
         return true
     }
