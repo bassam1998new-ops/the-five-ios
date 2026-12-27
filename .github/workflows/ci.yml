@@ -16,18 +16,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    # One job on purpose: free Macs are scarce, and four jobs each waited for their own.
-    # The standard free Intel runner: the Apple silicon allocation failed before tests.
-    # Intel may be slower, and runner availability is not guaranteed.
-    name: Lint, test, and build
+  verify:
+    # Keep package and native tests together, but leave the independent device Release its own time budget.
+    # Both work jobs use the standard free Intel runner. Availability is not guaranteed.
+    name: Quality and full native preview QA
     runs-on: macos-26-intel
-    timeout-minutes: 240
+    timeout-minutes: 360
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      - name: Verify exact checkout SHA
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$GITHUB_SHA"
+          echo "Checkout SHA: $actual_sha"
 
       - name: Secret and public-repo hygiene scan
         run: |
@@ -244,7 +250,7 @@ jobs:
       - name: Simulator evidence unit tests
         run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_app_evidence.py
 
-      # The two steps below also run after a failure above, so one wait for a Mac reports everything.
+      # Keep native tests and named evidence running after a quality failure on this Mac.
       - name: Boot, install, launch, and run the AppShell UI tests
         if: ${{ !cancelled() }}
         env:
@@ -262,6 +268,91 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+  release:
+    # The device Release took 178 minutes on Intel; do not spend that budget on simulator or test failures.
+    name: Unsigned iOS device Release
+    runs-on: macos-26-intel
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Verify exact checkout SHA
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$GITHUB_SHA"
+          echo "Checkout SHA: $actual_sha"
+
+      - name: Select Xcode with Swift 6.2 or newer
+        run: |
+          set -euo pipefail
+          selected=""
+          best_version="0"
+          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
+            [ -d "$app" ] || continue
+            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
+            [ -n "$version" ] || continue
+            major="${version%%.*}"
+            if [ "$major" -ge 26 ]; then
+              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+                best_version="$version"
+                selected="$app"
+              fi
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
+            for app in /Applications/Xcode*.app; do
+              [ -e "$app" ] && echo "$app"
+            done
+            exit 1
+          fi
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcodebuild -version
+          swift --version
+
+      - name: Restore SwiftPM cache (read only)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            Packages/CoreAuth/.build
+            Packages/CoreContracts/.build
+            Packages/CoreEntitlements/.build
+            Packages/CoreNetwork/.build
+            Packages/CoreObservability/.build
+            Packages/DesignSystem/.build
+            Packages/FeatureAuth/.build
+            Packages/FeatureFinance/.build
+            Packages/FeatureHR/.build
+            Packages/FeatureWorkplace/.build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-spm-
+
       - name: Build the unsigned release configuration
-        if: ${{ !cancelled() }}
         run: ./scripts/ci-release-build.sh
+
+  ci:
+    # Keep the original required check identity; neither work job may fail, cancel or skip.
+    name: Lint, test, and build
+    needs: [verify, release]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require both Mac gates to pass
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+        run: |
+          set -euo pipefail
+          printf 'Quality and full native preview QA: %s\n' "$VERIFY_RESULT"
+          printf 'Unsigned iOS device Release: %s\n' "$RELEASE_RESULT"
+          test "$VERIFY_RESULT" = success && test "$RELEASE_RESULT" = success
