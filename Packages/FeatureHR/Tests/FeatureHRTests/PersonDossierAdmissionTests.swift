@@ -112,7 +112,7 @@ private final class DossierFixture {
     }
 
     func admission() throws -> PersonDossierAdmission {
-        try #require(owner.admission(scope: me.scope, revision: 1) { [weak self] area in
+        let candidate = owner.admission(scope: me.scope, revision: 1) { [weak self] area in
             guard let self, context.can(.management(.people)) else { return false }
             switch area {
             case .record: return true
@@ -120,7 +120,8 @@ private final class DossierFixture {
             case .documents: return documentsEnabled && context.can(.management(.documents))
             case .upload: return documentsEnabled && context.may(.uploadEmployeeDocuments)
             }
-        })
+        }
+        return try #require(candidate)
     }
 
     func record(_ subject: UUID? = nil) async throws -> PersonModel {
