@@ -33,7 +33,7 @@ struct TeamBalancesPage: View {
         .task {
             if !registeredRetirement {
                 registeredRetirement = true
-                context.onRetirement { [weak team] in team?.retire() }
+                context.onRetirement { [weak team = team] in team?.retire() }
             }
             await load()
         }
