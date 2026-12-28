@@ -22,7 +22,15 @@ final class AccountJourneyUITests: XCTestCase {
         journey.expect(journey.button("screen-lock-unlock"))
         journey.capture("screen-lock")
         journey.tap("screen-lock-unlock")
-        journey.expect(journey.element("screen-lock-delay-0"))
+        journey.expect(journey.app.navigationBars["Me"])
+        journey.expect(journey.element("account-page"))
+        XCTAssertFalse(journey.button("screen-lock-unlock").exists)
+        let restoredToggle = journey.reach("screen-lock-toggle").switches.firstMatch
+        journey.expect(restoredToggle)
+        XCTAssertEqual(restoredToggle.value as? String, "1")
+        let delay = journey.reach("screen-lock-delay-0")
+        journey.expect(delay)
+        XCTAssertTrue(delay.isSelected)
         XCTAssertFalse(journey.button("screen-lock-unlock").exists)
     }
 

@@ -26,6 +26,26 @@ struct TeamAttendancePage: View {
     }
 
     var body: some View {
+        TimelineView(.everyMinute) { timeline in
+            attendanceList(evaluatedForCairoDate: WorkplaceTime.day(of: timeline.date))
+        }
+        .task(id: model.tab) { await model.load() }
+        .navigationDestination(item: $opened) { opened in
+            PersonMonthPage(
+                context: model.context, person: opened.person,
+                month: opened.day.map { String($0.prefix(7)) } ?? model.thisMonth,
+                initialDay: opened.day, latestMonth: model.thisMonth
+            )
+        }
+        .navigationDestination(item: $schedule) { page in
+            switch page {
+            case .shifts: ShiftsPage(model: model.shifts)
+            case .week: WorkingDaysPage(model: model.week)
+            }
+        }
+    }
+
+    private func attendanceList(evaluatedForCairoDate: String) -> some View {
         List {
             Section {
                 Picker(copy("team.view"), selection: $model.tab) {
@@ -41,27 +61,15 @@ struct TeamAttendancePage: View {
             }
             switch model.tab {
             case .day:
-                TeamDaySections(model: model, copy: copy) { opened = OpenedPerson(person: $0, day: model.day) }
+                TeamDaySections(model: model, copy: copy, evaluatedForCairoDate: evaluatedForCairoDate) {
+                    opened = OpenedPerson(person: $0, day: model.day)
+                }
             case .people:
                 TeamPeopleSection(model: model, copy: copy) { opened = OpenedPerson(person: $0, day: nil) }
             }
         }
         .searchable(text: $model.search, prompt: copy("team.search"))
-        .task(id: model.tab) { await model.load() }
         .refreshable { await model.load() }
-        .navigationDestination(item: $opened) { opened in
-            PersonMonthPage(
-                context: model.context, person: opened.person,
-                month: opened.day.map { String($0.prefix(7)) } ?? model.thisMonth,
-                initialDay: opened.day, latestMonth: model.thisMonth
-            )
-        }
-        .navigationDestination(item: $schedule) { page in
-            switch page {
-            case .shifts: ShiftsPage(model: model.shifts)
-            case .week: WorkingDaysPage(model: model.week)
-            }
-        }
     }
 
     private func link(_ title: String, symbol: String, _ page: Schedule, id: String) -> some View {
@@ -78,6 +86,7 @@ struct TeamAttendancePage: View {
 struct TeamDaySections: View {
     @Bindable var model: TeamAttendanceModel
     let copy: AttendanceCopy
+    let evaluatedForCairoDate: String
     let open: (TeamPerson) -> Void
 
     var body: some View {
@@ -89,15 +98,13 @@ struct TeamDaySections: View {
                 Task { await model.move(delta) }
             }
         }
-        TimelineView(.everyMinute) { timeline in
-            RecordRows(load: model.sheet, language: copy.language, retry: reload) { sheet in
-                if sheet.evaluatedForCairoDate == WorkplaceTime.day(of: timeline.date) {
-                    numbers(sheet.numbers)
-                    people(sheet)
-                } else {
-                    Text(copy("team.selectedUnavailable"))
-                    Button(LiveCopy.retry(copy.language)) { Task { await reload() } }
-                }
+        RecordRows(load: model.sheet, language: copy.language, retry: reload) { sheet in
+            if sheet.evaluatedForCairoDate == evaluatedForCairoDate {
+                numbers(sheet.numbers)
+                people(sheet)
+            } else {
+                Text(copy("team.selectedUnavailable"))
+                Button(LiveCopy.retry(copy.language)) { Task { await reload() } }
             }
         }
     }

@@ -125,10 +125,38 @@ final class ManagementJourneyUITests: XCTestCase {
 
     @MainActor func testEveryonesAttendanceOpensAPersonsMonth() {
         let journey = open("en", tab: Self.peopleTab, page: "attendance")
-        journey.tap("team-attendance-row")
+        let day = journey.app.segmentedControls["team-attendance-view"].buttons["Day"]
+        journey.expect(day)
+        XCTAssertTrue(day.isSelected)
+        let title = journey.element("team-attendance-day-title")
+        journey.expect(title)
+        let selectedDay = title.label
+        XCTAssertFalse(selectedDay.isEmpty)
+        _ = journey.reach("team-attendance-row")
+        let predicate = NSPredicate(
+            format: "identifier == %@ AND label BEGINSWITH %@", "team-attendance-row", "Mona Sample,"
+        )
+        let cells = journey.app.cells.containing(predicate)
+        XCTAssertEqual(cells.count, 1)
+        let cell = cells.element
+        XCTAssertFalse(cell.buttons.matching(identifier: "team-attendance-filter").firstMatch.exists)
+        let rows = cell.buttons.matching(predicate)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(journey.app.buttons.matching(predicate).count, 1)
+        let row = rows.element
+        XCTAssertTrue(row.exists && row.isHittable)
+        XCTAssertTrue(cell.frame.contains(row.frame))
+        XCTAssertTrue(journey.app.frame.contains(row.frame))
+        XCTAssertEqual(title.label, selectedDay)
+        row.tap()
         journey.expect(journey.element("team-person-month-title"))
-        journey.expect(journey.element("team-selected-day-date"))
-        journey.expect(journey.element("team-selected-day-record"))
+        journey.expect(journey.app.navigationBars["Mona Sample"])
+        let date = journey.element("team-selected-day-date")
+        journey.expect(date)
+        XCTAssertEqual(date.label, selectedDay)
+        let record = journey.element("team-selected-day-record")
+        journey.expect(record)
+        XCTAssertTrue(record.label.hasPrefix("Mona Sample"))
         journey.expect(journey.element("team-person-day-row"))
     }
 
