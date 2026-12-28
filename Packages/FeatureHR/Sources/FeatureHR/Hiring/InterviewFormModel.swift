@@ -38,8 +38,8 @@ final class InterviewFormModel {
     private(set) var isSaved = false
     /// A new booking: a lost answer is left for the person to look up.
     let creation = OnceWrite()
-    /// New times: a lost answer is checked against the interview.
-    let update = RepeatableWrite()
+    /// All entry paths inspect the same original reviewed PATCH, including an unresolved change.
+    var update: InterviewIntent? { original.flatMap { owner?.intent($0.id) } }
     @ObservationIgnored private weak var owner: InterviewsModel?
 
     init(owner: InterviewsModel, seed: Seed) {
@@ -95,16 +95,23 @@ final class InterviewFormModel {
     }
 
     var isSending: Bool {
-        creation.isSending || update.isSending
+        creation.isSending || update?.isSending == true
     }
 
     var isLocked: Bool {
-        creation.isLocked || update.isLocked || update.phase == .found(true)
+        creation.isLocked || update?.isLocked == true
     }
+
+    /// A retained reschedule form must not display old protected dates or places after scope retirement.
+    var isRetiredReschedule: Bool { original != nil && owner?.isRetired != false }
+    var isRetired: Bool { owner?.isRetired != false }
 
     /// No second send while the answer is unknown, or once the change is known to be saved.
     var canSave: Bool {
-        !isLocked && !isSaved
+        guard owner?.isRetired == false, !isRetiredReschedule, !isLocked, !isSaved, !creation.savedEarlier else {
+            return false
+        }
+        return original.map { owner?.canReview($0) == true } ?? true
     }
 
     var errors: [String: String] {
@@ -165,8 +172,8 @@ final class InterviewFormModel {
     }
 
     private func create(_ draft: HiringInterviewDraft, _ owner: InterviewsModel) async {
-        let interview = await creation.run(owner.context, reload: owner.reload) {
-            await owner.api.createHiringInterview(owner.scope, draft)
+        let interview = await creation.runReviewed(owner.context, reload: owner.reload) { key in
+            await owner.api.createHiringInterview(owner.scope, key: key, draft)
         }
         if let interview {
             isSaved = true
@@ -178,31 +185,18 @@ final class InterviewFormModel {
     }
 
     private func reschedule(_ change: HiringInterviewChange, _ owner: InterviewsModel) async {
-        guard let id = original?.id else { return }
-        let result = await update.run {
-            await owner.api.updateHiringInterview(owner.scope, id: id, change)
-        }
-        check: {
-            await owner.check(id, change)
-        }
-        switch result {
-        case .success:
-            isSaved = true
-            await owner.saved(id)
-        case let .failure(problem):
-            await owner.tell(problem)
-            if [.notFound, .conflict].contains(problem.kind) {
-                await owner.reload()
-            }
-        case nil:
-            break
-        }
+        guard let original else { return }
+        isSaved = await owner.change(ApplicationInterviewDraft(original, change: change))
+    }
+
+    func retryUpdate() async {
+        guard !isRetiredReschedule, let id = original?.id, let owner else { return }
+        isSaved = await owner.retry(id)
     }
 
     func edited() {
-        if !creation.isLocked {
+        if !creation.isLocked, !creation.savedEarlier {
             creation.clear()
         }
-        update.edited()
     }
 }

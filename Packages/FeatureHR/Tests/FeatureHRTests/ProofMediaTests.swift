@@ -42,7 +42,7 @@ struct ProofMediaTests {
     }
 
     @Test func aChosenFileIsSentOnlyWhenItCanBeMadeToFit() async throws {
-        let page = try await EmployeePage(.employee)
+        let page = try await EmployeePage(.employee, including: [.correctionProof])
         let file = URL(fileURLWithPath: "/sample.heic")
         let refused = try MyAttendanceModel(context: page.context, media: FakeMedia(result: .failure(.unreadable)))
         await refused.loadCorrections()

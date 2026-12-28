@@ -109,10 +109,12 @@ public extension LiveAPI {
             let data = try await client.getLeaveTeamEmployeesIdRequests(
                 path: .init(id: employee.uuidString.lowercased()), query: .init(offset: String(offset))
             ).ok.body.json.data
-            return try LeaveHistory(
-                items: data.items.map { try PastLeave(request: LeaveRequest($0), canUndo: $0.canUndo) },
-                hasMore: data.hasMore
-            )
+            let items = try data.items.map { try PastLeave(request: LeaveRequest($0), canUndo: $0.canUndo) }
+            // A colleague's history cannot ever contain another employee's request (or an unbound own-list row).
+            guard items.allSatisfy({ $0.request.employeeID == employee }), Set(items.map(\.id)).count == items.count,
+                  items.count <= 50, !data.hasMore || !items.isEmpty
+            else { throw APIProblem(.unreachable) }
+            return LeaveHistory(items: items, hasMore: data.hasMore)
         }
     }
 

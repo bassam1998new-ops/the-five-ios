@@ -39,17 +39,35 @@ final class ServiceRequestModel {
     init(context: HRFeatureContext) {
         self.context = context
         let uploaded = Uploaded()
+        let api = context.ownAPI(.requests, requiring: [.uploads])
         write = SafeWrite { draft, key in
             if uploaded.key != key {
-                switch await context.api.uploadRequestProof(context.scope, requestKey: key, draft.proof) {
+                switch await api.uploadRequestProof(context.scope, requestKey: key, draft.proof) {
                 case let .success(path):
+                    guard context.admitsOwn(.requests, requiring: [.uploads]), !Task.isCancelled else {
+                        return .failure(APIProblem(.signedOut))
+                    }
                     uploaded.path = path
                     uploaded.key = key
                 case let .failure(problem):
                     return .failure(problem)
                 }
             }
-            return await context.api.sendServiceRequest(context.scope, key: key, draft, proofPath: uploaded.path)
+            guard context.admitsOwn(.requests, requiring: [.uploads]), !Task.isCancelled else {
+                return .failure(APIProblem(.signedOut))
+            }
+            return await api.sendServiceRequest(context.scope, key: key, draft, proofPath: uploaded.path)
+        }
+        _ = context.onRetirement { [weak self] in
+            uploaded.key = nil
+            uploaded.path = ""
+            self?.write.retire()
+            self?.proof = nil
+            self?.origin = ""
+            self?.destination = ""
+            self?.city = ""
+            self?.amount = ""
+            self?.note = ""
         }
     }
 
@@ -60,7 +78,7 @@ final class ServiceRequestModel {
 
     /// Nil until there is a proof and an amount that can be sent. The server says what else is wrong.
     var draft: ServiceDraft? {
-        guard let proof, !isAmountInvalid else { return nil }
+        guard context.admitsOwn(.requests, requiring: [.uploads]), let proof, !isAmountInvalid else { return nil }
         let detail: ServiceDetail = switch kind {
         case .transportation:
             .transportation(trip: trip, origin: HiringInput.clean(origin), destination: HiringInput.clean(destination))
@@ -77,7 +95,8 @@ final class ServiceRequestModel {
 
     /// A clean form, unless a send is still waiting to be checked.
     func compose() {
-        guard write.unconfirmedDraft == nil, !write.isSending else { return }
+        guard context.admitsOwn(.requests, requiring: [.uploads]), write.unconfirmedDraft == nil,
+              !write.isSending else { return }
         write.clear()
         kind = .transportation
         trip = .oneWay
@@ -95,6 +114,8 @@ final class ServiceRequestModel {
     }
 
     func choose(_ url: URL) {
+        guard context.admitsOwn(.requests, requiring: [.uploads]), !write.isSending,
+              write.unconfirmedDraft == nil else { return }
         switch PickedFile.read(url, limit: Self.proofLimit) {
         case let .success(file):
             proof = file

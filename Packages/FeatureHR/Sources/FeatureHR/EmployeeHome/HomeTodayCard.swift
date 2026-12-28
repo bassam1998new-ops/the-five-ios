@@ -2,25 +2,32 @@ import CoreNetwork
 import DesignSystem
 import SwiftUI
 
-/// Today's punches. The page leaves it out when there is nothing to show.
+/// The caller's recorded Cairo day, with a separate unreadable and not-started state.
 struct HomeTodayCard: View {
-    let today: TodayAttendance
+    let model: EmployeeHomeModel
     let copy: AttendanceCopy
 
     var body: some View {
         EmployeeCard(title: text("home.today"), page: .employee(.attendance)) {
-            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                if let state = today.state {
-                    Text(copy.state(state))
-                        .font(Font.five.rowTitle)
-                        .foregroundStyle(Color.five.ink)
-                }
-                punch("home.today.in", today.checkedInAt)
-                punch("home.today.out", today.checkedOutAt)
-            }
-            .accessibilityElement(children: .combine)
+            LiveStateView(
+                model.recordedDay, language: copy.language, retry: { await model.loadToday() }, content: details
+            )
         }
         .accessibilityIdentifier("home-today")
+    }
+
+    private func details(_ detail: AttendanceDayDetail) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+            Text(copy.state(detail.day.state))
+                .font(Font.five.rowTitle)
+                .foregroundStyle(Color.five.ink)
+            punch("home.today.in", detail.day.checkInAt)
+            punch("home.today.out", detail.day.checkOutAt)
+            if detail.correctionPending {
+                EmployeeNote(text: copy("day.correctionPending"))
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

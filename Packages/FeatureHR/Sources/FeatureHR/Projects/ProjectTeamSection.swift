@@ -22,7 +22,7 @@ struct ProjectTeamSection: View {
             if detail.canChangeMembers {
                 Button(copy("member.add")) { adding = model.memberForm() }
                     .frame(minHeight: CGFloat.five.minTapTarget)
-                    .disabled(model.removal.isSending || model.removal.unconfirmedDraft != nil)
+                    .disabled(model.write.isLocked || model.removal.isSending || model.removal.unconfirmedDraft != nil)
                     .accessibilityIdentifier("project-member-add")
                     .sheet(item: $adding) { form in
                         ProjectMemberFormSheet(model: form, copy: copy)
@@ -49,7 +49,8 @@ struct ProjectTeamSection: View {
                 Button(copy("member.remove"), role: .destructive) { removing = member }
                     .buttonStyle(.borderless)
                     .frame(minHeight: CGFloat.five.minTapTarget)
-                    .disabled(model.removal.isSending || model.removal.unconfirmedDraft != nil)
+                    .disabled(model.write.isLocked || model.hasPendingMember || model.removal.isSending
+                        || model.removal.unconfirmedDraft != nil)
                     .accessibilityLabel(copy("member.remove.label", name(member)))
                     .accessibilityIdentifier("project-member-remove")
                     .confirmationDialog(

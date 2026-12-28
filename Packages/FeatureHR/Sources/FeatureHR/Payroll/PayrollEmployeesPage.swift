@@ -56,6 +56,7 @@ struct PayrollProfileSummary: Sendable {
 final class PayrollEmployeesModel {
     let context: HRFeatureContext
     let employees = LiveLoad<PayrollEmployeesPage>()
+    @ObservationIgnored private let session: PayrollSession
     /// Employee id to name, from the authorized People list only.
     private(set) var names: [UUID: String] = [:]
     private(set) var moreProblem: APIProblem?
@@ -70,13 +71,16 @@ final class PayrollEmployeesModel {
     init(context: HRFeatureContext, pageSize: Int = 50) {
         self.context = context
         self.pageSize = pageSize
+        session = PayrollSession.of(context)
+        session.follow { [weak self] in self?.retireDisplay() }
     }
 
     var canName: Bool {
-        context.can(.management(.people))
+        session.isCurrent && context.can(.management(.people))
     }
 
     var shown: [PayrollEmployee] {
+        guard session.isCurrent, context.has(.payroll) else { return [] }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return (employees.value?.items ?? []).filter { profile in
             filter.includes(profile) &&
@@ -85,10 +89,12 @@ final class PayrollEmployeesModel {
     }
 
     func selection(for profile: PayrollEmployee) -> PayrollProfileSelection? {
-        profilePages[profile.id].map { .init(id: profile.id, employeeID: profile.employeeID, page: $0) }
+        guard session.isCurrent, context.has(.payroll) else { return nil }
+        return profilePages[profile.id].map { .init(id: profile.id, employeeID: profile.employeeID, page: $0) }
     }
 
     func load() async {
+        guard session.isCurrent, context.has(.payroll) else { return }
         let current = UUID()
         ticket = current
         names = [:]
@@ -97,22 +103,23 @@ final class PayrollEmployeesModel {
         namesUnavailable = false
         isLoadingMore = false
         let problem = await employees.load(fresh: true) {
-            await context.api.payrollEmployees(context.scope, page: 1, limit: pageSize)
+            await session.read.employees(page: 1, limit: pageSize)
         }
-        guard ticket == current, !Task.isCancelled else { return }
+        guard session.isCurrent, context.has(.payroll), ticket == current, !Task.isCancelled else { return }
         await note(problem)
         for profile in employees.value?.items ?? [] { profilePages[profile.id] = 1 }
         await resolveNames(ticket: current)
     }
 
     func loadMore() async {
-        guard let shown = employees.value, shown.hasMore, moreProblem == nil,
+        guard session.isCurrent, context.has(.payroll), let shown = employees.value, shown.hasMore, moreProblem == nil,
               !isLoadingMore, !employees.isLoading else { return }
         let current = ticket
         isLoadingMore = true
         defer { if ticket == current { isLoadingMore = false } }
-        let result = await context.api.payrollEmployees(context.scope, page: shown.page + 1, limit: pageSize)
-        guard ticket == current, employees.value == shown, !Task.isCancelled else { return }
+        let result = await session.read.employees(page: shown.page + 1, limit: pageSize)
+        guard session.isCurrent, context.has(.payroll), ticket == current,
+              employees.value == shown, !Task.isCancelled else { return }
         switch result {
         case let .success(next):
             let known = Set(shown.items.map(\.id))
@@ -140,7 +147,9 @@ final class PayrollEmployeesModel {
     /// Opens only the exact selected profile and employee; a moved or deleted row asks for a new
     /// roster read. A stale selection never opens whichever profile now occupies its page.
     func readProfile(_ selection: PayrollProfileSelection) async -> Result<PayrollProfileSummary, APIProblem> {
-        guard context.space == .management, context.can(.management(.payrollEmployees)) else {
+        guard session.isCurrent, context.has(.payroll), context.space == .management,
+              context.can(.management(.payrollEmployees))
+        else {
             return .failure(APIProblem(.denied))
         }
         guard profilePages[selection.id] == selection.page,
@@ -148,8 +157,9 @@ final class PayrollEmployeesModel {
                   $0.id == selection.id && $0.employeeID == selection.employeeID
               }) == true else { return .failure(APIProblem(.notFound)) }
         let current = ticket
-        let result = await context.api.payrollEmployees(context.scope, page: selection.page, limit: pageSize)
-        guard ticket == current, !Task.isCancelled else { return .failure(APIProblem(.unreachable)) }
+        let result = await session.read.employees(page: selection.page, limit: pageSize)
+        guard session.isCurrent, context.has(.payroll), ticket == current, !Task.isCancelled
+        else { return .failure(APIProblem(.notAvailable)) }
         switch result {
         case let .failure(problem):
             await note(problem)
@@ -163,7 +173,8 @@ final class PayrollEmployeesModel {
                 switch await lookupNames([profile.employeeID]) {
                 case let .success(found): name = found[profile.employeeID]
                 case let .failure(problem):
-                    guard ticket == current, !Task.isCancelled else { return .failure(APIProblem(.unreachable)) }
+                    guard session.isCurrent, context.has(.payroll), ticket == current, !Task.isCancelled
+                    else { return .failure(APIProblem(.notAvailable)) }
                     if [.signedOut, .updateRequired].contains(problem.kind) {
                         await note(problem)
                         return .failure(problem)
@@ -173,7 +184,8 @@ final class PayrollEmployeesModel {
                     namesUnavailable = true
                 }
             }
-            guard ticket == current, !Task.isCancelled else { return .failure(APIProblem(.unreachable)) }
+            guard session.isCurrent, context.has(.payroll), ticket == current, !Task.isCancelled
+            else { return .failure(APIProblem(.notAvailable)) }
             return .success(PayrollProfileSummary(profile: profile, name: name))
         }
     }
@@ -182,7 +194,7 @@ final class PayrollEmployeesModel {
         guard canName else { return }
         let ids = Set((employees.value?.items ?? []).map(\.employeeID))
         let result = await lookupNames(ids)
-        guard ticket == current, !Task.isCancelled else { return }
+        guard session.isCurrent, context.has(.payroll), ticket == current, !Task.isCancelled else { return }
         switch result {
         case let .success(found):
             names = found
@@ -200,7 +212,8 @@ final class PayrollEmployeesModel {
         var found: [UUID: String] = [:]
         var offset = 0
         while !missing.isEmpty, offset < 1000, !Task.isCancelled {
-            switch await context.api.people(context.scope, PeopleQuery(), limit: 100, offset: offset) {
+            guard session.isCurrent, canName else { return .failure(APIProblem(.notAvailable)) }
+            switch await session.names.people(limit: 100, offset: offset) {
             case let .failure(problem): return .failure(problem)
             case let .success(page):
                 if page.items.isEmpty { return .success(found) }
@@ -212,16 +225,32 @@ final class PayrollEmployeesModel {
         return .success(found)
     }
 
+    func onRetirement(_ action: @escaping @MainActor () -> Void) {
+        session.follow(action)
+    }
+
+    private func retireDisplay() {
+        ticket = UUID()
+        employees.retire(APIProblem(.notAvailable))
+        names = [:]
+        profilePages = [:]
+        isLoadingMore = false
+        moreProblem = nil
+        namesUnavailable = false
+        search = ""
+        filter = .all
+    }
+
     private func note(_ problem: APIProblem?) async {
         guard let problem, context.payrollProblem(problem) || [.notFound, .updateRequired].contains(problem.kind)
         else { return }
-        PayrollSession.of(context).retire()
+        session.retire()
         ticket = UUID()
         names = [:]
         profilePages = [:]
         isLoadingMore = false
         moreProblem = nil
-        await employees.load(fresh: true) { .failure(problem) }
+        employees.retire(problem)
     }
 }
 

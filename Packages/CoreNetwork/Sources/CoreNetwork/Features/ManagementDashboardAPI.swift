@@ -23,7 +23,12 @@ public struct ManagementDashboard: Equatable, Sendable {
 public extension LiveAPI {
     func managementDashboard(_ scope: SessionScope) async -> Result<ManagementDashboard, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getHomeDashboard().ok.body.json.data
+            let response = try await client.getHomeDashboard().ok.body.json
+            guard response.ok,
+                  response.data.viewer.userId.lowercased() == scope.userID.lowercased(),
+                  response.data.viewer.orgId.lowercased() == scope.organizationID.lowercased()
+            else { throw APIProblem(.unreachable) }
+            let data = response.data
             let week = data.weekSummary
             let counts = [
                 week?.daysPresent, week?.daysLate, data.pendingApprovalsCount, data.unreadNotificationsCount,

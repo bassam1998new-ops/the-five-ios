@@ -39,11 +39,13 @@ public struct BillingInvoice: Sendable, Equatable, Identifiable {
 
 public struct BillingInvoicePage: Sendable, Equatable {
     public let invoices: [BillingInvoice]
-    public let hasMore: Bool
+    /// Validated server offset for the next raw slice. Some rows in a slice may be omitted by the server.
+    public let nextOffset: Int?
+    public var hasMore: Bool { nextOffset != nil }
 
-    public init(invoices: [BillingInvoice], hasMore: Bool) {
+    public init(invoices: [BillingInvoice], nextOffset: Int?) {
         self.invoices = invoices
-        self.hasMore = hasMore
+        self.nextOffset = nextOffset
     }
 }
 
@@ -68,9 +70,24 @@ public extension LiveAPI {
     }
 
     func billingInvoices(_ scope: SessionScope, offset: Int) async -> Result<BillingInvoicePage, APIProblem> {
-        await read(scope) { client in
+        // The generated response requires integers within the safe JSON integer range.
+        let maximumOffset = 9_007_199_254_740_991
+        guard (0 ... maximumOffset).contains(offset) else { return .failure(APIProblem(.unreachable)) }
+        return await read(scope) { client in
             let data = try await client.listBillingInvoices(query: .init(limit: 24, offset: offset))
                 .ok.body.json.data
+            // The server slices raw rows before mapping valid invoices. An empty mapped page can
+            // still have more history: move by the echoed limit, never by mapped or unique row count.
+            guard data.offset == offset, data.limit == 24, data.invoices.count <= data.limit else {
+                throw APIProblem(.unreachable)
+            }
+            let nextOffset: Int?
+            if data.hasMore {
+                guard data.offset <= maximumOffset - data.limit else { throw APIProblem(.unreachable) }
+                nextOffset = data.offset + data.limit
+            } else {
+                nextOffset = nil
+            }
             let invoices = try data.invoices.map { item in
                 try BillingInvoice(
                     id: AttendanceWire.id(item.id), number: WorkToolsWire.text(item.invoiceNumber),
@@ -86,7 +103,8 @@ public extension LiveAPI {
                     memo: WorkToolsWire.text(item.memo), hasPDF: item.hasPdf
                 )
             }
-            return BillingInvoicePage(invoices: invoices, hasMore: data.hasMore)
+            guard Set(invoices.map(\.id)).count == invoices.count else { throw APIProblem(.unreachable) }
+            return BillingInvoicePage(invoices: invoices, nextOffset: nextOffset)
         }
     }
 
@@ -94,9 +112,20 @@ public extension LiveAPI {
         await read(scope) { client in
             let body = try await client.getBillingInvoicePdf(path: .init(id: id.uuidString.lowercased())).ok.body.pdf
             let data = try await Data(collecting: body, upTo: 10 * 1024 * 1024)
-            guard data.starts(with: Data("%PDF".utf8)) else { throw APIProblem(.unreachable) }
+            // The generated response checks the MIME type. A bounded header/tail check rejects
+            // obviously incomplete bytes; it is not full PDF validation.
+            guard DocumentDownloadType.matches(data, contentType: "application/pdf"),
+                  data.suffix(1024).range(of: Data("%%EOF".utf8)) != nil
+            else {
+                throw APIProblem(.unreachable)
+            }
             return data
         }
+    }
+
+    /// Recheck after a suspended feature read, before writing any private preview bytes.
+    func billingScopeIsCurrent(_ scope: SessionScope) async -> Bool {
+        await authorization.owns(scope) && !Task.isCancelled
     }
 }
 

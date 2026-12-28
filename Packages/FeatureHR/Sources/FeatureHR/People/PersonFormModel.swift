@@ -13,26 +13,39 @@ public final class PersonFormModel {
     public let write: SafeWrite<PersonDetails, UUID>
     /// Who the person may report to. Empty until read.
     private(set) var managers: [UUID: String] = [:]
-    private let original: PersonDetails
+    private var original: PersonDetails
+    @ObservationIgnored private let stillCurrent: @MainActor () -> Bool
     @ObservationIgnored private let onSaved: @MainActor () async -> Void
 
     public init(
         context: HRFeatureContext, person: PersonRecord? = nil,
+        stillCurrent: @escaping @MainActor () -> Bool = { true },
         onSaved: @escaping @MainActor () async -> Void = {}
     ) {
         self.context = context
         id = person?.id
-        original = person.map(PersonDetails.init) ?? PersonDetails()
-        draft = original
+        let initialDetails = person.map(PersonDetails.init) ?? PersonDetails()
+        original = initialDetails
+        draft = initialDetails
         self.onSaved = onSaved
+        self.stillCurrent = stillCurrent
         let id = person?.id
         write = SafeWrite { details, key in
+            guard context.isCurrent(), stillCurrent() else { return .failure(APIProblem(.denied)) }
+            let api = context.managementAPI
             if let id {
-                await context.api.updatePersonDetails(context.scope, key: key, id: id, details)
-            } else {
-                await context.api.addPerson(context.scope, key: key, details)
+                return await api.updatePersonDetails(context.scope, key: key, id: id, details)
             }
+            return await api.addPerson(context.scope, key: key, details)
         }
+        context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        write.retire()
+        draft = PersonDetails()
+        original = PersonDetails()
+        managers = [:]
     }
 
     public var isAdding: Bool {
@@ -48,7 +61,7 @@ public final class PersonFormModel {
     }
 
     public var canSave: Bool {
-        isDirty && !prepared.name.isEmpty && !write.isSending
+        context.isCurrent() && stillCurrent() && isDirty && !prepared.name.isEmpty && !write.isSending
     }
 
     /// Numbers typed on an Arabic keyboard become `0-9`.
@@ -63,8 +76,12 @@ public final class PersonFormModel {
     }
 
     func loadManagers() async {
-        guard !isAdding else { return }
-        managers = await context.peopleNames().filter { $0.key != id }
+        guard context.isCurrent(), stillCurrent(), context.can(.management(.people)), !isAdding else { return }
+        let names = await context.managementAPI.documentOwnerNames(context.scope)
+        guard context.isCurrent(), stillCurrent() else { return }
+        if case let .success(people) = names {
+            managers = people.filter { $0.key != id }
+        }
     }
 
     public func edited() {
@@ -72,17 +89,19 @@ public final class PersonFormModel {
     }
 
     public func save() async {
-        guard let details = write.unconfirmedDraft ?? (canSave ? prepared : nil) else { return }
+        guard context.isCurrent(), stillCurrent(),
+              let details = write.unconfirmedDraft ?? (canSave ? prepared : nil) else { return }
         await write.send(details)
         if write.isSaved {
             await confirmed()
         } else if case let .refused(problem) = write.phase {
-            context.noteEmployeeProblem(problem)
+            context.reportManagementProblem(problem)
         }
     }
 
     /// After the server's receipt, including one reached by checking again.
     public func confirmed() async {
+        guard context.isCurrent() else { return }
         await onSaved()
     }
 }

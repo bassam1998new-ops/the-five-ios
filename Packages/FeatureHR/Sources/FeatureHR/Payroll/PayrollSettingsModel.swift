@@ -95,6 +95,7 @@ final class PayrollSettingsModel {
     init(context: HRFeatureContext) {
         self.context = context
         session = PayrollSession.of(context)
+        session.follow { [weak self] in self?.retireDisplay() }
     }
 
     var write: SafeWrite<PayrollSettingsChange, Bool> {
@@ -110,13 +111,15 @@ final class PayrollSettingsModel {
     }
 
     var canSave: Bool {
-        !isLocked && form.hoursAreValid && !change.isEmpty
+        session.isCurrent && context.has(.payroll) && !isLocked && form.hoursAreValid && !change.isEmpty
     }
 
     /// A refresh replaces what was typed only when nothing was typed.
     func load() async {
+        guard session.isCurrent, context.has(.payroll) else { return }
         let untouched = change.isEmpty
-        let problem = await settings.load { await context.api.payrollSettings(context.scope) }
+        let problem = await settings.load { await session.read.settings() }
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled else { return }
         await note(problem)
         if untouched, let value = settings.value {
             form = PayrollSettingsForm(value)
@@ -128,6 +131,7 @@ final class PayrollSettingsModel {
         let change = change
         write.retire()
         await write.send(change)
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled else { return }
         if write.isSaved {
             await saved()
         } else {
@@ -137,16 +141,22 @@ final class PayrollSettingsModel {
 
     /// Shows what the server now holds.
     func saved() async {
+        guard session.isCurrent, context.has(.payroll) else { return }
         if let value = settings.value {
             form = PayrollSettingsForm(value)
         }
         await load()
     }
 
+    private func retireDisplay() {
+        form = PayrollSettingsForm()
+        settings.retire(APIProblem(.notAvailable))
+    }
+
     private func note(_ problem: APIProblem?) async {
         guard context.payrollProblem(problem), let problem else { return }
         session.retire()
         form = PayrollSettingsForm()
-        await settings.load(fresh: true) { .failure(problem) }
+        settings.retire(problem)
     }
 }

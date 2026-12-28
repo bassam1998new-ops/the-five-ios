@@ -71,8 +71,8 @@ public struct EmployeeHomeView<Bell: View>: View {
 
     @ViewBuilder
     private var cards: some View {
-        if let today = model.todayAttendance {
-            HomeTodayCard(today: today, copy: AttendanceCopy(language: context.language))
+        if model.showsToday {
+            HomeTodayCard(model: model, copy: AttendanceCopy(language: context.language))
         }
         if model.showsLeave {
             HomeLeaveCard(model: model, copy: copy)

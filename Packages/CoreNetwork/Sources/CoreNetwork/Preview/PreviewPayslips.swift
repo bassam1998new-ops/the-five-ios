@@ -10,7 +10,8 @@ enum PreviewPayslips {
             return PreviewPayslipQuestions.handle(call, pieces: pieces, person: person, state: &state)
         }
         guard let pieces = call.pieces(after: "/v1/payslips/me") else { return nil }
-        let own = person.employeeID == nil ? [] : payslips(person)
+        // An issued item is stable within this synthetic server, including its original paid timestamp.
+        let own = person.employeeID == nil ? [] : state.rows("issued-payslips-\(person.rawValue)") { payslips(person) }
         if pieces.isEmpty {
             return .success(["payslips": .array(own.map(summary))])
         }

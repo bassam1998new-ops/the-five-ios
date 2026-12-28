@@ -26,13 +26,16 @@ final class DinaMemoryModel {
         self.context = context
         addition = SafeWrite { _, _ in .failure(APIProblem(.unreachable)) }
         addition = SafeWrite { [weak self, context] text, key in
-            guard let self, !self.isRetired else { return .failure(APIProblem(.signedOut)) }
+            guard let self, admitted else { return .failure(APIProblem(.signedOut)) }
             let epoch = epoch
-            let result = await context.api.addDinaMemory(context.scope, key: key, text: text)
-            guard self.epoch == epoch, !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+            let result = await api.addDinaMemory(context.scope, key: key, text: text)
+            guard admitted, self.epoch == epoch, !Task.isCancelled else {
+                return .failure(APIProblem(.signedOut))
+            }
             await settleAddition(text, result)
             return result
         }
+        context.onRetirement { [weak self] in self?.retire() }
     }
 
     var copy: DinaCopy {
@@ -43,8 +46,16 @@ final class DinaMemoryModel {
         draft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var admitted: Bool {
+        !isRetired && context.has(.dina)
+    }
+
+    private var api: LiveAPI {
+        context.api.dinaAdmitted { [weak self] in self?.admitted == true }
+    }
+
     var current: Bool {
-        !isRetired && !memories.isLoading && memories.problem == nil && memories.value != nil
+        admitted && !memories.isLoading && memories.problem == nil && memories.value != nil
     }
 
     var busy: Bool {
@@ -52,7 +63,7 @@ final class DinaMemoryModel {
     }
 
     var canSelect: Bool {
-        !isRetired && !busy && addition.unconfirmedDraft == nil && pendingRemoval == nil
+        admitted && !busy && addition.unconfirmedDraft == nil && pendingRemoval == nil
     }
 
     var canAdd: Bool {
@@ -88,11 +99,12 @@ final class DinaMemoryModel {
     }
 
     func load() async {
-        guard !isRetired else { return }
+        guard admitted else { return }
         let read = memories
+        let api = api
         let filter = selection
-        let problem = await read.load { [context] in await context.api.dinaMemories(context.scope, filter: filter) }
-        guard memories === read, selection == filter, !isRetired, !Task.isCancelled else { return }
+        let problem = await read.load { [context] in await api.dinaMemories(context.scope, filter: filter) }
+        guard memories === read, selection == filter, admitted, !Task.isCancelled else { return }
         if let problem {
             await note(problem)
         }
@@ -117,8 +129,10 @@ final class DinaMemoryModel {
         let epoch = epoch
         // A confirmed server receipt cannot be treated as a fresh list.
         await load()
-        guard self.epoch == epoch, !isRetired, !Task.isCancelled else { return }
-        let matching = memories.value?.filter { $0.owner == .personal && $0.text == sent } ?? []
+        guard self.epoch == epoch, admitted, !Task.isCancelled else { return }
+        let matching = memories.value?.filter {
+            $0.owner == .personal && $0.text == sent && $0.kind == "context" && $0.sensitivity == "summary"
+        } ?? []
         let present: Bool = switch result {
         case let .success(id): matching.contains { $0.id == id }
         case .failure: matching.filter { !beforeAdd.contains($0.id) }.count == 1
@@ -137,27 +151,27 @@ final class DinaMemoryModel {
         removalProblem = nil
         defer { checkingRemoval = false }
         let epoch = epoch
-        switch await context.api.dinaMemories(context.scope, filter: .personal) {
+        switch await api.dinaMemories(context.scope, filter: .personal) {
         case let .success(rows):
-            guard self.epoch == epoch, !Task.isCancelled else { return }
+            guard admitted, self.epoch == epoch, !Task.isCancelled else { return }
             guard rows.contains(memory) else {
                 notice = copy("memory.changed")
                 await load()
                 return
             }
         case let .failure(problem):
-            guard self.epoch == epoch, !Task.isCancelled else { return }
+            guard admitted, self.epoch == epoch, !Task.isCancelled else { return }
             removalProblem = problem
             await memories.load { .failure(problem) }
             await note(problem)
             return
         }
-        let result = await context.api.deleteDinaMemory(context.scope, key: UUID(), id: memory.id)
-        guard self.epoch == epoch, !Task.isCancelled else { return }
+        let result = await api.deleteDinaMemory(context.scope, key: UUID(), id: memory.id)
+        guard admitted, self.epoch == epoch, !Task.isCancelled else { return }
         switch result {
         case .success:
             await load()
-            guard self.epoch == epoch, !Task.isCancelled else { return }
+            guard admitted, self.epoch == epoch, !Task.isCancelled else { return }
             notice = copy(current && memories.value?.contains(where: { $0.id == memory.id }) == false
                 ? "memory.forgotten" : "memory.removedNotRefreshed")
         case let .failure(problem):
@@ -175,7 +189,7 @@ final class DinaMemoryModel {
 
     /// An uncertain deletion is reconciled with a fresh read, not another destructive request.
     func checkRemoval() async {
-        guard let id = pendingRemoval, !busy, !isRetired else { return }
+        guard let id = pendingRemoval, !busy, admitted else { return }
         checkingRemoval = true
         defer { checkingRemoval = false }
         await load()
@@ -186,8 +200,15 @@ final class DinaMemoryModel {
     }
 
     private func note(_ problem: APIProblem) async {
-        guard [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind) else { return }
+        retire(problem)
+        context.report(problem)
+    }
+
+    private func retire(_ problem: APIProblem = APIProblem(.signedOut)) {
+        guard !isRetired else { return }
         isRetired = true
+        checkingRemoval = false
         epoch = UUID()
         addition.retire()
         beforeAdd = []
@@ -196,8 +217,6 @@ final class DinaMemoryModel {
         notice = nil
         pendingRemoval = nil
         removalProblem = nil
-        memories = LiveLoad()
-        await memories.load(fresh: true) { .failure(problem) }
-        context.report(problem)
+        memories.retire(problem)
     }
 }

@@ -27,13 +27,21 @@ struct ProjectsPage: View {
                 .accessibilityIdentifier("projects-filter")
                 if model.list.value?.canManage == true {
                     Button {
-                        form = ProjectFormModel(context: model.context, project: nil, reload: model.load)
+                        model.write.clear()
+                        form = ProjectFormModel(
+                            context: model.context,
+                            project: nil,
+                            write: model.write,
+                            reload: model.load
+                        )
                     } label: {
                         Label(copy("add"), systemImage: "plus")
                             .frame(minHeight: CGFloat.five.minTapTarget)
                     }
+                    .disabled(model.write.isLocked)
                     .accessibilityIdentifier("projects-add")
                 }
+                OnceWriteNotice(write: model.write, language: copy.language)
             }
             Section {
                 RecordRows(load: model.list, language: copy.language, retry: model.load) { list in
@@ -52,7 +60,7 @@ struct ProjectsPage: View {
         .task(id: model.filter) { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { route in
-            ProjectDetailView(context: model.context, id: route.id, listChanged: model.load)
+            ProjectDetailView(context: model.context, id: route.id, write: model.write, listChanged: model.load)
         }
         .sheet(item: $form) { form in
             ProjectFormSheet(model: form, copy: copy) { self.form = nil }

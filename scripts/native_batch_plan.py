@@ -74,7 +74,7 @@ def plan(root=ROOT):
             "shard": shard, "selectors": selectors, "minimum": count(files),
             "checkpoints": [name for name in all_names if owners[name] in classes],
         }
-    if sum(info["minimum"] for info in result.values()) < 97 or (
+    if sum(info["minimum"] for info in result.values()) < 110 or (
         {name for info in result.values() for name in info["checkpoints"]} != set(all_names)
     ):
         raise ValueError("Native batch partition would drop tests or checkpoints")

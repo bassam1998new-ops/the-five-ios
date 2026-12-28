@@ -1,3 +1,4 @@
+import CoreContracts
 import CoreNetwork
 @testable import FeatureHR
 import Foundation
@@ -8,7 +9,10 @@ import Testing
 struct MyRequestsTests {
     private func open(_ server: PreviewServer = PreviewServer(enabling: [.uploads])) async throws -> MyRequestsModel {
         let me = try await SignedIn(.employee, server: server)
-        let page = try await MyRequestsModel(context: me.context(features: [.uploads]))
+        let page = try await MyRequestsModel(context: me.context(
+            features: [.uploads],
+            destinations: [.employee(.requests)]
+        ))
         await page.load()
         return page
     }
@@ -67,5 +71,49 @@ struct MyRequestsTests {
         let keys = await server.writeKeys
         #expect(keys.count == 3, "one upload address, then the request and its check")
         #expect(keys.count == 3 && keys[1] == keys[2])
+    }
+
+    @Test func refreshingTheSameServiceRowClosesItsOldProofUntilExplicitlyReopened() async throws {
+        let page = try await open()
+        let item = try #require(page.services.value?.first)
+        let name = try #require(item.proofName)
+        func openProof() async {
+            let api = page.proofAccess(item)
+            await page.proof.openScopedProof(item.id, using: api, link: {
+                await api.serviceProofLink(page.context.scope, id: item.id, filename: name)
+            }, stillCurrent: { page.canOpenProof(item) })
+        }
+        await openProof()
+        let first = try #require(page.proof.url)
+        #expect(FileManager.default.fileExists(atPath: first.path))
+        await page.loadServices()
+        #expect(page.services.value?.contains(item) == true && page.canOpenProof(item))
+        #expect(page.proof.url == nil && !FileManager.default.fileExists(atPath: first.path))
+        await openProof()
+        #expect(page.proof.url != nil)
+        page.proof.invalidateScoped()
+    }
+
+    @Test(arguments: [true, false])
+    func anUncertainWithdrawalReadsTheSameRowOrRepeatsTheOriginalKey(answerLost: Bool) async throws {
+        let server = PreviewServer(enabling: [.uploads])
+        let model = try await open(server)
+        model.detailsForm.field = .other
+        model.detailsForm.value = "Sample non-sensitive request"
+        await model.detailsForm.send()
+        await model.loadDetails()
+        let item = try #require(model.details.value?.first { $0.status == .pending })
+        await server.failNext("/cancel", answerLost ? .answerLost : .offline)
+        await model.cancel(item)
+        #expect(model.cancel.unconfirmedDraft == .details(item.id))
+        let firstKey = try #require(await server.writeKeys.last)
+        await model.cancel.retry()
+        await model.cancellationFinished()
+        #expect(model.cancel.isSaved)
+        #expect(model.details.value?.first { $0.id == item.id }?.status == .cancelled)
+        let keys = await server.writeKeys
+        #expect(keys.last == firstKey)
+        let calls = await server.requests.filter { $0.hasSuffix("/cancel") }
+        #expect(calls.count == (answerLost ? 1 : 2))
     }
 }

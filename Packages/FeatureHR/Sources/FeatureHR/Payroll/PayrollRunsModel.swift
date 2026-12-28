@@ -26,6 +26,7 @@ final class PayrollRunsModel {
         session = PayrollSession.of(context)
         months = Self.months(around: today)
         period = session.create.unconfirmedDraft?.period ?? months[1]
+        session.follow { [weak self] in self?.retireDisplay() }
     }
 
     var write: SafeWrite<PayrollNewRun, PayrollRunReceipt> {
@@ -47,30 +48,38 @@ final class PayrollRunsModel {
     }
 
     func load(fresh: Bool = false) async {
+        guard session.isCurrent, context.has(.payroll) else { return }
         moreProblem = nil
         let status = fixed ?? filter
-        let problem = await runs.load(fresh: fresh) {
-            await context.api.payrollRuns(context.scope, status: status, page: 1, limit: pageSize)
+        let problem = await runs.load(fresh: fresh || runs.value != nil) {
+            await session.read.runs(status: status, page: 1, limit: pageSize)
         }
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled else { return }
         await note(problem)
     }
 
     func loadMore() async {
-        guard let shown = runs.value, shown.hasMore, !isLoadingMore, !runs.isLoading else { return }
+        guard session.isCurrent, context.has(.payroll), let shown = runs.value,
+              shown.hasMore, moreProblem == nil, !isLoadingMore, !runs.isLoading, runs.problem == nil else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
         let status = fixed ?? filter
-        let result = await context.api.payrollRuns(
-            context.scope, status: status, page: shown.page + 1, limit: pageSize
-        )
-        // The filter or the list changed while this page was on its way.
-        guard status == (fixed ?? filter), runs.value == shown else { return }
+        let result = await session.read.runs(status: status, page: shown.page + 1, limit: pageSize)
+        // The filter, authority or list changed while this page was on its way.
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled,
+              status == (fixed ?? filter), runs.value == shown else { return }
         switch result {
         case let .success(next):
             let known = Set(shown.items.map(\.id))
+            guard known.isDisjoint(with: next.items.map(\.id)),
+                  shown.total == nil || next.total == nil || shown.total == next.total,
+                  !next.items.isEmpty
+            else {
+                moreProblem = APIProblem(.conflict)
+                return
+            }
             runs.replace(PayrollRunsPage(
-                items: shown.items + next.items.filter { !known.contains($0.id) },
-                page: next.page, hasMore: next.hasMore
+                items: shown.items + next.items, page: next.page, hasMore: next.hasMore, total: next.total
             ))
             moreProblem = nil
         case let .failure(problem):
@@ -80,16 +89,18 @@ final class PayrollRunsModel {
     }
 
     func loadCurrency() async {
-        let problem = await currency.load {
-            await context.api.payrollHub(context.scope).map(\.currency)
-        }
+        guard session.isCurrent, context.has(.payroll) else { return }
+        let problem = await currency.load(fresh: true) { await session.read.hub().map(\.currency) }
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled else { return }
         await note(problem)
     }
 
     func create() async {
-        guard !write.isSending, write.unconfirmedDraft == nil, let currency = currency.value else { return }
+        guard session.isCurrent, context.has(.payroll), !write.isSending,
+              write.unconfirmedDraft == nil, let currency = currency.value else { return }
         write.retire()
         await write.send(PayrollNewRun(period: period, currency: currency))
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled else { return }
         if write.isSaved {
             await load()
         } else {
@@ -97,10 +108,19 @@ final class PayrollRunsModel {
         }
     }
 
+    private func retireDisplay() {
+        runs.retire(APIProblem(.notAvailable))
+        currency.retire(APIProblem(.notAvailable))
+        period = months[1]
+        filter = nil
+        moreProblem = nil
+        isLoadingMore = false
+    }
+
     private func note(_ problem: APIProblem?) async {
         guard context.payrollProblem(problem), let problem else { return }
         session.retire()
-        await runs.load(fresh: true) { .failure(problem) }
-        await currency.load(fresh: true) { .failure(problem) }
+        runs.retire(problem)
+        currency.retire(problem)
     }
 }

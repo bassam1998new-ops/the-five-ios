@@ -108,8 +108,10 @@ public extension LiveAPI {
         }
     }
 
-    func createCalendarEvent(_ scope: SessionScope, _ fields: CalendarEventFields) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func createCalendarEvent(
+        _ scope: SessionScope, key: UUID = UUID(), _ fields: CalendarEventFields
+    ) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let kind: Components.Schemas.CreateCalendarEventRequest.kindPayload =
                 switch fields.kind {
                 case .video: .video
@@ -131,9 +133,10 @@ public extension LiveAPI {
 
     /// `status` is sent only when the person picked another one.
     func updateCalendarEvent(
-        _ scope: SessionScope, id: UUID, stamp: String, _ fields: CalendarEventFields, status: CalendarEventStatus?
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String,
+        _ fields: CalendarEventFields, status: CalendarEventStatus?
     ) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             let kind: Components.Schemas.UpdateCalendarEventRequest.kindPayload? =
                 switch fields.kind {
                 case .video: .video
@@ -155,18 +158,22 @@ public extension LiveAPI {
                     ))
                 ).ok.body.json.data
             }
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 
-    func deleteCalendarEvent(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func deleteCalendarEvent(_ scope: SessionScope, key: UUID = UUID(), id: UUID) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let data = try await client.deleteCalendarEvent(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: key)
             )
             .ok.body.json.data
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 }

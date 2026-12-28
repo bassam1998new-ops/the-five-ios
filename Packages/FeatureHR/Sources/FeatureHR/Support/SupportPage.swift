@@ -5,7 +5,7 @@ import SwiftUI
 struct SupportPage: View {
     @State private var model: SupportModel
     @State private var form: SupportFormModel?
-    @State private var selected: SupportTicket?
+    @State private var selected: UUID?
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: SupportModel(context: context))
@@ -48,8 +48,8 @@ struct SupportPage: View {
         }
         .task { await model.load() }
         .refreshable { await model.load() }
-        .navigationDestination(item: $selected) { ticket in
-            SupportTicketView(model: model.threadModel(for: ticket), copy: copy)
+        .navigationDestination(item: $selected) { id in
+            SupportTicketView(model: model.threadModel(id: id), copy: copy)
         }
         .sheet(item: $form) { form in
             SupportFormSheet(model: form, copy: copy) { self.form = nil }
@@ -58,7 +58,7 @@ struct SupportPage: View {
 
     private func row(_ ticket: SupportTicket) -> some View {
         Button {
-            selected = ticket
+            selected = ticket.id
         } label: {
             VStack(alignment: .leading, spacing: CGFloat.five.space4) {
                 Text(ticket.subject)

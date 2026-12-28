@@ -22,10 +22,14 @@ extension ApprovalsModel {
 
     /// Whoever may decide a request may ask about it. Does nothing while something on it is open.
     func ask(_ id: ApprovalItem.ID, note: String, proof: [ProofKind] = []) async {
-        guard id.kind.canAsk, let item = item(id), item.canDecide, Self.isReady(id.kind, note: note, proof: proof),
-              !isOpen(id)
+        guard id.kind.canAsk, let item = currentItem(id), item.canDecide, Self.isReady(
+                  id.kind,
+                  note: note,
+                  proof: proof
+              ),
+              !isOpen(id), !intents.isOpen(id)
         else { return }
-        let write = asks[id] ?? makeAsk(id)
+        let write = asks[id] ?? makeAsk(id, row: item)
         asks[id] = write
         hold(item)
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -41,26 +45,41 @@ extension ApprovalsModel {
             || writes[id]?.unconfirmedDraft != nil || asks[id]?.unconfirmedDraft != nil
     }
 
-    private func makeAsk(_ id: ApprovalItem.ID) -> Ask {
-        let api = api
-        let scope = scope
-        return Ask.readingFirst(
-            landed: { draft in await Self.landed(draft, on: id, api: api, scope: scope) },
-            send: { [weak self] draft, key in
-                let result: Result<UUID, APIProblem> = switch id.kind {
-                case .leave:
-                    await api.askAboutLeave(scope, key: key, id: id.id, message: draft.note)
-                case .attendance:
-                    await api.askForProof(scope, key: key, id: id.id, note: draft.note, proof: draft.proof)
-                case .details, .service, .payslipQuestion:
-                    .failure(APIProblem(.invalid))
+    func makeAsk(_ id: ApprovalItem.ID, row original: ApprovalItem?) -> Ask {
+        Ask { [weak self] draft, key in
+            guard let self, isCurrent() else { return .failure(APIProblem(.denied)) }
+            let canStart = original.map { $0.canDecide && currentItem(id) == $0 } ?? false
+            guard canStart || canRecoverOriginal(id) else { return .failure(APIProblem(.denied)) }
+            let result = await intents.run(
+                id, intent: .question(draft), proposedKey: key, canStart: canStart,
+                send: { originalKey, retry in
+                    if retry {
+                        switch await Self.landed(draft, on: id, api: self.api, scope: self.scope) {
+                        case let .success(receipt?): return .success(receipt)
+                        case .success(nil): break
+                        case let .failure(problem): return .failure(problem)
+                        }
+                    }
+                    guard self.isCurrent() else { return .failure(APIProblem(.denied)) }
+                    return await self.sendQuestion(id, draft, key: originalKey)
                 }
-                if case let .failure(problem) = result, problem.kind != .savedEarlier {
-                    await self?.askFailed(id, problem)
-                }
-                return result
+            )
+            if case let .failure(problem) = result, problem.kind != .savedEarlier {
+                await askFailed(id, problem)
             }
-        )
+            return result
+        }
+    }
+
+    private func sendQuestion(_ id: ApprovalItem.ID, _ draft: AskDraft, key: UUID) async -> Result<UUID, APIProblem> {
+        switch id.kind {
+        case .leave:
+            await api.askAboutLeave(scope, key: key, id: id.id, message: draft.note)
+        case .attendance:
+            await api.askForProof(scope, key: key, id: id.id, note: draft.note, proof: draft.proof)
+        case .details, .service, .payslipQuestion:
+            .failure(APIProblem(.invalid))
+        }
     }
 
     /// Whether the server's records already show this question.

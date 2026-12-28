@@ -2,26 +2,42 @@ import CoreNetwork
 import Foundation
 import Observation
 
-/// The list of past chats and the one that is open.
+/// The bounded list of past chats and the one that is open. Archive has no server retry key.
 @MainActor
 @Observable
 final class DinaModel {
     let context: HRFeatureContext
     let chat: DinaChatModel
-    private(set) var conversations = LiveLoad<[DinaConversation]>()
-    private(set) var removal: SafeWrite<UUID, UUID>
+    let conversations = LiveLoad<[DinaConversation]>()
     private(set) var deletedOne = false
+    private(set) var archiveNotice: String?
+    private(set) var archiveProblem: APIProblem?
+    private(set) var pendingArchive: DinaConversation?
+    private(set) var archiving = false
+    private(set) var isRetired = false
+    var query = ""
 
     init(context: HRFeatureContext, ask: DinaChatModel.Ask? = nil) {
         self.context = context
         chat = DinaChatModel(context: context, ask: ask)
-        removal = SafeWrite { _, _ in .failure(APIProblem(.unreachable)) }
-        removal = makeRemoval()
-        chat.accessLost = { [weak self] in self?.forget() }
+        chat.accessLost = { [weak self] in self?.retire() }
+        context.onRetirement { [weak self] in self?.retire() }
     }
 
     var copy: DinaCopy {
         DinaCopy(language: context.language)
+    }
+
+    private var admitted: Bool {
+        !isRetired && context.has(.dina)
+    }
+
+    private var api: LiveAPI {
+        context.api.dinaAdmitted { [weak self] in self?.admitted == true }
+    }
+
+    var current: Bool {
+        admitted && !conversations.isLoading && conversations.problem == nil && conversations.value != nil
     }
 
     func title(_ conversation: DinaConversation) -> String {
@@ -29,57 +45,113 @@ final class DinaModel {
         return title.isEmpty ? copy("chat.untitled") : title
     }
 
+    func visible(_ rows: [DinaConversation]) -> [DinaConversation] {
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return rows.filter { row in
+            search.isEmpty || title(row).range(
+                of: search, options: [.caseInsensitive, .diacriticInsensitive], locale: context.language.locale
+            ) != nil
+        }
+    }
+
+    func canOpen(_ row: DinaConversation) -> Bool {
+        current && !archiving && pendingArchive == nil && conversations.value?.contains(row) == true
+    }
+
     func load() async {
-        let problem = await conversations.load { [context] in await context.api.dinaConversations(context.scope) }
-        if let problem {
-            note(problem)
-        } else {
-            await chat.loadLimits()
-        }
+        guard admitted else { return }
+        let api = api
+        let problem = await conversations.load { [context] in await api.dinaConversations(context.scope) }
+        guard admitted, !Task.isCancelled else { return }
+        if let problem { note(problem) } else { await chat.loadLimits() }
     }
 
-    func delete(_ id: UUID) async {
+    /// The exact row shown in review must still be the current server record. No DELETE is retried.
+    func delete(_ reviewed: DinaConversation) async {
+        guard canOpen(reviewed), !chat.isAnswering else { return }
+        archiving = true
+        defer { archiving = false }
         deletedOne = false
-        removal.clear()
-        await removal.send(id)
-    }
-
-    private func makeRemoval() -> SafeWrite<UUID, UUID> {
-        SafeWrite { [weak self, context] id, key in
-            let result = await context.api.deleteDinaConversation(context.scope, key: key, id: id)
-            // Handled here so that a first send and a later status check behave the same.
-            await self?.settle(id, result)
-            return result
-        }
-    }
-
-    private func settle(_ id: UUID, _ result: Result<UUID, APIProblem>) async {
-        if case let .failure(problem) = result, problem.kind != .savedEarlier {
-            note(problem)
-            if problem.kind == .notFound {
+        archiveNotice = nil
+        archiveProblem = nil
+        switch await api.dinaConversation(context.scope, id: reviewed.id) {
+        case let .success(detail):
+            guard admitted, !Task.isCancelled else { return }
+            guard detail.record == reviewed else {
+                archiveNotice = copy("chat.archive.changed")
                 await load()
+                return
             }
+        case let .failure(problem):
+            guard admitted, !Task.isCancelled else { return }
+            archiveProblem = problem
+            note(problem)
+            if problem.kind == .notFound { await load() }
             return
         }
-        deletedOne = true
-        if chat.conversationID == id {
-            await chat.startNew()
+        let result = await api.deleteDinaConversation(context.scope, key: UUID(), id: reviewed.id)
+        guard admitted, !Task.isCancelled else { return }
+        switch result {
+        case .success:
+            deletedOne = true
+            if chat.conversationID == reviewed.id { await chat.startNew() }
+            await load()
+            // A server receipt is not proof the recent list was refreshed.
+            if admitted, !current || conversations.value?.contains(where: { $0.id == reviewed.id }) == true {
+                archiveNotice = copy("chat.archive.refresh")
+                conversations.retire(APIProblem(.outcomeUnknown))
+            }
+        case let .failure(problem):
+            if problem.leavesWriteUnconfirmed || problem.kind == .savedEarlier {
+                pendingArchive = reviewed
+            } else {
+                archiveProblem = problem
+                note(problem)
+                if problem.kind == .notFound { await load() }
+            }
         }
-        await load()
     }
 
-    private func forget() {
-        removal.retire()
-        conversations = LiveLoad()
+    /// The recent list is capped at 50, so absence there proves nothing. Read this exact ID once.
+    func checkArchive() async {
+        guard admitted, !archiving, let reviewed = pendingArchive else { return }
+        archiving = true
+        defer { archiving = false }
+        archiveProblem = nil
+        let result = await api.dinaConversation(context.scope, id: reviewed.id)
+        guard admitted, !Task.isCancelled else { return }
+        switch result {
+        case .success:
+            pendingArchive = nil
+            archiveNotice = copy("chat.archive.stillListed")
+            await load()
+        case let .failure(problem) where problem.kind == .notFound:
+            pendingArchive = nil
+            archiveNotice = copy("chat.archive.noLongerListed")
+            if chat.conversationID == reviewed.id { await chat.startNew() }
+            await load()
+        case let .failure(problem):
+            archiveProblem = problem
+            note(problem)
+        }
+    }
+
+    private func retire() {
+        guard !isRetired else { return }
+        isRetired = true
+        archiving = false
+        chat.forget()
+        conversations.retire(APIProblem(.signedOut))
+        pendingArchive = nil
+        archiveProblem = nil
+        archiveNotice = nil
         deletedOne = false
+        query = ""
     }
 
     private func note(_ problem: APIProblem) {
-        guard [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        if problem.kind != .updateRequired {
-            chat.forget()
-            forget()
-        }
+        guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind) else { return }
+        retire()
         context.report(problem)
     }
 }

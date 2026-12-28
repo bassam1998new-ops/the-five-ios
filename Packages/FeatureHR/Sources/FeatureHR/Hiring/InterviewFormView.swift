@@ -14,11 +14,18 @@ struct InterviewFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if form.original == nil {
-                    who.disabled(form.isLocked)
+                if form.isRetired {
+                    Section {
+                        HiringNote(LiveCopy.title(APIProblem(.denied), language: language), symbol: "lock.fill")
+                            .accessibilityIdentifier("interview-form-retired")
+                    }
+                } else {
+                    if form.original == nil {
+                        who.disabled(form.isLocked || form.creation.savedEarlier)
+                    }
+                    when.disabled(form.isLocked || form.creation.savedEarlier)
+                    sendSection
                 }
-                when.disabled(form.isLocked)
-                sendSection
             }
             .navigationTitle(copy(form.original == nil ? "interview.schedule" : "interview.action.reschedule"))
             .toolbar {
@@ -89,8 +96,10 @@ struct InterviewFormView: View {
     private var sendSection: some View {
         Section {
             OnceWriteNotice(write: form.creation, language: language)
-            RepeatableWriteNotice(write: form.update, language: language)
-            if form.isSending {
+            if let update = form.update {
+                InterviewIntentNotice(intent: update, language: language, retry: form.retryUpdate)
+            }
+            if form.isSending, form.update?.isSending != true {
                 ProgressView(copy("action.saving"))
                     .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
             } else if form.canSave {
@@ -103,6 +112,8 @@ struct InterviewFormView: View {
                     }
                 }
                 .accessibilityIdentifier("interview-save")
+            } else if form.original != nil, !form.isLocked, !form.isSaved, !form.isSending {
+                HiringNote(copy("interview.changed"))
             }
         }
     }

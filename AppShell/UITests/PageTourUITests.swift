@@ -45,43 +45,20 @@ private extension PageTourUITests {
         }
     }
 
-    /// The first match is used only to wait for the UI, not to admit one of several visible bars.
-    func tabBar(_ journey: AppJourney) -> XCUIElement? {
-        let query = journey.app.tabBars
-        guard exists(query.firstMatch, "native tab bar") else { return nil }
-        let bars = visibleElements(query, in: journey.app.frame)
-        return oneHittable(bars, note: "visible native tab bar")
-    }
-
-    /// One element-bound collection prior to each tab tap. Sorting preserves duplicate identities;
-    /// the actual matching button, not a newly evaluated index or first match, receives the tap.
-    func tabButton(
-        _ tab: TourTab, among tabs: [TourTab], bar: XCUIElement, journey: AppJourney, management: Bool
-    ) -> XCUIElement? {
-        let buttons = bar.buttons.allElementsBoundByAccessibilityElement.map {
-            (element: $0, identity: journey.nativeTabIdentity($0, management: management))
-        }
-        let actual = buttons.reduce(into: [String]()) { $0.append($1.identity) }.sorted()
+    /// Read the exact full native identities and identify the unique live button before any tap.
+    func tabTarget(
+        _ tab: TourTab, among tabs: [TourTab], journey: AppJourney, management: Bool
+    ) -> AppJourney.NativeTabTarget? {
         let expected = tabs.map { "\($0.symbol):\($0.root.title(journey.language))" }.sorted()
-        guard actual == expected else {
-            XCTFail("Expected exact native tab identities \(expected), got \(actual)")
-            return nil
-        }
-        let matches = buttons.filter { $0.identity == "\(tab.symbol):\(tab.root.title(journey.language))" }
-        guard matches.count == 1, let button = matches.first?.element,
-              button.isHittable, button.frame.intersects(bar.frame)
-        else {
-            XCTFail("Missing or ambiguous hittable tab \(tab.root.name)")
-            return nil
-        }
-        return button
+        return journey.nativeTabTarget(
+            symbol: tab.symbol, label: tab.root.title(journey.language), expected: expected, management: management
+        )
     }
 
     func open(_ tab: TourTab, among tabs: [TourTab], journey: AppJourney, management: Bool = false) -> Bool {
-        guard let bar = tabBar(journey),
-              let button = tabButton(tab, among: tabs, bar: bar, journey: journey, management: management)
+        guard let target = tabTarget(tab, among: tabs, journey: journey, management: management)
         else { return false }
-        button.tap()
+        target.button.tap()
         return ready(tab.root, tab: tab, journey: journey, management: management)
     }
 
@@ -180,15 +157,19 @@ private extension PageTourUITests {
     func activeBars(
         _ page: TourPage, tab: TourTab, journey: AppJourney, management: Bool
     ) -> (nav: XCUIElement, bar: XCUIElement)? {
-        guard let bar = tabBar(journey), let nav = navigationBar(page, journey: journey) else { return nil }
-        let selectedMatches = bar.buttons.allElementsBoundByAccessibilityElement.filter {
-            journey.nativeTabIdentity($0, management: management) == "\(tab.symbol):\(tab.root.title(journey.language))"
-        }
-        guard let selected = oneHittable(selectedMatches, note: tab.root.name), selected.isSelected else {
+        let tabs = management ? TourTab.management : TourTab.employee
+        guard let target = tabTarget(tab, among: tabs, journey: journey, management: management),
+              let nav = navigationBar(page, journey: journey)
+        else { return nil }
+        let identity = "\(tab.symbol):\(tab.root.title(journey.language))"
+        guard target.button.exists, target.button.isHittable,
+              journey.nativeTabIdentity(target.button, management: management) == identity,
+              target.button.isSelected
+        else {
             XCTFail("The \(tab.root.name) tab must be selected while viewing \(page.name)")
             return nil
         }
-        return (nav, bar)
+        return (nav, target.bar)
     }
 
     /// The same three Attendance anchors, whose center must really be above the native tab bar.

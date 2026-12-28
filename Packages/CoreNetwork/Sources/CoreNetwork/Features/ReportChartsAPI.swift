@@ -65,11 +65,48 @@ public struct ReportCharts: Sendable, Equatable {
         public let recruiters: [Recruiter]?
     }
 
+    public enum HiringExportStatus: String, Sendable {
+        case allowed, blocked, unavailable
+    }
+
+    public enum HiringExportTarget: Sendable {
+        case funnel, recruiterLeaderboard
+    }
+
+    /// Advisory server-reported hiring policy only. It cannot authorize or generate a file.
+    public struct HiringExportPolicy: Sendable, Equatable {
+        /// Nil when that report component was not returned; unavailable when no reliable policy arrived.
+        public let funnel: HiringExportStatus?
+        public let recruiterLeaderboard: HiringExportStatus?
+
+        public func status(for target: HiringExportTarget) -> HiringExportStatus {
+            switch target {
+            case .funnel: funnel ?? .unavailable
+            case .recruiterLeaderboard: recruiterLeaderboard ?? .unavailable
+            }
+        }
+    }
+
     public let attendance: [Day]?
     public let paidPayroll: Payroll?
     public let hiringFunnel: [Stage]?
     public let openRoles: OpenRoles?
+    public let hiringExportPolicy: HiringExportPolicy?
     public let unavailable: Set<Kind>
+}
+
+private func reportExportStatus(_ value: String?) -> ReportCharts.HiringExportStatus {
+    value.flatMap(ReportCharts.HiringExportStatus.init(rawValue:)) ?? .unavailable
+}
+
+private func reportHiringExportPolicy(
+    included: Bool, showsFunnel: Bool, showsRecruiters: Bool, funnel: String?, recruiters: String?
+) -> ReportCharts.HiringExportPolicy? {
+    guard included, showsFunnel || showsRecruiters else { return nil }
+    return ReportCharts.HiringExportPolicy(
+        funnel: showsFunnel ? reportExportStatus(funnel) : nil,
+        recruiterLeaderboard: showsRecruiters ? reportExportStatus(recruiters) : nil
+    )
 }
 
 private func reportCount(_ value: Int) throws -> Int {
@@ -86,20 +123,34 @@ private func reportMonth(_ value: String) throws -> String {
     return value
 }
 
+private func reportAttendance(
+    _ data: Components.Schemas.GetReportsChartsResponse.dataPayload
+) throws -> [ReportCharts.Day]? {
+    try data.attendance?.days.map { day in
+        guard ServerDate.isDay(day.date) else { throw APIProblem(.unreachable) }
+        return try ReportCharts.Day(
+            date: day.date, present: reportCount(day.present), late: reportCount(day.late),
+            missingCheckout: reportCount(day.missingCheckout), onLeave: reportCount(day.onLeave),
+            expected: day.expected.map(reportCount)
+        )
+    }
+}
+
+private func reportData(
+    _ payload: Components.Schemas.GetReportsChartsResponse
+) throws -> Components.Schemas.GetReportsChartsResponse.dataPayload {
+    guard payload.ok else { throw APIProblem(.unreachable) }
+    return payload.data
+}
+
 public extension LiveAPI {
     func reportCharts(
-        _ scope: SessionScope, includePaidPayroll: Bool
+        _ scope: SessionScope, includePaidPayroll: Bool, includeHiringExportPolicy: Bool = false
     ) async -> Result<ReportCharts, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getReportsCharts().ok.body.json.data
-            let attendance = try data.attendance?.days.map { day in
-                guard ServerDate.isDay(day.date) else { throw APIProblem(.unreachable) }
-                return try ReportCharts.Day(
-                    date: day.date, present: reportCount(day.present), late: reportCount(day.late),
-                    missingCheckout: reportCount(day.missingCheckout), onLeave: reportCount(day.onLeave),
-                    expected: day.expected.map(reportCount)
-                )
-            }
+            let payload = try await client.getReportsCharts().ok.body.json
+            let data = try reportData(payload)
+            let attendance = try reportAttendance(data)
             let unavailable = Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
                 guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
                       includePaidPayroll || kind != .paidPayroll else { return nil }
@@ -137,10 +188,24 @@ public extension LiveAPI {
                     }
                 )
             }
+            // The generated policy and its component statuses are optional. Never retain a
+            // policy for a missing, unavailable or total-only report.
+            let policy = reportHiringExportPolicy(
+                included: includeHiringExportPolicy,
+                showsFunnel: hiringFunnel != nil && !unavailable.contains(.hiringFunnel),
+                showsRecruiters: openRoles?.recruiters != nil && !unavailable.contains(.openRoles),
+                funnel: data.hiringExportPolicy?.funnel?.rawValue,
+                recruiters: data.hiringExportPolicy?.recruiterLeaderboard?.rawValue
+            )
             return ReportCharts(
                 attendance: attendance, paidPayroll: paidPayroll, hiringFunnel: hiringFunnel, openRoles: openRoles,
-                unavailable: unavailable
+                hiringExportPolicy: policy, unavailable: unavailable
             )
         }
+    }
+
+    /// An advisory result is never usable after the signed-in scope has been retired.
+    func reportChartsScopeIsCurrent(_ scope: SessionScope) async -> Bool {
+        await authorization.owns(scope) && !Task.isCancelled
     }
 }

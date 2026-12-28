@@ -90,6 +90,20 @@ enum PreviewHiringSeed {
         ]
     }
 
+    /// Isolated fixture for candidate-specific history: never changes the default screenshots.
+    static func applicationInterviews() -> [PreviewJSON] {
+        var scheduledPast = interview(7303, "Nour Example", kind: "video", days: -1, place: "Sample office")
+        scheduledPast["applicationId"] = .string(PreviewClock.id(7201))
+        scheduledPast["status"] = "scheduled"
+        var future = interview(7304, "Nour Example", kind: "onsite", days: 3, place: "Sample office")
+        future["applicationId"] = .string(PreviewClock.id(7201))
+        var completed = interview(7305, "Nour Example", kind: "phone", days: -4, place: "")
+        completed["applicationId"] = .string(PreviewClock.id(7201))
+        var other = interview(7306, "Karim Example", kind: "video", days: 5, place: "")
+        other["applicationId"] = .string(PreviewClock.id(7202))
+        return [completed, scheduledPast, future, other] + interviews()
+    }
+
     private static func interview(
         _ number: Int, _ name: String, kind: String, days: Int, place: String
     ) -> PreviewJSON {

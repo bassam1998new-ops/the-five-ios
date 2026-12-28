@@ -18,8 +18,14 @@ enum PreviewHiring {
         if area == "candidate-abilities", call.method == "GET", rest.isEmpty {
             return .success(["canAdd": .bool(PreviewHiringIntake.canAdd(person, state))])
         }
-        if area == "applications", rest.count == 2, rest[1] == "offer-status", call.method == "GET" {
-            return PreviewHiringOfferStatus.read(rest[0], person: person, state: &state)
+        let offerRead = area == "applications" && rest.count == 2 && call.method == "GET"
+        if offerRead, ["offer-status", "offer-timeline"].contains(rest[1]) {
+            return PreviewHiringOfferStatus.read(
+                rest[0],
+                timeline: rest[1] == "offer-timeline",
+                person: person,
+                state: &state
+            )
         }
         let candidateIntake = area == "candidates" && call.method == "POST" && rest.isEmpty
         let candidateCV = area == "candidates" && rest.count >= 2 && rest[1] == "cv"

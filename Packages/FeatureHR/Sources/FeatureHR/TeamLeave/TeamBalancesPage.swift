@@ -8,6 +8,7 @@ struct TeamBalancesPage: View {
     private let year = LeaveDay.today().year
     @State private var team = LiveLoad<TeamLeaveBalances>()
     @State private var selected: UUID?
+    @State private var registeredRetirement = false
 
     init(context: HRFeatureContext) {
         self.context = context
@@ -28,7 +29,13 @@ struct TeamBalancesPage: View {
             }
         }
         .navigationTitle(copy.text("team.balances"))
-        .task { await load() }
+        .task {
+            if !registeredRetirement {
+                registeredRetirement = true
+                context.onRetirement { [weak team] in team?.retire() }
+            }
+            await load()
+        }
         .refreshable { await load() }
         .navigationDestination(item: $selected) { id in
             EmployeeLeavePage(context: context, person: id, name: name(id))
@@ -36,8 +43,9 @@ struct TeamBalancesPage: View {
     }
 
     private func load() async {
-        await context.noteEmployeeProblem(
-            team.load { await context.api.teamLeaveBalances(context.scope, year: year) }
+        guard context.isCurrent() else { return }
+        await context.reportManagementProblem(
+            team.load { await context.managementAPI.teamLeaveBalances(context.scope, year: year) }
         )
     }
 

@@ -30,6 +30,9 @@ struct CorrectionProofView: View {
             }
         }
         .proofSources(camera: $showsCamera, photos: $showsPhotos, video: picking == .video) { await choose($0) }
+        .onChange(of: model.isCurrentRequest) { _, current in
+            if !current { picking = nil; isPicking = false; showsCamera = false; showsPhotos = false }
+        }
     }
 
     private var asked: some View {
@@ -89,6 +92,7 @@ struct CorrectionProofView: View {
             }
             if ProofSources.hasPhotos {
                 Button {
+                    guard model.canSend(proof) else { return }
                     picking = proof
                     showsPhotos = true
                 } label: {
@@ -97,6 +101,7 @@ struct CorrectionProofView: View {
                 .accessibilityIdentifier("attendance-proof-library")
             }
             Button {
+                guard model.canSend(proof) else { return }
                 picking = proof
                 isPicking = true
             } label: {
@@ -117,8 +122,11 @@ struct CorrectionProofView: View {
     }
 
     private func openCamera(_ proof: ProofKind) async {
+        guard model.canSend(proof) else { return }
         picking = proof
-        if await ProofSources.cameraAllowed(video: proof == .video) {
+        let allowed = await ProofSources.cameraAllowed(video: proof == .video)
+        guard model.canSend(proof), picking == proof, !Task.isCancelled else { return }
+        if allowed {
             showsCamera = true
         } else {
             model.cameraRefused()

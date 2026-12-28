@@ -38,16 +38,20 @@ public extension LiveAPI {
         _ scope: SessionScope, filter: AuditFilter = .init(), offset: Int = 0, limit: Int = 50
     ) async -> Result<AuditPage, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listAuditTrail(query: .init(
+            let response = try await client.listAuditTrail(query: .init(
                 limit: limit, offset: offset, action: filter.action, entity: filter.entity
-            )).ok.body.json.data
-            guard data.offset == offset else { throw APIProblem(.unreachable) }
+            )).ok.body.json
+            let data = response.data
+            guard response.ok, data.offset == offset, data.items.count <= limit,
+                  !data.hasMore || !data.items.isEmpty
+            else { throw APIProblem(.unreachable) }
             let entries = try data.items.map { row in
                 try AuditEntry(
                     id: employeeText(row.id), action: employeeText(row.action), entity: row.entity,
                     hasActor: row.actorId != nil, summary: row.summary, at: employeeInstant(row.at)
                 )
             }
+            guard Set(entries.map(\.id)).count == entries.count else { throw APIProblem(.unreachable) }
             return AuditPage(entries: entries, hasMore: data.hasMore)
         }
     }

@@ -8,8 +8,8 @@ import Observation
 final class RecordLeaveModel {
     let context: HRFeatureContext
     let draft: LeaveDraft
-    let people = LiveLoad<TeamLeaveBalances>()
-    let types = LiveLoad<[LeaveType]>()
+    private(set) var people = LiveLoad<TeamLeaveBalances>()
+    private(set) var types = LiveLoad<[LeaveType]>()
     let write: SafeWrite<TeamLeaveRecord, RecordedLeave>
     var overrideNote = ""
     /// The server refused because the schedule changed; the new count must be confirmed again.
@@ -21,17 +21,31 @@ final class RecordLeaveModel {
             context: context, today: today, limits: nil,
             count: { employee, start, end in
                 guard let employee else { return .failure(APIProblem(.invalid)) }
-                return await context.api.teamLeaveWorkdays(
+                return await context.managementAPI.teamLeaveWorkdays(
                     context.scope, employee: employee, start: start.key, end: end.key
                 )
             },
             balances: { employee, year in
-                await context.api.teamLeaveBalances(context.scope, year: year).map { $0.balances(of: employee) }
+                await context.managementAPI.teamLeaveBalances(context.scope, year: year)
+                    .map { $0.balances(of: employee) }
             }
         )
         write = SafeWrite { record, key in
-            await context.api.recordLeave(context.scope, key: key, record)
+            await context.managementAPI.recordLeave(context.scope, key: key, record)
         }
+        context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        write.retire()
+        people = LiveLoad()
+        types = LiveLoad()
+        draft.employeeID = nil
+        draft.typeID = nil
+        draft.reason = ""
+        draft.balances.retire()
+        overrideNote = ""
+        scheduleChanged = false
     }
 
     var receipt: RecordedLeave? {
@@ -48,7 +62,10 @@ final class RecordLeaveModel {
 
     /// Nil until the form can be sent. More than is left needs a written reason.
     var record: TeamLeaveRecord? {
-        guard let employee = draft.employeeID, let type = draft.typeID, draft.dateProblem == nil,
+        guard context.isCurrent(), let employee = draft.employeeID, let type = draft.typeID, draft.dateProblem == nil,
+              people.problem == nil, !people.isLoading, types.problem == nil, !types.isLoading,
+              people.value?.recordable.contains(where: { $0.id == employee }) == true,
+              types.value?.contains(where: { $0.id == type }) == true,
               let workdays = draft.workdays, workdays.workdays > 0, draft.reason.count <= LeaveDraft.reasonLimit
         else { return nil }
         let override = overrideNote.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -71,19 +88,21 @@ final class RecordLeaveModel {
     }
 
     func load() async {
-        await context.noteEmployeeProblem(
-            people.load { await context.api.teamLeaveBalances(context.scope, year: draft.today.year) }
+        guard context.isCurrent() else { return }
+        await context.reportManagementProblem(
+            people.load { await context.managementAPI.teamLeaveBalances(context.scope, year: draft.today.year) }
         )
-        await context.noteEmployeeProblem(types.load { await context.api.leaveTypes(context.scope) })
+        await context.reportManagementProblem(types.load { await context.managementAPI.leaveTypes(context.scope) })
+        guard context.isCurrent() else { return }
         draft.chooseDefaultType(types.value ?? [])
     }
 
     func send() async {
-        guard let next = write.unconfirmedDraft ?? record else { return }
+        guard context.isCurrent(), let next = write.unconfirmedDraft ?? record else { return }
         scheduleChanged = false
         await write.send(next)
         guard case let .refused(problem) = write.phase else { return }
-        context.noteEmployeeProblem(problem)
+        context.reportManagementProblem(problem)
         guard problem.kind == .conflict else { return }
         await draft.recount()
         if let workdays = draft.workdays {

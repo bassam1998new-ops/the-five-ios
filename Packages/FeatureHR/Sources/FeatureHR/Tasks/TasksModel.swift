@@ -34,8 +34,13 @@ struct TaskSection: Identifiable {
 @Observable
 final class TasksModel {
     let context: HRFeatureContext
-    let open = LiveLoad<[WorkTask]>()
-    let done = LiveLoad<[WorkTask]>()
+    private(set) var open = LiveLoad<[WorkTask]>()
+    private(set) var done = LiveLoad<[WorkTask]>()
+    private(set) var nextOffset: Int?
+    private(set) var moreProblem: APIProblem?
+    private(set) var isLoadingMore = false
+    @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var loadedStatus: TaskListStatus?
     let write = OnceWrite()
     var view = TasksView.myDay
     /// Someone who may see everyone's tasks still starts with their own.
@@ -45,6 +50,7 @@ final class TasksModel {
     init(context: HRFeatureContext, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.now = now
+        _ = context.onRetirement { [weak self] in self?.retire() }
     }
 
     var list: LiveLoad<[WorkTask]> {
@@ -83,23 +89,125 @@ final class TasksModel {
         return one < two
     }
 
+    private var status: TaskListStatus { view == .done ? .done : .open }
+
     func load() async {
-        let status: TaskListStatus = view == .done ? .done : .open
+        let asked = status
         let target = list
-        await context.noteEmployeeProblem(
-            target.load { [context] in await context.api.tasks(context.scope, status) }
-        )
+        let ticket = UUID()
+        generation = ticket
+        loadedStatus = asked
+        nextOffset = nil
+        moreProblem = nil
+        isLoadingMore = false
+        guard context.isCurrent() else { retire(); return }
+        await context.noteWorkProblem(target.load(fresh: true) { [context] in
+            let result = await context.currentWorkAPI.taskPage(context.scope, asked)
+            guard generation == ticket, target === list, context.isCurrent(), !Task.isCancelled else {
+                return .failure(APIProblem(.unreachable))
+            }
+            return result.map { page in
+                nextOffset = page.nextOffset
+                return page.tasks
+            }
+        })
+    }
+
+    func more() async {
+        guard context.isCurrent(), loadedStatus == status, !isLoadingMore, !list.isLoading,
+              let offset = nextOffset, let previous = list.value else { return }
+        let ticket = generation
+        let target = list
+        isLoadingMore = true
+        moreProblem = nil
+        let result = await context.currentWorkAPI.taskPage(context.scope, status, offset: offset)
+        guard generation == ticket else { return }
+        isLoadingMore = false
+        guard loadedStatus == status, target === list, context.isCurrent(), !Task.isCancelled else { return }
+        switch result {
+        case let .success(page):
+            var rows = previous
+            for task in page.tasks {
+                if let index = rows.firstIndex(where: { $0.id == task.id }) {
+                    rows[index] = task
+                } else {
+                    rows.append(task)
+                }
+            }
+            nextOffset = page.nextOffset
+            target.replace(rows)
+        case let .failure(problem):
+            if problem.removesAccess {
+                retire()
+                list.retire(problem)
+            }
+            moreProblem = problem
+            context.noteWorkProblem(problem)
+        }
+    }
+
+    func retire() {
+        generation = UUID()
+        loadedStatus = nil
+        open.retire()
+        done.retire()
+        open = LiveLoad()
+        done = LiveLoad()
+        nextOffset = nil
+        isLoadingMore = false
+        moreProblem = nil
+        write.retireReviewed()
     }
 
     func toggle(_ task: WorkTask) async {
-        await write.run(context, reload: load) { [context] in
-            await context.api.setTaskDone(context.scope, id: task.id, version: task.version, done: !task.isDone)
+        guard context.isCurrent(), list.value?.contains(task) == true, list.problem == nil,
+              !list.isLoading else { return }
+        await write.runReviewed(context, reload: load) { [context] key in
+            await context.currentWorkAPI.setTaskDone(
+                context.scope,
+                key: key,
+                id: task.id,
+                version: task.version,
+                done: !task.isDone
+            )
         }
     }
 
     func archive(_ task: WorkTask) async {
-        await write.run(context, reload: load) { [context] in
-            await context.api.archiveTask(context.scope, id: task.id)
+        guard context.isCurrent(), list.value?.contains(task) == true, list.problem == nil,
+              !list.isLoading else { return }
+        let submit: @MainActor (UUID) async -> Result<UUID, APIProblem> = { [context] key in
+            await context.currentWorkAPI.archiveTask(context.scope, key: key, id: task.id)
         }
+        await write.runReviewed(
+            context, reload: load, retryReview: { [context] in
+                await Self.reviewArchive(task, context: context)
+            }, submit
+        )
+    }
+
+    /// This DELETE has no expected version. The original exact caller-visible row must still
+    /// be present before retrying its key. A missing record proves neither a receipt nor a safe resend.
+    private static func reviewArchive(
+        _ original: WorkTask, context: HRFeatureContext
+    ) async -> Result<Bool, APIProblem> {
+        var offset = 0
+        let status: TaskListStatus = original.isDone ? .done : .open
+        for _ in 0 ..< 10 {
+            guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+            let result = await context.currentWorkAPI.taskPage(context.scope, status, offset: offset)
+            guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+            switch result {
+            case let .success(page):
+                if let row = page.tasks.first(where: { $0.id == original.id }) {
+                    return .success(row == original)
+                }
+                guard let next = page.nextOffset else { return .success(false) }
+                offset = next
+            case let .failure(problem):
+                return .failure(problem)
+            }
+        }
+        return .failure(APIProblem(.unreachable))
     }
 }

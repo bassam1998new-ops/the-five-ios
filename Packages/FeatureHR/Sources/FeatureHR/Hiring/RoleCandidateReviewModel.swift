@@ -36,6 +36,14 @@ final class RoleCandidateReviewModel {
     init(context: HRFeatureContext, roleID: UUID) {
         self.context = context
         self.roleID = roleID
+        _ = context.onRetirement { [weak self] in self?.retireRead() }
+    }
+
+    private func retireRead() {
+        reloadTicket = UUID()
+        selected = []
+        role.retire(APIProblem(.denied))
+        pages.retire(APIProblem(.denied))
     }
 
     var question: RoleReviewQuestion {
@@ -82,7 +90,7 @@ final class RoleCandidateReviewModel {
             return
         }
         let roleProblem = await role.load(fresh: true) { [context, roleID] in
-            await context.api.hiringRole(context.scope, id: roleID)
+            await context.currentWorkAPI.hiringRole(context.scope, id: roleID)
         }
         guard reloadTicket == ticket, !Task.isCancelled else { return }
         if let roleProblem {
@@ -109,7 +117,7 @@ final class RoleCandidateReviewModel {
     private func read(
         _ question: RoleReviewQuestion, limit: Int, offset: Int
     ) async -> Result<RoleReviewList, APIProblem> {
-        await context.api.hiringCandidates(
+        await context.currentWorkAPI.hiringCandidates(
             context.scope, roleID: roleID, search: question.search, limit: limit, offset: offset
         ).flatMap { page in
             guard page.candidates.allSatisfy({ !$0.isArchived }) else { return .failure(APIProblem(.unreachable)) }
@@ -123,6 +131,7 @@ final class RoleCandidateReviewModel {
     }
 
     private func note(_ problem: APIProblem) async {
+        guard context.isCurrent() else { retireRead(); return }
         if problem.removesAccess || problem.kind == .notFound {
             await refuse(problem)
         } else if problem.concernsSession {
@@ -135,6 +144,6 @@ final class RoleCandidateReviewModel {
         selected = []
         await role.refuse(problem)
         await pages.refuse(problem)
-        if problem.concernsSession { context.report(problem) }
+        if context.isCurrent(), problem.concernsSession { context.report(problem) }
     }
 }

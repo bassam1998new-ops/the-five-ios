@@ -117,8 +117,12 @@ struct RegisterFeatureTests {
     }
 
     @Test func billingIsReadAndAnInvoiceFileIsRemovedAfterwards() async throws {
-        let (signedIn, context) = try await owner()
-        let model = BillingModel(context: context)
+        let (signedIn, _) = try await owner()
+        let context = try await signedIn.context(
+            features: features, destinations: [.management(.settings)], space: .management
+        )
+        let admission = BillingAdmission(scope: context.scope, authorityRevision: 0) { true }
+        let model = BillingModel(context: context, admission: admission)
         await model.load()
         #expect(model.summary.value?.price == Decimal(string: "1500.5"))
         let first = try #require(model.invoices.value)

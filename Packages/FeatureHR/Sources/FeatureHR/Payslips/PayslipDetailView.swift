@@ -6,6 +6,9 @@ import SwiftUI
 struct PayslipDetailView: View {
     let model: PayslipsModel
     let id: UUID
+    @State private var privacy = AmountPrivacy.shared
+    @State private var requestedPDF = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var copy: PayslipsCopy {
         PayslipsCopy(language: model.context.language)
@@ -35,21 +38,38 @@ struct PayslipDetailView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
         }
-        .task(id: id) { await model.loadDetail(id) }
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            await model.activateDetail(id)
+        }
+        .task(id: requestedPDF) {
+            guard requestedPDF, scenePhase == .active else { return }
+            await model.openPDF(id)
+            if !Task.isCancelled { requestedPDF = false }
+        }
         .refreshable {
             await model.loadDetail(id)
             await model.problemModel(for: id).load()
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background {
+                requestedPDF = false
+                model.retireForBackground()
+            }
+        }
+        .onChange(of: model.canOpenPDF) { _, available in
+            if !available { requestedPDF = false; model.removePDF() }
+        }
         .quickLookPreview(pdfSelection)
         .onDisappear {
-            if model.pdfURL == nil {
-                model.removePDF()
-            }
+            requestedPDF = false
+            // Quick Look can cover this page. Leave its active copy alone until it is closed.
+            model.closeDetail(id)
         }
     }
 
     private var pdfSelection: Binding<URL?> {
-        Binding(get: { model.pdfURL }, set: { url in
+        Binding(get: { model.canOpenPDF ? model.pdfURL : nil }, set: { url in
             if url == nil {
                 model.removePDF()
             }
@@ -76,6 +96,9 @@ struct PayslipDetailView: View {
         )
         if model.canOpenPDF {
             pdfButton
+        } else if model.pdfFeatureRefused {
+            EmployeeNote(text: copy.text("pdf.featureUnavailable"))
+                .accessibilityIdentifier("payslip-pdf-unavailable")
         }
     }
 
@@ -124,11 +147,19 @@ struct PayslipDetailView: View {
     private var pdfButton: some View {
         VStack(spacing: CGFloat.five.space8) {
             FiveButton(copy.text("pdf.open"), role: .secondary, isLoading: model.isOpeningPDF) {
-                Task { await model.openPDF(id) }
+                requestedPDF = true
             }
             .accessibilityIdentifier("payslip-pdf")
-            if model.pdfProblem != nil {
+            .disabled(scenePhase != .active || requestedPDF || !model.canRequestPDF)
+            if privacy.isHidden {
+                EmployeeNote(text: copy.text("pdf.hiddenWarning"))
+            }
+            if model.requiresPDFReview {
+                EmployeeNote(text: copy.text("pdf.changed"))
+                    .accessibilityIdentifier("payslip-pdf-review")
+            } else if model.pdfProblem != nil {
                 EmployeeNote(text: model.pdfProblem?.message ?? copy.text("pdf.failed"))
+                    .accessibilityIdentifier("payslip-pdf-problem")
             }
         }
     }

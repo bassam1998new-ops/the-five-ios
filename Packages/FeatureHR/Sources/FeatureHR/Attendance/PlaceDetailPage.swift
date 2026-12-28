@@ -22,6 +22,13 @@ struct PlaceDetailPage: View {
             PlaceChangeNotice(model: model, copy: copy)
             if let place = model.place {
                 details(place)
+                if model.needsReview {
+                    Section {
+                        Button(LiveCopy.retry(copy.language)) { Task { await model.reviewCurrent() } }
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                            .accessibilityIdentifier("place-review-current")
+                    }
+                }
                 nameSection
                 pinSection(place)
                 deleteSection
@@ -130,6 +137,12 @@ struct PlaceChangeNotice: View {
             Section {
                 Label(copy("places.changeSaved"), systemImage: "checkmark.circle")
                     .accessibilityIdentifier("place-saved")
+            }
+        case .observed:
+            Section {
+                Text(copy("places.observed"))
+                    .foregroundStyle(Color.five.inkSecondary)
+                    .accessibilityIdentifier("place-observed")
             }
         case let .refused(problem):
             Section {

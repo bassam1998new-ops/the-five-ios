@@ -1,25 +1,32 @@
 import Foundation
 
-/// The short-lived copy of one payslip that the system viewer and share sheet read: protected while it exists.
+/// The system viewer and share sheet read one individually owned, short-lived protected copy.
+/// A global launch/sign-out cleanup rotates the generation before removing app-owned files.
 enum PayslipFileCopy {
-    static var folder: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("five-payslip", isDirectory: true)
+    private static let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "five-payslip",
+        isDirectory: true
+    )
+    private static let owner = DocumentPreviewOwner(root: root)
+
+    static func folder() -> URL { owner.folder() }
+
+    /// The name is what the person sees when they explicitly save or share the file.
+    static func write(_ data: Data, period: String, in folder: URL) throws -> URL {
+        try owner.write(data, named: "payslip-\(period).pdf", in: folder)
     }
 
-    /// The name is what the person sees when they share or save the file.
-    static func write(_ data: Data, period: String) throws -> URL {
-        remove()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appendingPathComponent("payslip-\(period).pdf", isDirectory: false)
-        var options: Data.WritingOptions = [.atomic]
-        #if canImport(Darwin)
-        options.insert(.completeFileProtection)
-        #endif
-        try data.write(to: file, options: options)
-        return file
-    }
-
-    static func remove() {
+    /// Only this preview's folder; never another preview or a copy saved outside the app's root.
+    static func remove(_ folder: URL) {
+        let generation = folder.deletingLastPathComponent()
+        guard generation.deletingLastPathComponent().standardizedFileURL == root.standardizedFileURL,
+              UUID(uuidString: generation.lastPathComponent) != nil, UUID(uuidString: folder.lastPathComponent) != nil
+        else { return }
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Used only by the app-wide launch/sign-out cleanup.
+    static func remove() {
+        owner.removeAll()
     }
 }

@@ -50,10 +50,15 @@ enum PreviewDocuments {
         _ call: PreviewRequest, _ person: PreviewPerson, _ rows: [PreviewJSON], _ state: PreviewState
     ) -> PreviewReply {
         let wanted = call.query["employeeId"]
+        if reach("documents", person, state) != "all" {
+            guard let own = person.employeeID, wanted == nil || wanted == own else {
+                return .refusal(403, "forbidden", "You do not have permission to view another employee's documents.")
+            }
+        }
         let visible = rows.filter { row in
             mayUse(row["employeeId"].text, person, state) && (wanted == nil || row["employeeId"].text == wanted)
         }
-        return .success(["items": .array(visible)])
+        return .success(["items": .array(Array(visible.prefix(100)))])
     }
 
     private static func download(

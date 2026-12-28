@@ -52,7 +52,7 @@ struct PayrollDeliveryTriage {
 
 extension PayrollRunModel {
     var currentDeliveryTriage: PayrollDeliveryTriage? {
-        guard detail.problem == nil, delivery.problem == nil, !detail.isLoading, !delivery.isLoading,
+        guard admitted, detail.problem == nil, delivery.problem == nil, !detail.isLoading, !delivery.isLoading,
               let run = detail.value, let value = delivery.value else { return nil }
         return PayrollDeliveryTriage(run: run, delivery: value)
     }

@@ -39,9 +39,33 @@ enum PreviewHelp {
             guard invoices().contains(where: { $0["id"].text == pieces[1] && $0["hasPdf"] == true }) else {
                 return PreviewWork.missing
             }
-            return .file(Data("%PDF-1.4\n% Sample invoice\n".utf8), "application/pdf")
+            return .file(sampleInvoicePDF(), "application/pdf")
         default: return nil
         }
+    }
+
+    /// A one-page PDF the system viewer can open.
+    static func sampleInvoicePDF() -> Data {
+        let text = "BT /F1 18 Tf 72 760 Td (Sample invoice) Tj ET"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+                + "/Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Length \(text.utf8.count) >>\nstream\n\(text)\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ]
+        var file = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (index, object) in objects.enumerated() {
+            offsets.append(file.utf8.count)
+            file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let table = file.utf8.count
+        file += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        file += offsets.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        file += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+        return Data(file.utf8)
     }
 
     private static func summary() -> PreviewJSON {

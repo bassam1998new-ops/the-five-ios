@@ -173,6 +173,17 @@ struct CandidateDetailView: View {
             .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityLabel(copy.format("offer.openRole", role))
             .accessibilityIdentifier("candidate-offer-\(application.id.uuidString.lowercased())")
+            if model.interviews.list.value != nil, model.interviews.list.problem == nil {
+                NavigationLink(copy("interviews.title")) {
+                    ApplicationInterviewsPage(
+                        model: model.applicationInterviewHistory(candidate: candidate.id, application: application),
+                        language: language
+                    )
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityLabel(copy.format("applicationInterview.open", role))
+                .accessibilityIdentifier("candidate-interviews-\(application.id.uuidString.lowercased())")
+            }
         }
         NavigationLink(copy("scorecards.title")) {
             ScorecardsPage(
@@ -181,6 +192,11 @@ struct CandidateDetailView: View {
         }
         .frame(minHeight: CGFloat.five.minTapTarget)
         .accessibilityIdentifier("candidate-scorecards")
+        applicationActions(candidate, application)
+    }
+
+    @ViewBuilder
+    private func applicationActions(_ candidate: HiringCandidate, _ application: HiringApplication) -> some View {
         if !application.isArchived, !candidate.isArchived {
             if model.isBusy(application.id) {
                 HiringNote(copy("move.busy"))

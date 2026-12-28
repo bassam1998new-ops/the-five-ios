@@ -96,6 +96,98 @@ struct AppJourney {
         return "\(identifier):\(label)"
     }
 
+    struct NativeTabTarget {
+        let bar: XCUIElement
+        let button: XCUIElement
+    }
+
+    private struct NativeTabBar {
+        let element: XCUIElement
+        let frame: CGRect
+    }
+
+    /// Only incomplete symbol observations on the exact expected localized labels may settle.
+    /// Missing symbols are never accepted as proof (apart from the known selected AR Home case above).
+    func nativeTabTarget(
+        symbol: String, label: String, expected: [String], management: Bool
+    ) -> NativeTabTarget? {
+        guard app.tabBars.firstMatch.waitForExistence(timeout: 15) else {
+            XCTFail("Missing native tab bar")
+            return nil
+        }
+        let deadline = Date().addingTimeInterval(15)
+        var initialFrame: CGRect?
+        var last: [String] = []
+        repeat {
+            let observedBar = sameVisibleNativeTabBar(frame: initialFrame)
+            if let bar = observedBar, let identities = readNativeTabIdentities(in: bar, management: management) {
+                last = identities
+                guard maySettleNativeIdentities(identities, expected: expected) else { break }
+                initialFrame = bar.frame
+                if identities == expected, let current = sameVisibleNativeTabBar(frame: bar.frame) {
+                    let candidate = exactNativeTabButton(
+                        symbol: symbol, label: label, in: current, management: management
+                    )
+                    if let button = candidate {
+                        return NativeTabTarget(bar: current.element, button: button)
+                    }
+                }
+            }
+            if Date() >= deadline { break }
+            RunLoop.current.run(until: min(deadline, Date().addingTimeInterval(0.25)))
+        } while true
+        XCTFail("Expected exact native tab identities \(expected), got \(last); target \(symbol):\(label)")
+        return nil
+    }
+
+    private func maySettleNativeIdentities(_ actual: [String], expected: [String]) -> Bool {
+        let labels = expected.map { String($0.drop(while: { $0 != ":" })) }.sorted()
+        let actualLabels = actual.map { String($0.drop(while: { $0 != ":" })) }.sorted()
+        return actualLabels == labels && actual.allSatisfy { expected.contains($0) || labels.contains($0) }
+    }
+
+    private func readNativeTabIdentities(in bar: NativeTabBar, management: Bool) -> [String]? {
+        guard bar.element.exists else { return nil }
+        let query = bar.element.buttons
+        let buttons = query.allElementsBoundByIndex
+        var identities: [String] = []
+        for button in buttons {
+            guard button.exists else { return nil }
+            identities.append(nativeTabIdentity(button, management: management))
+        }
+        return query.count == buttons.count ? identities.sorted() : nil
+    }
+
+    private func exactNativeTabButton(
+        symbol: String, label: String, in bar: NativeTabBar, management: Bool
+    ) -> XCUIElement? {
+        // Bind the actual target by its unique localized label, then recheck its exact native symbol.
+        // Do not tap an index from an older accessibility snapshot.
+        let query = bar.element.buttons.matching(NSPredicate(format: "label == %@", label))
+        guard query.count == 1 else { return nil }
+        let button = query.element
+        guard button.exists, nativeTabIdentity(button, management: management) == "\(symbol):\(label)",
+              button.isHittable, button.frame.intersects(bar.frame)
+        else { return nil }
+        return button
+    }
+
+    private func sameVisibleNativeTabBar(frame initialFrame: CGRect?) -> NativeTabBar? {
+        // Reevaluate live queries, not accessibility-element identity bindings from the prior snapshot.
+        let viewport = app.frame
+        let bars = app.tabBars.allElementsBoundByIndex.compactMap { element -> NativeTabBar? in
+            guard element.exists else { return nil }
+            let frame = element.frame
+            guard !frame.isEmpty, !frame.isNull, !frame.isInfinite, frame.intersects(viewport)
+            else { return nil }
+            return NativeTabBar(element: element, frame: frame)
+        }
+        guard bars.count == 1, let bar = bars.first, bar.element.exists, bar.element.isHittable,
+              initialFrame == nil || bar.frame == initialFrame
+        else { return nil }
+        return bar
+    }
+
     /// The last tab is the person's own page in the employee space.
     func openLastTab() {
         let bar = app.tabBars.firstMatch

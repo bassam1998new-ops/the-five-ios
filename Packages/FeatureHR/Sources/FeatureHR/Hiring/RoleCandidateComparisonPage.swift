@@ -17,6 +17,7 @@ struct RoleCandidateComparisonPage: View {
             if let snapshot = model.snapshot.value, model.snapshot.problem == nil {
                 overview(snapshot)
                 metrics(snapshot)
+                rubric(snapshot)
             } else {
                 LiveStateView(model.snapshot, language: language, retry: { await model.load() }, content: { _ in
                     EmptyView()
@@ -46,6 +47,9 @@ struct RoleCandidateComparisonPage: View {
             }
             Toggle(copy("compare.differences"), isOn: $model.differencesOnly)
                 .accessibilityIdentifier("role-compare-differences")
+            if !snapshot.roleSkills.isEmpty {
+                LabeledContent(copy("compare.roleSkills"), value: snapshot.roleSkills.joined(separator: " \u{00B7} "))
+            }
             HiringNote(copy("compare.readOnly"))
         }
     }
@@ -78,6 +82,9 @@ struct RoleCandidateComparisonPage: View {
                 .accessibilityIdentifier("role-compare-metric-\(field.rawValue)")
             }
         }
+        if !snapshot.hasPanels {
+            Section { HiringNote(copy("compare.panelUnavailable")) }
+        }
         if !snapshot.payVisible {
             Section { HiringNote(copy("compare.payHeld")) }
         }
@@ -106,7 +113,49 @@ struct RoleCandidateComparisonPage: View {
         case .notice: candidate.notice
         case .experience: candidate.experience
         case .skills: candidate.skills.joined(separator: " · ").nilIfEmpty
+        case .panelCount: candidate.panel.map { copy.number($0.count) }
+        case .panelMean: candidate.panel?.mean.map(copy.amount)
+        case .panelVotes: candidate.panel.map(votes)
         }
         return value ?? copy("compare.notRecorded")
+    }
+
+    private func votes(_ panel: RoleComparisonPanel) -> String {
+        let votes = Scorecard.Recommendation.allCases.compactMap { recommendation -> String? in
+            guard let count = panel.votes[recommendation], count > 0 else { return nil }
+            return copy("recommendation.\(recommendation.rawValue)") + ": " + copy.number(count)
+        }
+        return votes.isEmpty ? copy("compare.notRecorded") : votes.joined(separator: "\n")
+    }
+
+    @ViewBuilder
+    private func rubric(_ snapshot: RoleComparisonSnapshot) -> some View {
+        if snapshot.hasPanels {
+            Section(copy("compare.rubric")) {
+                ForEach(snapshot.competencyKeys, id: \.self) { key in
+                    let first = snapshot.first.panel?.rubric.first { $0.id == key }
+                    let second = snapshot.second.panel?.rubric.first { $0.id == key }
+                    if !model.differencesOnly || first?.mean != second?.mean {
+                        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                            Text(competencyLabel(key, first, second)).font(Font.five.headline)
+                            LabeledContent(name(snapshot.first, first: true),
+                                           value: first.map { copy.amount($0.mean) } ?? copy("compare.notRecorded"))
+                            LabeledContent(name(snapshot.second, first: false),
+                                           value: second.map { copy.amount($0.mean) } ?? copy("compare.notRecorded"))
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    private func competencyLabel(
+        _ key: String, _ first: RoleComparisonPanel.Competency?, _ second: RoleComparisonPanel.Competency?
+    ) -> String {
+        let labels = Set([first?.label, second?.label].compactMap(\.self))
+        let arabic = Set([first?.arabicLabel, second?.arabicLabel].compactMap(\.self))
+        if language == .arabic, arabic.count == 1, let label = arabic.first { return label }
+        return labels.count == 1 ? labels.first ?? key : key
     }
 }

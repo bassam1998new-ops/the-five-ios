@@ -22,7 +22,7 @@ struct CalendarQuestion: Equatable {
 @Observable
 final class CalendarModel {
     let context: HRFeatureContext
-    let range = LiveLoad<CalendarRange>()
+    private(set) var range = LiveLoad<CalendarRange>()
     /// A capped month cannot establish the contents of a particular day.
     private(set) var dayRange = LiveLoad<CalendarRange>()
     let write = OnceWrite()
@@ -52,6 +52,11 @@ final class CalendarModel {
         self.context = context
         self.now = now
         period = CalendarPeriod(span: .month, anchor: now())
+        _ = context.onRetirement { [weak self] in
+            self?.range.retire(APIProblem(.denied))
+            self?.loaded = nil
+            self?.retireDayRange()
+        }
     }
 
     var question: CalendarQuestion {
@@ -137,7 +142,8 @@ final class CalendarModel {
     }
 
     func canChange(_ event: CalendarEvent) -> Bool {
-        canManage && self.event(event.id) == event && event.applicationID == nil
+        context.isCurrent() && !write.isLocked && canManage && self.event(event.id) == event && event
+            .applicationID == nil
     }
 
     func selectDay(_ day: String) {
@@ -155,44 +161,46 @@ final class CalendarModel {
 
     private func retireDayRange() {
         loadedDay = nil
+        dayRange.retire()
         // A late answer owns only the old instance and cannot restore a different day.
         dayRange = LiveLoad<CalendarRange>()
     }
 
     func load() async {
+        guard context.isCurrent() else { return }
         let asked = question
         let fresh = loaded.map { $0 != asked } ?? false
         loaded = asked
         retireDayRange()
-        await context.noteEmployeeProblem(range.load(fresh: fresh) { [context] in
-            await context.api.calendarEvents(
+        await context.noteWorkProblem(range.load(fresh: fresh) { [context] in
+            await context.currentWorkAPI.calendarEvents(
                 context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
             )
         })
-        guard question == asked, !Task.isCancelled else { return }
+        guard context.isCurrent(), question == asked, !Task.isCancelled else { return }
         await loadSelectedDay()
     }
 
     func loadSelectedDay(force: Bool = false) async {
-        guard let asked = dayQuestion else { return }
+        guard context.isCurrent(), let asked = dayQuestion else { return }
         if isCurrentDayQuestion, dayRange.isLoading || (!force && (dayRange.value != nil || dayRange.problem != nil)) {
             return
         }
         let reading = dayRange
         loadedDay = asked
         let problem = await reading.load(fresh: true) { [context] in
-            await context.api.calendarEvents(
+            await context.currentWorkAPI.calendarEvents(
                 context.scope, from: asked.interval.start, to: asked.interval.end, status: asked.status
             )
         }
-        guard reading === dayRange, dayQuestion == asked, !Task.isCancelled else { return }
+        guard context.isCurrent(), reading === dayRange, dayQuestion == asked, !Task.isCancelled else { return }
         if let problem {
             // Both reads use the same calendar grant. A denied or retired day must also clear
             // the month so restricted titles/counts cannot remain visible.
             if problem.kind == .denied || problem.kind == .signedOut {
                 await range.load(fresh: true) { .failure(problem) }
             }
-            context.noteEmployeeProblem(problem)
+            context.noteWorkProblem(problem)
         }
     }
 
@@ -224,9 +232,31 @@ final class CalendarModel {
 
     func delete(_ event: CalendarEvent) async -> Bool {
         guard canChange(event) else { return false }
-        return await write.run(context, reload: load) { [context] in
-            await context.api.deleteCalendarEvent(context.scope, id: event.id)
-        } != nil
+        let interval = dayQuestion?.interval ?? question.interval
+        let submit: @MainActor (UUID) async -> Result<UUID, APIProblem> = { [context] key in
+            await context.currentWorkAPI.deleteCalendarEvent(context.scope, key: key, id: event.id)
+        }
+        return await write.runReviewed(
+            context, reload: load, retryReview: { [context] in
+                await Self.reviewDelete(event, interval: interval, context: context)
+            }, submit
+        ) != nil
+    }
+
+    /// The delete route has no CAS. Read the original range (including all statuses) and
+    /// require the exact still-manageable event and stamp; absence/capping is not a receipt.
+    private static func reviewDelete(
+        _ original: CalendarEvent, interval: DateInterval, context: HRFeatureContext
+    ) async -> Result<Bool, APIProblem> {
+        let answer = await context.currentWorkAPI.calendarEvents(
+            context.scope, from: interval.start, to: interval.end
+        )
+        guard context.isCurrent(), !Task.isCancelled else { return .failure(APIProblem(.signedOut)) }
+        return answer.map { range in
+            let matching = range.events.filter { $0.id == original.id }
+            return range.canManage && matching.count == 1 && matching.first == original
+                && original.applicationID == nil && !original.stamp.isEmpty
+        }
     }
 
     /// A new event starts at 10:00 on the selected date, today or the first day of the period.
@@ -234,7 +264,7 @@ final class CalendarModel {
         write.clear()
         let day = selectedDay ?? WorkplaceTime.day(of: period.contains(now()) ? now() : period.interval.start)
         let start = WorkplaceTime.instant(day: day, clock: "10:00") ?? now()
-        return CalendarFormModel(context: context, event: event, start: start) { [weak self] saved, status in
+        let finished: @MainActor (Date?, CalendarEventStatus?) async -> Void = { [weak self] saved, status in
             if let saved {
                 self?.show(saved)
             }
@@ -243,6 +273,9 @@ final class CalendarModel {
             }
             await self?.load()
         }
+        return CalendarFormModel(
+            context: context, event: event, start: start, write: write, finished: finished
+        )
     }
 }
 
@@ -252,7 +285,7 @@ final class CalendarFormModel: Identifiable {
     let context: HRFeatureContext
     /// Nil adds a new event.
     let event: CalendarEvent?
-    let write = OnceWrite()
+    let write: OnceWrite
     var title = ""
     var kind = CalendarEventKind.video
     var status = CalendarEventStatus.booked
@@ -263,11 +296,12 @@ final class CalendarFormModel: Identifiable {
     private let finished: @MainActor (Date?, CalendarEventStatus?) async -> Void
 
     init(
-        context: HRFeatureContext, event: CalendarEvent?, start: Date,
+        context: HRFeatureContext, event: CalendarEvent?, start: Date, write: OnceWrite = OnceWrite(),
         finished: @escaping @MainActor (Date?, CalendarEventStatus?) async -> Void
     ) {
         self.context = context
         self.event = event
+        self.write = write
         self.finished = finished
         self.start = event?.start ?? start
         end = event?.end ?? (event?.start ?? start).addingTimeInterval(3600)
@@ -301,18 +335,23 @@ final class CalendarFormModel: Identifiable {
     }
 
     func save() async -> Bool {
+        guard context.isCurrent(), !write.savedEarlier else { return false }
         errorKey = invalidKey
-        guard let fields else { return false }
+        guard context.isCurrent(), event?.applicationID == nil, let fields else { return false }
         let next = status == event?.status ? nil : status
-        let saved: UUID? = await write.run(context, reload: { await finished(nil, nil) }, { [context, event] in
-            if let event {
-                await context.api.updateCalendarEvent(
-                    context.scope, id: event.id, stamp: event.stamp, fields, status: next
-                )
-            } else {
-                await context.api.createCalendarEvent(context.scope, fields)
+        let saved: UUID? = await write.runReviewed(
+            context,
+            reload: { [finished] in await finished(nil, nil) },
+            { [context, event] key in
+                if let event {
+                    await context.currentWorkAPI.updateCalendarEvent(
+                        context.scope, key: key, id: event.id, stamp: event.stamp, fields, status: next
+                    )
+                } else {
+                    await context.currentWorkAPI.createCalendarEvent(context.scope, key: key, fields)
+                }
             }
-        })
+        )
         if saved != nil {
             await finished(fields.start, event == nil ? .booked : status)
         }

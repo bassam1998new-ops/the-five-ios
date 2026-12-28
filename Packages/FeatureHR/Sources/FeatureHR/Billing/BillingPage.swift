@@ -6,9 +6,11 @@ import SwiftUI
 /// What the company pays. Nothing here buys, changes or pays anything.
 struct BillingPage: View {
     @State private var model: BillingModel
+    @State private var requestedInvoice: BillingInvoice?
+    @Environment(\.scenePhase) private var scenePhase
 
-    init(context: HRFeatureContext) {
-        _model = State(initialValue: BillingModel(context: context))
+    init(context: HRFeatureContext, admission: BillingAdmission) {
+        _model = State(initialValue: BillingModel(context: context, admission: admission))
     }
 
     private var copy: WorkCopy {
@@ -23,9 +25,28 @@ struct BillingPage: View {
             }
         }
         .navigationTitle(copy("title"))
-        .task { await model.load() }
+        .task(id: scenePhase == .background) {
+            guard scenePhase != .background else { return }
+            await model.load()
+        }
         .refreshable { await model.load() }
+        .task(id: requestedInvoice?.id) {
+            guard let invoice = requestedInvoice else { return }
+            await model.open(invoice)
+            if !Task.isCancelled { requestedInvoice = nil }
+        }
+        .onDisappear {
+            requestedInvoice = nil
+            model.cancelOpening()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                requestedInvoice = nil
+                model.retireDisplay()
+            }
+        }
         .quickLookPreview($model.previewURL)
+        .accessibilityIdentifier("billing-page")
     }
 
     private func summary(_ value: BillingSummary) -> some View {
@@ -48,6 +69,7 @@ struct BillingPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .privacySensitive()
     }
 
     private func priceText(_ price: Decimal, _ currency: String, _ interval: String?) -> String {
@@ -68,28 +90,45 @@ struct BillingPage: View {
     @ViewBuilder
     private func invoices(_ page: BillingInvoicePage) -> some View {
         if let problem = model.openProblem {
-            Text(problem.message ?? copy("open.failed"))
+            Text(copy(problem.kind == .notFound ? "open.changed" : "open.failed"))
+                .font(Font.five.secondary)
                 .foregroundStyle(Color.five.destructive)
                 .accessibilityIdentifier("billing-open-failed")
+            if let invoice = model.retryableInvoice {
+                Button(copy("open.retry")) { requestedInvoice = invoice }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("billing-pdf-retry")
+            } else if problem.kind == .notFound {
+                Button(copy("open.refresh")) { Task { await model.load() } }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("billing-pdf-refresh")
+            }
         }
         if page.invoices.isEmpty {
-            FiveEmptyRow(systemName: "doc.text", text: copy("invoices.empty"))
-                .accessibilityIdentifier("billing-empty")
+            FiveEmptyRow(systemName: "doc.text", text: copy(page.hasMore ? "invoices.partial" : "invoices.empty"))
+                .accessibilityIdentifier(page.hasMore ? "billing-partial-empty" : "billing-empty")
         }
         ForEach(page.invoices) { invoice in
-            InvoiceRow(invoice: invoice, isOpening: model.openingID == invoice.id, copy: copy) {
-                Task { await model.open(invoice) }
+            InvoiceRow(
+                invoice: invoice, isOpening: model.openingID == invoice.id,
+                canOpen: requestedInvoice == nil && model.canOpen(invoice), copy: copy
+            ) {
+                requestedInvoice = invoice
             }
-            .disabled(model.openingID != nil)
         }
-        if let problem = model.moreProblem {
-            Text(problem.message ?? LiveCopy.title(problem, language: copy.language))
+        if model.moreProblem != nil {
+            Text(copy("more.failed"))
+                .font(Font.five.secondary)
                 .foregroundStyle(Color.five.destructive)
+                .accessibilityIdentifier("billing-more-failed")
         }
-        if page.hasMore {
-            Button(copy("more")) { Task { await model.loadMore() } }
+        if model.isLoadingMore {
+            ProgressView(copy("more.loading"))
+                .accessibilityIdentifier("billing-more-loading")
+        } else if page.hasMore {
+            Button(copy(model.moreProblem == nil ? "more" : "more.retry")) { Task { await model.loadMore() } }
                 .frame(minHeight: CGFloat.five.minTapTarget)
-                .disabled(model.isLoadingMore)
+                .disabled(model.isRefreshing)
                 .accessibilityIdentifier("billing-more")
         }
     }
@@ -98,6 +137,7 @@ struct BillingPage: View {
 struct InvoiceRow: View {
     let invoice: BillingInvoice
     let isOpening: Bool
+    let canOpen: Bool
     let copy: WorkCopy
     let open: () -> Void
 
@@ -130,12 +170,15 @@ struct InvoiceRow: View {
                 Button(copy(isOpening ? "opening" : "open"), action: open)
                     .buttonStyle(.borderless)
                     .frame(minHeight: CGFloat.five.minTapTarget)
+                    .disabled(!canOpen)
+                    .accessibilityHint(copy("open.hint"))
                     .accessibilityIdentifier("billing-pdf")
             }
         }
         .font(Font.five.secondary)
         .foregroundStyle(Color.five.inkSecondary)
         .fixedSize(horizontal: false, vertical: true)
+        .privacySensitive()
     }
 
     @ViewBuilder

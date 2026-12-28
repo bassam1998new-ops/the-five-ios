@@ -15,7 +15,10 @@ enum PreviewHiringSchedule {
             row["canCancel"] = .bool(isOpen)
             return row
         }
-        let rows = state.rows(PreviewHiring.interviewTable, seed: PreviewHiringSeed.interviews)
+        let scopedFixture = state.features.contains("application-interviews-fixture")
+        let rows = state.rows(PreviewHiring.interviewTable) {
+            scopedFixture ? PreviewHiringSeed.applicationInterviews() : PreviewHiringSeed.interviews()
+        }
         if rest.isEmpty {
             switch call.method {
             case "GET":
@@ -43,6 +46,7 @@ enum PreviewHiringSchedule {
         for (key, value) in changes {
             row[key] = value == "" ? .null : value
         }
+        if scopedFixture { row["updatedAt"] = PreviewWork.stamp(&state) }
         state.tables[PreviewHiring.interviewTable]?[index] = row
         return .success(shown(row))
     }

@@ -16,6 +16,8 @@ let package = Package(
         .package(path: "../CoreNetwork"),
         .package(path: "../CoreEntitlements"),
         .package(path: "../DesignSystem"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-http-types", from: "1.9.0"),
     ],
     targets: [
         .target(
@@ -41,6 +43,8 @@ let package = Package(
                 .product(name: "CoreEntitlements", package: "CoreEntitlements"),
                 .product(name: "CoreNetwork", package: "CoreNetwork"),
                 .product(name: "DesignSystem", package: "DesignSystem"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

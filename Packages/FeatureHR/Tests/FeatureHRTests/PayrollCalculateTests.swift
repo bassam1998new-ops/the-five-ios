@@ -6,11 +6,15 @@ import Testing
 @Suite("Calculating a payroll run")
 @MainActor
 struct PayrollCalculateTests {
-    private func open(_ month: Int) async throws -> (EmployeePage, PayrollRunModel) {
-        let server = PreviewServer(enabling: ["payroll"])
-        let page = try await EmployeePage(.owner, server: server)
+    private func open(_ month: Int) async throws -> (SignedIn, PayrollRunModel) {
+        let features: Set<HRServerFeature> = [.payroll, .payrollCalculate]
+        let page = try await SignedIn(.owner, server: PreviewServer(enabling: features))
+        let context = try await page.context(
+            features: features, destinations: [.management(.payrollOverview), .management(.payrollRuns)],
+            space: .management
+        )
         let model = try PayrollRunModel(
-            context: page.context, id: #require(UUID(uuidString: "00000000-0000-4000-8000-000000000\(month)"))
+            context: context, id: #require(UUID(uuidString: "00000000-0000-4000-8000-000000000\(month)"))
         )
         await model.load()
         return (page, model)

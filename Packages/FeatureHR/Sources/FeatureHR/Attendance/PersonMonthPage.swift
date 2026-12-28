@@ -5,8 +5,12 @@ import SwiftUI
 struct PersonMonthPage: View {
     @State private var model: PersonMonthModel
 
-    init(context: HRFeatureContext, person: TeamPerson, month: String) {
-        _model = State(initialValue: PersonMonthModel(context: context, person: person, month: month))
+    init(
+        context: HRFeatureContext, person: TeamPerson, month: String, initialDay: String? = nil,
+        latestMonth: String? = nil
+    ) {
+        _model = State(initialValue: PersonMonthModel(context: context, person: person, month: month,
+                                                      initialDay: initialDay, latestMonth: latestMonth))
     }
 
     private var copy: AttendanceCopy {
@@ -23,6 +27,7 @@ struct PersonMonthPage: View {
                     Task { await model.move(delta) }
                 }
             }
+            SelectedTeamDaySection(model: model.selectedDay, copy: copy)
             RecordRows(load: model.month, language: copy.language, retry: reload) { value in
                 if let minutes = value.workedMinutes {
                     Section {
@@ -34,11 +39,12 @@ struct PersonMonthPage: View {
         }
         .navigationTitle(model.person.name)
         .task { await model.load() }
-        .refreshable { await model.load() }
+        .refreshable { await reload() }
     }
 
     private func reload() async {
         await model.load()
+        await model.selectedDay.load()
     }
 
     private func days(_ days: [PersonMonthDay]) -> some View {
@@ -48,19 +54,22 @@ struct PersonMonthPage: View {
                     .foregroundStyle(Color.five.inkSecondary)
             }
             ForEach(days) { day in
-                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                    Text(copy.day(day.day))
-                        .font(Font.five.headline)
-                        .foregroundStyle(Color.five.ink)
-                    TeamReadings(
-                        state: day.state, firstIn: day.firstIn, lastOut: day.lastOut,
-                        lateMinutes: day.lateMinutes, copy: copy
-                    )
+                Button { model.selectedDay.select(day.day) } label: {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                        Text(copy.day(day.day))
+                            .font(Font.five.headline)
+                            .foregroundStyle(Color.five.ink)
+                        TeamReadings(
+                            state: day.state, firstIn: day.firstIn, lastOut: day.lastOut,
+                            lateMinutes: day.lateMinutes, copy: copy
+                        )
+                    }
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
                 }
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("team-person-day-row")
             }
         }

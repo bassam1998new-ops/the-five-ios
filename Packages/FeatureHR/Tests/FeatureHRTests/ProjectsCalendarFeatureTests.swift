@@ -172,7 +172,30 @@ struct ProjectsCalendarFeatureTests {
         #expect(await signedIn.server.requests.count { $0 == "POST /v1/calendar/events" } == 1)
         let saved = try #require(model.range.value?.events.first { $0.title == "Sample review" })
         #expect(saved.start == form.start)
-        #expect(await model.delete(saved))
+
+        // A read can show the event, but the original create still owns the uncertain write.
+        let firstKeys = await signedIn.server.writeKeys
+        #expect(firstKeys.count == 1)
+        #expect(await !model.delete(saved))
+        #expect(await signedIn.server.writeKeys == firstKeys)
+        #expect(model.event(saved.id) == saved)
+        #expect(form.write.canRetryReviewed)
+        await form.write.retryReviewed()
+        #expect(form.write.phase == .idle && form.write.savedEarlier)
+        let replayKeys = await signedIn.server.writeKeys
+        #expect(replayKeys.count == 2 && Set(replayKeys).count == 1)
+        #expect(replayKeys.first == firstKeys.first)
+        #expect(await signedIn.server.requests.count { $0 == "POST /v1/calendar/events" } == 2)
+        let matchingEvents = model.range.value?.events.filter { $0.title == "Sample review" }
+        #expect(matchingEvents?.count == 1)
+        let confirmed = try #require(model.event(saved.id))
+        #expect(confirmed == saved)
+
+        #expect(await model.delete(confirmed))
         #expect(model.event(saved.id) == nil)
+        let deletePath = "DELETE /v1/calendar/events/\(saved.id.uuidString.lowercased())"
+        #expect(await signedIn.server.requests.count { $0 == deletePath } == 1)
+        let finalKeys = await signedIn.server.writeKeys
+        #expect(finalKeys.count == 3 && Array(finalKeys.prefix(2)) == replayKeys && finalKeys.last != replayKeys.last)
     }
 }

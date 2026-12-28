@@ -14,15 +14,21 @@ final class DetailsRequestModel {
 
     init(context: HRFeatureContext) {
         self.context = context
+        let api = context.ownAPI(.requests)
         write = SafeWrite { draft, key in
-            await context.api.sendDetails(context.scope, key: key, draft)
+            await api.sendDetails(context.scope, key: key, draft)
+        }
+        _ = context.onRetirement { [weak self] in
+            self?.write.retire()
+            self?.value = ""
+            self?.reason = ""
         }
     }
 
     /// Nil until there is something to send. The server says what else is wrong.
     var draft: DetailsChangeDraft? {
         let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return nil }
+        guard context.admitsOwn(.requests), !value.isEmpty else { return nil }
         return DetailsChangeDraft(
             field: field, value: value, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines)
         )
@@ -30,7 +36,7 @@ final class DetailsRequestModel {
 
     /// A clean form, unless a send is still waiting to be checked.
     func compose() {
-        guard write.unconfirmedDraft == nil, !write.isSending else { return }
+        guard context.admitsOwn(.requests), write.unconfirmedDraft == nil, !write.isSending else { return }
         write.clear()
         field = .phone
         value = ""

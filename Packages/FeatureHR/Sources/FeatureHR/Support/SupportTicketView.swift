@@ -6,29 +6,31 @@ struct SupportTicketView: View {
     @Bindable var model: SupportThreadModel
     let copy: WorkCopy
 
-    private var ticket: SupportTicket {
-        model.thread.value?.ticket ?? model.ticket
-    }
-
     var body: some View {
         List {
-            summary
-            Section(copy("body")) {
-                Text(ticket.body)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            // Not found means the case is somebody else's: there is no thread to show or answer.
-            if model.thread.problem?.kind != .notFound {
-                replies
+            if let thread = model.thread.value {
+                summary(thread.ticket)
+                Section(copy("body")) {
+                    Text(thread.ticket.body)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Section(copy("thread")) {
+                    MessageThread(entries: thread.messages.map(entry), language: copy.language)
+                    if model.canReply { answer }
+                }
+            } else {
+                LiveStateView(model.thread, language: copy.language, retry: model.load) { _ in
+                    EmptyView()
+                }
             }
         }
         .navigationTitle(copy("title"))
-        .task(id: ticket.id) { await model.load() }
+        .task(id: model.ticketID) { await model.load() }
         .refreshable { await model.load() }
     }
 
-    private var summary: some View {
+    private func summary(_ ticket: SupportTicket) -> some View {
         Section {
             Text(ticket.subject)
                 .font(Font.five.headline)
@@ -39,18 +41,6 @@ struct SupportTicketView: View {
             LabeledContent(copy("severity"), value: SupportText.severity(ticket.severity, copy))
             Text(copy("sent", copy.day(of: ticket.createdAt)))
                 .foregroundStyle(Color.five.inkSecondary)
-        }
-    }
-
-    private var replies: some View {
-        Section(copy("thread")) {
-            LiveStateView(
-                model.thread, language: copy.language, retry: { await model.load() },
-                content: { thread in
-                    MessageThread(entries: thread.messages.map(entry), language: copy.language)
-                    answer
-                }
-            )
         }
     }
 
