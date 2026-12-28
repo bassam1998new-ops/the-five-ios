@@ -195,7 +195,7 @@ final class RoleFormModel {
         let fields = changes
         guard let original else { return await create(fields, owner) }
         let id = original.id
-        let result = await update.run(
+        let result: Result<HiringRole, APIProblem>? = await update.run(
             owner.context, intent: .fields(original, fields), retryReview: { [weak owner] in
                 await owner?.reviewRole(original) ?? .failure(APIProblem(.denied))
             }, send: { [weak owner] key in
