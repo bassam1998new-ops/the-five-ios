@@ -37,7 +37,9 @@ struct SpaceView: View {
     }
 
     var body: some View {
-        TabView(selection: Binding(get: { tab ?? tabs.first ?? .home }, set: select)) {
+        TabView(selection: Binding<HRSpaceTab>(
+            get: { tab ?? tabs.first ?? .home }, set: { target in select(target) }
+        )) {
             ForEach(tabs, id: \.self) { tab in
                 NavigationStack(path: Binding(get: { paths[tab] ?? [] }, set: { setPath($0, for: tab) })) {
                     root(of: tab)

@@ -87,10 +87,11 @@ private final class DossierFixture {
     init(holding target: String) async throws {
         me = try await SignedIn(.owner, server: PreviewServer(enabling: Self.features))
         wire = HeldDossierWire(server: me.server, target: target)
-        let connection = try #require(ServerConnection(
+        let candidate = ServerConnection(
             address: "https://preview.example.invalid", build: 1, observability: Observability(),
             language: { "en" }, transport: wire
-        ))
+        )
+        let connection = try #require(candidate)
         let reports = DossierReports()
         self.reports = reports
         let authority = try #require(await me.session.authority(for: me.scope))

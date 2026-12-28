@@ -36,10 +36,11 @@ struct CheckinScopedAccessTests {
         let me = try await SignedIn(.employee, server: PreviewServer(enabling: ["checkin"]))
         let admission = CheckinWireAdmission()
         let transport = RetiringCheckinWire(server: me.server, admission: admission)
-        let connection = try #require(ServerConnection(
+        let candidate = ServerConnection(
             address: "https://preview.example.invalid", build: 1, observability: Observability(),
             language: { "en" }, transport: transport
-        ))
+        )
+        let connection = try #require(candidate)
         let access = connection.api(authorization: me.session).checkinAccess(me.scope) { admission.allowed }
         let id = UUID().uuidString.lowercased()
         let path = write ? "POST /v1/checkin/attempts" : "GET /v1/checkin/attempts/\(id)"
