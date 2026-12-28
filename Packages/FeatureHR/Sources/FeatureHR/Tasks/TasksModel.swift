@@ -128,8 +128,11 @@ final class TasksModel {
         case let .success(page):
             var rows = previous
             for task in page.tasks {
-                if let index = rows.firstIndex(where: { $0.id == task.id }) { rows[index] = task }
-                else { rows.append(task) }
+                if let index = rows.firstIndex(where: { $0.id == task.id }) {
+                    rows[index] = task
+                } else {
+                    rows.append(task)
+                }
             }
             nextOffset = page.nextOffset
             target.replace(rows)

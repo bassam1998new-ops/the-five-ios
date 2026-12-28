@@ -65,8 +65,11 @@ struct PersonView: View {
         }
         .frame(minHeight: CGFloat.five.minTapTarget)
         .accessibilityIdentifier("person-record-sections")
-        if textSize.isAccessibilitySize { picker.pickerStyle(.menu) }
-        else { picker.pickerStyle(.segmented) }
+        if textSize.isAccessibilitySize {
+            picker.pickerStyle(.menu)
+        } else {
+            picker.pickerStyle(.segmented)
+        }
     }
 
     private func areaName(_ area: PersonRecordArea) -> String {

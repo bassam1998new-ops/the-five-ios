@@ -24,8 +24,9 @@ public final class PersonFormModel {
     ) {
         self.context = context
         id = person?.id
-        original = person.map(PersonDetails.init) ?? PersonDetails()
-        draft = original
+        let initialDetails = person.map(PersonDetails.init) ?? PersonDetails()
+        original = initialDetails
+        draft = initialDetails
         self.onSaved = onSaved
         self.stillCurrent = stillCurrent
         let id = person?.id

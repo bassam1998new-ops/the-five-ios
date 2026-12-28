@@ -33,8 +33,11 @@ struct ApplicationInterviewsPage: View {
         .navigationTitle(copy("interviews.title"))
         .onAppear { isVisible = true }
         .task(id: isVisible && scenePhase != .background) {
-            if isVisible, scenePhase != .background { await model.activate(owner: displayOwner) }
-            else { model.deactivate(owner: displayOwner) }
+            if isVisible, scenePhase != .background {
+                await model.activate(owner: displayOwner)
+            } else {
+                model.deactivate(owner: displayOwner)
+            }
         }
         .refreshable { await model.load() }
         .onDisappear {

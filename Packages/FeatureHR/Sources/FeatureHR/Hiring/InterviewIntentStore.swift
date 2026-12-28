@@ -192,8 +192,11 @@ final class InterviewIntent {
         }
         let receipt = retry ? await write.retry() : await write.send(draft)
         guard !isRetired else { return }
-        if receipt != nil { notice = .confirmed }
-        else if write.isSaved { notice = .earlierReceipt }
+        if receipt != nil {
+            notice = .confirmed
+        } else if write.isSaved {
+            notice = .earlierReceipt
+        }
     }
 
     func retire() {

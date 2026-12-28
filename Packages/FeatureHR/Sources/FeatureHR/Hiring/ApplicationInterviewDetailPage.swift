@@ -42,8 +42,11 @@ struct ApplicationInterviewDetailPage: View {
         .navigationTitle(copy("interview.title"))
         .onAppear { isVisible = true }
         .task(id: isVisible && scenePhase != .background) {
-            if isVisible, scenePhase != .background { await model.activate(owner: displayOwner) }
-            else { model.deactivate(owner: displayOwner) }
+            if isVisible, scenePhase != .background {
+                await model.activate(owner: displayOwner)
+            } else {
+                model.deactivate(owner: displayOwner)
+            }
         }
         .onDisappear {
             isVisible = false
