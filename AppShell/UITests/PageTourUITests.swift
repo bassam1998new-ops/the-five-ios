@@ -53,16 +53,14 @@ private extension PageTourUITests {
         return oneHittable(bars, note: "visible native tab bar")
     }
 
-    /// One element-bound collection prior to each tab tap. Sorting preserves duplicate identities;
+    /// Each observation uses an element-bound collection. Sorting preserves duplicate identities;
     /// the actual matching button, not a newly evaluated index or first match, receives the tap.
     func tabButton(
         _ tab: TourTab, among tabs: [TourTab], bar: XCUIElement, journey: AppJourney, management: Bool
     ) -> XCUIElement? {
-        let buttons = bar.buttons.allElementsBoundByAccessibilityElement.map {
-            (element: $0, identity: journey.nativeTabIdentity($0, management: management))
-        }
-        let actual = buttons.reduce(into: [String]()) { $0.append($1.identity) }.sorted()
         let expected = tabs.map { "\($0.symbol):\($0.root.title(journey.language))" }.sorted()
+        let buttons = journey.nativeTabObservations(in: bar, expected: expected, management: management)
+        let actual = buttons.map(\.identity).sorted()
         guard actual == expected else {
             XCTFail("Expected exact native tab identities \(expected), got \(actual)")
             return nil

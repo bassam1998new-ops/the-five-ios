@@ -96,6 +96,47 @@ struct AppJourney {
         return "\(identifier):\(label)"
     }
 
+    struct NativeTabObservation {
+        let element: XCUIElement
+        let identity: String
+    }
+
+    /// A launch snapshot may expose the Arabic People label before its native symbol identity arrives.
+    /// Only that exact incomplete collection may settle; all identities must still match before tapping.
+    func nativeTabObservations(
+        in bar: XCUIElement, expected: [String], management: Bool
+    ) -> [NativeTabObservation] {
+        var observations = readNativeTabObservations(in: bar, management: management)
+        guard management, language == "ar", expected.contains("person.2:الأشخاص") else { return observations }
+        let incomplete = expected.map { $0 == "person.2:الأشخاص" ? ":الأشخاص" : $0 }.sorted()
+        guard observations.map(\.identity).sorted() == incomplete else { return observations }
+        let initialFrame = bar.frame
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline {
+            RunLoop.current.run(until: min(deadline, Date().addingTimeInterval(0.25)))
+            guard let currentBar = sameVisibleNativeTabBar(frame: initialFrame) else { return observations }
+            observations = readNativeTabObservations(in: currentBar, management: management)
+            if observations.map(\.identity).sorted() != incomplete { return observations }
+        }
+        return observations
+    }
+
+    private func readNativeTabObservations(in bar: XCUIElement, management: Bool) -> [NativeTabObservation] {
+        bar.buttons.allElementsBoundByAccessibilityElement.map {
+            NativeTabObservation(element: $0, identity: nativeTabIdentity($0, management: management))
+        }
+    }
+
+    private func sameVisibleNativeTabBar(frame initialFrame: CGRect) -> XCUIElement? {
+        let viewport = app.frame
+        let bars = app.tabBars.allElementsBoundByAccessibilityElement.filter { element in
+            let frame = element.frame
+            return !frame.isEmpty && !frame.isNull && !frame.isInfinite && frame.intersects(viewport)
+        }
+        guard bars.count == 1, let bar = bars.first, bar.isHittable, bar.frame == initialFrame else { return nil }
+        return bar
+    }
+
     /// The last tab is the person's own page in the employee space.
     func openLastTab() {
         let bar = app.tabBars.firstMatch
