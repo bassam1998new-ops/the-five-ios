@@ -41,7 +41,7 @@ public extension FiveLocalization {
         return template.replacingOccurrences(of: "%@", with: number)
     }
 
-    internal static func pluralCategory(count: Int, language: FiveAppLanguage) -> String {
+    static func pluralCategory(count: Int, language: FiveAppLanguage) -> String {
         if language == .english {
             return count == 1 ? "one" : "other"
         }

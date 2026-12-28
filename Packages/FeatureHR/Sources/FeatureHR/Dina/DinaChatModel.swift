@@ -1,0 +1,265 @@
+import CoreNetwork
+import Foundation
+import Observation
+
+/// One chat on screen and the answer arriving in it. Everything here is held in memory only.
+@MainActor
+@Observable
+final class DinaChatModel {
+    enum AnswerState: Equatable {
+        case thinking, answering, complete
+        case stopped(serverUnsure: Bool)
+        case cutOff
+        case refused(String?)
+        case overLimit(String?)
+        case failed(APIProblem)
+
+        var isRunning: Bool {
+            self == .thinking || self == .answering
+        }
+    }
+
+    struct Entry: Identifiable, Equatable {
+        let id: UUID
+        let mine: Bool
+        var text: String
+        /// Nil for the person's own messages and for saved ones.
+        var state: AnswerState?
+        /// The message this answers, so it can be sent again on request.
+        var prompt: String?
+    }
+
+    struct Announcement: Equatable {
+        let id: UUID
+        let text: String
+    }
+
+    typealias Ask = @MainActor (DinaAsk) -> AsyncStream<DinaStreamEvent>
+
+    static let promptLimit = 8000
+
+    private(set) var entries: [Entry] = []
+    private(set) var conversationID: UUID?
+    private(set) var limits: DinaLimits?
+    /// Saved messages of an opened chat.
+    private(set) var history = LiveLoad<[DinaMessage]>()
+    /// Read out once when an answer ends, instead of every word.
+    private(set) var announcement: Announcement?
+    var draft = ""
+
+    @ObservationIgnored var accessLost: @MainActor () -> Void = {}
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var current: (entry: UUID, run: UUID?)?
+    @ObservationIgnored private let context: HRFeatureContext
+    @ObservationIgnored private let ask: Ask
+
+    init(context: HRFeatureContext, ask: Ask? = nil) {
+        self.context = context
+        self.ask = ask ?? { [context] in context.api.dinaAnswer(context.scope, $0) }
+    }
+
+    deinit {
+        task?.cancel()
+    }
+
+    var copy: DinaCopy {
+        DinaCopy(language: context.language)
+    }
+
+    var isAnswering: Bool {
+        entries.last?.state?.isRunning == true
+    }
+
+    var isTooLong: Bool {
+        draft.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > Self.promptLimit
+    }
+
+    private var isHistoryReady: Bool {
+        !history.isLoading && history.problem == nil
+    }
+
+    var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isTooLong && !isAnswering
+            && isHistoryReady && limits?.isReached != true
+    }
+
+    /// Only the latest answer that broke off or never arrived can be asked for again.
+    func canSendAgain(_ entry: Entry) -> Bool {
+        guard entry.id == entries.last?.id, limits?.isReached != true else { return false }
+        switch entry.state {
+        case .cutOff, .failed: return true
+        default: return false
+        }
+    }
+
+    func loadLimits() async {
+        switch await context.api.dinaLimits(context.scope) {
+        case let .success(value): limits = value
+        case let .failure(problem):
+            // A count that may be out of date is not shown.
+            limits = nil
+            // Only the owner and HR may see usage, so a refusal just leaves it out.
+            if problem.kind != .denied {
+                note(problem)
+            }
+        }
+    }
+
+    func startNew() async {
+        let running = halt()
+        clear()
+        await cancel(running)
+    }
+
+    func open(_ id: UUID) async {
+        guard id != conversationID || entries.isEmpty else { return }
+        let running = halt()
+        clear()
+        conversationID = id
+        await cancel(running)
+        await reloadHistory()
+    }
+
+    func reloadHistory() async {
+        guard let id = conversationID else { return }
+        let history = history
+        let problem = await history.load { [context] in
+            await context.api.dinaMessages(context.scope, conversationID: id)
+        }
+        guard conversationID == id, self.history === history else { return }
+        if let problem {
+            note(problem)
+        } else if entries.isEmpty, let messages = history.value {
+            entries = messages.map { Entry(id: $0.id, mine: $0.author == .person, text: $0.text) }
+        }
+    }
+
+    func send() async {
+        guard canSend else { return }
+        let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = ""
+        await start(prompt)
+    }
+
+    /// Always a tap by the person: the server may already hold the first copy.
+    func sendAgain(_ entry: Entry) async {
+        guard canSendAgain(entry), let prompt = entry.prompt else { return }
+        await start(prompt)
+    }
+
+    func stop() async {
+        await cancel(halt())
+    }
+
+    /// Ends the answer on this screen at once. Returns what may still be running on the server.
+    private func halt() -> (entry: UUID, run: UUID?)? {
+        guard let running = current, isAnswering else { return nil }
+        current = nil
+        task?.cancel()
+        finish(running.entry, .stopped(serverUnsure: false))
+        return running
+    }
+
+    private func cancel(_ halted: (entry: UUID, run: UUID?)?) async {
+        guard let halted, let run = halted.run else { return }
+        let result = await context.api.cancelDinaRun(context.scope, key: UUID(), runID: run)
+        // "Not found" means the run already ended, so there is nothing left running.
+        if case let .failure(problem) = result, ![.notFound, .savedEarlier].contains(problem.kind) {
+            finish(halted.entry, .stopped(serverUnsure: true))
+            note(problem)
+        }
+    }
+
+    /// The person may no longer see any of this.
+    func forget() {
+        task?.cancel()
+        current = nil
+        clear()
+        limits = nil
+    }
+
+    private func clear() {
+        entries = []
+        draft = ""
+        conversationID = nil
+        history = LiveLoad()
+        announcement = nil
+    }
+
+    private func start(_ prompt: String) async {
+        let answer = UUID()
+        entries.append(Entry(id: UUID(), mine: true, text: prompt))
+        entries.append(Entry(id: answer, mine: false, text: "", state: .thinking, prompt: prompt))
+        current = (answer, nil)
+        let events = ask(DinaAsk(prompt: prompt, conversationID: conversationID, isArabic: context.isArabic))
+        let task = Task { [weak self] in
+            for await event in events {
+                guard !Task.isCancelled, self?.current?.entry == answer else { return }
+                self?.apply(event, to: answer)
+            }
+            // Closed without saying how it ended.
+            if self?.current?.entry == answer {
+                self?.end(answer, .cutOff)
+            }
+        }
+        self.task = task
+        await task.value
+        // An emptied chat means access was lost or the person moved on.
+        if !entries.isEmpty {
+            await loadLimits()
+        }
+    }
+
+    private func apply(_ event: DinaStreamEvent, to answer: UUID) {
+        switch event {
+        case let .started(run, conversation):
+            current = (answer, run)
+            conversationID = conversation
+        case let .text(text):
+            guard let index = entries.firstIndex(where: { $0.id == answer }) else { return }
+            entries[index].text += text
+            entries[index].state = .answering
+        case let .ended(ending):
+            end(answer, ending)
+        }
+    }
+
+    private func end(_ answer: UUID, _ ending: DinaEnding) {
+        current = nil
+        let isEmpty = entries.first { $0.id == answer }?.text.isEmpty != false
+        switch ending {
+        case .complete: finish(answer, isEmpty ? .cutOff : .complete)
+        case .stopped: finish(answer, .stopped(serverUnsure: false))
+        case .cutOff: finish(answer, .cutOff)
+        case let .refused(message): giveBack(answer, .refused(message))
+        case let .overLimit(message): giveBack(answer, .overLimit(message))
+        case let .failed(problem):
+            finish(answer, .failed(problem))
+            note(problem)
+        }
+    }
+
+    /// Nothing was answered, so the message goes back to the box to be changed or kept for later.
+    private func giveBack(_ answer: UUID, _ state: AnswerState) {
+        if draft.isEmpty, let entry = entries.first(where: { $0.id == answer }), entry.text.isEmpty {
+            draft = entry.prompt ?? ""
+        }
+        finish(answer, state)
+    }
+
+    private func finish(_ answer: UUID, _ state: AnswerState) {
+        guard let index = entries.firstIndex(where: { $0.id == answer }) else { return }
+        entries[index].state = state
+        let text = copy.note(state) ?? copy("announce.complete")
+        announcement = Announcement(id: UUID(), text: text)
+    }
+
+    private func note(_ problem: APIProblem) {
+        guard [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        if problem.kind != .updateRequired {
+            forget()
+            accessLost()
+        }
+        context.report(problem)
+    }
+}

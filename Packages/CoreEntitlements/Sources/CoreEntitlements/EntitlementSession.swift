@@ -50,6 +50,7 @@ public struct EntitlementSession: Equatable, Sendable {
     public let validUntil: Date?
     private let products: [ProductID: EntitlementProductGrant]
     private let capabilities: Set<String>
+    private let hrSpaceGrants: [HRSpace: HRSpaceGrant]
     private let valid: Bool
 
     /// The default snapshot denies everything.
@@ -58,6 +59,7 @@ public struct EntitlementSession: Equatable, Sendable {
         validUntil = nil
         products = [:]
         capabilities = []
+        hrSpaceGrants = [:]
         valid = false
     }
 
@@ -65,7 +67,8 @@ public struct EntitlementSession: Equatable, Sendable {
         scope: EntitlementScope,
         validUntil: Date,
         products: [EntitlementProductGrant],
-        capabilities: Set<String>
+        capabilities: Set<String>,
+        hrSpaceGrants: [HRSpaceGrant] = []
     ) {
         self.scope = scope
         self.validUntil = validUntil
@@ -77,7 +80,14 @@ public struct EntitlementSession: Equatable, Sendable {
         }
         self.products = byProduct
         self.capabilities = capabilities
-        valid = scope.isValid && !duplicate && !capabilities.contains {
+        var bySpace: [HRSpace: HRSpaceGrant] = [:]
+        var validSpaces = true
+        for grant in hrSpaceGrants {
+            let previous = bySpace.updateValue(grant, forKey: grant.space)
+            validSpaces = validSpaces && previous == nil && grant.isValid
+        }
+        self.hrSpaceGrants = bySpace
+        valid = scope.isValid && !duplicate && validSpaces && !capabilities.contains {
             $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
@@ -95,6 +105,12 @@ public struct EntitlementSession: Equatable, Sendable {
             return .hidden
         }
         return products[product]?.visibility ?? .hidden
+    }
+
+    /// Separate, explicit HR space authority. Missing or hidden authority denies all spaces.
+    public func hrSpaceGrant(for space: HRSpace, at now: Date = .now) -> HRSpaceGrant? {
+        guard visibility(of: .hr, at: now) == .enabled else { return nil }
+        return hrSpaceGrants[space]
     }
 
     public func isLinked(_ product: ProductID, with other: ProductID, at now: Date = .now) -> Bool {

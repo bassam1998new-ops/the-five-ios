@@ -303,7 +303,7 @@ def imported_feature_modules(source: str) -> list[str]:
 
 def source_owner(relative: Path) -> str | None:
     parts = relative.parts
-    if len(parts) >= 2 and parts[0] == "AppShell" and parts[1] in {"Sources", "Tests"}:
+    if len(parts) >= 2 and parts[0] == "AppShell" and parts[1] in {"Sources", "Tests", "UnitTests"}:
         return "AppShell"
     if len(parts) >= 2 and parts[0] == "Packages" and parts[1] in FEATURE_SET:
         return parts[1]
@@ -432,7 +432,17 @@ def pbxproj_file_violations(repo_root: Path) -> list[str]:
     pbxproj = repo_root / "AppShell" / "AppShell.xcodeproj" / "project.pbxproj"
     if not pbxproj.is_file():
         return [f"missing {pbxproj.relative_to(repo_root)}"]
-    return pbxproj_violations(pbxproj.read_text())
+    text = pbxproj.read_text()
+    return pbxproj_violations(text) + left_out_files(repo_root, text)
+
+
+def left_out_files(repo_root: Path, pbxproj_text: str) -> list[str]:
+    """A Swift file the project does not list is never compiled, and a test in it never runs."""
+    return [
+        f"pbxproj: {path.relative_to(repo_root)} is not in the project"
+        for path in sorted((repo_root / "AppShell").rglob("*.swift"))
+        if f"/* {path.name} in Sources */," not in pbxproj_text
+    ]
 
 
 def collect_violations(repo_root: Path, describe_graphs: bool = True) -> list[str]:

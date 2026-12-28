@@ -22,6 +22,9 @@ public struct EntitlementRefresh: Equatable, Hashable, Sendable {
 public struct EntitlementStore: Equatable, Sendable {
     public private(set) var scope: EntitlementScope?
     public private(set) var state: EntitlementState = .signedOut
+    /// Changes on each accepted snapshot, even if its identity and grants compare equal.
+    /// Any in-flight refresh or retired scope clears it.
+    public private(set) var authorityRevision: UUID?
     private var pending: EntitlementRefresh?
 
     public init() {}
@@ -31,12 +34,14 @@ public struct EntitlementStore: Equatable, Sendable {
             return
         }
         scope = next
+        authorityRevision = nil
         pending = nil
         state = next == nil ? .signedOut : .unavailable
     }
 
     /// Hide access and drop in-flight authority when a scene leaves the foreground.
     public mutating func invalidate() {
+        authorityRevision = nil
         pending = nil
         state = scope == nil ? .signedOut : .unavailable
     }
@@ -49,6 +54,7 @@ public struct EntitlementStore: Equatable, Sendable {
         }
         let ticket = EntitlementRefresh(scope: scope)
         pending = ticket
+        authorityRevision = nil
         state = .loading
         return ticket
     }
@@ -68,6 +74,7 @@ public struct EntitlementStore: Equatable, Sendable {
             state = .unavailable
             return false
         }
+        authorityRevision = UUID()
         state = .ready(snapshot)
         return true
     }
@@ -95,6 +102,7 @@ public struct EntitlementStore: Equatable, Sendable {
         guard case .ready = state, session(at: now) == nil else {
             return false
         }
+        authorityRevision = nil
         state = .unavailable
         return true
     }

@@ -1,4 +1,5 @@
 @testable import DesignSystem
+import Foundation
 import Testing
 
 struct ContrastTests {
@@ -75,6 +76,23 @@ struct ContrastTests {
         #expect(leaveDark.red == 0xB8)
         #expect(leaveDark.green == 0x86)
         #expect(leaveDark.blue == 0x0B)
+    }
+
+    @Test func whiteSymbolsReadOnEveryIconTile() throws {
+        for name in moduleAccentNames + ["primaryAction", "inkTertiary"] {
+            for tile in try [AssetCatalog.appearances(named: name).light, AssetCatalog.appearances(named: name).dark] {
+                let ratio = FiveContrast.ratio(foreground: FiveSRGB(red: 1, green: 1, blue: 1), background: tile.srgb)
+                #expect(ratio >= 3.0, "white on \(name): \(ratio)")
+            }
+        }
+    }
+
+    @Test func dinaPicturesAreInTheCatalog() {
+        let brand = TokenFixture.colorsXcassetsURL.deletingLastPathComponent().appendingPathComponent("Brand.xcassets")
+        for pose in DinaPortrait.Pose.allCases {
+            let picture = brand.appendingPathComponent("\(pose.rawValue).imageset/\(pose.rawValue).jpg")
+            #expect(FileManager.default.fileExists(atPath: picture.path), "\(pose)")
+        }
     }
 
     private var moduleAccentNames: [String] {

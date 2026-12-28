@@ -16,13 +16,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    name: Lint, test, and build
-    runs-on: macos-26-intel
-    timeout-minutes: 75
+  verify:
+    # Quality and 70 native AppShell tests; shard B runs the other 27 in parallel.
+    name: Quality and native QA A
+    # Standard public Apple Silicon runner; availability is not guaranteed.
+    runs-on: macos-26
+    timeout-minutes: 360
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Verify exact checkout SHA
+        id: exact_sha
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$GITHUB_SHA"
+          echo "Checkout SHA: $actual_sha"
 
       - name: Secret and public-repo hygiene scan
         run: |
@@ -128,6 +141,7 @@ jobs:
           PY
 
       - name: Select Xcode with Swift 6.2 or newer
+        id: xcode
         run: |
           set -euo pipefail
           selected=""
@@ -157,6 +171,7 @@ jobs:
           swift --version
 
       - name: Restore SwiftPM cache
+        id: cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -173,9 +188,9 @@ jobs:
             Packages/FeatureWorkplace/.build
             ~/Library/Caches/org.swift.swiftpm
             ~/Library/org.swift.swiftpm
-          key: ${{ runner.os }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            ${{ runner.os }}-${{ runner.arch }}-spm-
 
       - name: Module boundary unit tests
         run: |
@@ -193,6 +208,7 @@ jobs:
           set -euo pipefail
           ./scripts/sync-openapi.sh --check
           ./scripts/test-sync-openapi.sh
+          python3 -m unittest scripts/test_compose_openapi.py
 
       - name: CoreNetwork OpenAPI build
         run: |
@@ -202,7 +218,7 @@ jobs:
       - name: Install SwiftLint
         run: |
           set -euo pipefail
-          # macos-26-intel preinstalls SwiftLint. Homebrew bottles ship only the
+          # macos-26 preinstalls SwiftLint. Homebrew bottles ship only the
           # current formula; versioned swiftlint formulae are not available.
           if ! command -v swiftlint >/dev/null 2>&1; then
             brew install swiftlint
@@ -217,12 +233,14 @@ jobs:
       - name: Install SwiftFormat
         run: |
           set -euo pipefail
-          # macos-26-intel preinstalls SwiftFormat. Homebrew bottles ship only the
-          # current formula; versioned swiftformat formulae are not available.
-          if ! command -v swiftformat >/dev/null 2>&1; then
-            brew install swiftformat
-          fi
-          swiftformat --version
+          # One version everywhere: each release adds rules that would fail untouched files.
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/swiftformat.zip" \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.8/swiftformat.zip
+          echo "0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b  $RUNNER_TEMP/swiftformat.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/tools"
+          unzip -qo "$RUNNER_TEMP/swiftformat.zip" -d "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/swiftformat" --version
 
       - name: SwiftFormat
         run: |
@@ -234,18 +252,84 @@ jobs:
         run: ./scripts/test-packages.sh
 
       - name: Simulator evidence unit tests
-        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_employee_journey_evidence.py
+        run: python3 -m unittest scripts/test_simulator_evidence.py scripts/test_app_evidence.py scripts/test_native_batches.py
 
-  simulator_qa:
-    name: Simulator launch and UI smoke
-    runs-on: macos-26-intel
-    # Cold simulator boot and the pinned OpenAPI toolchain can take longer than the tests.
-    timeout-minutes: 75
+      # Build once, then use a fresh job-owned simulator for each disjoint batch.
+      - name: Prepare native build A
+        id: prepare_a
+        if: ${{ !cancelled() && steps.exact_sha.outcome == 'success' && steps.xcode.outcome == 'success' && steps.cache.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/ci-simulator-qa.sh prepare a
+
+      # The hosted unit target and UI runner start on separate job-owned simulators.
+      - name: Run native batch a-unit
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch a-unit
+
+      - name: Deliver unit-only native evidence a-unit
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-a-unit
+          path: ${{ runner.temp }}/app-previews-a-unit
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Run native batch a-foundation
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch a-foundation
+
+      - name: Deliver named screenshots a-foundation
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-a-foundation
+          path: ${{ runner.temp }}/app-previews-a-foundation
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Run native batch a-management
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch a-management
+
+      - name: Deliver named screenshots a-management
+        if: ${{ !cancelled() && steps.prepare_a.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-a-management
+          path: ${{ runner.temp }}/app-previews-a-management
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  native_b:
+    name: Native QA B
+    runs-on: macos-26
+    timeout-minutes: 360
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      - name: Verify exact checkout SHA
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$GITHUB_SHA"
+          echo "Checkout SHA: $actual_sha"
 
       - name: Select Xcode with Swift 6.2 or newer
         run: |
@@ -276,18 +360,239 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Boot, install, launch, and run the AppShell UI test
+      - name: Restore SwiftPM cache (read only)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            Packages/CoreAuth/.build
+            Packages/CoreContracts/.build
+            Packages/CoreEntitlements/.build
+            Packages/CoreNetwork/.build
+            Packages/CoreObservability/.build
+            Packages/DesignSystem/.build
+            Packages/FeatureAuth/.build
+            Packages/FeatureFinance/.build
+            Packages/FeatureHR/.build
+            Packages/FeatureWorkplace/.build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-spm-
+
+      # Build once, then use a fresh job-owned simulator for each disjoint batch.
+      - name: Prepare native build B
+        id: prepare_b
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/ci-simulator-qa.sh prepare b
+
+      - name: Run native batch b-pages
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' }}
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
-        run: bash scripts/ci-simulator-qa.sh
+        run: bash scripts/ci-simulator-qa.sh batch b-pages
 
-      - name: Deliver only bounded synthetic employee checkpoints
-        if: always() && !github.event.repository.private
+      - name: Deliver named screenshots b-pages
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' && !github.event.repository.private }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-employee-journey-previews
-          path: ${{ runner.temp }}/employee-journey-previews
-          if-no-files-found: ignore
+          name: native-app-previews-batch-b-pages
+          path: ${{ runner.temp }}/app-previews-b-pages
+          if-no-files-found: error
           retention-days: 1
           compression-level: 0
+
+      - name: Run native batch b-people
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch b-people
+
+      - name: Deliver named screenshots b-people
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-b-people
+          path: ${{ runner.temp }}/app-previews-b-people
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Run native batch b-worktools
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch b-worktools
+
+      - name: Deliver named screenshots b-worktools
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-b-worktools
+          path: ${{ runner.temp }}/app-previews-b-worktools
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Run native batch b-work
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' }}
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PUBLIC_JOURNEY_EVIDENCE: ${{ !github.event.repository.private }}
+        run: bash scripts/ci-simulator-qa.sh batch b-work
+
+      - name: Deliver named screenshots b-work
+        if: ${{ !cancelled() && steps.prepare_b.outcome == 'success' && !github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews-batch-b-work
+          path: ${{ runner.temp }}/app-previews-b-work
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    # The device Release took 178 minutes on Intel; do not spend that budget on simulator or test failures.
+    name: Unsigned iOS device Release
+    runs-on: macos-26-intel
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Verify exact checkout SHA
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$GITHUB_SHA"
+          echo "Checkout SHA: $actual_sha"
+
+      - name: Select Xcode with Swift 6.2 or newer
+        run: |
+          set -euo pipefail
+          selected=""
+          best_version="0"
+          for app in /Applications/Xcode_*.app /Applications/Xcode.app; do
+            [ -d "$app" ] || continue
+            version="$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | awk '/^Xcode / { print $2 }')"
+            [ -n "$version" ] || continue
+            major="${version%%.*}"
+            if [ "$major" -ge 26 ]; then
+              if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+                best_version="$version"
+                selected="$app"
+              fi
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "No installed Xcode supports Swift 6.2 / swift-tools-version 6.2."
+            for app in /Applications/Xcode*.app; do
+              [ -e "$app" ] && echo "$app"
+            done
+            exit 1
+          fi
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcodebuild -version
+          swift --version
+
+      - name: Restore SwiftPM cache (read only)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            Packages/CoreAuth/.build
+            Packages/CoreContracts/.build
+            Packages/CoreEntitlements/.build
+            Packages/CoreNetwork/.build
+            Packages/CoreObservability/.build
+            Packages/DesignSystem/.build
+            Packages/FeatureAuth/.build
+            Packages/FeatureFinance/.build
+            Packages/FeatureHR/.build
+            Packages/FeatureWorkplace/.build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-${{ hashFiles('Package.swift', 'Packages/**/Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-spm-
+
+      - name: Build the unsigned release configuration
+        run: ./scripts/ci-release-build.sh
+
+  ci:
+    # The original required check succeeds only when every Mac gate and all public captures pass.
+    name: Lint, test, and build
+    needs: [verify, native_b, release]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Verify exact checkout SHA
+        id: exact_sha
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$GITHUB_SHA"
+          echo "Checkout SHA: $actual_sha"
+
+      - name: Download only named native batches from this run
+        id: download_native
+        if: ${{ !cancelled() && !github.event.repository.private && steps.exact_sha.outcome == 'success' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: native-app-previews-batch-*
+          path: ${{ runner.temp }}/native-batches
+          merge-multiple: false
+
+      - name: Revalidate combined native evidence
+        id: combine_native
+        if: ${{ !cancelled() && !github.event.repository.private && steps.exact_sha.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-batches"
+          python3 scripts/merge_native_evidence.py "$RUNNER_TEMP/native-batches" "$RUNNER_TEMP/app-previews" "$GITHUB_SHA"
+
+      - name: Deliver only named preview screenshots
+        id: upload_native
+        if: ${{ !cancelled() && !github.event.repository.private && steps.exact_sha.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-app-previews
+          path: ${{ runner.temp }}/app-previews
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Require all Mac gates and public evidence to pass
+        if: ${{ !cancelled() }}
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          NATIVE_B_RESULT: ${{ needs.native_b.result }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+          PUBLIC_EVIDENCE: ${{ !github.event.repository.private }}
+          DOWNLOAD_RESULT: ${{ steps.download_native.outcome }}
+          COLLECT_RESULT: ${{ steps.combine_native.outcome }}
+          UPLOAD_RESULT: ${{ steps.upload_native.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'Quality and native QA A: %s\n' "$VERIFY_RESULT"
+          printf 'Native QA B: %s\n' "$NATIVE_B_RESULT"
+          printf 'Unsigned iOS device Release: %s\n' "$RELEASE_RESULT"
+          test "$VERIFY_RESULT" = success && test "$NATIVE_B_RESULT" = success && test "$RELEASE_RESULT" = success || exit 1
+          if [[ "$PUBLIC_EVIDENCE" == true ]]; then
+            printf 'Named native evidence download/validation/upload: %s/%s/%s\n' "$DOWNLOAD_RESULT" "$COLLECT_RESULT" "$UPLOAD_RESULT"
+            test "$DOWNLOAD_RESULT" = success && test "$COLLECT_RESULT" = success && test "$UPLOAD_RESULT" = success
+          fi

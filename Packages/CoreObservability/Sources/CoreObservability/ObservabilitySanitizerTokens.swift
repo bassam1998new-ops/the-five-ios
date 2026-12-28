@@ -272,16 +272,10 @@ extension ObservabilitySanitizer {
     }
 
     private static func isDayMonthYear(groups: [String], separators: [Character]) -> Bool {
-        guard groups.count >= 3, separators.count >= 2 else {
-            return false
-        }
-        guard groups[0].count == 2, groups[1].count == 2, groups[2].count == 4 else {
-            return false
-        }
-        guard separators[0] == "-", separators[1] == "-" else {
-            return false
-        }
-        guard let day = Int(groups[0]), let month = Int(groups[1]) else {
+        guard groups.count >= 3, separators.count >= 2, groups[0].count == 2, groups[1].count == 2,
+              groups[2].count == 4,
+              separators[0] == "-", separators[1] == "-", let day = Int(groups[0]), let month = Int(groups[1])
+        else {
             return false
         }
         return day >= 1 && day <= 31 && month >= 1 && month <= 12

@@ -5,6 +5,8 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
   developmentLanguage: en
+attributes:
+  LastUpgradeCheck: 1600
 packages:
   CoreContracts:
     path: ../Packages/CoreContracts
@@ -26,15 +28,27 @@ packages:
     path: ../Packages/FeatureWorkplace
   FeatureFinance:
     path: ../Packages/FeatureFinance
+  FaceCheckAWS:
+    path: ../Integrations/FaceCheckAWS
+  CrashReportsSentry:
+    path: ../Integrations/CrashReportsSentry
 settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    # Crash reports are off while this is empty. The address comes from a private xcconfig or a build
+    # secret, never from here. SENTRY_ENVIRONMENT is one lowercase word, such as staging.
     SENTRY_DSN: ""
+    SENTRY_ENVIRONMENT: ""
     POSTHOG_PROJECT_KEY: ""
     POSTHOG_HOST: ""
+    # The server origin for this build, for example from a private xcconfig. Empty means the app
+    # stops at its launch check. Never commit a real host here.
+    FIVE_API_BASE_URL: ""
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   AppShell:
     type: application
@@ -53,6 +67,8 @@ targets:
       - package: FeatureHR
       - package: FeatureWorkplace
       - package: FeatureFinance
+      - package: FaceCheckAWS
+      - package: CrashReportsSentry
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: space.thefive.app
@@ -62,14 +78,25 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         GENERATE_INFOPLIST_FILE: YES
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_ALLOWED: YES
     info:
       path: Info.plist
       properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [en, ar]
+        FIVE_API_BASE_URL: "$(FIVE_API_BASE_URL)"
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "The Five uses the camera for the face check, to scan the office code when you check in or out, and to take proof HR asks for."
+        NSMicrophoneUsageDescription: "The Five records sound when you record a video as proof HR asks for."
+        NSLocationWhenInUseUsageDescription: "The Five reads your location when you check in or out, or when HR asks for it, to confirm you are at your workplace."
+        NSFaceIDUsageDescription: "The Five uses Face ID to unlock the app when screen lock is on."
         SENTRY_DSN: "$(SENTRY_DSN)"
+        SENTRY_ENVIRONMENT: "$(SENTRY_ENVIRONMENT)"
         POSTHOG_PROJECT_KEY: "$(POSTHOG_PROJECT_KEY)"
         POSTHOG_HOST: "$(POSTHOG_HOST)"
   AppShellUITests:
@@ -84,7 +111,19 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: space.thefive.app.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: AppShell
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1"
+  AppShellTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - UnitTests
+    dependencies:
+      - target: AppShell
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: space.thefive.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
 schemes:
   AppShell:
     build:
@@ -93,6 +132,7 @@ schemes:
     test:
       config: Debug
       targets:
+        - AppShellTests
         - AppShellUITests
     run:
       config: Debug

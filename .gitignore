@@ -45,3 +45,6 @@ fastlane/test_output
 # Coverage & Logs
 *.xcresult
 *.log
+
+# Python
+__pycache__/

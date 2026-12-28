@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "The Five";
+"NSFaceIDUsageDescription" = "يستخدم The Five بصمة الوجه لفتح التطبيق عند تشغيل قفل الشاشة.";
+"NSCameraUsageDescription" = "يستخدم The Five الكاميرا لفحص الوجه، ولمسح رمز المكتب عند تسجيل الحضور أو الانصراف، ولالتقاط الإثبات الذي تطلبه الموارد البشرية.";
+"NSMicrophoneUsageDescription" = "يسجّل The Five الصوت عندما تسجّل مقطع فيديو كإثبات تطلبه الموارد البشرية.";
+"NSLocationWhenInUseUsageDescription" = "يقرأ The Five موقعك عند تسجيل الحضور أو الانصراف، أو عندما تطلبه الموارد البشرية، للتأكد من وجودك في مكان عملك.";

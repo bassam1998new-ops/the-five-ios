@@ -55,9 +55,8 @@ public enum FiveLocalization {
     }
 
     private static func compiledStrings(language: FiveAppLanguage) -> [String: String]? {
-        guard let url = nativeBundle(language: language)?.url(forResource: "EmployeeJourney", withExtension: "strings")
-        else { return nil }
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let url = nativeBundle(language: language)?.url(forResource: "EmployeeJourney", withExtension: "strings"),
+              let data = try? Data(contentsOf: url) else { return nil }
         return (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: String]
     }
 

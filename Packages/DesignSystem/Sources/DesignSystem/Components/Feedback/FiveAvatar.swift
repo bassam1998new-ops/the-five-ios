@@ -29,6 +29,8 @@ public struct FiveAvatar: View {
     public var body: some View {
         Text(initials)
             .font(Font.five.caption.weight(.semibold))
+            // The circle does not grow, so its letters must not either. The name is next to it.
+            .dynamicTypeSize(...DynamicTypeSize.large)
             .foregroundStyle(Color.five.onPrimaryAction)
             .frame(width: size.points, height: size.points)
             .background(Color.five.avatarInitials, in: Circle())

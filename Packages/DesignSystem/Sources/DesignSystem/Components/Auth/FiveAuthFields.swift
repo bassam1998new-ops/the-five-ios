@@ -129,32 +129,36 @@ public struct FiveAuthField: View {
         switch kind {
         case .email:
             TextField(label, text: $text, prompt: prompt)
-            #if os(iOS)
+                #if os(iOS)
                 .textContentType(.username)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .submitLabel(.next)
-            #endif
+                #endif
                 .autocorrectionDisabled()
                 .focused(focus, equals: .email)
         case .password:
             if passwordVisible {
                 TextField(label, text: $text, prompt: prompt)
-                #if os(iOS)
+                    #if os(iOS)
                     .textContentType(.password)
+                    // An Arabic keyboard would put its own digits in a password.
+                    .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.never)
                     .submitLabel(.go)
-                #endif
+                    #endif
                     .autocorrectionDisabled()
                     .privacySensitive()
                     .focused(focus, equals: .revealedPassword)
             } else {
                 SecureField(label, text: $text, prompt: prompt)
-                #if os(iOS)
+                    #if os(iOS)
                     .textContentType(.password)
+                    // An Arabic keyboard would put its own digits in a password.
+                    .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.never)
                     .submitLabel(.go)
-                #endif
+                    #endif
                     .autocorrectionDisabled()
                     .privacySensitive()
                     .focused(focus, equals: .password)
@@ -263,10 +267,10 @@ public struct FiveVerificationCodeField: View {
     private var codeInput: some View {
         TextField(label, text: normalizedBinding, prompt: Text(placeholder).foregroundStyle(Color.five.inkSecondary))
             .textFieldStyle(.plain)
-        #if os(iOS)
+            #if os(iOS)
             .textContentType(.oneTimeCode)
             .keyboardType(.numberPad)
-        #endif
+            #endif
             .autocorrectionDisabled()
             .font(Font.five.numbers(Font.five.title3))
             .foregroundStyle(unavailable ? Color.five.inkSecondary : Color.five.ink)

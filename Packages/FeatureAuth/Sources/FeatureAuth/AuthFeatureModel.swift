@@ -11,6 +11,7 @@ public enum AuthFeatureStep: Equatable, Sendable {
     case mfa
     case mfaUnavailable
     case termsRequired
+    case refused(SessionRefusal)
     case sessionUnavailable
     case authorized
 }
@@ -180,8 +181,9 @@ public final class AuthFeatureModel {
     }
 
     public func retrySession() async -> SessionState? {
-        guard step == .sessionUnavailable || step == .mfaUnavailable else {
-            return nil
+        switch step {
+        case .sessionUnavailable, .mfaUnavailable, .refused: break
+        default: return nil
         }
         guard let current = beginOperation() else {
             return nil
@@ -191,6 +193,26 @@ public final class AuthFeatureModel {
         }
         let state = await session.revalidate()
         return await display(state, operation: current)
+    }
+
+    /// Records that the person accepts the terms on screen, then asks the server again.
+    public func acceptTerms() async -> SessionState? {
+        guard step == .termsRequired, let current = beginOperation() else { return nil }
+        defer { finishOperation(current) }
+        guard await session.state() == .needsTerms, let challenge = await session.challengeCredential(),
+              isCurrent(current)
+        else { return await display(session.state(), operation: current) }
+        do {
+            try await workflow.acceptTerms(challenge: challenge)
+        } catch {
+            guard isCurrent(current) else { return nil }
+            failure = mapped(error)
+            return await session.state()
+        }
+        guard await session.isCurrent(challenge.attempt), isCurrent(current) else {
+            return await display(session.state(), operation: current)
+        }
+        return await display(session.revalidate(attempt: challenge.attempt), operation: current)
     }
 
     public func openPasswordReset() {
@@ -269,6 +291,7 @@ private extension AuthFeatureModel {
         case .authorized: step == .authorized
         case .needsMFA: [.mfa, .mfaUnavailable].contains(step)
         case .needsTerms: step == .termsRequired
+        case let .refused(reason): step == .refused(reason)
         case .unavailable: step == .sessionUnavailable
         }
     }
@@ -298,6 +321,9 @@ private extension AuthFeatureModel {
         case .needsTerms:
             clearSensitiveInput()
             step = .termsRequired
+        case let .refused(reason):
+            clearSensitiveInput()
+            step = .refused(reason)
         case .unavailable:
             clearSensitiveInput()
             step = .sessionUnavailable

@@ -1,7 +1,6 @@
 import CoreAuth
 import Foundation
 import OpenAPIRuntime
-import OpenAPIURLSession
 
 /// Session lifecycle operations backed only by the pinned generated OpenAPI client.
 public struct GeneratedSessionTransport: SessionTransport {
@@ -9,11 +8,11 @@ public struct GeneratedSessionTransport: SessionTransport {
     private let serverURL: URL
     private let transport: any ClientTransport
 
-    public init(
-        network: NetworkClient,
-        serverURL: URL,
-        transport: any ClientTransport = URLSessionTransport()
-    ) {
+    public init(network: NetworkClient, serverURL: URL) {
+        self.init(network: network, serverURL: serverURL, transport: LiveTransport.shared)
+    }
+
+    init(network: NetworkClient, serverURL: URL, transport: any ClientTransport) {
         self.network = network
         self.serverURL = serverURL
         self.transport = transport
@@ -35,10 +34,11 @@ public struct GeneratedSessionTransport: SessionTransport {
             case let .unauthorized(response):
                 let payload = try response.body.json
                 // The refresh endpoint explicitly documents a rejected/expired refresh credential.
-                guard !payload.ok, payload.error.code == .unauthenticated else {
+                guard !payload.ok, payload.error.code == "unauthenticated" else {
                     throw SessionTransportFailure.invalidResponse
                 }
                 throw SessionTransportFailure.invalidRefresh
+            case .upgradeRequired: throw SessionTransportFailure.refused(.updateRequired)
             case .tooManyRequests: throw SessionTransportFailure.rateLimited
             case .serviceUnavailable: throw SessionTransportFailure.unavailable
             default: throw SessionTransportFailure.invalidResponse
@@ -61,16 +61,23 @@ public struct GeneratedSessionTransport: SessionTransport {
                     sessionID: data.session_id,
                     organizationID: data.org_id,
                     personID: data.person_id,
-                    isActive: data.lifecycle == .active
+                    isActive: data.lifecycle == .active,
+                    authority: SessionAuthorityProjection.authority(data)
                 )
             case .unauthorized: throw SessionTransportFailure.unauthenticated
             case let .forbidden(response):
                 let payload = try response.body.json
                 switch payload.error.code {
-                case .mfa_required: throw SessionTransportFailure.needsMFA
-                case .terms_required: throw SessionTransportFailure.needsTerms
+                case "mfa_required": throw SessionTransportFailure.needsMFA
+                case "terms_required": throw SessionTransportFailure.needsTerms
+                case "pending_signup": throw SessionTransportFailure.refused(.signupIncomplete)
+                case "workspace_suspended": throw SessionTransportFailure.refused(.workspaceSuspended)
+                case "workspace_denied", "foreign_workspace":
+                    throw SessionTransportFailure.refused(.workspaceDenied)
                 default: throw SessionTransportFailure.forbidden
                 }
+            case .upgradeRequired: throw SessionTransportFailure.refused(.updateRequired)
+            case .tooManyRequests: throw SessionTransportFailure.rateLimited
             case .serviceUnavailable: throw SessionTransportFailure.unavailable
             default: throw SessionTransportFailure.invalidResponse
             }

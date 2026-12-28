@@ -7,19 +7,10 @@
 
 ## Takeover checkpoint
 
-**Development branch policy:** Use `main` for all iOS development PRs. The `staging` branch in the historical checkpoint below is retained for history, not an integration target. Private hosted staging verification and signed distribution remain independent owner-gated checks. See [#56](https://github.com/bassam1998new-ops/the-five-ios/issues/56) for later exact native acceptance evidence.
-
-**Baseline: December 24, 2026, `staging` at [fd69fc1](https://github.com/bassam1998new-ops/the-five-ios/commit/fd69fc1834dc9069b80a120c966ca070cf854cef).** Check the current PR head before continuing; these are facts about that commit, not a release announcement.
-
-| Work | Verified baseline | Next evidence needed |
-|---|---|---|
-| AppShell and nine Swift packages (#3) | Boundary checks and an unsigned simulator build exist. Normal launch displays “The Five”. Feature roots, sign-in and entitlements are scaffolding. | First signed-in employee flow; do not count a rendered gallery as a working product screen. |
-| Design (#8–#11) | Design Language v1.0 foundations landed in [#51](https://github.com/bassam1998new-ops/the-five-ios/pull/51). Components and navigation are in [#53](https://github.com/bassam1998new-ops/the-five-ios/pull/53), not this baseline. | Fix the PR check, exercise synthetic EN/AR and light/dark states, and get the owner's visual review **before #53 merges**. Wire the shared string catalog and reusable simulator proof once; do not rebuild the gallery. |
-| API contract (#4) | [#52](https://github.com/bassam1998new-ops/the-five-ios/pull/52) built generated Swift against the checked-in contract. A successful compile is not live staging API proof. | Review the exact contract version and generator adaptations. Verify one generated read-only staging request privately, without copying real records into public CI. |
-| Build/release (#2, #5) | Free public-repo macOS CI runs package checks and an unsigned simulator **build**. It does not launch the app or run UI tests on this baseline. | Add a launch-and-interact simulator gate (#11). Signing, separate staging identity and actual TestFlight delivery remain owner-gated; a skipped upload is not delivery. |
-| Observability (#6) | Runtime hooks, request IDs and sanitization are implemented. Default crash/analytics adapters are no-ops. | Connect the app and network to the same configured adapters; demonstrate correlation with a synthetic error. Real vendor delivery and a physical-device startup measurement are separate evidence. |
-
-**Next usable milestone:** An employee signs in to a fake staging workspace, sees only permitted Home content, and signs out. Build the token/session owner (#15), the smallest real sign-in path (#13), and server-driven capabilities (#16) before the Home read (#21). Use generated operations, never invented routes. Show the difference between no access, a legitimate empty result, and an unavailable source. Reuse reviewed components; no other product tab appears just because its Swift package exists. Exercise the supported/maintenance/update gate (#18) when its contract is available. Keep larger issue scopes open until all their checks pass.
+Use `main` for all iOS development PRs. What is built, and what the server still has to provide, is in
+[HR-APP.md](HR-APP.md). What the website has and the app does not is in [WEB-PARITY.md](WEB-PARITY.md), with the
+[order of work](WEB-PARITY.md#order-of-work). The tables below are the original plan, kept for its dependencies and dates; they are not proof of
+completion. Signing, TestFlight, the hosted staging server and physical devices are owner-gated and still open.
 
 ## Sprint schedule (planning estimates, not completion evidence)
 
