@@ -46,7 +46,7 @@ struct CorrectionProofView: View {
             ForEach(evidence.proof, id: \.self) { proof in
                 let arrived = evidence.received.contains(proof)
                 Label(
-                    "\(copy("proof.kind.\(proof.rawValue)")) Â· \(copy(arrived ? "proof.received" : "proof.waiting"))",
+                    "\(copy("proof.kind.\(proof.rawValue)")) · \(copy(arrived ? "proof.received" : "proof.waiting"))",
                     systemImage: arrived ? "checkmark.circle" : "circle"
                 )
                 .font(Font.five.secondary)

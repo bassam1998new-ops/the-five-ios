@@ -152,8 +152,8 @@ struct AttendanceAdminTests {
         #expect(model.draft.invalidFields == [.latitude, .radius])
         await model.save()
         #expect(await server.writeKeys.isEmpty)
-        model.draft.latitude = "Ãƒâ„¢Ã‚Â£Ãƒâ„¢Ã‚Â Ãƒâ„¢Ã‚Â«Ãƒâ„¢Ã‚Â Ãƒâ„¢Ã‚Â¥"
-        model.draft.radius = "Ãƒâ€ºÃ‚Â²Ãƒâ€ºÃ‚Â°Ãƒâ€ºÃ‚Â°"
+        model.draft.latitude = "٣٠٫٠٥"
+        model.draft.radius = "۲۰۰"
         #expect(model.draft.place?.latitude == 30.05)
         #expect(model.draft.place?.radiusMeters == 200)
         await server.failNext("/attendance/places", .answerLost)

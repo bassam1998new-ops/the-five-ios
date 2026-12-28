@@ -71,10 +71,10 @@ struct HiringOfferTimelineAPITests {
         let app = try #require(UUID(uuidString: PreviewClock.id(7201)))
         await me.server.setReach("pipeline", "none", for: .owner)
         let denied = await me.api.applicationOfferTimeline(me.scope, application: app)
-        #expect(denied == .failure(APIProblem(.denied)))
+        #expect(denied == .failure(APIProblem(.denied, message: "The sample server refused this.")))
         await me.server.setReach("pipeline", "all", for: .owner)
         let absent = await me.api.applicationOfferTimeline(me.scope, application: UUID())
-        #expect(absent == .failure(APIProblem(.notFound)))
+        #expect(absent == .failure(APIProblem(.notFound, message: "This was not found.")))
         _ = await me.session.signOut()
         let count = await me.server.requests.count
         let retired = await me.api.applicationOfferTimeline(me.scope, application: app)

@@ -49,7 +49,7 @@ struct MyRequestsTests {
         form.kind = .accommodation
         form.city = "Alexandria"
         form.guests = 2
-        form.amount = "Ã™Â¡Ã™Â¥Ã™Â Ã™Â "
+        form.amount = "١٥٠٠"
         #expect(form.draft == nil, "a proof is required")
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
         try Data("%PDF-1.4".utf8).write(to: file)
@@ -57,7 +57,7 @@ struct MyRequestsTests {
         form.choose(file)
         form.amount = "a lot"
         #expect(form.isAmountInvalid && form.draft == nil)
-        form.amount = "Ã™Â¡Ã™Â¥Ã™Â Ã™Â "
+        form.amount = "١٥٠٠"
         #expect(form.draft?.amountEGP == 1500)
         await server.failNext("/requests/services", .answerLost)
         await form.send()
