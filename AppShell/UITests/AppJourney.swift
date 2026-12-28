@@ -120,7 +120,8 @@ struct AppJourney {
         var last: [String] = []
         repeat {
             if let bar = sameVisibleNativeTabBar(frame: initialFrame),
-               let identities = readNativeTabIdentities(in: bar, management: management) {
+               let identities = readNativeTabIdentities(in: bar, management: management)
+            {
                 last = identities
                 guard maySettleNativeIdentities(identities, expected: expected) else { break }
                 initialFrame = bar.frame
@@ -128,7 +129,8 @@ struct AppJourney {
                    let current = sameVisibleNativeTabBar(frame: bar.frame),
                    let button = exactNativeTabButton(
                        symbol: symbol, label: label, in: current, management: management
-                   ) {
+                   )
+                {
                     return NativeTabTarget(bar: current.element, button: button)
                 }
             }
