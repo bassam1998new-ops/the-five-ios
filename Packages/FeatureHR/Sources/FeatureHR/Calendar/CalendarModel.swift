@@ -341,7 +341,7 @@ final class CalendarFormModel: Identifiable {
         let next = status == event?.status ? nil : status
         let saved: UUID? = await write.runReviewed(
             context,
-            reload: { await finished(nil, nil) },
+            reload: { [finished] in await finished(nil, nil) },
             { [context, event] key in
                 if let event {
                     await context.currentWorkAPI.updateCalendarEvent(
