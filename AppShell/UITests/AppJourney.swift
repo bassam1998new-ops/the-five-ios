@@ -119,19 +119,18 @@ struct AppJourney {
         var initialFrame: CGRect?
         var last: [String] = []
         repeat {
-            if let bar = sameVisibleNativeTabBar(frame: initialFrame),
-               let identities = readNativeTabIdentities(in: bar, management: management)
-            {
+            let observedBar = sameVisibleNativeTabBar(frame: initialFrame)
+            if let bar = observedBar, let identities = readNativeTabIdentities(in: bar, management: management) {
                 last = identities
                 guard maySettleNativeIdentities(identities, expected: expected) else { break }
                 initialFrame = bar.frame
-                if identities == expected,
-                   let current = sameVisibleNativeTabBar(frame: bar.frame),
-                   let button = exactNativeTabButton(
-                       symbol: symbol, label: label, in: current, management: management
-                   )
-                {
-                    return NativeTabTarget(bar: current.element, button: button)
+                if identities == expected, let current = sameVisibleNativeTabBar(frame: bar.frame) {
+                    let candidate = exactNativeTabButton(
+                        symbol: symbol, label: label, in: current, management: management
+                    )
+                    if let button = candidate {
+                        return NativeTabTarget(bar: current.element, button: button)
+                    }
                 }
             }
             if Date() >= deadline { break }
