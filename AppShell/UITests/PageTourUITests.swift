@@ -87,10 +87,25 @@ private extension PageTourUITests {
     }
 
     func goBack(from page: TourPage, to root: TourPage, journey: AppJourney) -> Bool {
-        guard let nav = navigationBar(page, journey: journey),
-              let back = uniqueButton(nav.buttons.matching(identifier: "BackButton"), note: "back from \(page.name)")
-        else { return false }
-        back.tap()
+        if page.name == "dina" {
+            guard let back = uniqueButton(journey.app.buttons.matching(identifier: "dina-back-to-hr"),
+                                          note: "Dina's back to HR") else { return false }
+            back.tap()
+            guard let original = TourTab.management.first(where: { $0.root.name == root.name }),
+                  let target = tabTarget(original, among: TourTab.management, journey: journey, management: true),
+                  target.button.isSelected
+            else {
+                XCTFail("HR's original native tab did not restore selected")
+                return false
+            }
+        } else {
+            guard let nav = navigationBar(page, journey: journey),
+                  let back = uniqueButton(
+                      nav.buttons.matching(identifier: "BackButton"), note: "back from \(page.name)"
+                  )
+            else { return false }
+            back.tap()
+        }
         guard exists(navigationQuery(root, journey: journey).firstMatch, "back to \(root.name)"),
               navigationBar(root, journey: journey) != nil else { return false }
         return exists(journey.button(page.rowID), "back to \(page.name) row")
@@ -128,6 +143,9 @@ private extension PageTourUITests {
 
     /// Wait for actual content before the old loading/problem gate; validate the active page afterward.
     func ready(_ page: TourPage, tab: TourTab, journey: AppJourney, management: Bool) -> Bool {
+        if page.name == "dina" {
+            return DinaTourValidation.ready(journey, title: page.title(journey.language))
+        }
         guard exists(navigationQuery(page, journey: journey).firstMatch, "navigation to \(page.name)") else {
             return false
         }
@@ -362,8 +380,8 @@ private struct TourTab: Sendable {
         ], visible: ["report-attendance", "report-funnel", "report-open-roles", "reports-row", "reports-empty"])),
         .init("space.route.audit", "Audit log", "سجل التدقيق", .ids(["audit-row", "audit-empty"])),
         .init("space.route.dina", "Dina", "دينا", .ids([
-            "dina-chat-row", "dina-chats-empty",
-        ], visible: ["dina-new-chat"])),
+            "dina-chat-empty",
+        ], visible: ["dina-new-chat", "dina-input"])),
         .init("space.route.automations", "Automations", "الأتمتة", .ids([
             "automations-pause", "automations-empty", "automations-read-only",
         ])),

@@ -19,6 +19,10 @@ enum PreviewAssets {
             }
             let limit = min(100, max(1, Int(call.query["limit"] ?? "") ?? 100))
             return .success(["assets": .array(Array(shown.prefix(limit))), "canManage": true])
+        case ("GET", 2) where pieces[1] == "events":
+            guard let row = rows.first(where: { $0["id"].text == pieces[0] && $0["archived"] != true })
+            else { return PreviewWork.missing }
+            return events(call, row, &state)
         case ("POST", 0):
             return create(call, rows, &state)
         case ("PATCH", 1):
@@ -27,6 +31,49 @@ enum PreviewAssets {
             return update(call, index, &state)
         default: return nil
         }
+    }
+
+    private static func events(
+        _ call: PreviewRequest, _ asset: PreviewJSON, _ state: inout PreviewState
+    ) -> PreviewReply {
+        guard let offset = Int(call.query["offset"] ?? "0"), (0 ... 100_000).contains(offset),
+              let limit = Int(call.query["limit"] ?? "100"), (1 ... 100).contains(limit)
+        else { return PreviewWork.invalid }
+        // Independent recorded fixture events. Never manufacture a history from today's holder/status.
+        let recorded = state.rows("asset-custody-events") { recordedEvents() }.filter { $0["assetId"] == asset["id"] }
+        let page = Array(recorded.dropFirst(offset).prefix(limit)).map { event -> PreviewJSON in
+            [
+                "id": event["id"], "kind": event["kind"], "employeeId": event["employeeId"],
+                "employeeName": event["employeeName"], "note": event["note"], "at": event["at"],
+            ]
+        }
+        let consumed = offset + page.count
+        return .success([
+            "assetId": asset["id"], "assetUpdatedAt": asset["updatedAt"], "events": .array(page),
+            "page": [
+                "offset": .number(Double(offset)), "limit": .number(Double(limit)),
+                "nextOffset": consumed < recorded.count ? .number(Double(consumed)) : .null,
+            ],
+        ])
+    }
+
+    private static func recordedEvents() -> [PreviewJSON] {
+        [
+            [
+                "id": .string(PreviewClock.id(7701)), "assetId": .string(PreviewClock.id(7602)), "kind": "note",
+                "employeeId": nil, "employeeName": nil, "note": "Synthetic custody note",
+                "at": .string(PreviewClock.instant(-1)),
+            ],
+            [
+                "id": .string(PreviewClock.id(7702)), "assetId": .string(PreviewClock.id(7602)), "kind": "issued",
+                "employeeId": .string(PreviewClock.id(201)), "employeeName": .string(PreviewPerson.employee.name),
+                "note": nil, "at": .string(PreviewClock.instant(-30)),
+            ],
+            [
+                "id": .string(PreviewClock.id(7703)), "assetId": .string(PreviewClock.id(7603)), "kind": "retired",
+                "employeeId": nil, "employeeName": nil, "note": nil, "at": .string(PreviewClock.instant(-5)),
+            ],
+        ]
     }
 
     private static func duplicate(_ code: String?, _ rows: [PreviewJSON], besides id: PreviewJSON) -> Bool {
@@ -93,12 +140,14 @@ enum PreviewAssets {
     }
 
     private static func seed() -> [PreviewJSON] {
-        [
+        var phone = asset(
+            .string(PreviewClock.id(7602)), "Sample phone", "PH-001", "assigned",
+            holder: .string(PreviewClock.id(201))
+        )
+        phone["updatedAt"] = "2030-01-01T00:00:00.123456Z"
+        return [
             asset(.string(PreviewClock.id(7601)), "Sample laptop", "LT-001", "in_stock", holder: .null),
-            asset(
-                .string(PreviewClock.id(7602)), "Sample phone", "PH-001", "assigned",
-                holder: .string(PreviewClock.id(201))
-            ),
+            phone,
             asset(.string(PreviewClock.id(7603)), "Sample printer", nil, "retired", holder: .null),
         ]
     }

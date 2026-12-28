@@ -33,6 +33,8 @@ struct ReleaseNotesPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .task(id: context.language) { await load() }
         .refreshable { await load() }
     }

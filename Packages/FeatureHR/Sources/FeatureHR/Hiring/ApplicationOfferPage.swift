@@ -44,6 +44,8 @@ struct ApplicationOfferPage: View {
                 failure(problem)
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(copy("offer.title"))
         .onAppear { isVisible = true }
         .task(id: displayLoad) {

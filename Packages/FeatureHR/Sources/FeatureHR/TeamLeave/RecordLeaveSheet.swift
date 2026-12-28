@@ -54,6 +54,8 @@ struct RecordLeaveSheet: View {
                 leave
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.five.canvas)
         .task(id: "\(stamp) \(quoteAttempt)") {
             if model.draft.employeeID != nil {
                 await model.draft.loadQuote()

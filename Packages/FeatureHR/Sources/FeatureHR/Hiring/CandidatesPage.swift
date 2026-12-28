@@ -28,6 +28,8 @@ struct CandidatesPage: View {
             }
             results
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .searchable(text: $model.query, prompt: copy("candidates.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.questionChanged() }
@@ -63,31 +65,43 @@ struct CandidatesPage: View {
         Section {
             InterviewsLink(model: model, copy: copy) { showsInterviews = true }
             if model.mayAddCandidate, model.list.value != nil, !model.showsArchived {
-                Button(copy(intake?.write.unconfirmedDraft == nil ? "intake.title" : "intake.resume")) {
+                FiveButton(
+                    copy(intake?.write.unconfirmedDraft == nil ? "intake.title" : "intake.resume"),
+                    systemName: "plus"
+                ) {
                     intake = intake ?? CandidateIntakeModel(parent: model)
                     showsIntake = true
                 }
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("candidate-new")
             }
-            if model.seesArchived {
-                Picker(copy("candidates.show"), selection: $model.showsArchived) {
-                    Text(copy("candidates.active")).tag(false)
-                    Text(copy("candidates.archived")).tag(true)
-                }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("candidate-archived-filter")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CGFloat.five.space8) { candidateFilters }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) { candidateFilters }
             }
-            Picker(copy("candidates.stage"), selection: $model.stageFilter) {
-                Text(copy("filter.allStages")).tag(HiringStage?.none)
-                ForEach(HiringStage.known, id: \.self) { stage in
-                    Text(copy.stage(stage)).tag(HiringStage?.some(stage))
-                }
-            }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("candidate-stage-filter")
-            RoleFilterPicker(model: model, copy: copy)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
         }
+    }
+
+    @ViewBuilder
+    private var candidateFilters: some View {
+        if model.seesArchived {
+            BoardMenuFilter(
+                title: copy("candidates.show"), selection: $model.showsArchived, options: [false, true],
+                name: { copy($0 ? "candidates.archived" : "candidates.active") }
+            )
+            .accessibilityIdentifier("candidate-archived-filter")
+        }
+        BoardMenuFilter(
+            title: copy("candidates.stage"), selection: $model.stageFilter,
+            options: [nil] + HiringStage.known.map(Optional.some),
+            name: { $0.map(copy.stage) ?? copy("filter.allStages") }
+        )
+        .accessibilityIdentifier("candidate-stage-filter")
+        RoleFilterPicker(model: model, copy: copy)
     }
 
     private var results: some View {
@@ -133,13 +147,14 @@ struct RoleFilterPicker: View {
 
     var body: some View {
         if let roles = model.roles.value?.roles, !roles.isEmpty {
-            Picker(copy("candidates.role"), selection: $model.roleFilter) {
-                Text(copy("filter.allRoles")).tag(UUID?.none)
-                ForEach(roles) { role in
-                    Text(role.title).tag(UUID?.some(role.id))
+            BoardMenuFilter(
+                title: copy("candidates.role"), selection: $model.roleFilter,
+                options: [nil] + roles.map { Optional.some($0.id) },
+                name: { id in
+                    guard let id else { return copy("filter.allRoles") }
+                    return roles.first { $0.id == id }?.title ?? copy("candidate.unknownRole")
                 }
-            }
-            .pickerStyle(.menu)
+            )
             .accessibilityIdentifier("candidate-role-filter")
         }
     }

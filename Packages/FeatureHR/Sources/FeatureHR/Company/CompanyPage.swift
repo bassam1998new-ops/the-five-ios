@@ -36,24 +36,35 @@ struct CompanyPage: View {
         Form {
             if billingIsOffered {
                 Section {
-                    Button(copy("billing")) {
+                    Button {
                         if billingIsOffered { showsBilling = true }
+                    } label: {
+                        FiveRecordRow(copy("billing"), leading: .symbol("creditcard"), showsChevron: true)
                     }
-                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("company-billing")
                 }
             }
             if model.context.has(.accessDecisions) {
                 Section {
-                    Button(AccessCopy(language: copy.language).text("waiting.title")) { showsAccessRequests = true }
-                        .frame(minHeight: CGFloat.five.minTapTarget)
-                        .accessibilityIdentifier("company-access-requests")
+                    Button {
+                        showsAccessRequests = true
+                    } label: {
+                        FiveRecordRow(
+                            AccessCopy(language: copy.language).text("waiting.title"),
+                            leading: .symbol("person.badge.key"), showsChevron: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("company-access-requests")
                 }
             }
             RecordRows(load: model.settings, language: copy.language, retry: model.load) { settings in
                 ForEach(Self.sections, id: \.key) { section in
-                    Section(copy("section.\(section.key)")) {
+                    Section {
                         ForEach(section.fields, id: \.self) { field($0, canManage: settings.canManage) }
+                    } header: {
+                        FiveSectionHeading(copy("section.\(section.key)"))
                     }
                 }
                 if settings.canManage {
@@ -65,6 +76,9 @@ struct CompanyPage: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.five.grouped)
+        .tint(Color.five.primaryAction)
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(isPresented: $showsAccessRequests) {
@@ -159,12 +173,12 @@ struct CompanyPage: View {
                     .accessibilityIdentifier("company-refresh")
             }
             if model.write.unconfirmedDraft == nil {
-                Button(copy.shared(model.write.isSending ? "saving" : "save")) {
+                FiveButton(
+                    copy.shared(model.write.isSending ? "saving" : "save"),
+                    isDisabled: !model.canWrite || !model.conflicts.isEmpty || model.changes.isEmpty
+                ) {
                     Task { await model.save() }
                 }
-                .font(Font.five.button)
-                .frame(minHeight: CGFloat.five.minTapTarget)
-                .disabled(!model.canWrite || !model.conflicts.isEmpty || model.changes.isEmpty)
                 .accessibilityIdentifier("company-save")
             }
         }

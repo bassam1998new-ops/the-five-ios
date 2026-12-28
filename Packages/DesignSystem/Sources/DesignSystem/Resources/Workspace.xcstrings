@@ -443,6 +443,23 @@
         }
       }
     },
+    "space.current": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المساحة الحالية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current space"
+          }
+        }
+      }
+    },
     "space.employee": {
       "extractionState": "manual",
       "localizations": {

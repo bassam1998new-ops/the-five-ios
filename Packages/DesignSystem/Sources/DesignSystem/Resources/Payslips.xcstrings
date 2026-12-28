@@ -188,6 +188,57 @@
         }
       }
     },
+    "list.latest": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر قسيمة راتب"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest payslip"
+          }
+        }
+      }
+    },
+    "list.previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قسائم الرواتب السابقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous payslips"
+          }
+        }
+      }
+    },
+    "list.view": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض قسيمة الراتب"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View payslip"
+          }
+        }
+      }
+    },
     "list.empty": {
       "extractionState": "manual",
       "localizations": {

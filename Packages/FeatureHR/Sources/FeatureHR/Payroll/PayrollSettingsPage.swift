@@ -27,6 +27,9 @@ struct PayrollSettingsPage: View {
                 actions
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.five.grouped)
+        .tint(Color.five.primaryAction)
         .task {
             model.write.clear()
             await model.load()

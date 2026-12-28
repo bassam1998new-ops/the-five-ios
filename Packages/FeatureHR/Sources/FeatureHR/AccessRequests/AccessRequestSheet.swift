@@ -20,6 +20,8 @@ struct AccessRequestSheet: View {
                     sendSection
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy.text("ask.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -8,6 +8,7 @@ import Observation
 final class DinaModel {
     let context: HRFeatureContext
     let chat: DinaChatModel
+    let files: DinaFilesModel
     let conversations = LiveLoad<[DinaConversation]>()
     private(set) var deletedOne = false
     private(set) var archiveNotice: String?
@@ -20,7 +21,8 @@ final class DinaModel {
     init(context: HRFeatureContext, ask: DinaChatModel.Ask? = nil) {
         self.context = context
         chat = DinaChatModel(context: context, ask: ask)
-        chat.accessLost = { [weak self] in self?.retire() }
+        files = DinaFilesModel(context: context)
+        chat.accessLost = { [weak self] problem in self?.retire(problem) }
         context.onRetirement { [weak self] in self?.retire() }
     }
 
@@ -34,6 +36,10 @@ final class DinaModel {
 
     private var api: LiveAPI {
         context.api.dinaAdmitted { [weak self] in self?.admitted == true }
+    }
+
+    var retirementProblem: APIProblem? {
+        isRetired ? conversations.problem : nil
     }
 
     var current: Bool {
@@ -136,12 +142,13 @@ final class DinaModel {
         }
     }
 
-    private func retire() {
+    private func retire(_ problem: APIProblem = APIProblem(.signedOut)) {
         guard !isRetired else { return }
         isRetired = true
         archiving = false
         chat.forget()
-        conversations.retire(APIProblem(.signedOut))
+        files.retire(problem)
+        conversations.retire(problem)
         pendingArchive = nil
         archiveProblem = nil
         archiveNotice = nil
@@ -151,7 +158,7 @@ final class DinaModel {
 
     private func note(_ problem: APIProblem) {
         guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind) else { return }
-        retire()
+        retire(problem)
         context.report(problem)
     }
 }

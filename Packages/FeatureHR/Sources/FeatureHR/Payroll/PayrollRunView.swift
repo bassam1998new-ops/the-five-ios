@@ -32,6 +32,8 @@ struct PayrollRunView: View {
                 PayrollExportSection(model: model, copy: copy)
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(model.detail.value.map { copy.format("run.title", copy.month($0.period)) } ?? "")
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .searchable(text: $model.search, prompt: copy("run.search"))
@@ -70,10 +72,13 @@ struct PayrollRunView: View {
 
     private func header(_ run: PayrollRunDetail) -> some View {
         Section {
-            FiveStatusBadge(kind: run.status.badge, label: copy.status(run.status))
-                .accessibilityIdentifier("payroll-run-status")
-            FinanceFact(label: copy("run.people"), value: copy.people(run.people))
-            AmountRow(label: copy("amount.net"), amount: run.totals.net, currency: run.currency, copy: copy.amounts)
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                FiveRecordRow(copy.month(run.period), subtitle: copy.people(run.people), leading: .symbol("calendar"))
+                FiveStatusBadge(kind: run.status.badge, label: copy.status(run.status))
+                    .accessibilityIdentifier("payroll-run-status")
+                EmployeeNote(text: copy("amount.net"))
+                AmountText(amount: run.totals.net, currency: run.currency, copy: copy.amounts, font: .five.largeTitle)
+            }
         }
     }
 

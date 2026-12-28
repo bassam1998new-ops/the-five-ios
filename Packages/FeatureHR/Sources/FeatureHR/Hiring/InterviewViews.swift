@@ -41,6 +41,8 @@ struct InterviewsView: View {
                 rows
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(copy("interviews.title"))
         .task { await model.reload() }
         .refreshable { await model.reload() }
@@ -135,6 +137,8 @@ struct InterviewDetailView: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(copy("interview.title"))
         .refreshable { await model.reload() }
         .confirmationDialog(

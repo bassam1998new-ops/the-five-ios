@@ -18,15 +18,14 @@ struct ProjectsPage: View {
     var body: some View {
         List {
             Section {
-                Picker(copy("filter"), selection: $model.filter) {
-                    Text(copy("status.all")).tag(ProjectStatus?.none)
-                    ForEach(ProjectStatus.known, id: \.self) {
-                        Text(ProjectStatusText.name($0, copy)).tag(ProjectStatus?.some($0))
-                    }
-                }
+                BoardMenuFilter(
+                    title: copy("filter"), selection: $model.filter,
+                    options: [nil] + ProjectStatus.known.map(Optional.some),
+                    name: { $0.map { ProjectStatusText.name($0, copy) } ?? copy("status.all") }, showsTitle: true
+                )
                 .accessibilityIdentifier("projects-filter")
                 if model.list.value?.canManage == true {
-                    Button {
+                    FiveButton(copy("add"), isDisabled: model.write.isLocked, systemName: "plus") {
                         model.write.clear()
                         form = ProjectFormModel(
                             context: model.context,
@@ -34,11 +33,7 @@ struct ProjectsPage: View {
                             write: model.write,
                             reload: model.load
                         )
-                    } label: {
-                        Label(copy("add"), systemImage: "plus")
-                            .frame(minHeight: CGFloat.five.minTapTarget)
                     }
-                    .disabled(model.write.isLocked)
                     .accessibilityIdentifier("projects-add")
                 }
                 OnceWriteNotice(write: model.write, language: copy.language)
@@ -56,6 +51,8 @@ struct ProjectsPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .searchable(text: $model.search, prompt: copy("search"))
         .task(id: model.filter) { await model.load() }
         .refreshable { await model.load() }
@@ -71,19 +68,15 @@ struct ProjectsPage: View {
         Button {
             selected = ProjectRoute(id: project.id)
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(project.name)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                Text(ProjectStatusText.name(project.status, copy))
-                Text(ProjectStatusText.dates(project, copy))
+            FiveRecordRow(
+                project.name, subtitle: ProjectStatusText.dates(project, copy),
+                leading: .symbol("square.stack.3d.up"), showsChevron: true
+            ) {
+                BoardRecordBadge(
+                    title: ProjectStatusText.name(project.status, copy),
+                    tone: BoardRecordPresentation.projectTone(project.status)
+                )
             }
-            .font(Font.five.secondary)
-            .foregroundStyle(Color.five.inkSecondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("projects-row")
     }

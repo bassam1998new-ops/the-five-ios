@@ -66,7 +66,7 @@ struct PayrollProfileSummaryPage: View {
                 }
             }.padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .navigationTitle(copy("detail"))
         .task { await detail.load() }
         .refreshable { await detail.load() }

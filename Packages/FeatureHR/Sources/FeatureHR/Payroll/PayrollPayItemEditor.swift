@@ -72,6 +72,9 @@ struct PayrollPayItemEditor: View {
                     .accessibilityIdentifier("payroll-pay-items-review")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .privacySensitive()
             .navigationTitle(copy(model.review == nil ? "items.title" : "items.review"))
             .interactiveDismissDisabled(model.busy)

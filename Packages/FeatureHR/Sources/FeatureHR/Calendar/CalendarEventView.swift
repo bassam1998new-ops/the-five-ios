@@ -45,6 +45,8 @@ struct CalendarEventView: View {
                     .accessibilityIdentifier("calendar-gone")
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(model.event(id)?.title ?? "")
         .refreshable { await model.load() }
         .sheet(item: $form) { form in

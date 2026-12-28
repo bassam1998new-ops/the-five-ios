@@ -27,6 +27,8 @@ struct ApprovalAskSheet: View {
                     proofChoices
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy("ask.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

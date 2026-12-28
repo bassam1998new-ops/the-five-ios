@@ -4,8 +4,8 @@ import SwiftUI
 public enum FiveRadius {
     public static let chip: CGFloat = 12
     public static let row: CGFloat = 18
-    public static let card: CGFloat = 24
-    public static let groupedCard: CGFloat = 26
+    public static let card: CGFloat = 20
+    public static let groupedCard: CGFloat = 20
     public static let notes: CGFloat = 26
     public static let sheetCard: CGFloat = 28
     public static let menu: CGFloat = 30

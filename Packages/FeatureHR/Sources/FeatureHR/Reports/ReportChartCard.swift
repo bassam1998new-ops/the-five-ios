@@ -10,11 +10,14 @@ struct ReportChartCard: View {
     var empty: String?
 
     var body: some View {
-        EmployeeCard(title: title) {
-            if let empty {
-                EmployeeNote(text: empty)
-            } else {
-                FiveBarChart(data, numbersTitle: copy.text("chart.numbers"))
+        FiveSurface {
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                FiveSectionHeading(title)
+                if let empty {
+                    FiveEmptyRow(systemName: "chart.bar", text: empty)
+                } else {
+                    FiveBarChart(data, numbersTitle: copy.text("chart.numbers"))
+                }
             }
         }
     }

@@ -17,26 +17,36 @@ struct RequestRow<Attachment: View>: View {
     @State private var confirms = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(title)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
+        EmployeeBoardCard(accent: badge == .rejected ? Color.five.destructive : nil) {
+            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: CGFloat.five.space8) {
+                        heading
+                        Spacer(minLength: CGFloat.five.space4)
+                        FiveStatusBadge(kind: badge, label: status)
+                    }
+                    VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                        heading
+                        FiveStatusBadge(kind: badge, label: status)
+                    }
+                }
                 ForEach(lines, id: \.self) { line in
                     Text(line)
                         .font(Font.five.secondary)
                         .foregroundStyle(Color.five.inkSecondary)
                 }
-                FiveStatusBadge(kind: badge, label: status)
                 if let answer, !answer.isEmpty {
-                    Text(copy("answer", answer))
+                    Divider()
+                    Label(copy("answer", answer), systemImage: "text.bubble")
                         .font(Font.five.secondary)
+                        .foregroundStyle(Color.five.ink)
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
             attachment()
             if canCancel {
+                Divider()
                 Button(copy("cancel"), role: .destructive) { confirms = true }
                     .buttonStyle(.borderless)
                     .frame(minHeight: CGFloat.five.minTapTarget)
@@ -50,6 +60,11 @@ struct RequestRow<Attachment: View>: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, CGFloat.five.space4)
+    }
+
+    private var heading: some View {
+        Text(title)
+            .font(Font.five.cardTitle)
+            .foregroundStyle(Color.five.ink)
     }
 }

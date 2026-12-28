@@ -18,6 +18,14 @@ private struct CannedTransport: ClientTransport {
 
 @Suite("Requests inbox and team leave on the wire")
 struct ApprovalsAPITests {
+    private func dashboard(_ user: SignedIn) async throws -> Result<ManagementDashboard, APIProblem> {
+        let authority = try #require(await user.session.authority(for: user.scope))
+        return await user.api.managementDashboard(
+            user.scope, employeeID: authority.employeeID, authorityRevision: authority.revision,
+            on: WorkplaceTime.day(of: Date())
+        )
+    }
+
     private func inbox(_ user: SignedIn) async throws -> [ApprovalItem] {
         try await user.api.approvalInbox(user.scope).get()
     }
@@ -87,9 +95,10 @@ struct ApprovalsAPITests {
 
     @Test func homeFiguresAreNotAvailableUntilTheFeatureIsOn() async throws {
         let off = try await SignedIn(.owner)
-        #expect(await off.api.managementDashboard(off.scope).failure?.kind == .notAvailable)
+        let refused = try await dashboard(off)
+        #expect(refused.failure?.kind == .notAvailable)
         let on = try await SignedIn(.owner, server: PreviewServer(enabling: ["home"]))
-        let figures = try await on.api.managementDashboard(on.scope).get()
+        let figures = try await dashboard(on).get()
         #expect(figures.daysPresent == 4)
         #expect(figures.activity.count == 1)
     }
@@ -101,7 +110,7 @@ struct ApprovalsAPITests {
         _ = try await owner.api.decideCorrection(
             owner.scope, key: UUID(), id: correction.id.id, verdict: .approve, note: nil
         ).get()
-        let figures = try await owner.api.managementDashboard(owner.scope).get()
+        let figures = try await dashboard(owner).get()
         #expect(figures.weekNotCounted)
         #expect(figures.daysPresent == nil)
         #expect(figures.daysLate == nil)

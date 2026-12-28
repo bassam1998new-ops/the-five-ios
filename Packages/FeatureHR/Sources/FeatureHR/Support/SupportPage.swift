@@ -18,11 +18,8 @@ struct SupportPage: View {
     var body: some View {
         List {
             Section {
-                Button {
+                FiveButton(copy("add"), systemName: "plus") {
                     form = SupportFormModel(context: model.context, reload: model.load)
-                } label: {
-                    Label(copy("add"), systemImage: "plus")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
                 }
                 .accessibilityIdentifier("support-add")
             }
@@ -46,6 +43,8 @@ struct SupportPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { id in
@@ -60,19 +59,15 @@ struct SupportPage: View {
         Button {
             selected = ticket.id
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(ticket.subject)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                Text(SupportText.status(ticket.status, copy))
-                Text(copy("sent", copy.day(of: ticket.createdAt)))
+            FiveRecordRow(
+                ticket.subject, subtitle: copy("sent", copy.day(of: ticket.createdAt)),
+                leading: .symbol("bubble.left"), showsChevron: true
+            ) {
+                BoardRecordBadge(
+                    title: SupportText.status(ticket.status, copy),
+                    tone: BoardRecordPresentation.supportTone(ticket.status)
+                )
             }
-            .font(Font.five.secondary)
-            .foregroundStyle(Color.five.inkSecondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("support-row")
     }

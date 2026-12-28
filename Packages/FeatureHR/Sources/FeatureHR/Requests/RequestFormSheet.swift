@@ -29,7 +29,9 @@ struct RequestFormSheet<Draft: Equatable & Sendable, Fields: View>: View {
                     actions
                 }
             }
+            .fiveBoardList()
             .navigationTitle(title)
+            .accountInlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy("close"), action: close)

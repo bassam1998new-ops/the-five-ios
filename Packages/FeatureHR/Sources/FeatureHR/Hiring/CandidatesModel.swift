@@ -71,6 +71,7 @@ final class CandidatesModel {
     @ObservationIgnored var cvModels: [UUID: CandidateCVModel] = [:]
     @ObservationIgnored var applicationInterviewModels: [UUID: ApplicationInterviewsModel] = [:]
     @ObservationIgnored weak var activeOffer: ApplicationOfferModel?
+    @ObservationIgnored weak var activeStageHistory: ApplicationStageHistoryModel?
     private(set) var accessEpoch = UUID()
 
     init(context: HRFeatureContext, pageSize: Int = 50, admission: HiringWriteAdmission = .held) {
@@ -210,6 +211,7 @@ final class CandidatesModel {
     private func adopt(_ value: HiringCandidateDetail) {
         applications[value.candidate.id] = value.applications
         if detail.value?.candidate.id == value.candidate.id {
+            activeStageHistory?.invalidate(APIProblem(.conflict))
             detail.replace(value)
         }
     }
@@ -266,6 +268,7 @@ extension CandidatesModel {
     private func retireChildren(_ problem: APIProblem) {
         accessEpoch = UUID()
         activeOffer?.invalidate(problem)
+        activeStageHistory?.invalidate(problem)
         for cv in cvModels.values { cv.retire() }
         cvModels = [:]
         for history in applicationInterviewModels.values { history.retire() }
@@ -277,6 +280,7 @@ extension CandidatesModel {
     // MARK: Reading
 
     func open(_ id: UUID, fresh: Bool = true) async {
+        activeStageHistory?.invalidate(APIProblem(.conflict))
         let fresh = fresh || detail.value?.candidate.id != id
         let problem = await detail.load(fresh: fresh) { [api, scope] in await api.hiringCandidate(scope, id: id) }
         if let problem {

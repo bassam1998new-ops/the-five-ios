@@ -146,7 +146,9 @@ final class DinaFilesModel {
         previewURL = nil
     }
 
-    private func retire(_ problem: APIProblem = APIProblem(.signedOut)) {
+    /// The Dina workspace may retire locally before the HR shell retires its route lease.
+    /// Discard this model's exact in-flight preview and already returned files synchronously.
+    func retire(_ problem: APIProblem = APIProblem(.signedOut)) {
         guard !isRetired else { return }
         isRetired = true
         closePreview()

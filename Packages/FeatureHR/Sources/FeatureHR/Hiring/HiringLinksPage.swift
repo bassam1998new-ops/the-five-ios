@@ -37,6 +37,8 @@ struct HiringLinksPage: View {
             filters
             results
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .searchable(text: $model.query, prompt: copy("links.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.reload() }
@@ -115,6 +117,9 @@ struct HiringLinkForm: View {
                 fields.disabled(model.isLocked || model.write.savedEarlier)
                 sendSection
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("link.new"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

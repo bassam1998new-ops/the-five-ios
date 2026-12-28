@@ -52,6 +52,8 @@ struct RoleCandidateReviewPage: View {
                 rows
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(copy("compare.roleCandidates"))
         .searchable(text: $model.query, prompt: copy("candidates.search"))
         .task(id: model.question) { await model.questionChanged() }

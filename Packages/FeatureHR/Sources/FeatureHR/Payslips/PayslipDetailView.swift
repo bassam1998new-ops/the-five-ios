@@ -33,7 +33,7 @@ struct PayslipDetailView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .navigationTitle(copy.text("detail.title"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
@@ -77,7 +77,7 @@ struct PayslipDetailView: View {
     }
 
     private var notAvailable: some View {
-        EmployeeCard(title: copy.text("detail.missing.title")) {
+        EmployeeBoardCard(title: copy.text("detail.missing.title"), symbol: "doc.text") {
             EmployeeNote(text: copy.text("detail.missing.detail"))
         }
         .accessibilityIdentifier("payslip-missing")
@@ -103,23 +103,35 @@ struct PayslipDetailView: View {
     }
 
     private func header(_ detail: PayslipDetail) -> some View {
-        EmployeeCard(title: copy.month(detail.summary.period)) {
+        EmployeeBoardCard(accent: Color.five.primaryAction) {
+            Text(copy.month(detail.summary.period))
+                .font(Font.five.cardTitle)
+                .foregroundStyle(Color.five.ink)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("payslip-detail")
             if let company = detail.companyName {
                 EmployeeNote(text: company)
             }
             if let name = detail.employeeName {
                 EmployeeNote(text: name)
             }
-            AmountRow(
-                label: copy.text("detail.net"), amount: detail.summary.net, currency: detail.summary.currency,
-                copy: copy
+            Divider()
+            Text(copy.text("detail.net"))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            AmountText(
+                amount: detail.summary.net,
+                currency: detail.summary.currency,
+                copy: copy,
+                font: .five.largeTitle
             )
-            EmployeeNote(text: copy.status(detail.summary.paidAt))
+            FiveStatusBadge(
+                kind: detail.summary.paidAt == nil ? .draft : .approved, label: copy.status(detail.summary.paidAt)
+            )
             if let payment = payment(detail) {
                 EmployeeNote(text: payment)
             }
         }
-        .accessibilityIdentifier("payslip-detail")
     }
 
     private func payment(_ detail: PayslipDetail) -> String? {
@@ -131,7 +143,7 @@ struct PayslipDetailView: View {
     private func lines(
         _ title: String, _ lines: [PayslipLine], total: (label: String, amount: Decimal), currency: String
     ) -> some View {
-        EmployeeCard(title: title) {
+        EmployeeBoardCard(title: title) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 AmountRow(label: label(line), amount: line.amount, currency: currency, copy: copy)
             }

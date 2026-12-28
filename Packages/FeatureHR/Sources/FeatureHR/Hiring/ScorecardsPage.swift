@@ -58,6 +58,8 @@ struct ScorecardsPage: View {
                 })
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(copy("scorecards.title"))
         .task { await load() }
         .refreshable { await load() }

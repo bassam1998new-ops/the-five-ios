@@ -9,6 +9,7 @@ final class MyAttendanceModel {
     static let daysBack = 60
 
     let context: HRFeatureContext
+    let workday: OwnWorkdayModel
     private(set) var corrections = LiveLoad<[AttendanceCorrection]>()
     private(set) var month = LiveLoad<AttendanceMonth>()
     private(set) var dayDetail = LiveLoad<AttendanceDayDetail>()
@@ -30,6 +31,7 @@ final class MyAttendanceModel {
         self.media = media
         self.context = context
         self.now = now
+        workday = OwnWorkdayModel(context: context, now: now)
         let today = WorkplaceTime.day(of: now())
         shownMonth = String(today.prefix(7))
         let noon = WorkplaceTime.noon(of: today) ?? now()
@@ -103,10 +105,12 @@ final class MyAttendanceModel {
     }
 
     func load() async {
+        async let schedule: Void = workday.load()
         await loadCorrections()
         if showsMonth {
             await loadMonth()
         }
+        await schedule
     }
 
     func loadCorrections() async {

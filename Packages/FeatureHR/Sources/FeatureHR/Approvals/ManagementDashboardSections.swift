@@ -7,33 +7,28 @@ struct ManagementDashboardSections: View {
     let load: LiveLoad<ManagementDashboard>
     let language: FiveAppLanguage
     let retry: () async -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var copy: ApprovalsCopy {
         ApprovalsCopy(language: language)
     }
 
     var body: some View {
-        Section(copy("home.week")) {
-            if load.value == nil || load.problem != nil {
+        if load.value == nil || load.problem != nil {
+            Section {
                 LiveStateView(load, language: language, retry: retry) { _ in EmptyView() }
             }
-            if let value = load.value {
-                if value.weekNotCounted {
-                    figure("home.present", copy("home.notCounted"))
-                    figure("home.late", copy("home.notCounted"))
-                }
-                if let present = value.daysPresent {
-                    figure("home.present", copy.number(present))
-                }
-                if let late = value.daysLate {
-                    figure("home.late", copy.number(late))
-                }
-                if let pending = value.pendingApprovals {
-                    figure("home.pendingLeaveAttendance", copy.number(pending))
-                }
-                // The existing server cannot distinguish unavailable unread count from zero.
-                // Only show a positive returned count; no false "zero unread" claim.
-                if value.unreadNotifications > 0 {
+        }
+        if let value = load.value {
+            // No current management overview can mean an older server OR a withdrawn board.
+            // Never fall back to the legacy combined pending total.
+            if value.overview != nil {
+                week(value)
+            }
+            // The existing server cannot distinguish unavailable unread count from zero.
+            // Only show a positive returned personal count.
+            if value.unreadNotifications > 0 {
+                Section {
                     figure("home.unread", copy.number(value.unreadNotifications))
                 }
             }
@@ -41,33 +36,44 @@ struct ManagementDashboardSections: View {
         if let activity = load.value?.activity, !activity.isEmpty {
             Section(copy("home.activity")) {
                 ForEach(activity) { row in
-                    VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                        Text(row.title)
-                            .font(Font.five.body)
-                        Text(copy.received(row.occurredAt))
-                            .font(Font.five.secondary)
-                            .foregroundStyle(Color.five.inkSecondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+                    FiveRecordRow(
+                        row.title, subtitle: copy.received(row.occurredAt), leading: .symbol("clock")
+                    )
                     .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
-    private func figure(_ key: String, _ value: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                Text(copy(key))
-                Spacer(minLength: CGFloat.five.space8)
-                Text(value).font(Font.five.numbers(Font.five.body))
-            }
-            VStack(alignment: .leading) {
-                Text(copy(key))
-                Text(value).font(Font.five.numbers(Font.five.body))
+    @ViewBuilder
+    private func week(_ value: ManagementDashboard) -> some View {
+        if value.weekNotCounted || value.daysPresent != nil || value.daysLate != nil {
+            Section(copy("home.week")) {
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: CGFloat.five.space8),
+                        count: textSize.isAccessibilitySize ? 1 : 2
+                    ),
+                    spacing: CGFloat.five.space8
+                ) {
+                    if value.weekNotCounted {
+                        figure("home.present", copy("home.notCounted"))
+                        figure("home.late", copy("home.notCounted"))
+                    } else {
+                        if let present = value.daysPresent {
+                            figure("home.present", copy.number(present))
+                        }
+                        if let late = value.daysLate {
+                            figure("home.late", copy.number(late))
+                        }
+                    }
+                }
             }
         }
-        .foregroundStyle(Color.five.ink)
-        .accessibilityElement(children: .combine)
+    }
+
+    private func figure(_ key: String, _ value: String) -> some View {
+        FiveMetricTile(copy(key), value: value)
+            .accessibilityElement(children: .combine)
     }
 }

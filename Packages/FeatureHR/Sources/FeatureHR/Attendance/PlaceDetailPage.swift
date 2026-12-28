@@ -34,6 +34,8 @@ struct PlaceDetailPage: View {
                 deleteSection
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.five.canvas)
         .navigationTitle(model.place?.name ?? model.name)
         .onChange(of: model.deleted) { _, deleted in
             if deleted {

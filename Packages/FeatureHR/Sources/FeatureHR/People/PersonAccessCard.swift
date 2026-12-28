@@ -13,15 +13,20 @@ struct PersonAccessCard: View {
 
     var body: some View {
         if let signIn = model.signIn.value {
-            EmployeeCard(title: copy.text("access.title")) {
-                FiveStatusBadge(kind: badge(signIn.status), label: copy.text("access.status.\(signIn.status.rawValue)"))
+            FiveSurface {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    FiveSectionHeading(copy.text("access.title"))
+                    FiveStatusBadge(
+                        kind: badge(signIn.status), label: copy.text("access.status.\(signIn.status.rawValue)")
+                    )
                     .accessibilityIdentifier("person-access-status")
-                if signIn.canInvite {
-                    buttons(signIn.status)
+                    if signIn.canInvite {
+                        buttons(signIn.status)
+                    }
+                    OnceWriteNotice(write: model.write, language: model.context.language)
+                    outcome
+                    PersonAccessChanges(model: model, name: person.name)
                 }
-                OnceWriteNotice(write: model.write, language: model.context.language)
-                outcome
-                PersonAccessChanges(model: model, name: person.name)
             }
         }
     }

@@ -76,6 +76,7 @@ final class AssetsModel {
 final class AssetDetailModel {
     let context: HRFeatureContext
     let write: OnceWrite
+    let history: AssetCustodyHistoryModel
     private(set) var asset: Asset
     private(set) var names: [UUID: String]
     private(set) var isArchived = false
@@ -85,6 +86,7 @@ final class AssetDetailModel {
     private(set) var problem: APIProblem?
     private(set) var isLoading = false
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var historyVisible = false
     private let listChanged: @MainActor () async -> Void
 
     init(
@@ -94,11 +96,13 @@ final class AssetDetailModel {
         self.context = context
         self.asset = asset
         self.write = write
+        history = AssetCustodyHistoryModel(context: context)
         self.names = names
         self.canManage = canManage
         self.listChanged = listChanged
         _ = context.onRetirement { [weak self] in
             self?.generation = UUID()
+            self?.closeHistory()
             self?.isLoading = false
             self?.isUnconfirmed = true
             self?.names = [:]
@@ -107,7 +111,15 @@ final class AssetDetailModel {
         }
     }
 
+    func openHistory() { historyVisible = true }
+
+    func closeHistory() {
+        historyVisible = false
+        history.clearSelection()
+    }
+
     func reload() async {
+        history.clearSelection()
         guard context.isCurrent(), !isArchived else { return }
         let ticket = UUID()
         generation = ticket
@@ -146,6 +158,19 @@ final class AssetDetailModel {
             context.noteWorkProblem(failure)
         }
         await listChanged()
+        guard context.isCurrent(), generation == ticket, !Task.isCancelled else { return }
+        isLoading = false
+        selectHistoryIfVisible(ticket)
+    }
+
+    private func selectHistoryIfVisible(_ ticket: UUID) {
+        guard historyVisible, !isGone, !isUnconfirmed else { return }
+        let selected = asset
+        history.select(selected) { [weak self] in
+            guard let self else { return false }
+            return historyVisible && generation == ticket && asset == selected && !isGone && !isArchived
+                && !isUnconfirmed && !isLoading
+        }
     }
 
     func move(_ move: AssetMove) async {
@@ -156,17 +181,24 @@ final class AssetDetailModel {
         if case let .assign(holder) = move {
             guard names[holder] != nil else { return }
         }
-        await write.runReviewed(context, reload: reload) { [context] key in
-            await context.currentWorkAPI.moveAsset(context.scope, key: key, id: current.id, stamp: current.stamp,
-                                                   move, now: reviewedAt)
+        await write.runReviewed(context, reload: reload) { [context, weak self] key in
+            self?.history.clearSelection()
+            return await context.currentWorkAPI.moveAsset(context.scope, key: key, id: current.id, stamp: current.stamp,
+                                                          move, now: reviewedAt)
         }
     }
 
     func archive() async {
         guard context.isCurrent(), canManage, !isUnconfirmed, !isGone, asset.canArchive else { return }
         let current = asset
-        let done: UUID? = await write.runReviewed(context, reload: reload) { [context] key in
-            await context.currentWorkAPI.archiveAsset(context.scope, key: key, id: current.id, stamp: current.stamp)
+        let done: UUID? = await write.runReviewed(context, reload: reload) { [context, weak self] key in
+            self?.history.clearSelection()
+            return await context.currentWorkAPI.archiveAsset(
+                context.scope,
+                key: key,
+                id: current.id,
+                stamp: current.stamp
+            )
         }
         if done != nil {
             isArchived = true
@@ -178,7 +210,9 @@ final class AssetDetailModel {
 
     func form() -> AssetFormModel {
         write.clear()
-        return AssetFormModel(context: context, asset: asset, write: write, reload: reload)
+        return AssetFormModel(context: context, asset: asset, write: write, beforeSend: { [weak self] in
+            self?.history.clearSelection()
+        }, reload: reload)
     }
 }
 
@@ -195,17 +229,19 @@ final class AssetFormModel: Identifiable {
     var location = ""
     var notes = ""
     private(set) var errorKey: String?
+    private let beforeSend: @MainActor () -> Void
     private let reload: @MainActor () async -> Void
 
     init(
         context: HRFeatureContext,
         asset: Asset?,
-        write: OnceWrite = OnceWrite(),
+        write: OnceWrite = OnceWrite(), beforeSend: @escaping @MainActor () -> Void = {},
         reload: @escaping @MainActor () async -> Void
     ) {
         self.context = context
         self.asset = asset
         self.write = write
+        self.beforeSend = beforeSend
         self.reload = reload
         guard let asset else { return }
         name = asset.name
@@ -241,9 +277,10 @@ final class AssetFormModel: Identifiable {
         guard context.isCurrent(), !write.savedEarlier else { return false }
         errorKey = invalidKey
         guard let fields else { return false }
-        let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, asset] key in
+        let saved: UUID? = await write.runReviewed(context, reload: reload) { [context, asset, beforeSend] key in
+            beforeSend()
             if let asset {
-                await context.currentWorkAPI.updateAsset(
+                return await context.currentWorkAPI.updateAsset(
                     context.scope,
                     key: key,
                     id: asset.id,
@@ -251,7 +288,7 @@ final class AssetFormModel: Identifiable {
                     fields
                 )
             } else {
-                await context.currentWorkAPI.createAsset(context.scope, key: key, fields)
+                return await context.currentWorkAPI.createAsset(context.scope, key: key, fields)
             }
         }
         return saved != nil

@@ -23,12 +23,17 @@ struct TaskFormSheet: View {
                 .accessibilityIdentifier("task-form-priority")
             }
             due
+            if let links = model.links {
+                TaskLinksSection(model: links, copy: copy)
+            }
             if let key = model.errorKey {
                 Text(copy(key))
                     .foregroundStyle(Color.five.destructive)
                     .accessibilityIdentifier("task-form-error")
             }
         }
+        .task { await model.links?.reload() }
+        .onDisappear { model.links?.retire() }
     }
 
     /// A priority this version does not know is kept as it is until the person picks another.

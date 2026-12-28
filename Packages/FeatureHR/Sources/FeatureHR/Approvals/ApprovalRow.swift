@@ -14,23 +14,15 @@ struct ApprovalRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: CGFloat.five.space8) {
-                    name
-                    Spacer(minLength: CGFloat.five.space8)
-                    badge
-                }
-                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                    name
-                    badge
-                }
+            FiveRecordRow(
+                copy.name(item),
+                subtitle: "\(copy.kind(item)) · \(FiveLocalization.isolateLTR(item.number))",
+                detail: copy.summary(item),
+                leading: .initials(ManagementRecordPresentation.initials(copy.name(item))),
+                showsChevron: item.id.kind != .leave && item.id.kind != .payslipQuestion
+            ) {
+                badge
             }
-            Text("\(copy.kind(item)) · \(FiveLocalization.isolateLTR(item.number))")
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-            Text(copy.summary(item))
-                .font(Font.five.numbers(Font.five.secondary))
-                .foregroundStyle(Color.five.inkSecondary)
             if marksDecision, item.canDecide {
                 Text(copy("list.needsYou"))
                     .font(Font.five.secondary.weight(.semibold))
@@ -45,12 +37,6 @@ struct ApprovalRow: View {
                 ? "payslip-question-row-\(item.id.id.uuidString.lowercased())"
                 : "approval-row-\(item.number.lowercased())"
         )
-    }
-
-    private var name: some View {
-        Text(copy.name(item))
-            .font(Font.five.rowTitle)
-            .foregroundStyle(Color.five.ink)
     }
 
     @ViewBuilder

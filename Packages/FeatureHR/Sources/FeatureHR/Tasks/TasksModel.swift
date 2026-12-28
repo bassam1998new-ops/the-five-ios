@@ -41,6 +41,7 @@ final class TasksModel {
     private(set) var isLoadingMore = false
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var loadedStatus: TaskListStatus?
+    @ObservationIgnored private weak var openedLinks: TaskLinksModel?
     let write = OnceWrite()
     var view = TasksView.myDay
     /// Someone who may see everyone's tasks still starts with their own.
@@ -92,6 +93,7 @@ final class TasksModel {
     private var status: TaskListStatus { view == .done ? .done : .open }
 
     func load() async {
+        retireLinks()
         let asked = status
         let target = list
         let ticket = UUID()
@@ -136,6 +138,7 @@ final class TasksModel {
             }
             nextOffset = page.nextOffset
             target.replace(rows)
+            if let openedLinks, !openedLinks.isCurrent { retireLinks() }
         case let .failure(problem):
             if problem.removesAccess {
                 retire()
@@ -147,6 +150,7 @@ final class TasksModel {
     }
 
     func retire() {
+        retireLinks()
         generation = UUID()
         loadedStatus = nil
         open.retire()
@@ -157,6 +161,29 @@ final class TasksModel {
         isLoadingMore = false
         moreProblem = nil
         write.retireReviewed()
+    }
+
+    func form(for task: WorkTask?) -> TaskFormModel? {
+        guard context.isCurrent(), !write.isLocked else { return nil }
+        if let task, !sections.contains(where: { $0.tasks.contains(task) }) || list.problem != nil || list.isLoading {
+            return nil
+        }
+        retireLinks()
+        write.clear()
+        let links = task.map { selected in
+            TaskLinksModel(context: context, task: selected) { [weak self] in
+                guard let self else { return false }
+                return sections.contains(where: { $0.tasks.contains(selected) }) && list.problem == nil && !list
+                    .isLoading
+            }
+        }
+        openedLinks = links
+        return TaskFormModel(context: context, task: task, write: write, links: links, reload: load)
+    }
+
+    private func retireLinks() {
+        openedLinks?.retire()
+        openedLinks = nil
     }
 
     func toggle(_ task: WorkTask) async {

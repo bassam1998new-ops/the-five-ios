@@ -46,6 +46,7 @@ public extension Color {
         public static let primaryActionDisabled = asset("primaryActionDisabled")
         public static let onPrimaryAction = asset("onPrimaryAction")
         public static let brandMark = asset("brandMark")
+        public static let identityInk = asset("identityInk")
         public static let success = asset("success")
         public static let toggleOn = asset("toggleOn")
         public static let warning = asset("warning")
@@ -68,6 +69,8 @@ public extension Color {
         public static let badgeDraftFg = asset("badgeDraftFg")
         public static let badgeOverdueBg = asset("badgeOverdueBg")
         public static let badgeOverdueFg = asset("badgeOverdueFg")
+        public static let badgeAccentBg = asset("badgeAccentBg")
+        public static let badgeAccentFg = asset("badgeAccentFg")
 
         public static let moduleAccentLeave = asset("moduleAccentLeave")
         public static let moduleAccentAttendance = asset("moduleAccentAttendance")
@@ -101,12 +104,12 @@ public enum FiveColorCatalog {
         "controlFill", "activePill",
         "ink", "inkSecondary", "inkTertiary", "label", "chevron", "hairline",
         "primaryAction", "primaryActionPressed", "primaryActionDisabled", "onPrimaryAction",
-        "brandMark", "success", "toggleOn", "warning", "destructive", "destructiveTint",
+        "brandMark", "identityInk", "success", "toggleOn", "warning", "destructive", "destructiveTint",
         "info", "notificationDot", "avatarInitials",
         "increaseContrastHairline", "increaseContrastInkSecondary", "increaseContrastGlassFill",
         "badgePendingBg", "badgePendingFg", "badgeApprovedBg", "badgeApprovedFg",
         "badgeRejectedBg", "badgeRejectedFg", "badgeDraftBg", "badgeDraftFg",
-        "badgeOverdueBg", "badgeOverdueFg",
+        "badgeOverdueBg", "badgeOverdueFg", "badgeAccentBg", "badgeAccentFg",
         "moduleAccentLeave", "moduleAccentAttendance", "moduleAccentPayroll", "moduleAccentTeam",
         "moduleAccentWorkplace", "moduleAccentFinance", "moduleAccentRequests", "moduleAccentPolicies",
         "productTintHr", "productTintWorkplace", "productTintFinance",

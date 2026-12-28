@@ -30,6 +30,8 @@ struct SpaceView: View {
     let destinations: [HRSpaceDestination]
 
     @State private var tab: HRSpaceTab?
+    @State private var showsSpacePicker = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var paths: [HRSpaceTab: [HRSpaceDestination]] = [:]
 
     private var tabs: [HRSpaceTab] {
@@ -50,11 +52,16 @@ struct SpaceView: View {
                             page(destination)
                         }
                 }
+                .toolbarBackground(Color.five.surface, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
                 .tabItem { Label(title(of: tab), systemImage: tab.symbol) }
                 .tag(tab)
             }
         }
+        .tint(Color.five.primaryAction)
+        .background(Color.five.canvas)
         .safeAreaInset(edge: .top, spacing: 0) { updateNotice }
+        .sheet(isPresented: pickerPresentation) { spacePicker }
         .onAppear {
             if current(spaceLease), let arrival = model.takeArrival() {
                 open(arrival)
@@ -80,15 +87,8 @@ struct SpaceView: View {
         if let destination = rootPage(of: tab) {
             page(destination)
         } else {
-            List(members(of: tab), id: \.self) { destination in
-                NavigationLink(value: destination) {
-                    FiveTileLabel(
-                        copy(destination.entry.titleKey), systemName: destination.entry.symbol, tint: destination.tint
-                    )
-                }
-                .accessibilityIdentifier("hr-space-page-\(destination.entry.titleKey)")
-            }
-            .navigationTitle(copy(tab.titleKey))
+            HRSpaceDirectory(destinations: members(of: tab), language: model.language, usesTiles: tab == .more)
+                .navigationTitle(copy(tab.titleKey))
         }
     }
 
@@ -107,6 +107,7 @@ struct SpaceView: View {
                 personDossierAdmission: dossier, billingAdmission: billing
             )
             .navigationTitle(copy(destination.entry.titleKey))
+            .navigationBarTitleDisplayMode(rootPage(of: destination.entry.tab) == destination ? .automatic : .inline)
             if destination == .management(.requests) || destination == .management(.home) {
                 content.id(pageContext.payslipQuestionStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.attendance) {
@@ -230,7 +231,7 @@ private extension SpaceView {
 
     @ToolbarContentBuilder
     var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { spaceMenu }
+        ToolbarItem(placement: .topBarLeading) { leadingChrome }
         if SearchModel.isAvailable(context) {
             ToolbarItem(placement: .topBarTrailing) {
                 HRSearchButton(context: context, dossier: model.personDossierAdmission(in: workspace, space: space))
@@ -240,36 +241,66 @@ private extension SpaceView {
         ToolbarItem(placement: .topBarTrailing) { accountMenu }
     }
 
+    var leadingChrome: some View {
+        HStack(spacing: CGFloat.five.space4) {
+            if !typeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    FiveWebsiteWordmark(product: .hr, height: 14)
+                    FiveWebsiteCompactMark(width: 32)
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .accessibilityHidden(true)
+            }
+            spaceMenu.layoutPriority(1)
+        }
+    }
+
     @ViewBuilder
     var spaceMenu: some View {
-        let spaces = model.spaces(in: workspace)
-        if spaces.count > 1 {
-            Menu {
-                ForEach(spaces, id: \.self) { option in
-                    Button {
-                        if current(spaceLease) { model.choose(option, in: workspace) }
-                    } label: {
-                        if option == space {
-                            Label(name(option), systemImage: "checkmark")
-                        } else {
-                            Text(name(option))
-                        }
-                    }
-                    .accessibilityIdentifier(option == .management ? "hr-space-management" : "hr-space-employee")
-                }
+        if model.spaces(in: workspace).count > 1 {
+            Button {
+                if current(spaceLease) { showsSpacePicker = true }
             } label: {
-                // Not a Label: a toolbar shows only the icon of one.
                 HStack(spacing: CGFloat.five.space4) {
                     Text(shortName(space))
                     Image(systemName: "chevron.up.chevron.down")
                         .imageScale(.small)
                 }
                 .font(Font.five.secondary.weight(.semibold))
+                .foregroundStyle(Color.five.badgeAccentFg)
                 .frame(minHeight: CGFloat.five.minTapTarget)
             }
             .accessibilityLabel(copy("space.switch"))
             .accessibilityValue(name(space))
             .accessibilityIdentifier("hr-space-switch")
+        }
+    }
+
+    var pickerPresentation: Binding<Bool> {
+        Binding(
+            get: { showsSpacePicker && current(spaceLease) && model.spaces(in: workspace).count > 1 },
+            set: { showsSpacePicker = $0 }
+        )
+    }
+
+    @ViewBuilder
+    var spacePicker: some View {
+        if current(spaceLease), model.spaces(in: workspace).count > 1 {
+            HRSpacePickerSheet(
+                spaces: model.spaces(in: workspace), selected: space, organizationName: workspace.organizationName,
+                title: copy("space.switch"), currentLabel: workspaceCopy("space.current"),
+                cancelLabel: copy("common.cancel"),
+                name: { name($0) },
+                onSelect: { option in
+                    showsSpacePicker = false
+                    guard current(spaceLease), model.spaces(in: workspace).contains(option) else { return }
+                    model.choose(option, in: workspace)
+                },
+                onCancel: { showsSpacePicker = false }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(FiveRadius.sheetCard)
         }
     }
 

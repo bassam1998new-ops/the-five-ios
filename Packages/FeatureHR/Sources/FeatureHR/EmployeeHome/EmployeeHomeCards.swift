@@ -12,7 +12,7 @@ struct HomeLeaveCard: View {
     let copy: LeaveCopy
 
     var body: some View {
-        EmployeeCard(title: homeText("home.leave", copy.language), page: .employee(.leave)) {
+        EmployeeBoardCard(title: homeText("home.leave", copy.language), symbol: "calendar") {
             LiveStateView(
                 model.leave.requests, language: copy.language, retry: { await model.leave.loadRequests() },
                 content: { _ in content }
@@ -27,6 +27,7 @@ struct HomeLeaveCard: View {
             row(homeText("home.leave.next", copy.language), next)
         }
         if let waiting = model.waitingLeave {
+            if model.nextLeave != nil { Divider() }
             row(homeText("home.leave.waiting", copy.language), waiting)
         }
         if model.nextLeave == nil, model.waitingLeave == nil {
@@ -35,30 +36,51 @@ struct HomeLeaveCard: View {
     }
 
     private func row(_ title: String, _ request: LeaveRequest) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-            EmployeeNote(text: title)
-            Text("\(copy.range(request.startDate, request.endDate)) · \(copy.typeName(request))")
-                .font(Font.five.rowTitle)
-                .foregroundStyle(Color.five.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            FiveStatusBadge(kind: copy.badge(request.status), label: copy.status(request.status))
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: CGFloat.five.space8) {
+                facts(title, request)
+                Spacer(minLength: CGFloat.five.space4)
+                status(request)
+            }
+            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                facts(title, request)
+                status(request)
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func facts(_ title: String, _ request: LeaveRequest) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            EmployeeNote(text: title)
+            Text(copy.typeName(request)).font(Font.five.rowTitle).foregroundStyle(Color.five.ink)
+            EmployeeNote(text: copy.range(request.startDate, request.endDate))
+        }
+    }
+
+    private func status(_ request: LeaveRequest) -> some View {
+        FiveStatusBadge(kind: copy.badge(request.status), label: copy.status(request.status))
     }
 }
 
 struct HomeBalanceCard: View {
     let model: EmployeeHomeModel
     let copy: LeaveCopy
+    let request: () -> Void
 
     var body: some View {
-        EmployeeCard(title: copy.text("balances.title"), page: .employee(.leave)) {
+        EmployeeBoardCard(title: copy.text("balances.title"), symbol: "calendar") {
             LiveStateView(
                 model.leave.balances, language: copy.language, retry: { await model.leave.loadBalances() },
-                content: { LeaveBalanceList(balances: $0.items, copy: copy) }
+                content: { LeaveBalanceList(balances: $0.items, copy: copy, focusesRemaining: true) }
             )
+            .accessibilityIdentifier("home-balances")
+            // Keep the existing action when the type read is unavailable so the form can explain it.
+            if model.leave.types.value?.isEmpty != true {
+                FiveButton(copy.text("request.action"), systemName: "plus", action: request)
+                    .accessibilityIdentifier("home-request-leave")
+            }
         }
-        .accessibilityIdentifier("home-balances")
     }
 }
 
@@ -67,7 +89,7 @@ struct HomePayslipCard: View {
     let copy: PayslipsCopy
 
     var body: some View {
-        EmployeeCard(title: homeText("home.payslip", copy.language), page: .employee(.payslips)) {
+        EmployeeBoardCard(title: homeText("home.payslip", copy.language), symbol: "doc.text") {
             LiveStateView(
                 model.payslips.payslips, language: copy.language, retry: { await model.payslips.load() },
                 content: { _ in latest }
@@ -92,23 +114,43 @@ struct EmployeeHomeLinks: View {
 
     var body: some View {
         if !links.isEmpty {
-            EmployeeCard(title: homeText("home.links", context.language)) {
+            EmployeeBoardCard(title: homeText("home.links", context.language)) {
                 ForEach(links, id: \.self) { link in
-                    Button {
-                        context.open(link)
-                    } label: {
-                        FiveTileLabel(
-                            FiveLocalization.text(link.entry.titleKey, language: context.language),
-                            systemName: link.entry.symbol, tint: link.tint
-                        )
-                        .font(Font.five.rowTitle)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home-link-\(link.entry.testName)")
+                    EmployeeHomeLink(destination: link, context: context, insideCard: true)
+                    if link != links.last { Divider() }
                 }
             }
         }
+    }
+}
+
+struct EmployeeHomeLink: View {
+    let destination: HRSpaceDestination
+    let context: HRFeatureContext
+    var insideCard = false
+
+    var body: some View {
+        if insideCard {
+            link
+        } else {
+            EmployeeBoardCard {
+                link
+            }
+        }
+    }
+
+    private var link: some View {
+        Button {
+            context.open(destination)
+        } label: {
+            FiveRecordRow(
+                FiveLocalization.text(destination.entry.titleKey, language: context.language),
+                leading: .symbol(destination.entry.symbol), showsChevron: true
+            )
+            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-link-\(destination.entry.testName)")
     }
 }

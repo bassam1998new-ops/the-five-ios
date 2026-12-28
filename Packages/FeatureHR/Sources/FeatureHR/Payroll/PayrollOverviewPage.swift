@@ -31,6 +31,7 @@ final class PayrollOverviewModel {
 struct PayrollOverviewPage: View {
     @State private var model: PayrollOverviewModel
     @State private var selected: UUID?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: PayrollOverviewModel(context: context))
@@ -48,11 +49,14 @@ struct PayrollOverviewPage: View {
                 })
             }
             if let hub = model.hub.value {
-                summary(hub)
                 active(hub)
+                summary(hub)
+                latestPaid(hub)
                 recent(hub)
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -63,15 +67,32 @@ struct PayrollOverviewPage: View {
     }
 
     private func summary(_ hub: PayrollHub) -> some View {
-        Section(copy("overview.summary")) {
-            FinanceFact(label: copy("overview.enrolled"), value: copy.number(hub.enrolled))
-            FinanceFact(label: copy("overview.review"), value: copy.number(hub.waitingForReview))
-            FinanceFact(label: copy("overview.approval"), value: copy.number(hub.waitingForApproval))
-            FinanceFact(
-                label: copy("overview.payDay"),
-                value: hub.payDay.map { copy.format("overview.payDay.value", copy.number($0)) }
-                    ?? copy("overview.notSet")
-            )
+        Section {
+            LazyVGrid(columns: metricColumns, spacing: CGFloat.five.space12) {
+                FiveMetricTile(copy("overview.enrolled"), value: copy.number(hub.enrolled))
+                FiveMetricTile(copy("overview.review"), value: copy.number(hub.waitingForReview))
+                FiveMetricTile(copy("overview.approval"), value: copy.number(hub.waitingForApproval))
+                FiveMetricTile(
+                    copy("overview.payDay"),
+                    value: hub.payDay.map(copy.number) ?? copy("overview.notSet")
+                )
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        } header: {
+            FiveSectionHeading(copy("overview.summary"))
+        }
+    }
+
+    private var metricColumns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(), spacing: CGFloat.five.space12, alignment: .top),
+            count: dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        )
+    }
+
+    private func latestPaid(_ hub: PayrollHub) -> some View {
+        Section {
             if let net = hub.latestPaidNet {
                 AmountRow(
                     label: copy("overview.latestPaid"), amount: net, currency: hub.currency, copy: copy.amounts
@@ -83,11 +104,33 @@ struct PayrollOverviewPage: View {
     }
 
     private func active(_ hub: PayrollHub) -> some View {
-        Section(copy("overview.active")) {
+        Section {
             if let run = hub.activeRun {
-                PayrollRunRow(run: run, copy: copy) { selected = run.id }
+                FiveSurface {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        FiveRecordRow(copy("overview.active"), leading: .symbol("creditcard")) {
+                            FiveStatusBadge(kind: run.status.badge, label: copy.status(run.status))
+                        }
+                        Text(copy.month(run.period))
+                            .font(Font.five.title)
+                            .foregroundStyle(Color.five.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        EmployeeNote(text: copy.people(run.people))
+                        if let day = hub.payDay {
+                            EmployeeNote(text: copy.format("overview.payDay.value", copy.number(day)))
+                        }
+                        AmountText(amount: run.net, currency: run.currency, copy: copy.amounts, font: .five.largeTitle)
+                        EmployeeNote(text: copy("amount.net"))
+                        FiveButton(copy("create.open")) { selected = run.id }
+                            .accessibilityIdentifier("payroll-run-row")
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
             } else {
-                EmployeeNote(text: copy("overview.noActive"))
+                FiveSectionHeading(copy("overview.active"))
+                FiveEmptyRow(systemName: "creditcard", text: copy("overview.noActive"))
             }
         }
     }

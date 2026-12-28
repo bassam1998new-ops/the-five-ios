@@ -27,7 +27,7 @@ struct CheckinPage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .task { await model.load() }
         .sheet(isPresented: cameraOpen) {
             camera.interactiveDismissDisabled()
@@ -38,7 +38,7 @@ struct CheckinPage: View {
     private var actions: some View {
         let first = model.suggested
         let second: PunchKind = first == .checkIn ? .checkOut : .checkIn
-        return EmployeeCard {
+        return EmployeeBoardCard {
             FiveButton(copy("action", first)) {
                 Task { await model.begin(first) }
             }

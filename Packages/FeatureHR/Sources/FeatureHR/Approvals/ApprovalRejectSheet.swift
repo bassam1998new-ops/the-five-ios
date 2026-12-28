@@ -61,6 +61,8 @@ struct ApprovalRejectSheet: View {
                 .font(Font.five.secondary)
                 .foregroundStyle(Color.five.inkSecondary)
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy("reject.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

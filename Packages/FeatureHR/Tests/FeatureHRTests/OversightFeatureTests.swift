@@ -58,10 +58,11 @@ struct OversightFeatureTests {
         var pagination = AuditPagination()
         let started = pagination.first(first)
         #expect(pagination.nextOffset == 50)
-        let overlap = AuditPage(entries: Array(first.entries.prefix(10)), hasMore: true)
+        // A current server page with more rows is complete. All 50 can be overlap after new log records arrive.
+        let overlap = AuditPage(entries: first.entries, hasMore: true)
         let repeated = pagination.append(overlap, to: started)
         #expect(repeated.entries.count == 50 && repeated.hasMore)
-        #expect(pagination.nextOffset == 60)
+        #expect(pagination.nextOffset == 100)
     }
 
     @Test func detailUsesCurrentAuthorizedEntryRatherThanRetainingOldSnapshot() async throws {

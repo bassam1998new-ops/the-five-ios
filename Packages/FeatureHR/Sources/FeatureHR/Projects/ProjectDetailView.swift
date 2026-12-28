@@ -37,6 +37,8 @@ struct ProjectDetailView: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(model.detail.value?.project.name ?? "")
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -60,13 +62,17 @@ struct ProjectDetailView: View {
 
     private func summary(_ detail: ProjectDetail) -> some View {
         Section {
-            Text(detail.project.name)
-                .font(Font.five.headline)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("project-name")
-            LabeledContent(copy("filter"), value: ProjectStatusText.name(detail.project.status, copy))
-            Text(ProjectStatusText.dates(detail.project, copy))
-                .foregroundStyle(Color.five.inkSecondary)
+            FiveRecordRow(
+                detail.project.name, subtitle: ProjectStatusText.dates(detail.project, copy),
+                leading: .symbol("square.stack.3d.up")
+            ) {
+                BoardRecordBadge(
+                    title: ProjectStatusText.name(detail.project.status, copy),
+                    tone: BoardRecordPresentation.projectTone(detail.project.status)
+                )
+            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("project-name")
         }
     }
 

@@ -60,6 +60,8 @@ public struct HiringCandidate: Equatable, Sendable, Identifiable {
     public let isTalentPool: Bool
     public let isArchived: Bool
     public let updatedAt: Date
+    /// Original server revision text, not a re-encoded Date.
+    public let stamp: String
 }
 
 public struct HiringCandidateList: Equatable, Sendable {
@@ -106,6 +108,8 @@ public struct HiringApplication: Equatable, Sendable, Identifiable {
     public let enteredStageAt: Date
     public let createdAt: Date
     public let isArchived: Bool
+    /// Original application's current updatedAt, for exact selected-record reads.
+    public let stamp: String
     /// The server's answer. Nothing is offered without it.
     public let canScore: Bool
 }

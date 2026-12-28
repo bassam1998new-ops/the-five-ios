@@ -43,9 +43,15 @@ public extension LiveAPI {
             let response = try await client.getCompanySettings().ok.body.json
             let data = response.data
             guard response.ok, let organization = UUID(uuidString: scope.organizationID),
-                  try employeeUUID(data.id) == organization
+                  try employeeUUID(data.id) == organization,
+                  ["EGP", "USD", "SAR", "AED"].contains(data.currency)
             else { throw APIProblem(.unreachable) }
             _ = try employeeInstant(data.updatedAt)
+            _ = try employeeInstant(data.createdAt)
+            _ = try employeeText(data.name)
+            _ = try employeeText(data.slug)
+            _ = try employeeText(data.status)
+            _ = try employeeText(data.financialYearStart)
             let values: [CompanyField: String?] = [
                 .name: data.name, .legalName: data.legalName, .legalNameAr: data.legalNameAr,
                 .industry: data.industry, .teamSize: data.teamSize, .email: data.email,

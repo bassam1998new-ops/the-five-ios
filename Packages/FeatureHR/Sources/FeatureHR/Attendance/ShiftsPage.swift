@@ -33,10 +33,12 @@ struct ShiftsPage: View {
                     } label: {
                         row(shift)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("shift-row")
                 }
             }
         }
+        .fiveBoardList()
         .navigationTitle(copy("shifts.title"))
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -51,21 +53,18 @@ struct ShiftsPage: View {
     }
 
     private func row(_ shift: WorkShift) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(shift.name)
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-            if let start = shift.start, let end = shift.end {
-                Text("\(copy.wallClock(start)) - \(copy.wallClock(end))")
-            }
-            Text(shift.days.map { copy("week.\($0.rawValue)") }.joined(separator: copy("week.separator")))
-            Text("\(copy("shifts.assigned")): \(copy.number(shift.assigned))")
+        let hours = if let start = shift.start, let end = shift.end {
+            "\(copy.wallClock(start)) - \(copy.wallClock(end))"
+        } else {
+            ""
         }
-        .font(Font.five.secondary)
-        .foregroundStyle(Color.five.inkSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        let days = shift.days.map { copy("week.\($0.rawValue)") }.joined(separator: copy("week.separator"))
+        return FiveRecordRow(
+            shift.name, subtitle: hours.isEmpty ? nil : hours,
+            detail: [days, "\(copy("shifts.assigned")): \(copy.number(shift.assigned))"]
+                .filter { !$0.isEmpty }.joined(separator: "\n"),
+            leading: .symbol("clock"), showsChevron: true
+        )
     }
 }
 
@@ -129,6 +128,7 @@ struct ShiftPeoplePage: View {
                 }
             }
         }
+        .fiveBoardList()
         .navigationTitle(model.shifts.value?.first(where: { $0.id == shift.id })?.name ?? shift.name)
         .task { await reload() }
         .refreshable { await reload() }

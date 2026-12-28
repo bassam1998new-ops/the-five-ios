@@ -22,6 +22,8 @@ struct PayrollRunsListPage: View {
             }
             results
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -40,19 +42,16 @@ struct PayrollRunsListPage: View {
 
     private var controls: some View {
         Section {
-            Button(copy("runs.new")) {
+            FiveButton(copy("runs.new"), systemName: "plus") {
                 model.write.clear()
                 creating = true
             }
-            .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityIdentifier("payroll-new-run")
-            Picker(copy("runs.filter"), selection: $model.filter) {
-                Text(copy("runs.all")).tag(PayrollStatus?.none)
-                ForEach(PayrollStatus.allCases.filter { $0 != .cancelled }, id: \.self) { status in
-                    Text(copy.status(status)).tag(PayrollStatus?.some(status))
-                }
-            }
-            .pickerStyle(.menu)
+            BoardMenuFilter(
+                title: copy("runs.filter"), selection: $model.filter,
+                options: [nil] + PayrollStatus.allCases.filter { $0 != .cancelled }.map(Optional.some),
+                name: { $0.map(copy.status) ?? copy("runs.all") }, showsTitle: true
+            )
             .accessibilityIdentifier("payroll-run-filter")
         }
     }
@@ -114,6 +113,9 @@ struct PayrollCreateView: View {
                     formSection
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("runs.new"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

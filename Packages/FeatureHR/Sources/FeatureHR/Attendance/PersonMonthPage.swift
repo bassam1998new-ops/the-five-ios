@@ -31,12 +31,13 @@ struct PersonMonthPage: View {
             RecordRows(load: model.month, language: copy.language, retry: reload) { value in
                 if let minutes = value.workedMinutes {
                     Section {
-                        LabeledContent(copy("summary.worked"), value: copy.duration(minutes: minutes))
+                        FiveMetricTile(copy("summary.worked"), value: copy.duration(minutes: minutes), symbol: "clock")
                     }
                 }
                 days(value.days)
             }
         }
+        .fiveBoardList()
         .navigationTitle(model.person.name)
         .task { await model.load() }
         .refreshable { await reload() }

@@ -36,6 +36,8 @@ struct AssetsPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .searchable(text: $model.search, prompt: copy("search"))
         .task(id: model.question) { await model.load() }
         .refreshable { await model.load() }
@@ -56,41 +58,48 @@ struct AssetsPage: View {
 
     private var filters: some View {
         Section {
-            Picker(copy("filter"), selection: $model.filter) {
-                Text(copy("status.all")).tag(AssetStatus?.none)
-                ForEach(AssetStatus.known, id: \.self) {
-                    Text(AssetStatusText.name($0, copy)).tag(AssetStatus?.some($0))
-                }
-            }
-            .accessibilityIdentifier("assets-filter")
-            if !model.categories.isEmpty {
-                Picker(copy("category"), selection: $model.filterCategory) {
-                    Text(copy("status.all")).tag(String?.none)
-                    ForEach(model.categories, id: \.self) { Text($0).tag(String?.some($0)) }
-                }
-                .accessibilityIdentifier("assets-category-filter")
-            }
-            if model.list.value?.canManage == true, !model.names.isEmpty {
-                Picker(copy("holder"), selection: $model.filterHolder) {
-                    Text(copy("status.all")).tag(UUID?.none)
-                    ForEach(model.names.keys.sorted { $0.uuidString < $1.uuidString }, id: \.self) { id in
-                        Text(model.names[id] ?? copy("holder.unnamed")).tag(UUID?.some(id))
-                    }
-                }
-                .accessibilityIdentifier("assets-holder-filter")
-            }
             if model.list.value?.canManage == true {
-                Button {
+                FiveButton(copy("add"), isDisabled: model.write.isLocked, systemName: "plus") {
                     model.write.clear()
                     form = AssetFormModel(context: model.context, asset: nil, write: model.write, reload: model.load)
-                } label: {
-                    Label(copy("add"), systemImage: "plus")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
                 }
-                .disabled(model.write.isLocked)
                 .accessibilityIdentifier("assets-add")
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CGFloat.five.space8) { assetFilters }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) { assetFilters }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
             OnceWriteNotice(write: model.write, language: copy.language)
+        }
+    }
+
+    @ViewBuilder
+    private var assetFilters: some View {
+        BoardMenuFilter(
+            title: copy("filter"), selection: $model.filter, options: [nil] + AssetStatus.known.map(Optional.some),
+            name: { $0.map { AssetStatusText.name($0, copy) } ?? copy("status.all") }, showsTitle: true
+        )
+        .accessibilityIdentifier("assets-filter")
+        if !model.categories.isEmpty {
+            BoardMenuFilter(
+                title: copy("category"), selection: $model.filterCategory,
+                options: [nil] + model.categories.map(Optional.some),
+                name: { $0 ?? copy("status.all") }, showsTitle: true
+            )
+            .accessibilityIdentifier("assets-category-filter")
+        }
+        if model.list.value?.canManage == true, !model.names.isEmpty {
+            BoardMenuFilter(
+                title: copy("holder"), selection: $model.filterHolder,
+                options: [nil] + model.names.keys.sorted { $0.uuidString < $1.uuidString }.map(Optional.some),
+                name: { id in id.map { model.names[$0] ?? copy("holder.unnamed") } ?? copy("status.all") },
+                showsTitle: true
+            )
+            .accessibilityIdentifier("assets-holder-filter")
         }
     }
 
@@ -98,24 +107,18 @@ struct AssetsPage: View {
         Button {
             selected = asset
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(asset.name)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                if let code = asset.code {
-                    Text(FiveLocalization.isolateLTR(code))
-                }
-                Text(AssetStatusText.name(asset.status, copy))
-                if asset.holderID != nil {
-                    Text("\(copy("holder")): \(model.holderName(asset) ?? copy("holder.unnamed"))")
-                }
+            FiveRecordRow(
+                asset.name, subtitle: asset.code.map(FiveLocalization.isolateLTR),
+                detail: asset.holderID.map { _ in
+                    "\(copy("holder")): \(model.holderName(asset) ?? copy("holder.unnamed"))"
+                },
+                leading: .symbol("shippingbox"), showsChevron: true
+            ) {
+                BoardRecordBadge(
+                    title: AssetStatusText.name(asset.status, copy),
+                    tone: BoardRecordPresentation.assetTone(asset.status)
+                )
             }
-            .font(Font.five.secondary)
-            .foregroundStyle(Color.five.inkSecondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("assets-row")
     }

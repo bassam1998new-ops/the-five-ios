@@ -22,6 +22,9 @@ struct RoleFormView: View {
                     sendSection
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy(form.original == nil ? "roles.new" : "role.action.edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

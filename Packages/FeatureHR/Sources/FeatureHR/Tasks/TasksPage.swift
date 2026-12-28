@@ -24,8 +24,10 @@ struct TasksPage: View {
                         .accessibilityIdentifier("tasks-empty")
                 }
                 ForEach(model.sections) { section in
-                    Section(copy("group.\(section.group.rawValue)")) {
+                    Section {
                         ForEach(section.tasks) { row($0, overdue: section.group == .overdue) }
+                    } header: {
+                        FiveSectionHeading(copy("group.\(section.group.rawValue)"))
                     }
                 }
                 if model.nextOffset != nil {
@@ -40,6 +42,8 @@ struct TasksPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .task(id: model.view) { await model.load() }
         .refreshable { await model.load() }
         .sheet(item: $form) { form in
@@ -67,42 +71,42 @@ struct TasksPage: View {
 
     private var header: some View {
         Section {
-            Picker(copy("view"), selection: $model.view) {
-                ForEach(TasksView.allCases, id: \.self) { Text(copy("view.\($0.rawValue)")).tag($0) }
+            FiveButton(
+                copy("add"), isDisabled: model.write.isLocked || !model.context.isCurrent(), systemName: "plus"
+            ) {
+                form = model.form(for: nil)
             }
+            .accessibilityIdentifier("tasks-add")
+            BoardSegments(
+                selection: $model.view, options: TasksView.allCases, name: { copy("view.\($0.rawValue)") }
+            )
             .accessibilityIdentifier("tasks-view")
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
             if model.hasOthers {
-                Toggle(copy("mine"), isOn: $model.mineOnly)
+                FiveToggle(copy("mine"), isOn: $model.mineOnly)
                     .accessibilityIdentifier("tasks-mine")
             }
-            Button {
-                model.write.clear()
-                form = TaskFormModel(context: model.context, task: nil, write: model.write, reload: model.load)
-            } label: {
-                Label(copy("add"), systemImage: "plus")
-                    .frame(minHeight: CGFloat.five.minTapTarget)
-            }
-            .disabled(model.write.isLocked || !model.context.isCurrent())
-            .accessibilityIdentifier("tasks-add")
             OnceWriteNotice(write: model.write, language: copy.language)
         }
     }
 
     private func row(_ task: WorkTask, overdue: Bool) -> some View {
-        HStack(alignment: .top, spacing: CGFloat.five.space12) {
+        HStack(alignment: .center, spacing: CGFloat.five.space8) {
             Button {
                 Task { await model.toggle(task) }
             } label: {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color.five.primaryAction)
                     .frame(minWidth: CGFloat.five.minTapTarget, minHeight: CGFloat.five.minTapTarget)
+                    .fiveAnimation(FiveMotion.tabSwitch, value: task.isDone)
             }
             .disabled(model.write.isLocked)
             .accessibilityLabel(copy(task.isDone ? "reopen" : "complete", task.title))
             .accessibilityIdentifier("tasks-toggle")
             Button {
-                model.write.clear()
-                form = TaskFormModel(context: model.context, task: task, write: model.write, reload: model.load)
+                form = model.form(for: task)
             } label: {
                 TaskRow(task: task, overdue: overdue, copy: copy)
             }
@@ -123,10 +127,17 @@ struct TaskRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(task.title)
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-                .strikethrough(task.isDone)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: CGFloat.five.space8) {
+                    title
+                    priority
+                    chevron
+                }
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                    HStack { title; chevron }
+                    priority
+                }
+            }
             if let notes = task.notes {
                 Text(notes)
                     .lineLimit(2)
@@ -137,9 +148,6 @@ struct TaskRow: View {
                 Text(copy("due.line", due))
                     .foregroundStyle(overdue ? Color.five.destructive : Color.five.inkSecondary)
             }
-            if task.priority != .normal {
-                Text("\(copy("priority")): \(TaskPriorityText.name(task.priority, copy))")
-            }
         }
         .font(Font.five.secondary)
         .foregroundStyle(Color.five.inkSecondary)
@@ -147,6 +155,33 @@ struct TaskRow: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text(task.title)
+            .font(Font.five.rowTitle)
+            .foregroundStyle(Color.five.ink)
+            .strikethrough(task.isDone)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var priority: some View {
+        if task.priority != .normal {
+            FiveStatusBadge(
+                kind: task.priority == .high ? .pending : .draft,
+                label: TaskPriorityText.name(task.priority, copy)
+            )
+            .accessibilityLabel("\(copy("priority")): \(TaskPriorityText.name(task.priority, copy))")
+        }
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.forward")
+            .font(Font.five.caption.weight(.semibold))
+            .foregroundStyle(Color.five.inkSecondary)
+            .accessibilityHidden(true)
     }
 
     private var due: String? {

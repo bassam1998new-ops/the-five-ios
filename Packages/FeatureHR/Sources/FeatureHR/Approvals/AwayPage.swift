@@ -71,23 +71,19 @@ struct AwayPage: View {
                 ForEach(model.away) { row($0) }
             }
         }
+        .fiveBoardList()
         .navigationTitle(copy("away.title"))
         .task { await model.load() }
         .refreshable { await model.load() }
     }
 
     private func row(_ request: TeamLeaveRequest) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(request.employeeName ?? copy("row.unnamed"))
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-            Text(request.leaveTypeName ?? copy("kind.leave"))
-            Text(copy.range(request.startDate, request.endDate))
-        }
-        .font(Font.five.secondary)
-        .foregroundStyle(Color.five.inkSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
+        let name = request.employeeName ?? copy("row.unnamed")
+        return FiveRecordRow(
+            name, subtitle: request.leaveTypeName ?? copy("kind.leave"),
+            detail: copy.range(request.startDate, request.endDate),
+            leading: .initials(ManagementRecordPresentation.initials(name))
+        )
         .accessibilityIdentifier("away-row")
     }
 }

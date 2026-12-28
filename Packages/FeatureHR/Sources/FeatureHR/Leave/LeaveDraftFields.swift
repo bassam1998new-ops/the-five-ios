@@ -43,6 +43,7 @@ struct LeaveTypeRow: View {
 struct LeaveDateFields: View {
     let draft: LeaveDraft
     let problems: [String: String]
+    var ownLayout = false
 
     private var copy: LeaveCopy {
         LeaveCopy(language: draft.context.language)
@@ -50,20 +51,88 @@ struct LeaveDateFields: View {
 
     var body: some View {
         Group {
-            DatePicker(
-                copy.text("request.from"), selection: day(\.start), in: draft.startRange, displayedComponents: .date
-            )
-            .accessibilityIdentifier("leave-from")
-            error("startDate")
-            DatePicker(
-                copy.text("request.to"), selection: day(\.end), in: draft.start.date..., displayedComponents: .date
-            )
-            .accessibilityIdentifier("leave-to")
-            error("endDate")
+            if ownLayout {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: CGFloat.five.space12) {
+                        dateColumn(
+                            "request.from",
+                            path: \.start,
+                            range: draft.startRange,
+                            id: "leave-from",
+                            field: "startDate"
+                        )
+                        endColumn
+                    }
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        dateColumn(
+                            "request.from",
+                            path: \.start,
+                            range: draft.startRange,
+                            id: "leave-from",
+                            field: "startDate"
+                        )
+                        endColumn
+                    }
+                }
+            } else {
+                DatePicker(
+                    copy.text("request.from"), selection: day(\.start), in: draft.startRange, displayedComponents: .date
+                )
+                .accessibilityIdentifier("leave-from")
+                error("startDate")
+                DatePicker(
+                    copy.text("request.to"), selection: day(\.end), in: draft.start.date..., displayedComponents: .date
+                )
+                .accessibilityIdentifier("leave-to")
+                error("endDate")
+            }
         }
         .environment(\.calendar, LeaveDay.calendar)
         .environment(\.timeZone, .gmt)
         .environment(\.locale, FiveLocale.westernDigits(for: draft.context.language.locale))
+    }
+
+    private func dateColumn(
+        _ key: String, path: ReferenceWritableKeyPath<LeaveDraft, LeaveDay>,
+        range: ClosedRange<Date>, id: String, field: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            dateLabel(key)
+            DatePicker(copy.text(key), selection: day(path), in: range, displayedComponents: .date)
+                .datePickerStyle(.compact)
+                .labelsHidden()
+                .accessibilityLabel(copy.text(key))
+                .accessibilityIdentifier(id)
+                .frame(minHeight: CGFloat.five.minTapTarget)
+            error(field)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var endColumn: some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            dateLabel("request.to")
+            DatePicker(
+                copy.text("request.to"),
+                selection: day(\.end),
+                in: draft.start.date...,
+                displayedComponents: .date
+            )
+            .datePickerStyle(.compact)
+            .labelsHidden()
+            .accessibilityLabel(copy.text("request.to"))
+            .accessibilityIdentifier("leave-to")
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            error("endDate")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func dateLabel(_ key: String) -> some View {
+        Text(copy.text(key))
+            .font(Font.five.secondary)
+            .foregroundStyle(Color.five.inkSecondary)
+            .accessibilityHidden(true)
     }
 
     private func day(_ path: ReferenceWritableKeyPath<LeaveDraft, LeaveDay>) -> Binding<Date> {
@@ -90,9 +159,19 @@ struct LeaveNoteField: View {
     }
 
     var body: some View {
+        Text(copy.text("request.note"))
+            .font(Font.five.secondary)
+            .foregroundStyle(Color.five.inkSecondary)
+            .accessibilityHidden(true)
         TextField(copy.text("request.note"), text: $draft.reason, axis: .vertical)
             .lineLimit(3...)
+            .padding(CGFloat.five.space12)
+            .background(Color.five.canvas, in: FiveRadius.continuous(FiveRadius.chip))
+            .overlay {
+                FiveRadius.continuous(FiveRadius.chip).strokeBorder(Color.five.hairline, lineWidth: 1)
+            }
             .disabled(isLocked)
+            .accessibilityLabel(copy.text("request.note"))
             .accessibilityIdentifier("leave-note")
         if draft.reason.count > LeaveDraft.reasonLimit {
             LeaveWarning(message: copy.text("request.noteTooLong"))

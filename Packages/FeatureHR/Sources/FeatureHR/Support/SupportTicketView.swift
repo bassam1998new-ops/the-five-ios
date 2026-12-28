@@ -25,6 +25,8 @@ struct SupportTicketView: View {
                 }
             }
         }
+        .fiveBoardList()
+        .listStyle(.insetGrouped)
         .navigationTitle(copy("title"))
         .task(id: model.ticketID) { await model.load() }
         .refreshable { await model.load() }
@@ -32,11 +34,14 @@ struct SupportTicketView: View {
 
     private func summary(_ ticket: SupportTicket) -> some View {
         Section {
-            Text(ticket.subject)
-                .font(Font.five.headline)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("support-ticket-subject")
-            LabeledContent(copy("status"), value: SupportText.status(ticket.status, copy))
+            FiveRecordRow(ticket.subject, leading: .symbol("bubble.left")) {
+                BoardRecordBadge(
+                    title: SupportText.status(ticket.status, copy),
+                    tone: BoardRecordPresentation.supportTone(ticket.status)
+                )
+            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("support-ticket-subject")
             LabeledContent(copy("kind"), value: SupportText.kind(ticket.kind, copy))
             LabeledContent(copy("severity"), value: SupportText.severity(ticket.severity, copy))
             Text(copy("sent", copy.day(of: ticket.createdAt)))
@@ -54,11 +59,12 @@ struct SupportTicketView: View {
             Task { await model.sent() }
         }
         if model.write.unconfirmedDraft == nil {
-            Button(copy(model.write.isSending ? "reply.sending" : "reply.send")) {
+            FiveButton(
+                copy(model.write.isSending ? "reply.sending" : "reply.send"),
+                isDisabled: model.write.isSending || model.reply.isEmpty
+            ) {
                 Task { await model.send() }
             }
-            .frame(minHeight: CGFloat.five.minTapTarget)
-            .disabled(model.write.isSending || model.reply.isEmpty)
             .accessibilityIdentifier("support-reply-send")
         }
     }

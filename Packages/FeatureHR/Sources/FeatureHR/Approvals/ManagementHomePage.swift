@@ -6,12 +6,12 @@ import SwiftUI
 struct ManagementHomePage: View {
     private let context: HRFeatureContext
     @State private var requests: ApprovalsModel
-    @State private var dashboard = LiveLoad<ManagementDashboard>()
-    @State private var registeredRetirement = false
+    @State private var overview: ManagementHomeOverviewModel
 
     init(context: HRFeatureContext) {
         self.context = context
         _requests = State(initialValue: ApprovalsModel(source: .inbox, context: context))
+        _overview = State(initialValue: ManagementHomeOverviewModel(context: context))
     }
 
     private var copy: ApprovalsCopy {
@@ -22,45 +22,54 @@ struct ManagementHomePage: View {
         context.can(.management(.requests))
     }
 
-    private var showsDashboard: Bool {
-        context.has(.home)
+    var body: some View {
+        // Keep the real List above its Sections; a tick changes the day, not the page identity.
+        TimelineView(.everyMinute) { timeline in
+            homeList(on: WorkplaceTime.day(of: timeline.date))
+        }
+        .task { await load() }
     }
 
-    var body: some View {
+    private func homeList(on day: String) -> some View {
         List {
             identity
             if showsRequests {
                 needsYou
             }
-            if showsDashboard, dashboard.problem?.kind != .notAvailable {
-                ManagementDashboardSections(load: dashboard, language: context.language, retry: loadDashboard)
+            if overview.isAdmitted, overview.dashboard.problem?.kind != .notAvailable {
+                dashboardSections(on: day)
             }
             links
         }
-        .task {
-            if !registeredRetirement {
-                registeredRetirement = true
-                context.onRetirement { [weak dashboard] in dashboard?.retire() }
-            }
-            await load()
-        }
+        .fiveBoardList()
         .refreshable { await load() }
         .accessibilityIdentifier("management-home")
     }
 
+    @ViewBuilder
+    private func dashboardSections(on day: String) -> some View {
+        if let evaluated = overview.evaluatedDay, evaluated != day {
+            Section(copy("home.overview")) {
+                Text(copy("home.overviewStale"))
+                    .accessibilityIdentifier("management-overview-stale")
+                Button(LiveCopy.retry(context.language)) { Task { await overview.load() } }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+            }
+        } else {
+            if let value = overview.current(on: day) {
+                ManagementHomeOverviewSections(model: overview, overview: value.overview)
+            }
+            ManagementDashboardSections(load: overview.dashboard, language: context.language, retry: overview.load)
+        }
+    }
+
     private var identity: some View {
         Section {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(copy("home.title"))
-                    .font(Font.five.sectionTitle)
-                    .foregroundStyle(Color.five.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(context.organizationName)
-                    .font(Font.five.secondary)
-                    .foregroundStyle(Color.five.inkSecondary)
-                    .accessibilityIdentifier("management-workspace-name")
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            Text(context.organizationName)
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("management-workspace-name")
         }
     }
 
@@ -70,6 +79,8 @@ struct ManagementHomePage: View {
                 LiveStateView(requests.load, language: context.language, retry: reloadRequests) { _ in
                     EmptyView()
                 }
+            } else if requests.load.isLoading {
+                ProgressView(FiveLocalization.text("common.loading", language: context.language))
             }
             if let items = requests.load.value {
                 let actionable = items.filter { item in
@@ -78,10 +89,14 @@ struct ManagementHomePage: View {
                     }
                     return item.canDecide
                 }
-                Text(copy.format("home.loadedWaiting", copy.number(actionable.count)))
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                    .accessibilityIdentifier("management-needs-you-count")
+                if requests.load.problem == nil, !requests.load.isLoading, context.isCurrent() {
+                    waitingCard(count: actionable.count)
+                } else {
+                    Text(copy.format("home.loadedWaiting", copy.number(actionable.count)))
+                        .font(Font.five.headline)
+                        .foregroundStyle(Color.five.inkSecondary)
+                        .accessibilityIdentifier("management-needs-you-count")
+                }
                 ForEach(actionable.prefix(3)) { item in
                     Button {
                         guard context.isCurrent(), requests.load.problem == nil,
@@ -94,12 +109,33 @@ struct ManagementHomePage: View {
                     .disabled(requests.load.problem != nil || requests.load.isLoading || !context.isCurrent())
                 }
             }
-            Button(copy("home.seeAll")) {
+            let needsLink = requests.load.value == nil || requests.load.problem != nil || requests.load.isLoading
+            if needsLink || !context.isCurrent() {
+                Button(copy("home.seeAll")) {
+                    context.open(.management(.requests))
+                }
+                .frame(minHeight: CGFloat.five.minTapTarget)
+                .accessibilityIdentifier("management-open-requests")
+            }
+        }
+    }
+
+    private func waitingCard(count: Int) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space16) {
+            Text(copy.format("home.loadedWaiting", copy.number(count)))
+                .font(Font.five.numbers(Font.five.title))
+                .foregroundStyle(Color.five.onPrimaryAction)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("management-needs-you-count")
+            FiveButton(copy("home.seeAll"), role: .secondary) {
                 context.open(.management(.requests))
             }
-            .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityIdentifier("management-open-requests")
         }
+        .padding(CGFloat.five.space16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.five.primaryAction, in: FiveRadius.continuous(FiveRadius.card))
+        .listRowBackground(Color.clear)
     }
 
     private func reloadRequests() async {
@@ -113,11 +149,10 @@ struct ManagementHomePage: View {
                     Button {
                         context.open(page)
                     } label: {
-                        FiveTileLabel(
+                        FiveRecordRow(
                             FiveLocalization.text(page.entry.titleKey, language: context.language),
-                            systemName: page.entry.symbol, tint: page.tint
+                            leading: .symbol(page.entry.symbol), showsChevron: true
                         )
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("management-link-\(page.entry.testName)")
                 }
@@ -129,15 +164,8 @@ struct ManagementHomePage: View {
         if showsRequests {
             await requests.reload()
         }
-        if showsDashboard {
-            await loadDashboard()
+        if overview.isAdmitted {
+            await overview.load()
         }
-    }
-
-    private func loadDashboard() async {
-        guard context.isCurrent() else { return }
-        let problem = await dashboard
-            .load { [context] in await context.managementAPI.managementDashboard(context.scope) }
-        context.reportManagementProblem(problem)
     }
 }

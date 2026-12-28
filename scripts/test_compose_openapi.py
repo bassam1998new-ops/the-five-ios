@@ -1,3 +1,4 @@
+import copy
 import importlib.util
 import unittest
 from pathlib import Path
@@ -101,6 +102,36 @@ class ComposeTests(unittest.TestCase):
             self.assertEqual(item["properties"]["kind"]["enum"], [kind])
         self.assertEqual(composed["components"]["schemas"]["PostLeaveIdResponse"], {"type": "object"})
         self.assertEqual(compose.Composer(live, composed).compose(), composed)
+
+    def test_only_new_record_read_timestamps_keep_the_exact_wire_string(self):
+        live, previous = inputs()
+        stamp = {"type": "string", "format": "date-time", "pattern": r"^\d{4}-.*(Z|[+-]\d{2}:\d{2})$"}
+        event = {"type": "object", "properties": {"at": dict(stamp), "otherAt": dict(stamp)},
+                 "required": ["at", "otherAt"]}
+        history = {"type": "object", "properties": {"data": {"type": "object", "properties": {
+            "events": {"type": "array", "items": event}, "otherAt": dict(stamp),
+        }, "required": ["events", "otherAt"]}}}
+        assets = copy.deepcopy(history)
+        asset_data = assets["properties"]["data"]
+        asset_data["properties"]["assetUpdatedAt"] = dict(stamp)
+        asset_data["required"].append("assetUpdatedAt")
+        live["paths"]["/v1/assets/{id}/events"] = {"get": {"responses": {"200": body(assets)}}}
+        live["paths"]["/v1/hiring/applications/{id}/stage-events"] = {"get": {"responses": {"200": body(history)}}}
+        live["paths"]["/v1/other"] = {"get": {"responses": {"200": body({"type": "object",
+            "properties": {"at": dict(stamp)}})}}}
+        document = compose.Composer(live, previous).compose()
+        schemas = document["components"]["schemas"]
+        expected_assets = copy.deepcopy(assets)
+        expected_assets_data = expected_assets["properties"]["data"]["properties"]
+        expected_assets_data["assetUpdatedAt"].pop("format")
+        expected_assets_data["events"]["items"]["properties"]["at"].pop("format")
+        expected_history = copy.deepcopy(history)
+        expected_history["properties"]["data"]["properties"]["events"]["items"]["properties"]["at"].pop("format")
+        self.assertEqual(schemas["GetAssetsIdEventsResponse"], expected_assets)
+        self.assertEqual(schemas["GetHiringApplicationsIdStageeventsResponse"], expected_history)
+        self.assertEqual(schemas["GetOtherResponse"]["properties"]["at"], stamp)
+        self.assertEqual(assets["properties"]["data"]["properties"]["assetUpdatedAt"], stamp)
+        self.assertEqual(compose.Composer(live, document).compose(), document)
 
     def test_composing_again_from_the_result_changes_nothing(self):
         live, _ = inputs()

@@ -33,6 +33,8 @@ struct ShiftTemplateEditor: View {
                         .accessibilityIdentifier("shift-template-loading")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy(model.isReviewing ? "template.review" : "template.edit"))
             .scrollDismissesKeyboard(.interactively)
             .toolbar {

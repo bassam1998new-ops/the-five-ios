@@ -34,11 +34,11 @@ public struct EmployeeHomeView<Bell: View>: View {
                 } else {
                     unlinked
                 }
-                EmployeeHomeLinks(links: model.links, context: context)
+                EmployeeHomeLinks(links: otherLinks, context: context)
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { bell }
             if model.showsPayslips {
@@ -53,17 +53,14 @@ public struct EmployeeHomeView<Bell: View>: View {
     }
 
     private var greeting: some View {
-        Text(home("home.greeting").replacingOccurrences(of: "%@", with: context.organizationName))
-            .font(Font.five.cardTitle)
-            .foregroundStyle(Color.five.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
+        FivePageHeader(home("home.welcome"), subtitle: context.organizationName)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(home("home.greeting").replacingOccurrences(of: "%@", with: context.organizationName))
             .accessibilityIdentifier("home-greeting")
     }
 
     private var unlinked: some View {
-        EmployeeCard(title: FiveLocalization.text("space.sharedHome", language: context.language)) {
+        EmployeeBoardCard(title: FiveLocalization.text("space.sharedHome", language: context.language)) {
             EmployeeNote(text: FiveLocalization.text("space.unlinkedNotice", language: context.language))
         }
         .accessibilityIdentifier("home-unlinked")
@@ -74,18 +71,27 @@ public struct EmployeeHomeView<Bell: View>: View {
         if model.showsToday {
             HomeTodayCard(model: model, copy: AttendanceCopy(language: context.language))
         }
+        if model.links.contains(.employee(.checkIn)) {
+            EmployeeHomeLink(destination: .employee(.checkIn), context: context)
+        }
+        if model.workday.isAdmitted {
+            let attendanceCopy = AttendanceCopy(language: context.language)
+            EmployeeBoardCard(title: attendanceCopy("workday.title"), symbol: "calendar") {
+                OwnWorkdayView(model: model.workday, copy: attendanceCopy)
+            }
+        }
         if model.showsLeave {
             HomeLeaveCard(model: model, copy: copy)
-            HomeBalanceCard(model: model, copy: copy)
-            // A failed read of the types is explained inside the form, so the button stays.
-            if model.leave.types.value?.isEmpty != true {
-                FiveButton(copy.text("request.action")) { isAsking = true }
-                    .accessibilityIdentifier("home-request-leave")
-            }
+            HomeBalanceCard(model: model, copy: copy) { isAsking = true }
         }
         if model.showsPayslips {
             HomePayslipCard(model: model, copy: payCopy)
         }
+    }
+
+    private var otherLinks: [HRSpaceDestination] {
+        // Check-in stays an admitted route, not a new Home mutation.
+        model.links.filter { !model.isLinked || $0 != .employee(.checkIn) }
     }
 
     private func home(_ key: String) -> String {

@@ -26,7 +26,7 @@ struct PayslipProblemSection: View {
     @ViewBuilder
     private func report(_ report: PayslipProblem) -> some View {
         if !report.messages.isEmpty {
-            EmployeeCard(title: copy.text("problem.sent.title")) {
+            EmployeeBoardCard(title: copy.text("problem.sent.title"), symbol: "text.bubble") {
                 if let status = report.status {
                     EmployeeNote(text: copy.text("problem.status.\(status.rawValue)"))
                         .accessibilityIdentifier("payslip-problem-status")

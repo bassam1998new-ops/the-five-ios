@@ -17,6 +17,8 @@ struct AddPlaceSheet: View {
                     actions
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy("places.add"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

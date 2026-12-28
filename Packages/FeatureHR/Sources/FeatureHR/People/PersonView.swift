@@ -36,7 +36,7 @@ struct PersonView: View {
             }
             areaContent
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .navigationTitle(recordTitle)
         .task { await model.load() }
         .onDisappear { model.access.forget() }
@@ -107,9 +107,15 @@ struct PersonView: View {
 
     @ViewBuilder
     private func content(_ person: PersonRecord) -> some View {
-        EmployeeCard(title: person.name) {
-            FiveStatusBadge(kind: PeopleCopy.badge(person.status), label: copy.status(person.status))
+        FiveSurface {
+            FiveRecordRow(
+                person.name, subtitle: person.title,
+                leading: .initials(ManagementRecordPresentation.initials(person.name))
+            ) {
+                FiveStatusBadge(kind: PeopleCopy.badge(person.status), label: copy.status(person.status))
+            }
         }
+        .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("person-header")
         work(person)
         contact(person)
@@ -122,39 +128,45 @@ struct PersonView: View {
     }
 
     private func work(_ person: PersonRecord) -> some View {
-        EmployeeCard(title: copy.text("person.work")) {
-            fact("person.jobTitle", person.title)
-            fact("person.department", person.department)
-            fact("person.branch", person.branch)
-            fact("person.code", person.code)
-            fact("person.startDate", person.startDate.map(copy.day))
-            fact("person.endDate", person.endDate.map(copy.day))
-            if let name = person.managerName {
-                if let id = person.managerID {
-                    Button { manager = id } label: { fact("person.manager", name) }
-                        .frame(minHeight: CGFloat.five.minTapTarget)
-                        .accessibilityIdentifier("person-manager")
-                } else {
-                    fact("person.manager", name)
+        FiveSurface {
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                FiveSectionHeading(copy.text("person.work"))
+                fact("person.jobTitle", person.title)
+                fact("person.department", person.department)
+                fact("person.branch", person.branch)
+                fact("person.code", person.code)
+                fact("person.startDate", person.startDate.map(copy.day))
+                fact("person.endDate", person.endDate.map(copy.day))
+                if let name = person.managerName {
+                    if let id = person.managerID {
+                        Button { manager = id } label: { fact("person.manager", name) }
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                            .accessibilityIdentifier("person-manager")
+                    } else {
+                        fact("person.manager", name)
+                    }
                 }
             }
         }
     }
 
     private func contact(_ person: PersonRecord) -> some View {
-        EmployeeCard(title: copy.text("person.contact")) {
-            if person.email == nil, person.phone == nil {
-                EmployeeNote(text: copy.text("person.noContact"))
-            }
-            fact("person.phone", person.phone)
-            if let url = person.phone.flatMap(PersonContactLink.call) {
-                contactLink("person.call", symbol: "phone", url: url)
-                    .accessibilityIdentifier("person-call")
-            }
-            fact("person.email", person.email)
-            if let url = person.email.flatMap(PersonContactLink.email) {
-                contactLink("person.sendEmail", symbol: "envelope", url: url)
-                    .accessibilityIdentifier("person-email")
+        FiveSurface {
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                FiveSectionHeading(copy.text("person.contact"))
+                if person.email == nil, person.phone == nil {
+                    EmployeeNote(text: copy.text("person.noContact"))
+                }
+                fact("person.phone", person.phone)
+                if let url = person.phone.flatMap(PersonContactLink.call) {
+                    contactLink("person.call", symbol: "phone", url: url)
+                        .accessibilityIdentifier("person-call")
+                }
+                fact("person.email", person.email)
+                if let url = person.email.flatMap(PersonContactLink.email) {
+                    contactLink("person.sendEmail", symbol: "envelope", url: url)
+                        .accessibilityIdentifier("person-email")
+                }
             }
         }
     }
@@ -232,12 +244,15 @@ struct PersonView: View {
     @ViewBuilder
     private var pages: some View {
         if linksToPages, !model.relatedPages.isEmpty {
-            EmployeeCard(title: copy.text("person.pages")) {
-                ForEach(model.relatedPages, id: \.self) { page in
-                    Button(pageName(page)) { model.context.open(page) }
-                        .font(Font.five.button)
-                        .foregroundStyle(Color.five.ink)
-                        .frame(minHeight: CGFloat.five.minTapTarget)
+            FiveSurface {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    FiveSectionHeading(copy.text("person.pages"))
+                    ForEach(model.relatedPages, id: \.self) { page in
+                        Button(pageName(page)) { model.context.open(page) }
+                            .font(Font.five.button)
+                            .foregroundStyle(Color.five.ink)
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    }
                 }
             }
         }

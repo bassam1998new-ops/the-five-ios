@@ -21,6 +21,9 @@ struct CandidateEditView: View {
                 }
                 sendSection
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("edit.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -13,36 +13,49 @@ struct DocumentUploadSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if !model.isOwnUploadAdmitted {
-                    EmployeeNote(text: LiveCopy.title(APIProblem(.denied), language: copy.language))
-                } else if model.write.isSaved {
-                    receipt
-                } else if model.isAdmitted {
-                    fields
-                    actions
-                } else {
-                    Section {
-                        if model.write.unconfirmedDraft != nil || model.write.isSending {
-                            Text(LiveCopy.text("live.unconfirmed.title", copy.language))
-                                .accessibilityIdentifier("write-unconfirmed")
-                        } else {
-                            Text(LiveCopy.title(APIProblem(.denied), language: copy.language))
-                        }
+            styledForm
+                .navigationTitle(copy("upload.button"))
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(copy("upload.close"), action: close)
+                            .disabled(model.isBusy)
+                            .accessibilityIdentifier("documents-upload-close")
                     }
                 }
-            }
-            .navigationTitle(copy("upload.button"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(copy("upload.close"), action: close)
-                        .disabled(model.isBusy)
-                        .accessibilityIdentifier("documents-upload-close")
-                }
-            }
         }
         .interactiveDismissDisabled(model.isBusy)
         .filePicker(isPresented: $picks, accepted: model.accepted, chosen: model.choose)
+    }
+
+    @ViewBuilder
+    private var styledForm: some View {
+        if model.context.space == .employee, personName == nil {
+            uploadForm.fiveBoardList()
+        } else {
+            uploadForm
+        }
+    }
+
+    private var uploadForm: some View {
+        Form {
+            if !model.isOwnUploadAdmitted {
+                EmployeeNote(text: LiveCopy.title(APIProblem(.denied), language: copy.language))
+            } else if model.write.isSaved {
+                receipt
+            } else if model.isAdmitted {
+                fields
+                actions
+            } else {
+                Section {
+                    if model.write.unconfirmedDraft != nil || model.write.isSending {
+                        Text(LiveCopy.text("live.unconfirmed.title", copy.language))
+                            .accessibilityIdentifier("write-unconfirmed")
+                    } else {
+                        Text(LiveCopy.title(APIProblem(.denied), language: copy.language))
+                    }
+                }
+            }
+        }
     }
 
     private var receipt: some View {
@@ -105,18 +118,27 @@ struct DocumentUploadSheet: View {
                 Task { if model.isAdmitted { await uploaded() } }
             }
             if model.write.unconfirmedDraft == nil {
-                Button(model.isBusy ? copy("upload.busy") : copy("upload.submit")) {
-                    Task {
-                        if await model.submit(), model.isAdmitted {
-                            await uploaded()
-                        }
-                    }
+                if model.context.space == .employee, personName == nil {
+                    FiveButton(
+                        model.isBusy ? copy("upload.busy") : copy("upload.submit"),
+                        isDisabled: model.isBusy || model.file == nil, systemName: "arrow.up.doc",
+                        action: submit
+                    )
+                    .accessibilityIdentifier("documents-upload-submit")
+                } else {
+                    Button(model.isBusy ? copy("upload.busy") : copy("upload.submit"), action: submit)
+                        .font(Font.five.button)
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                        .disabled(model.isBusy || model.file == nil)
+                        .accessibilityIdentifier("documents-upload-submit")
                 }
-                .font(Font.five.button)
-                .frame(minHeight: CGFloat.five.minTapTarget)
-                .disabled(model.isBusy || model.file == nil)
-                .accessibilityIdentifier("documents-upload-submit")
             }
+        }
+    }
+
+    private func submit() {
+        Task {
+            if await model.submit(), model.isAdmitted { await uploaded() }
         }
     }
 

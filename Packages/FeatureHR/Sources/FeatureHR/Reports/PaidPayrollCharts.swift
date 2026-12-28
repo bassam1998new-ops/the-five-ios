@@ -15,13 +15,19 @@ struct PaidPayrollCharts: View {
     var body: some View {
         if let payroll = charts.paidPayroll {
             if privacy.isHidden {
-                EmployeeCard(title: copy.text("chart.paidPayroll")) {
-                    EmployeeNote(text: copy.text("chart.amountsHidden"))
+                FiveSurface {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        FiveSectionHeading(copy.text("chart.paidPayroll"))
+                        EmployeeNote(text: copy.text("chart.amountsHidden"))
+                    }
                 }
                 .accessibilityIdentifier("report-payroll-hidden")
             } else if payroll.series.isEmpty {
-                EmployeeCard(title: copy.text("chart.paidPayroll")) {
-                    EmployeeNote(text: copy.text("chart.noPay"))
+                FiveSurface {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        FiveSectionHeading(copy.text("chart.paidPayroll"))
+                        EmployeeNote(text: copy.text("chart.noPay"))
+                    }
                 }
             } else {
                 ForEach(payroll.series) { series in
@@ -35,8 +41,11 @@ struct PaidPayrollCharts: View {
                 }
             }
         } else if charts.unavailable.contains(.paidPayroll) {
-            EmployeeCard(title: copy.text("chart.paidPayroll")) {
-                EmployeeNote(text: copy.text("chart.unavailable"))
+            FiveSurface {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    FiveSectionHeading(copy.text("chart.paidPayroll"))
+                    EmployeeNote(text: copy.text("chart.unavailable"))
+                }
             }
         }
     }

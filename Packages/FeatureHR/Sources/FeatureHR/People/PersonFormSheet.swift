@@ -22,6 +22,8 @@ struct PersonFormSheet: View {
                     sendSection
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy.text(model.isAdding ? "add.title" : "edit.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

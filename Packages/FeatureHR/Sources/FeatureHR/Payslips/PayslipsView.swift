@@ -25,7 +25,7 @@ public struct PayslipsView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { AmountPrivacyButton(copy: copy) }
         }
@@ -54,16 +54,24 @@ public struct PayslipsView: View {
 
     @ViewBuilder
     private func list(_ payslips: [PayslipSummary]) -> some View {
-        if payslips.isEmpty {
-            EmployeeCard(title: nil) {
-                EmployeeNote(text: copy.text("list.empty"))
-                    .accessibilityIdentifier("payslips-empty")
+        if let latest = payslips.first {
+            FiveSectionHeading(copy.text("list.latest"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            LatestPayslipCard(payslip: latest, copy: copy) { opened = latest.id }
+            if payslips.count > 1 {
+                FiveSectionHeading(copy.text("list.previous"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                EmployeeBoardCard {
+                    ForEach(Array(payslips.dropFirst())) { payslip in
+                        PayslipRow(payslip: payslip, copy: copy) { opened = payslip.id }
+                        if payslip.id != payslips.last?.id { Divider() }
+                    }
+                }
             }
         } else {
-            ForEach(payslips) { payslip in
-                EmployeeCard(title: nil) {
-                    PayslipRow(payslip: payslip, copy: copy) { opened = payslip.id }
-                }
+            EmployeeBoardCard {
+                EmployeeNote(text: copy.text("list.empty"))
+                    .accessibilityIdentifier("payslips-empty")
             }
         }
     }

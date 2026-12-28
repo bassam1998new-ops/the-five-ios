@@ -74,13 +74,12 @@ struct PayrollRunRow: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                Text(copy.month(run.period))
-                    .font(Font.five.rowTitle)
-                    .foregroundStyle(Color.five.ink)
-                FiveStatusBadge(kind: run.status.badge, label: copy.status(run.status))
-                Text(copy.people(run.people))
-                    .font(Font.five.secondary)
-                    .foregroundStyle(Color.five.inkSecondary)
+                FiveRecordRow(
+                    copy.month(run.period), subtitle: copy.people(run.people), leading: .symbol("calendar"),
+                    showsChevron: true
+                ) {
+                    FiveStatusBadge(kind: run.status.badge, label: copy.status(run.status))
+                }
                 AmountRow(label: copy("amount.net"), amount: run.net, currency: run.currency, copy: copy.amounts)
             }
             .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)

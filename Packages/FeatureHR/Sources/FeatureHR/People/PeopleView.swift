@@ -22,6 +22,7 @@ public struct PeopleView: View {
             resultSection
             accessSection
         }
+        .fiveBoardList()
         .searchable(text: $model.query.search, prompt: copy.text("list.search"))
         .task(id: model.query) { await model.queryChanged() }
         .task { await model.loadDepartments() }
@@ -45,12 +46,9 @@ public struct PeopleView: View {
     private var addSection: some View {
         if model.canAdd {
             Section {
-                Button {
+                FiveButton(copy.text("add.title"), systemName: "person.badge.plus") {
                     model.beginAdding()
                     isAdding = true
-                } label: {
-                    Label(copy.text("add.title"), systemImage: "person.badge.plus")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
                 }
                 .accessibilityIdentifier("person-add")
             }
@@ -160,36 +158,20 @@ struct PersonRow: View {
 
     var body: some View {
         Button(action: open) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: CGFloat.five.space12) {
-                    identity
-                    Spacer(minLength: 0)
-                    badge
-                }
-                VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                    identity
-                    badge
-                }
+            FiveRecordRow(
+                person.name, subtitle: details.isEmpty ? nil : details,
+                leading: .initials(ManagementRecordPresentation.initials(person.name)), showsChevron: true
+            ) {
+                badge
             }
-            .frame(minHeight: CGFloat.five.minTapTarget)
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("people-row")
     }
 
-    private var identity: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(person.name)
-                .font(Font.five.rowTitle)
-                .foregroundStyle(Color.five.ink)
-            let detail = [person.title, person.department, person.branch].compactMap(\.self).joined(separator: " · ")
-            if !detail.isEmpty {
-                Text(detail)
-                    .font(Font.five.secondary)
-                    .foregroundStyle(Color.five.inkSecondary)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
+    private var details: String {
+        [person.title, person.department, person.branch].compactMap(\.self).joined(separator: " · ")
     }
 
     private var badge: some View {

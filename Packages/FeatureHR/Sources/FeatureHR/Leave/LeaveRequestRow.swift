@@ -9,7 +9,7 @@ struct LeaveRequestRow: View {
 
     var body: some View {
         Button(action: open) {
-            LeaveRequestSummary(request: request, copy: copy)
+            ownSummary
                 .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
@@ -17,6 +17,38 @@ struct LeaveRequestRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("leave-request-row")
+    }
+
+    private var ownSummary: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: CGFloat.five.space12) {
+                facts
+                Spacer(minLength: CGFloat.five.space4)
+                status
+                Image(systemName: "chevron.forward")
+                    .foregroundStyle(Color.five.chevron)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                facts
+                status
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy.typeName(request))
+                .font(Font.five.rowTitle)
+                .foregroundStyle(Color.five.ink)
+            EmployeeNote(text: copy.range(request.startDate, request.endDate))
+            EmployeeNote(text: copy.rowDetail(request))
+        }
+    }
+
+    private var status: some View {
+        FiveStatusBadge(kind: copy.badge(request.status), label: copy.status(request.status))
     }
 }
 
