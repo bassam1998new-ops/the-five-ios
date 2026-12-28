@@ -1,5 +1,6 @@
 import CoreNetwork
 import DesignSystem
+import Observation
 import SwiftUI
 
 struct PayrollRosterCopy {
@@ -22,33 +23,54 @@ struct PayrollRosterCopy {
     }
 }
 
+@MainActor
+@Observable
+private final class PayrollProfileSummaryModel {
+    let summary = LiveLoad<PayrollProfileSummary>()
+    private let roster: PayrollEmployeesModel
+    private let selection: PayrollProfileSelection
+
+    init(roster: PayrollEmployeesModel, selection: PayrollProfileSelection) {
+        self.roster = roster
+        self.selection = selection
+        roster.onRetirement { [weak self] in self?.summary.retire(APIProblem(.notAvailable)) }
+    }
+
+    func load() async {
+        guard roster.context.has(.payroll) else { return }
+        await summary.load(fresh: true) { await roster.readProfile(selection) }
+    }
+}
+
 /// Re-reads the selected profile through the authorized roster, never a guessed endpoint.
 /// Does not display or retain base amounts: the server does not project a separate pay-read grant.
 struct PayrollProfileSummaryPage: View {
     let model: PayrollEmployeesModel
     let selection: PayrollProfileSelection
-    @State private var summary = LiveLoad<PayrollProfileSummary>()
+    @State private var detail: PayrollProfileSummaryModel
+
+    init(model: PayrollEmployeesModel, selection: PayrollProfileSelection) {
+        self.model = model
+        self.selection = selection
+        _detail = State(initialValue: PayrollProfileSummaryModel(roster: model, selection: selection))
+    }
 
     private var copy: PayrollRosterCopy { PayrollRosterCopy(language: model.context.language) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: CGFloat.five.space16) {
-                LiveStateView(summary, language: copy.language, retry: { await load() }, content: { profile($0) })
-                if summary.problem?.kind == .notFound {
+                LiveStateView(detail.summary, language: copy.language, retry: detail.load, content: { profile($0) })
+                if detail.summary.problem?.kind == .notFound {
                     EmployeeNote(text: copy("moved"))
                 }
             }.padding(CGFloat.five.screenMargin)
         }
         .background(Color.five.grouped)
         .navigationTitle(copy("detail"))
-        .task { await load() }
-        .refreshable { await load() }
+        .task { await detail.load() }
+        .refreshable { await detail.load() }
         .accessibilityIdentifier("payroll-profile-summary")
-    }
-
-    private func load() async {
-        await summary.load(fresh: true) { await model.readProfile(selection) }
     }
 
     @ViewBuilder private func profile(_ result: PayrollProfileSummary) -> some View {

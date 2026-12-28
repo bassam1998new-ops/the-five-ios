@@ -6,13 +6,22 @@ struct CompanyPage: View {
     @State private var model: CompanyModel
     @State private var showsBilling = false
     @State private var showsAccessRequests = false
+    private let context: HRFeatureContext
+    private let billingAdmission: BillingAdmission?
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, billingAdmission: BillingAdmission?) {
+        self.context = context
+        self.billingAdmission = billingAdmission
         _model = State(initialValue: CompanyModel(context: context))
     }
 
     private var copy: WorkCopy {
         WorkCopy(language: model.context.language, table: "Company")
+    }
+
+    private var billingIsOffered: Bool {
+        context.space == .management && context.has(.billing) && context.can(.management(.settings))
+            && billingAdmission?.isCurrent == true
     }
 
     private static let sections: [(key: String, fields: [CompanyField])] = [
@@ -25,11 +34,13 @@ struct CompanyPage: View {
 
     var body: some View {
         Form {
-            if model.context.has(.billing) {
+            if billingIsOffered {
                 Section {
-                    Button(copy("billing")) { showsBilling = true }
-                        .frame(minHeight: CGFloat.five.minTapTarget)
-                        .accessibilityIdentifier("company-billing")
+                    Button(copy("billing")) {
+                        if billingIsOffered { showsBilling = true }
+                    }
+                    .frame(minHeight: CGFloat.five.minTapTarget)
+                    .accessibilityIdentifier("company-billing")
                 }
             }
             if model.context.has(.accessDecisions) {
@@ -60,7 +71,14 @@ struct CompanyPage: View {
             AccessWaitingPage(context: model.context)
         }
         .navigationDestination(isPresented: $showsBilling) {
-            BillingPage(context: model.context)
+            if let billingAdmission, billingIsOffered {
+                BillingPage(context: context, admission: billingAdmission)
+                    .id(billingAdmission.id)
+            }
+        }
+        .onChange(of: billingAdmission?.id) { _, _ in showsBilling = false }
+        .onChange(of: billingIsOffered) { _, offered in
+            if !offered { showsBilling = false }
         }
     }
 

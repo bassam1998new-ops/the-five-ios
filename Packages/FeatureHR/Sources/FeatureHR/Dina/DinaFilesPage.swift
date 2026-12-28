@@ -5,6 +5,7 @@ import SwiftUI
 
 struct DinaFilesPage: View {
     @State private var model: DinaFilesModel
+    @Environment(\.scenePhase) private var scenePhase
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: DinaFilesModel(context: context))
@@ -16,6 +17,11 @@ struct DinaFilesPage: View {
 
     var body: some View {
         List {
+            Section {
+                Text(copy("files.attachmentNote"))
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+            }
             filters
             if let problem = model.openProblem {
                 Text(problem.message ?? copy("files.failed"))
@@ -37,12 +43,16 @@ struct DinaFilesPage: View {
                         .accessibilityIdentifier("dina-files-filtered-empty")
                 }
                 ForEach(visible) { row($0) }
+                if all.count == 100 { Text(copy("files.bound")).font(Font.five.secondary) }
             }
         }
         .searchable(text: $model.query, prompt: copy("files.search"))
         .task { await model.load() }
         .refreshable { await model.load() }
         .quickLookPreview($model.previewURL)
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { model.closePreview() }
+        }
     }
 
     private var filters: some View {
@@ -90,6 +100,8 @@ struct DinaFilesPage: View {
                 Text("\(copy.size(file.byteSize)) · \(copy.instant(file.createdAt))")
                 if !file.isReady {
                     Text(copy("files.blocked"))
+                } else if !file.canPreview {
+                    Text(copy("files.previewUnsupported"))
                 }
                 if model.openingID == file.id {
                     ProgressView(copy("files.opening"))

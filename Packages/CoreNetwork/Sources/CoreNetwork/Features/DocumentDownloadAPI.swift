@@ -18,6 +18,32 @@ public extension LiveAPI {
         }
     }
 
+    /// A request proof is a separate signed link. Admit only its known PDF/image types, never the
+    /// filename alone, and do not send the caller's bearer to storage.
+    func reviewedRequestProof(_ scope: SessionScope, _ link: DocumentLink) async -> Result<DocumentFile, APIProblem> {
+        await read(scope) { _ in
+            guard let parts = URLComponents(url: link.url, resolvingAgainstBaseURL: false),
+                  parts.scheme == "https", parts.host?.isEmpty == false,
+                  parts.user == nil, parts.password == nil, parts.fragment == nil
+            else { throw APIProblem(.unreachable) }
+            let (response, body) = try await storageResponse(.get, link.url, body: nil, contentType: nil)
+            guard response.status.code == 200, let body,
+                  let type = response.headerFields[.contentType]?.split(separator: ";", maxSplits: 1).first?
+                      .trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                  ["application/pdf", "image/jpeg", "image/png", "image/webp"].contains(type),
+                  let ext = DocumentDownloadType.fileExtension(type)
+            else { throw APIProblem(.unreachable) }
+            let bytes = try await Data(collecting: body, upTo: 5 * 1024 * 1024)
+            guard !bytes.isEmpty, response.headerFields[.contentLength].map({ Int($0) == bytes.count }) ?? true,
+                  DocumentDownloadType.matches(bytes, contentType: type)
+            else {
+                throw APIProblem(.unreachable)
+            }
+            let stem = (link.filename as NSString).deletingPathExtension
+            return DocumentFile(name: "\(stem).\(ext)", contentType: type, data: bytes)
+        }
+    }
+
     func documentScopeIsCurrent(_ scope: SessionScope) async -> Bool {
         await authorization.owns(scope) && !Task.isCancelled
     }

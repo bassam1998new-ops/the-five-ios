@@ -91,13 +91,18 @@ public extension LiveAPI {
     func people(
         _ scope: SessionScope, _ query: PeopleQuery, limit: Int, offset: Int
     ) async -> Result<PeoplePage, APIProblem> {
-        await read(scope) { client in
+        guard (1 ... 100).contains(limit), offset >= 0, offset <= Int.max - limit else {
+            return .failure(APIProblem(.invalid))
+        }
+        return await read(scope) { client in
             let status = Operations.listPeople.Input.Query.statusPayload(rawValue: query.status.rawValue)
             let input = Operations.listPeople.Input.Query(
                 q: peopleOptional(query.search), department: query.department, status: status,
                 limit: limit, offset: offset
             )
-            let data = try await client.listPeople(query: input).ok.body.json.data
+            let response = try await client.listPeople(query: input).ok.body.json
+            guard response.ok else { throw APIProblem(.unreachable) }
+            let data = response.data
             let items = try data.items.map { row in
                 try PersonSummary(
                     id: employeeUUID(row.id), name: employeeText(row.name), title: peopleOptional(row.title),
@@ -105,7 +110,9 @@ public extension LiveAPI {
                     status: PersonStatus(employeeText(row.status)), startDate: row.startDate.map(employeeDay)
                 )
             }
-            guard data.total >= offset + items.count || items.isEmpty, data.total >= 0 else {
+            guard items.count <= limit, Set(items.map(\.id)).count == items.count,
+                  data.total >= offset + items.count || items.isEmpty, data.total >= 0
+            else {
                 throw APIProblem(.unreachable)
             }
             return PeoplePage(items: items, total: data.total)

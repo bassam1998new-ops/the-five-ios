@@ -84,7 +84,7 @@ private struct Page {
             Issue.record("Expected a face check, got \(model.stage)")
             return
         }
-        await model.faceEnded(.finished)
+        await model.faceEnded(.finished, presentation: model.cameraPresentation)
     }
 }
 
@@ -210,7 +210,7 @@ struct CheckinFeatureTests {
     @Test func aStoppedFaceCheckSendsNothingMore() async throws {
         let page = try await Page()
         await page.model.begin(.checkIn)
-        await page.model.faceEnded(.cancelled)
+        await page.model.faceEnded(.cancelled, presentation: page.model.cameraPresentation)
         #expect(page.model.stage == .stopped(.cancelled))
         #expect(await page.sent("/confirm") == 0)
     }
@@ -226,7 +226,7 @@ struct CheckinFeatureTests {
         await page.model.checkAgain()
         let keys = await page.server.writeKeys
         #expect(keys.count == 2 && Set(keys).count == 1)
-        await page.model.faceEnded(.finished)
+        await page.model.faceEnded(.finished, presentation: page.model.cameraPresentation)
         #expect(isDone(page.model.stage))
     }
 
@@ -276,8 +276,11 @@ struct CheckinFeatureTests {
     @Test func anOfficeCodeStandsInForTheLocation() async throws {
         let page = try await Page()
         page.model.scanCode(for: .checkIn)
-        await page.model.scanEnded(.read("https://example.com/q?c=" + String(repeating: "b", count: 43)))
-        await page.model.faceEnded(.finished)
+        await page.model.scanEnded(
+            .read("https://example.com/q?c=" + String(repeating: "b", count: 43)),
+            presentation: page.model.cameraPresentation
+        )
+        await page.model.faceEnded(.finished, presentation: page.model.cameraPresentation)
         #expect(isDone(page.model.stage))
         #expect(await page.sent("/location") == 0)
     }
@@ -290,7 +293,7 @@ struct CheckinFeatureTests {
     func theScannerHasAWayForward(end: CodeScanEnd, stage: CheckinModel.Stage) async throws {
         let page = try await Page()
         page.model.scanCode(for: .checkIn)
-        await page.model.scanEnded(end)
+        await page.model.scanEnded(end, presentation: page.model.cameraPresentation)
         #expect(page.model.stage == stage)
     }
 
@@ -302,5 +305,61 @@ struct CheckinFeatureTests {
         var text = "\(session) \(String(reflecting: session))"
         dump(session, to: &text)
         #expect(!text.contains("SECRET") && !text.contains("TOKEN") && !text.contains("KEY"))
+    }
+}
+
+@MainActor
+@Suite("Check-in camera presentation")
+struct CheckinCameraPresentationTests {
+    @Test func oldScannerCallbackCannotRedeemOrCloseTheNextHealthyScan() async throws {
+        let page = try await Page()
+        let model = page.model
+        let epoch = model.flow.epoch
+        model.scanCode(for: .checkIn)
+        let original = try #require(model.cameraPresentation)
+        await model.scanEnded(.cancelled, presentation: original, epoch: epoch)
+        #expect(model.cameraPresentation == nil && model.flow.cameraPresentation == nil)
+        model.scanCode(for: .checkOut)
+        let fresh = try #require(model.cameraPresentation)
+        #expect(fresh != original && model.flow.epoch == epoch)
+        let before = await page.server.requests
+        await model.scanEnded(.read(String(repeating: "a", count: 43)), presentation: original, epoch: epoch)
+        await model.scanEnded(.cancelled, presentation: original, epoch: epoch)
+        #expect(await page.server.requests == before)
+        #expect(model.stage == .scanning(.checkOut) && model.cameraPresentation == fresh)
+        await model.scanEnded(.read(String(repeating: "b", count: 43)), presentation: fresh, epoch: epoch)
+        #expect(model.stage == .faceCheck)
+        #expect(await page.sent("/office-qr") == 1)
+        let face = try #require(model.cameraPresentation)
+        #expect(face != fresh && face != original)
+        await model.faceEnded(.finished, presentation: face, epoch: epoch)
+        #expect(isDone(model.stage) && model.cameraPresentation == nil)
+        #expect(await page.sent("/commit") == 1)
+    }
+
+    @Test func oldFaceCallbackCannotConfirmOrCloseTheNextHealthyAttempt() async throws {
+        let page = try await Page()
+        let model = page.model
+        let epoch = model.flow.epoch
+        await model.begin(.checkIn)
+        let original = try #require(model.cameraPresentation)
+        let originalKey = try #require(model.flow.attempt?.key)
+        await model.faceEnded(.cancelled, presentation: original, epoch: epoch)
+        #expect(model.cameraPresentation == nil && model.flow.cameraPresentation == nil)
+        await model.begin(.checkOut)
+        let fresh = try #require(model.cameraPresentation)
+        let freshAttempt = try #require(model.flow.attempt)
+        #expect(fresh != original && freshAttempt.key != originalKey && model.flow.epoch == epoch)
+        let before = await page.server.requests
+        await model.faceEnded(.finished, presentation: original, epoch: epoch)
+        await model.faceEnded(.cancelled, presentation: original, epoch: epoch)
+        #expect(await page.server.requests == before)
+        #expect(model.stage == .faceCheck && model.cameraPresentation == fresh)
+        #expect(model.flow.attempt?.key == freshAttempt.key)
+        await model.faceEnded(.finished, presentation: fresh, epoch: epoch)
+        guard case let .done(receipt) = model.stage else { Issue.record("Missing current receipt"); return }
+        #expect(receipt.attemptID == freshAttempt.id && model.cameraPresentation == nil)
+        #expect(await page.sent("/confirm") == 1)
+        #expect(await page.sent("/commit") == 1)
     }
 }

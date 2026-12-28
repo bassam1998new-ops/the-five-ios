@@ -14,13 +14,17 @@ struct InterviewsView: View {
 
     var body: some View {
         List {
-            InterviewNotice(model: model, language: language)
-            if model.list.value == nil || model.list.problem != nil {
+            if model.isRetired {
+                LiveProblemView(problem: APIProblem(.denied), language: language, retry: model.reload)
+            } else {
+                InterviewNotice(model: model, language: language)
+            }
+            if !model.isRetired, model.list.value == nil || model.list.problem != nil {
                 LiveStateView(model.list, language: language, retry: { await model.reload() }, content: { _ in
                     EmptyView()
                 })
             }
-            if model.list.value != nil {
+            if !model.isRetired, model.list.value != nil {
                 Section {
                     Button(copy("interview.schedule")) {
                         form = model.form(for: .init())
@@ -70,6 +74,7 @@ struct InterviewsView: View {
                         copy.when(interview.startsAt),
                         [copy.kind(interview.kind), copy.status(interview.status)].joined(separator: " · "),
                         interview.roleTitle,
+                        model.intent(interview.id)?.isLocked == true ? copy("applicationInterview.pendingRow") : nil,
                     ])
                 }
                 .buttonStyle(.plain)
@@ -104,7 +109,7 @@ struct InterviewDetailView: View {
     let model: InterviewsModel
     let id: UUID
     let language: FiveAppLanguage
-    @State private var confirming: HiringInterviewChange?
+    @State private var confirming: ApplicationInterviewDraft?
     @State private var form: InterviewFormModel?
 
     private var copy: HiringCopy {
@@ -113,18 +118,27 @@ struct InterviewDetailView: View {
 
     var body: some View {
         List {
-            InterviewNotice(model: model, language: language)
-            if let interview = model.interview(id) {
-                facts(interview)
-                actions(interview)
+            if model.isRetired {
+                LiveProblemView(problem: APIProblem(.denied), language: language, retry: model.reload)
             } else {
-                HiringNote(copy("interview.gone"))
+                InterviewNotice(model: model, language: language)
+                if let intent = model.intent(id), model.list.problem == nil, model.list.value != nil {
+                    Section {
+                        InterviewIntentNotice(intent: intent, language: language) { _ = await model.retry(id) }
+                    }
+                }
+                if let interview = model.interview(id) {
+                    facts(interview)
+                    actions(interview)
+                } else {
+                    HiringNote(copy("interview.gone"))
+                }
             }
         }
         .navigationTitle(copy("interview.title"))
         .refreshable { await model.reload() }
         .confirmationDialog(
-            confirming.map { copy("interview.confirm.\(name($0))") } ?? "",
+            confirming.map { copy("interview.confirm.\(name($0.change))") } ?? "",
             isPresented: Binding(get: { confirming != nil }, set: {
                 if !$0 {
                     confirming = nil
@@ -132,9 +146,12 @@ struct InterviewDetailView: View {
             }),
             titleVisibility: .visible
         ) {
-            if let change = confirming {
-                Button(copy("interview.action.\(name(change))"), role: change == .cancel ? .destructive : nil) {
-                    Task { await model.change(id, change) }
+            if let draft = confirming {
+                Button(
+                    copy("interview.action.\(name(draft.change))"),
+                    role: draft.change == .cancel ? .destructive : nil
+                ) {
+                    Task { await model.change(draft) }
                 }
             }
             Button(copy("action.back"), role: .cancel) {}
@@ -182,33 +199,39 @@ struct InterviewDetailView: View {
 
     @ViewBuilder
     private func actions(_ interview: HiringInterview) -> some View {
-        let write = model.writes[id]
-        if interview.canReschedule || interview.canRecordOutcome || interview.canCancel || write != nil {
+        let intent = model.intent(id)
+        let offersChange = interview.canReschedule || interview.canRecordOutcome || interview.canCancel
+        if model.canChange, intent?.isLocked != true, interview.status.isOpen, offersChange {
             Section {
-                if let write {
-                    RepeatableWriteNotice(write: write, language: language)
+                if interview.canReschedule {
+                    FiveButton(copy("interview.action.reschedule"), role: .secondary) {
+                        form = model.form(rescheduling: interview)
+                    }
+                    .accessibilityIdentifier("interview-reschedule")
                 }
-                if write?.isSending == true {
-                    ProgressView(copy("action.saving"))
-                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-                } else if write?.isLocked != true {
-                    if interview.canReschedule {
-                        FiveButton(copy("interview.action.reschedule"), role: .secondary) {
-                            form = model.form(rescheduling: interview)
-                        }
-                        .accessibilityIdentifier("interview-reschedule")
+                // An outcome is recorded once the interview has begun.
+                if interview.canRecordOutcome, interview.startsAt.map({ $0 <= Date() }) == true {
+                    FiveButton(copy("interview.action.completed")) { confirming = ApplicationInterviewDraft(
+                        interview,
+                        change: .completed
+                    ) }
+                    .accessibilityIdentifier("interview-completed")
+                    FiveButton(copy("interview.action.noShow"), role: .secondary) {
+                        confirming = ApplicationInterviewDraft(
+                            interview,
+                            change: .noShow
+                        )
                     }
-                    // An outcome is recorded once the interview has begun.
-                    if interview.canRecordOutcome, interview.startsAt.map({ $0 <= Date() }) == true {
-                        FiveButton(copy("interview.action.completed")) { confirming = .completed }
-                            .accessibilityIdentifier("interview-completed")
-                        FiveButton(copy("interview.action.noShow"), role: .secondary) { confirming = .noShow }
-                            .accessibilityIdentifier("interview-no-show")
+                    .accessibilityIdentifier("interview-no-show")
+                }
+                if interview.canCancel {
+                    FiveButton(copy("interview.action.cancel"), role: .destructive) {
+                        confirming = ApplicationInterviewDraft(
+                            interview,
+                            change: .cancel
+                        )
                     }
-                    if interview.canCancel {
-                        FiveButton(copy("interview.action.cancel"), role: .destructive) { confirming = .cancel }
-                            .accessibilityIdentifier("interview-cancel")
-                    }
+                    .accessibilityIdentifier("interview-cancel")
                 }
             }
         }

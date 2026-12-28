@@ -15,12 +15,25 @@ final class ScheduleChangeModel {
     let write: SafeWrite<ScheduleConfirmation, Bool>
     var replacesCustom = false
     var replacesFuture = false
+    @ObservationIgnored private var ticket = UUID()
 
     init(context: HRFeatureContext) {
         self.context = context
         write = SafeWrite { [context] confirmed, key in
-            await context.api.applySchedule(context.scope, key: key, confirmed)
+            await context.managementAPI.applySchedule(context.scope, key: key, confirmed)
         }
+        context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        ticket = UUID()
+        change = nil
+        preview = nil
+        problem = nil
+        isPreviewing = false
+        replacesCustom = false
+        replacesFuture = false
+        write.retire()
     }
 
     /// An unanswered change must be settled before another one is looked at.
@@ -29,12 +42,14 @@ final class ScheduleChangeModel {
     }
 
     var confirmation: ScheduleConfirmation? {
-        guard let change, !write.isSaved else { return nil }
+        guard context.isCurrent(), let change, !write.isSaved, !isPreviewing else { return nil }
         return preview?.confirmation(of: change, replacingCustom: replacesCustom, replacingFuture: replacesFuture)
     }
 
     func makePreview(_ change: ScheduleChange) async {
-        guard !waitsForAnswer else { return }
+        guard context.isCurrent(), !waitsForAnswer else { return }
+        let current = UUID()
+        ticket = current
         write.clear()
         self.change = change
         preview = nil
@@ -42,8 +57,8 @@ final class ScheduleChangeModel {
         replacesCustom = false
         replacesFuture = false
         isPreviewing = true
-        let result = await context.api.previewSchedule(context.scope, change)
-        guard self.change == change else { return }
+        let result = await context.managementAPI.previewSchedule(context.scope, change)
+        guard context.isCurrent(), ticket == current, self.change == change, !Task.isCancelled else { return }
         isPreviewing = false
         switch result {
         case let .success(value):
@@ -61,8 +76,7 @@ final class ScheduleChangeModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        context.report(problem)
+        context.reportManagementProblem(problem)
     }
 }
 
@@ -73,8 +87,8 @@ final class ShiftsModel {
     static let limit = 500
 
     let context: HRFeatureContext
-    let shifts = LiveLoad<[WorkShift]>()
-    let people = LiveLoad<[ShiftPerson]>()
+    private(set) var shifts = LiveLoad<[WorkShift]>()
+    private(set) var people = LiveLoad<[ShiftPerson]>()
     let change: ScheduleChangeModel
     let templates: ShiftTemplateStore
     private(set) var shiftID: UUID?
@@ -88,30 +102,45 @@ final class ShiftsModel {
             authorityRevision: 0,
             space: context.space
         )
+        context.onRetirement { [weak self] in
+            self?.shifts = LiveLoad()
+            self?.people = LiveLoad()
+            self?.picked = []
+            self?.shiftID = nil
+        }
     }
 
     var selected: ScheduleChange? {
-        guard templates.waitingShift == nil, let shiftID, (1 ... Self.limit).contains(picked.count) else { return nil }
+        guard context.isCurrent(), templates.waitingShift == nil, let shiftID,
+              shifts.problem == nil, !shifts.isLoading,
+              shifts.value?.contains(where: { $0.id == shiftID }) == true,
+              people.problem == nil, !people.isLoading,
+              Set(people.value?.map(\.id) ?? []).isSuperset(of: picked),
+              (1 ... Self.limit).contains(picked.count) else { return nil }
         return .shift(shiftID, employees: picked.sorted { $0.uuidString < $1.uuidString })
     }
 
     func load() async {
-        await note(shifts.load { [context] in await context.api.workShifts(context.scope) })
+        guard context.isCurrent() else { return }
+        await note(shifts.load { [context] in await context.managementAPI.workShifts(context.scope) })
     }
 
     func open(_ shift: UUID) async {
+        guard context.isCurrent(), shifts.value?.contains(where: { $0.id == shift }) == true else { return }
         let fresh = shiftID != shift
         if fresh {
             shiftID = shift
             picked = []
         }
         await note(people.load(fresh: fresh) { [context] in
-            await context.api.shiftPeople(context.scope, shift: shift)
+            await context.managementAPI.shiftPeople(context.scope, shift: shift)
         })
     }
 
     func toggle(_ person: UUID) {
-        guard templates.waitingShift == nil else { return }
+        guard context.isCurrent(), templates.waitingShift == nil,
+              people.problem == nil, !people.isLoading,
+              people.value?.contains(where: { $0.id == person }) == true else { return }
         if picked.remove(person) == nil {
             picked.insert(person)
         }
@@ -127,8 +156,7 @@ final class ShiftsModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        context.report(problem)
+        context.reportManagementProblem(problem)
     }
 }
 
@@ -137,7 +165,7 @@ final class ShiftsModel {
 @Observable
 final class WorkingDaysModel {
     let context: HRFeatureContext
-    let days = LiveLoad<WorkingDays>()
+    private(set) var days = LiveLoad<WorkingDays>()
     let change: ScheduleChangeModel
     /// What HR is choosing. Days not touched stay as the server has them.
     private(set) var edits: [WeekDay: WeekDayRule] = [:]
@@ -145,6 +173,10 @@ final class WorkingDaysModel {
     init(context: HRFeatureContext) {
         self.context = context
         change = ScheduleChangeModel(context: context)
+        context.onRetirement { [weak self] in
+            self?.days = LiveLoad()
+            self?.edits = [:]
+        }
     }
 
     var week: [WeekDay: WeekDayRule] {
@@ -152,19 +184,20 @@ final class WorkingDaysModel {
     }
 
     var edited: ScheduleChange? {
-        guard let current = days.value?.week, week != current else { return nil }
+        guard context.isCurrent(), days.problem == nil, !days.isLoading,
+              let current = days.value?.week, week != current else { return nil }
         return .week(week)
     }
 
     func set(_ day: WeekDay, to rule: WeekDayRule) {
+        guard context.isCurrent(), days.value != nil, !days.isLoading, days.problem == nil else { return }
         edits[day] = rule
     }
 
     func load() async {
-        let problem = await days.load { [context] in await context.api.workingDays(context.scope) }
-        if let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) {
-            context.report(problem)
-        }
+        guard context.isCurrent() else { return }
+        let problem = await days.load { [context] in await context.managementAPI.workingDays(context.scope) }
+        context.reportManagementProblem(problem)
     }
 
     func saved() async {

@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "list.boundedOwn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُعرض أحدث 100 وثيقة فقط. قد لا تظهر النتائج الأقدم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the newest 100 documents are shown. Older records may not be listed."
+          }
+        }
+      }
+    },
     "empty": {
       "extractionState": "manual",
       "localizations": {

@@ -36,88 +36,141 @@ struct PayrollNewRun: Equatable, Sendable {
     let currency: String
 }
 
-/// Payroll changes waiting for their answer. They outlive one page, so leaving a run and coming back
-/// still offers only the check, never a second send. Nothing here holds an amount.
+/// Local lifetime of original payroll commands. No account or feature can resurrect a retired write.
+@MainActor
+private final class PayrollSessionFence {
+    var active = true
+}
+
+/// Payroll changes waiting for their answer. They outlive nested pages within one admitted lease;
+/// leaving that lease clears the original drafts, including pay-item amounts.
 @MainActor
 final class PayrollSession {
     typealias ActionWrite = SafeWrite<PayrollStep, PayrollActionReceipt>
     typealias ChangeWrite = SafeWrite<PayrollRunChange, Bool>
 
-    /// One per signed-in scope. Another account or workspace never sees these.
     private static var sessions: [SessionScope: PayrollSession] = [:]
 
     static func of(_ context: HRFeatureContext) -> PayrollSession {
-        if let session = sessions[context.scope] {
+        // A stale view initialization cannot retire a replacement session in the same scope.
+        guard context.has(.payroll) else {
+            let refused = PayrollSession(context: context)
+            refused.retire()
+            return refused
+        }
+        if let session = sessions[context.scope], session.context.isCurrent(), context.isCurrent() {
             return session
         }
-        let session = PayrollSession(api: context.api, scope: context.scope)
-        sessions[context.scope] = session
+        sessions.removeValue(forKey: context.scope)?.retire()
+        let session = PayrollSession(context: context)
+        let scope = context.scope
+        sessions[scope] = session
+        context.onRetirement { [weak session] in
+            guard let session else { return }
+            session.retire()
+            if Self.sessions[scope] === session {
+                Self.sessions.removeValue(forKey: scope)
+            }
+        }
         return session
     }
 
-    private let api: LiveAPI
-    private let scope: SessionScope
+    private let context: HRFeatureContext
+    private let fence: PayrollSessionFence
+    let read: PayrollPageAccess
+    let names: PayrollPageAccess
+    private let calculations: PayrollPageAccess
+    private let reopening: PayrollPageAccess
+    private let payItems: PayrollPageAccess
     private var actions: [UUID: ActionWrite] = [:]
     private var changes: [UUID: ChangeWrite] = [:]
     /// What was last sent for a run. Its answer does not say.
     private(set) var changeKinds: [UUID: PayrollRunChange.Kind] = [:]
     private var payItemWrites: [PayItemSubject: SafeWrite<PayItemIntent, Int>] = [:]
+    private var callbacks: [@MainActor () -> Void] = []
+
+    var isCurrent: Bool { fence.active && context.has(.payroll) }
+
+    func follow(_ action: @escaping @MainActor () -> Void) {
+        if isCurrent { callbacks.append(action) } else { action() }
+    }
+
+    func readPayItems(_ subject: PayItemSubject) async -> Result<PayrollPayItems, APIProblem> {
+        await payItems.payItems(subject)
+    }
 
     func payItemWrite(for subject: PayItemSubject) -> SafeWrite<PayItemIntent, Int> {
         if let existing = payItemWrites[subject] {
             return existing
         }
-        let write = SafeWrite<PayItemIntent, Int> { [api, scope] intent, key in
+        let write = SafeWrite<PayItemIntent, Int> { [payItems] intent, key in
             guard intent.subject == subject else { return .failure(APIProblem(.invalid)) }
-            return await api.changePayItem(scope, key: key, intent)
+            return await payItems.changePayItem(key: key, intent)
         }
-        payItemWrites[subject] = write
+        if isCurrent { payItemWrites[subject] = write }
         return write
     }
 
     let create: SafeWrite<PayrollNewRun, PayrollRunReceipt>
     let settings: SafeWrite<PayrollSettingsChange, Bool>
 
-    private init(api: LiveAPI, scope: SessionScope) {
-        self.api = api
-        self.scope = scope
-        create = SafeWrite { draft, key in
-            await api.createPayrollRun(scope, key: key, period: draft.period, currency: draft.currency)
+    private init(context: HRFeatureContext) {
+        self.context = context
+        let fence = PayrollSessionFence()
+        self.fence = fence
+        let admitted = context.api.payrollPageAccess(context.scope) {
+            fence.active && context.has(.payroll)
         }
-        settings = SafeWrite { change, key in await api.updatePayrollSettings(scope, key: key, change) }
+        read = admitted
+        names = context.api.payrollPageAccess(context.scope) {
+            fence.active && context.has(.payroll) && context.can(.management(.people))
+        }
+        calculations = context.api.payrollPageAccess(context.scope) {
+            fence.active && context.has(.payroll) && context.has(.payrollCalculate)
+        }
+        reopening = context.api.payrollPageAccess(context.scope) {
+            fence.active && context.has(.payroll) && context.has(.payrollReopen)
+        }
+        payItems = context.api.payrollPageAccess(context.scope) {
+            fence.active && context.has(.payroll) && context.space == .management
+                && (context.can(.management(.payrollOverview)) || context.can(.management(.payrollRuns))
+                    || context.can(.management(.payrollHistory)))
+        }
+        create = SafeWrite { draft, key in
+            await admitted.create(key: key, period: draft.period, currency: draft.currency)
+        }
+        settings = SafeWrite { change, key in await admitted.updateSettings(key: key, change) }
     }
 
     func action(on runID: UUID) -> ActionWrite {
-        if let write = actions[runID] {
-            return write
+        if let write = actions[runID] { return write }
+        let write = ActionWrite { [read] step, key in
+            guard step.runID == runID else { return .failure(APIProblem(.invalid)) }
+            return await read.action(key: key, id: step.runID, step.action, calculation: step.calculation)
         }
-        let write = ActionWrite { [api, scope] step, key in
-            await api.performPayrollAction(
-                scope, key: key, id: step.runID, step.action, calculation: step.calculation
-            )
-        }
-        actions[runID] = write
+        if isCurrent { actions[runID] = write }
         return write
     }
 
     func change(on runID: UUID) -> ChangeWrite {
-        if let write = changes[runID] {
-            return write
-        }
-        let write = ChangeWrite { [weak self, api, scope] draft, key in
+        if let write = changes[runID] { return write }
+        let write = ChangeWrite { [weak self, calculations, reopening] draft, key in
+            guard draft.runID == runID, self?.isCurrent == true else { return .failure(APIProblem(.notAvailable)) }
             self?.changeKinds[draft.runID] = draft.kind
             let result = switch draft.kind {
-            case .calculate: await api.calculatePayrollRun(scope, key: key, id: draft.runID)
-            case .reopen: await api.reopenPayrollRun(scope, key: key, id: draft.runID)
+            case .calculate: await calculations.calculate(key: key, id: draft.runID)
+            case .reopen: await reopening.reopen(key: key, id: draft.runID)
             }
             return result.map { _ in true }
         }
-        changes[runID] = write
+        if isCurrent { changes[runID] = write }
         return write
     }
 
-    /// Access was lost: nothing about an earlier change may be shown again.
+    /// Access ended: clear sensitive drafts and every page attached to this original session.
     func retire() {
+        guard fence.active else { return }
+        fence.active = false
         payItemWrites.values.forEach { $0.retire() }
         payItemWrites = [:]
         actions.values.forEach { $0.retire() }
@@ -127,6 +180,9 @@ final class PayrollSession {
         changeKinds = [:]
         create.retire()
         settings.retire()
+        let actions = callbacks
+        callbacks = []
+        actions.forEach { $0() }
     }
 }
 
@@ -134,8 +190,8 @@ extension HRFeatureContext {
     /// Reports what the shell must know. True when pay on screen must be cleared now.
     @discardableResult
     func payrollProblem(_ problem: APIProblem?) -> Bool {
-        noteEmployeeProblem(problem)
+        noteBusinessProblem(problem)
         guard let problem else { return false }
-        return [.denied, .signedOut, .notAvailable].contains(problem.kind)
+        return [.denied, .signedOut, .notAvailable, .updateRequired].contains(problem.kind)
     }
 }

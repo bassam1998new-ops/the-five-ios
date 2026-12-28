@@ -11,7 +11,7 @@ public extension LiveAPI {
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(period: period, currency: currency))
             ).created.body.json.data
-            guard data.period == period else { throw APIProblem(.unreachable) }
+            guard data.period == period, data.currency == currency else { throw APIProblem(.unreachable) }
             return try PayrollRunReceipt(id: employeeUUID(data.id), period: period, currency: data.currency)
         }
     }
@@ -75,7 +75,8 @@ public extension LiveAPI {
                     headers: .init(Idempotency_hyphen_Key: header), body: .json(body)
                 ).ok.body.json.data
             }
-            _ = try employeeUUID(data.id)
+            guard let organization = UUID(uuidString: scope.organizationID),
+                  try employeeUUID(data.id) == organization else { throw APIProblem(.unreachable) }
             return true
         }
     }

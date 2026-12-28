@@ -5,13 +5,15 @@ import SwiftUI
 struct SearchSheet: View {
     @State private var model: SearchModel
     @State private var people: PeopleModel
+    private let dossier: PersonDossierAdmission?
     @State private var opened: UUID?
     @State private var attempt = 0
     @Environment(\.dismiss) private var dismiss
 
-    init(context: HRFeatureContext) {
+    init(context: HRFeatureContext, dossier: PersonDossierAdmission?) {
+        self.dossier = dossier
         _model = State(initialValue: SearchModel(context: context))
-        _people = State(initialValue: PeopleModel(context: context))
+        _people = State(initialValue: PeopleModel(context: context, dossier: dossier))
     }
 
     private var copy: SearchCopy {
@@ -34,7 +36,11 @@ struct SearchSheet: View {
                 }
             }
             .navigationDestination(item: $opened) { id in
-                PersonView(model: people.person(id), related: people.person, linksToPages: false)
+                if dossier?.isCurrent == true {
+                    PersonView(model: people.person(id), related: people.person, linksToPages: false)
+                } else {
+                    LiveProblemView(problem: APIProblem(.denied), language: model.context.language, retry: {})
+                }
             }
         }
         .environment(\.layoutDirection, model.context.language.layoutDirection)
@@ -91,6 +97,7 @@ struct SearchSheet: View {
     private func open(_ hit: SearchHit) {
         guard let destination = SearchModel.destination(for: hit.kind, context: model.context) else { return }
         if hit.kind == .people {
+            guard dossier?.isCurrent == true else { return }
             opened = hit.id
         } else {
             dismiss()

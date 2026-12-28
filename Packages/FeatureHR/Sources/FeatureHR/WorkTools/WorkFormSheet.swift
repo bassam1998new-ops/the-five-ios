@@ -10,28 +10,33 @@ struct WorkFormSheet<Fields: View>: View {
     let copy: WorkCopy
     let save: () async -> Bool
     let close: () -> Void
+    var isAdmitted = true
     @ViewBuilder let fields: () -> Fields
 
     var body: some View {
         NavigationStack {
             Form {
-                fields()
-                    .disabled(write.isLocked)
-                Section {
-                    OnceWriteNotice(write: write, language: copy.language)
-                    if write.phase != .unconfirmed {
-                        Button(copy.shared(write.isSending ? "saving" : "save")) {
-                            Task {
-                                if await save() {
-                                    close()
+                if isAdmitted {
+                    fields()
+                        .disabled(write.isLocked || write.savedEarlier)
+                    Section {
+                        OnceWriteNotice(write: write, language: copy.language)
+                        if write.phase != .unconfirmed, !write.savedEarlier {
+                            Button(copy.shared(write.isSending ? "saving" : "save")) {
+                                Task {
+                                    if await save() {
+                                        close()
+                                    }
                                 }
                             }
+                            .font(Font.five.button)
+                            .frame(minHeight: CGFloat.five.minTapTarget)
+                            .disabled(write.isSending)
+                            .accessibilityIdentifier("\(identifier)-save")
                         }
-                        .font(Font.five.button)
-                        .frame(minHeight: CGFloat.five.minTapTarget)
-                        .disabled(write.isSending)
-                        .accessibilityIdentifier("\(identifier)-save")
                     }
+                } else {
+                    Text(LiveCopy.title(APIProblem(.denied), language: copy.language))
                 }
             }
             .navigationTitle(title)
@@ -43,6 +48,7 @@ struct WorkFormSheet<Fields: View>: View {
             }
         }
         .environment(\.layoutDirection, copy.language.layoutDirection)
+        .interactiveDismissDisabled(write.isSending)
     }
 }
 

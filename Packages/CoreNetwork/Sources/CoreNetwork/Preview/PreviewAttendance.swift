@@ -20,7 +20,8 @@ enum PreviewAttendance {
                 ? places(call, person, &state) : nil
         }
         guard state.features.contains("attendance") else { return nil }
-        return call.method == "GET" && pieces.first == "me" ? own(call, person, day: pieces.count > 1) : nil
+        return call.method == "GET" && pieces
+            .first == "me" ? own(call, person, day: pieces.count > 1, state: state) : nil
     }
 
     // MARK: Corrections
@@ -100,12 +101,15 @@ enum PreviewAttendance {
 
     // MARK: Own month and day
 
-    private static func own(_ call: PreviewRequest, _ person: PreviewPerson, day: Bool) -> PreviewReply {
+    private static func own(
+        _ call: PreviewRequest, _ person: PreviewPerson, day: Bool, state: PreviewState
+    ) -> PreviewReply {
         guard person.employeeID != nil else { return .refusal(404, "not_found", "This was not found.") }
         if day {
             guard let date = call.query["date"], ServerDate.isDay(date) else {
                 return .refusal(400, "validation_error", "Choose a day.")
             }
+            if date == PreviewClock.day(0) { return recordedToday(date, person, state) }
             var row = record(date, status: "late")
             row["correctionPending"] = .bool(date == PreviewClock.day(-2))
             row["events"] = [
@@ -132,6 +136,23 @@ enum PreviewAttendance {
                 "totalMinutes": .number(Double(days.count * 480)),
             ],
             "days": .array(days.map { record($0, status: "present") }),
+        ])
+    }
+
+    private static func recordedToday(_ date: String, _ person: PreviewPerson, _ state: PreviewState) -> PreviewReply {
+        let today = PreviewApprovals.today(person, state)
+        let checkIn = today["checkedInAt"]
+        let checkOut = today["checkedOutAt"]
+        let events: [PreviewJSON] = [
+            ("event-in", "in", checkIn), ("event-out", "out", checkOut),
+        ].compactMap { id, kind, time in
+            guard time != .null else { return nil }
+            return ["id": .string(id), "kind": .string(kind), "recordedAt": time, "source": "gps", "placeName": nil]
+        }
+        return .success([
+            "date": .string(date), "status": .string(today["status"].text ?? "not_started"),
+            "checkInAt": checkIn, "checkOutAt": checkOut, "workedMinutes": nil,
+            "correctionPending": false, "events": .array(events),
         ])
     }
 

@@ -60,7 +60,7 @@ struct PlaceDraft: Equatable {
 @Observable
 final class PlacesModel {
     let context: HRFeatureContext
-    let places = LiveLoad<[PlaceSetup]>()
+    private(set) var places = LiveLoad<[PlaceSetup]>()
     let write: SafeWrite<NewWorkPlace, WorkPlace>
     var draft = PlaceDraft()
     /// Changes still waiting to be read back, so leaving a place does not allow a second send.
@@ -70,15 +70,26 @@ final class PlacesModel {
     init(context: HRFeatureContext) {
         self.context = context
         write = SafeWrite { [context] place, key in
-            await context.api.addWorkPlace(context.scope, key: key, place)
+            await context.managementAPI.addWorkPlace(context.scope, key: key, place)
         }
+        context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    private func retire() {
+        places = LiveLoad()
+        write.retire()
+        draft = PlaceDraft()
+        unanswered = [:]
+        showsInvalid = false
     }
 
     func load() async {
-        await note(places.load { [context] in await context.api.placeSetup(context.scope) })
+        guard context.isCurrent() else { return }
+        await note(places.load { [context] in await context.managementAPI.placeSetup(context.scope) })
     }
 
     func save() async {
+        guard context.isCurrent(), places.value != nil, places.problem == nil, !places.isLoading else { return }
         guard let place = draft.place else {
             showsInvalid = true
             return
@@ -101,7 +112,6 @@ final class PlacesModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
-        context.report(problem)
+        context.reportManagementProblem(problem)
     }
 }

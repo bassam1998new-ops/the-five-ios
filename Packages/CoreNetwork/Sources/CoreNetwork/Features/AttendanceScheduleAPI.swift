@@ -199,7 +199,7 @@ public extension LiveAPI {
         await write(scope, key: key) { client, header in
             switch confirmed.change {
             case let .shift(shift, employees):
-                _ = try await client.postAttendanceShiftsIdAssignment(
+                let response = try await client.postAttendanceShiftsIdAssignment(
                     path: .init(id: shift.uuidString.lowercased()),
                     headers: .init(Idempotency_hyphen_Key: header),
                     body: .json(.init(
@@ -207,15 +207,21 @@ public extension LiveAPI {
                         requestHash: confirmed.requestHash, customCount: confirmed.customCount,
                         futureCount: confirmed.futureCount
                     ))
-                ).ok
+                ).ok.body.json
+                guard response.ok, try AttendanceWire.id(response.data.shiftId) == shift
+                else { throw APIProblem(.unreachable) }
             case let .week(week):
-                _ = try await client.postAttendanceWorkingdays(
+                let response = try await client.postAttendanceWorkingdays(
                     headers: .init(Idempotency_hyphen_Key: header),
                     body: .json(.init(
                         week: .init(additionalProperties: AttendanceWire.week(week)),
                         token: confirmed.token, requestHash: confirmed.requestHash, customCount: confirmed.customCount
                     ))
-                ).ok
+                ).ok.body.json
+                let returned = response.data.week.additionalProperties
+                guard response.ok, returned.count == week.count,
+                      week.allSatisfy({ returned[$0.key.rawValue]?.rawValue == $0.value.rawValue })
+                else { throw APIProblem(.unreachable) }
             }
             return true
         }

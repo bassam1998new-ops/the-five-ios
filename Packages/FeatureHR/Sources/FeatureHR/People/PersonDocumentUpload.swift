@@ -6,6 +6,7 @@ import SwiftUI
 struct PersonDocumentUpload: View {
     let model: PersonModel
     let person: PersonRecord
+    var uploaded: () async -> Void = {}
     @State private var isShown = false
 
     private var copy: DocumentsCopy {
@@ -15,13 +16,13 @@ struct PersonDocumentUpload: View {
     var body: some View {
         FiveButton(copy("upload.button"), role: .secondary) {
             model.beginDocumentUpload()
-            isShown = true
+            isShown = model.documentUpload != nil
         }
         .accessibilityIdentifier("person-upload-document")
         .sheet(isPresented: $isShown, onDismiss: model.endDocumentUpload) {
             if let upload = model.documentUpload {
                 DocumentUploadSheet(
-                    model: upload, copy: copy, personName: person.name, uploaded: {}, close: { isShown = false }
+                    model: upload, copy: copy, personName: person.name, uploaded: uploaded, close: { isShown = false }
                 )
                 .environment(\.layoutDirection, copy.language.layoutDirection)
             }

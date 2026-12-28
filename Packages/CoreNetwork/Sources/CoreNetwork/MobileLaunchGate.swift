@@ -39,7 +39,7 @@ public struct MobileLaunchConfiguration: Equatable, Sendable {
 
     public init(gate: MobileLaunchGate, enabledFeatures: Set<String>) {
         self.gate = gate
-        self.enabledFeatures = enabledFeatures
+        self.enabledFeatures = gate.admits ? enabledFeatures : []
     }
 
     public static let unavailable = Self(gate: .unavailable, enabledFeatures: [])

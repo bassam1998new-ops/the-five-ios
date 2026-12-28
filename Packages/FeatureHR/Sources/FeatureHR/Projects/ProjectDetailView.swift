@@ -8,8 +8,18 @@ struct ProjectDetailView: View {
     @State private var confirmsArchive = false
     @Environment(\.dismiss) private var dismiss
 
-    init(context: HRFeatureContext, id: UUID, listChanged: @escaping @MainActor () async -> Void) {
-        _model = State(initialValue: ProjectDetailModel(context: context, id: id, listChanged: listChanged))
+    init(
+        context: HRFeatureContext,
+        id: UUID,
+        write: OnceWrite = OnceWrite(),
+        listChanged: @escaping @MainActor () async -> Void
+    ) {
+        _model = State(initialValue: ProjectDetailModel(
+            context: context,
+            id: id,
+            write: write,
+            listChanged: listChanged
+        ))
     }
 
     private var copy: WorkCopy {
@@ -18,6 +28,7 @@ struct ProjectDetailView: View {
 
     var body: some View {
         List {
+            OnceWriteNotice(write: model.write, language: copy.language)
             RecordRows(load: model.detail, language: copy.language, retry: model.load) { detail in
                 summary(detail)
                 ProjectTeamSection(model: model, detail: detail, copy: copy)
@@ -64,16 +75,16 @@ struct ProjectDetailView: View {
             Picker(copy("filter"), selection: status(project)) {
                 ForEach(choices(project), id: \.self) { Text(ProjectStatusText.name($0, copy)).tag($0) }
             }
-            .disabled(model.write.isSending)
+            .disabled(model.write.isLocked)
             .accessibilityIdentifier("project-status")
             Button(copy("edit")) { form = model.form() }
+                .disabled(model.write.isLocked)
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .accessibilityIdentifier("project-edit")
             Button(copy("archive"), role: .destructive) { confirmsArchive = true }
                 .frame(minHeight: CGFloat.five.minTapTarget)
-                .disabled(model.write.isSending)
+                .disabled(model.write.isLocked)
                 .accessibilityIdentifier("project-archive")
-            OnceWriteNotice(write: model.write, language: copy.language)
         }
     }
 
@@ -94,7 +105,7 @@ struct ProjectFormSheet: View {
     var body: some View {
         WorkFormSheet(
             title: copy(model.project == nil ? "add" : "edit"), identifier: "project-form", write: model.write,
-            copy: copy, save: model.save, close: close
+            copy: copy, save: model.save, close: close, isAdmitted: model.context.isCurrent()
         ) {
             Section {
                 WorkTextField(label: copy("name"), text: $model.name, identifier: "project-form-name")

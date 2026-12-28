@@ -11,19 +11,20 @@ public final class EmployeeHomeModel {
     public let leave: LeaveModel
     public let payslips: PayslipsModel
 
-    private let attendance = LiveLoad<TodayAttendance?>()
+    public private(set) var recordedDay = LiveLoad<AttendanceDayDetail>()
 
     public init(context: HRFeatureContext, today: LeaveDay = .today()) {
         self.context = context
         leave = LeaveModel(context: context, today: today)
         payslips = PayslipsModel(context: context)
         self.today = today
+        _ = context.onRetirement { [weak self] in self?.recordedDay = LiveLoad() }
     }
 
     private let today: LeaveDay
 
     public var isLinked: Bool {
-        context.employeeID != nil
+        context.isCurrent() && context.space == .employee && context.employeeID != nil
     }
 
     public var showsLeave: Bool {
@@ -35,12 +36,12 @@ public final class EmployeeHomeModel {
     }
 
     public var showsToday: Bool {
-        isLinked && context.has(.home) && context.has(.attendance)
+        context.admitsOwn(.attendance, requiring: [.home, .attendance])
     }
 
-    /// Nil until the server has something to show for today.
-    public var todayAttendance: TodayAttendance? {
-        showsToday ? attendance.value ?? nil : nil
+    /// The exact Cairo day returned by the own attendance endpoint, not company counts.
+    public var todayAttendance: AttendanceDay? {
+        showsToday ? recordedDay.value?.day : nil
     }
 
     /// The next approved leave that has not ended.
@@ -68,11 +69,14 @@ public final class EmployeeHomeModel {
         _ = await (leave, payslips, today)
     }
 
-    private func loadToday() async {
-        guard showsToday, let employeeID = context.employeeID else { return }
-        await context.noteEmployeeProblem(attendance.load { [context] in
-            await context.api.todayAttendance(context.scope, employeeID: employeeID)
-        })
+    func loadToday() async {
+        guard showsToday else { return }
+        let load = recordedDay
+        let api = context.ownAPI(.attendance, requiring: [.home, .attendance])
+        let day = LeaveDay.today().key
+        let problem = await load.load(fresh: true) { await api.myAttendanceDay(context.scope, day: day) }
+        guard recordedDay === load, showsToday, !Task.isCancelled else { return }
+        context.noteEmployeeProblem(problem)
     }
 
     private func loadLeave() async {

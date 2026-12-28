@@ -200,6 +200,181 @@ extension AppModelTests {
         #expect(replacement.isRetired && model.workspace == nil)
     }
 
+    @Test func sameScopeCheckinFeatureOffAndOnRetainsOnlyTheOriginalStatusRecovery() async throws {
+        let server = PreviewServer(enabling: ["checkin", "home"])
+        let model = try app(server, person: .employee)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let original = try #require(model.workspace)
+        let flow = model.checkinFlow(in: original)
+        let context = HRFeatureContext(
+            scope: original.scope, api: model.api, space: .employee, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: Set(model.destinations(in: original, space: .employee)),
+            features: original.features, language: .english, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let checkin = CheckinModel(context: context, device: .preview, flow: flow)
+        await checkin.begin(.checkIn)
+        let attempt = try #require(flow.attempt)
+        let id = try #require(attempt.id)
+        let camera = try #require(checkin.cameraPresentation)
+        let epoch = flow.epoch
+
+        // Config has already answered false, while an awaited session refresh has not yet rebuilt the workspace.
+        model.checkinState.notePublishedFlag(false)
+        #expect(model.workspace == original && !flow.isAvailable)
+        #expect(model.checkinFlow(in: original) === flow && !flow.isAvailable)
+        await server.setCheckinFeatureEnabled(false)
+        await model.activate()
+        let disabled = try #require(model.workspace)
+        #expect(disabled.scope == original.scope && !flow.isAvailable && !flow.isRetired)
+        #expect(!model.destinations(in: disabled, space: .employee).contains(.employee(.checkIn)))
+        #expect(flow.attempt?.key == attempt.key && flow.attempt?.recoveryOnly == true)
+        let before = await server.requests
+        await checkin.faceEnded(.finished, presentation: camera, epoch: epoch)
+        await checkin.checkAgain()
+        #expect(await server.requests == before)
+
+        await server.setCheckinFeatureEnabled(true)
+        await model.activate()
+        let enabled = try #require(model.workspace)
+        #expect(enabled.scope == original.scope && flow.isAvailable)
+        #expect(model.checkinFlow(in: enabled) === flow)
+        let reopened = CheckinModel(context: context, device: .preview, flow: flow)
+        let count = await server.requests.count
+        await reopened.checkAgain()
+        #expect(await Array(server.requests.dropFirst(count)) == ["GET /v1/checkin/attempts/\(id)"])
+        #expect(flow.hasUnresolvedAttempt && !reopened.canBegin)
+        model.signOut()
+        #expect(flow.isRetired && !flow.hasUnresolvedAttempt && !flow.isAvailable)
+    }
+
+    @Test func expiringAStillPresentWorkspaceRetiresTheSelectedDossierAndItsFile() async throws {
+        let clock = Clock()
+        let server = PreviewServer(enabling: ["people", "documents", "uploads", "leave"])
+        let app = try app(server, person: .owner, clock: clock)
+        await app.activate()
+        try #require(await wait { app.workspace != nil })
+        app.personDossiers.becameActive()
+        let original = try #require(app.workspace)
+        let admission = try #require(app.personDossierAdmission(in: original, space: .management))
+        let context = HRFeatureContext(
+            scope: original.scope, api: app.api, space: .management, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: Set(app.destinations(in: original, space: .management)),
+            features: original.features, capabilities: app.capabilities(in: original), language: app.language,
+            open: { _ in }, report: { _ in }, account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let employee = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000201"))
+        let person = PersonModel(context: context, id: employee, dossier: admission)
+        await person.load()
+        let selected = try #require(person.recordAdmission)
+        let documents = DocumentsModel(context: context, audience: .person(employee), admission: selected)
+        await documents.load()
+        let document = try #require(documents.rows.first)
+        await documents.open(document)
+        let file = try #require(documents.preview.url)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        clock.advance(AppModel.accessLifetime + 1)
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        let calls = await server.requests
+        #expect(app.personDossierAdmission(in: original, space: .management) == nil)
+        #expect(admission.isRetired && selected.isRetired && person.record.value == nil)
+        #expect(documents.rows.isEmpty && documents.preview.url == nil && !FileManager.default
+            .fileExists(atPath: file.path))
+        await documents.open(document)
+        await documents.load()
+        await person.load()
+        #expect(await server.requests == calls)
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        await app.confirmAccess()
+        let restored = try #require(app.workspace)
+        let fresh = try #require(app.personDossierAdmission(in: restored, space: .management))
+        #expect(restored.scope == original.scope && fresh !== admission && fresh.isCurrent && admission.isRetired)
+        #expect(app.personDossierAdmission(in: restored, space: .employee) == nil && fresh.isCurrent)
+    }
+
+    @Test func changingThePublishedBillingFlagRetiresItsLeaseWithoutChangingTheSession() async throws {
+        let server = PreviewServer(enabling: ["company", "billing"])
+        let app = try app(server, person: .owner)
+        await app.activate()
+        try #require(await wait { app.workspace != nil })
+        let before = try #require(app.workspace)
+        let lease = try #require(app.billingAdmission(in: before, space: .management))
+        let context = HRFeatureContext(
+            scope: before.scope, api: app.api, space: .management, organizationName: before.organizationName,
+            employeeID: before.employeeID, destinations: Set(app.destinations(in: before, space: .management)),
+            features: before.features, language: app.language, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let billing = BillingModel(context: context, admission: lease)
+        await billing.load()
+        let invoice = try #require(billing.invoices.value?.invoices.first { $0.hasPDF })
+        await billing.open(invoice)
+        let file = try #require(billing.previewURL)
+        await server.setBillingEnabled(false)
+        await app.activate()
+        let disabled = try #require(app.workspace)
+        #expect(disabled.scope == before.scope && disabled.authorityRevision == before.authorityRevision)
+        #expect(app.session == .authorized(before.scope) && !disabled.features.contains(.billing))
+        #expect(lease.isRetired && app.billingAdmission(in: disabled, space: .management) == nil)
+        #expect(billing.summary.value == nil && billing.invoices.value == nil && billing.previewURL == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        let calls = await server.requests
+        await billing.open(invoice)
+        await billing.load()
+        #expect(await server.requests == calls)
+        await server.setBillingEnabled(true)
+        await app.activate()
+        let restored = try #require(app.workspace)
+        let replacement = try #require(app.billingAdmission(in: restored, space: .management))
+        #expect(restored.scope == before.scope && replacement !== lease && replacement.isCurrent && lease.isRetired)
+        #expect(!billing.canOpen(invoice) && billing.summary.value == nil)
+        #expect(app.billingAdmission(in: disabled, space: .management) == nil && replacement.isCurrent)
+        let freshBilling = BillingModel(context: context, admission: replacement)
+        await freshBilling.load()
+        #expect(freshBilling.summary.value != nil && freshBilling.invoices.value != nil)
+        app.choose(.employee, in: restored)
+        #expect(replacement.isRetired && app.billingAdmission(in: restored, space: .management) == nil)
+        #expect(freshBilling.summary.value == nil && freshBilling.invoices.value == nil)
+    }
+
+    @Test func expiringAStillPresentWorkspaceRetiresBillingAndItsOpenFileBeforeReconfirmation() async throws {
+        let clock = Clock()
+        let server = PreviewServer(enabling: ["company", "billing"])
+        let app = try app(server, person: .owner, clock: clock)
+        await app.activate()
+        try #require(await wait { app.workspace != nil })
+        let original = try #require(app.workspace)
+        let lease = try #require(app.billingAdmission(in: original, space: .management))
+        let context = HRFeatureContext(
+            scope: original.scope, api: app.api, space: .management, organizationName: original.organizationName,
+            employeeID: original.employeeID, destinations: Set(app.destinations(in: original, space: .management)),
+            features: original.features, language: app.language, open: { _ in }, report: { _ in },
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+        )
+        let billing = BillingModel(context: context, admission: lease)
+        await billing.load()
+        let invoice = try #require(billing.invoices.value?.invoices.first { $0.hasPDF })
+        await billing.open(invoice)
+        let file = try #require(billing.previewURL)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        clock.advance(AppModel.accessLifetime + 1)
+        // The configuration/session read has not started, and the expired workspace is still present.
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        let calls = await server.requests
+        #expect(app.billingAdmission(in: original, space: .management) == nil)
+        #expect(lease.isRetired && billing.previewURL == nil && !FileManager.default.fileExists(atPath: file.path))
+        #expect(billing.summary.value == nil && billing.invoices.value == nil && !billing.canOpen(invoice))
+        await billing.open(invoice)
+        await billing.load()
+        #expect(await server.requests == calls)
+        #expect(app.workspace == original && app.session == .authorized(original.scope))
+        await app.confirmAccess()
+        let restored = try #require(app.workspace)
+        let fresh = try #require(app.billingAdmission(in: restored, space: .management))
+        #expect(restored.scope == original.scope && fresh !== lease && lease.isRetired && fresh.isCurrent)
+    }
+
     @Test func changingSpaceTellsTheScreen() async throws {
         let model = try app(person: .owner)
         await model.activate()

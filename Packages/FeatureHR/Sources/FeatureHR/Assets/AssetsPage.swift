@@ -37,7 +37,7 @@ struct AssetsPage: View {
             }
         }
         .searchable(text: $model.search, prompt: copy("search"))
-        .task(id: model.filter) { await model.load() }
+        .task(id: model.question) { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { asset in
             AssetDetailView(model: detail(asset), copy: copy)
@@ -50,7 +50,7 @@ struct AssetsPage: View {
     private func detail(_ asset: Asset) -> AssetDetailModel {
         AssetDetailModel(
             context: model.context, asset: asset, names: model.names,
-            canManage: model.list.value?.canManage == true, listChanged: model.load
+            canManage: model.list.value?.canManage == true, write: model.write, listChanged: model.load
         )
     }
 
@@ -63,15 +63,34 @@ struct AssetsPage: View {
                 }
             }
             .accessibilityIdentifier("assets-filter")
+            if !model.categories.isEmpty {
+                Picker(copy("category"), selection: $model.filterCategory) {
+                    Text(copy("status.all")).tag(String?.none)
+                    ForEach(model.categories, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                .accessibilityIdentifier("assets-category-filter")
+            }
+            if model.list.value?.canManage == true, !model.names.isEmpty {
+                Picker(copy("holder"), selection: $model.filterHolder) {
+                    Text(copy("status.all")).tag(UUID?.none)
+                    ForEach(model.names.keys.sorted { $0.uuidString < $1.uuidString }, id: \.self) { id in
+                        Text(model.names[id] ?? copy("holder.unnamed")).tag(UUID?.some(id))
+                    }
+                }
+                .accessibilityIdentifier("assets-holder-filter")
+            }
             if model.list.value?.canManage == true {
                 Button {
-                    form = AssetFormModel(context: model.context, asset: nil, reload: model.load)
+                    model.write.clear()
+                    form = AssetFormModel(context: model.context, asset: nil, write: model.write, reload: model.load)
                 } label: {
                     Label(copy("add"), systemImage: "plus")
                         .frame(minHeight: CGFloat.five.minTapTarget)
                 }
+                .disabled(model.write.isLocked)
                 .accessibilityIdentifier("assets-add")
             }
+            OnceWriteNotice(write: model.write, language: copy.language)
         }
     }
 

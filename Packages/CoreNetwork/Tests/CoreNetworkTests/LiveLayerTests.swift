@@ -71,6 +71,15 @@ struct ServerConnectionTests {
         #expect(configuration.enabledFeatures == ["leave", "payslips", "tasks"])
     }
 
+    @Test func aNonadmittingConfigurationNeverCarriesFeatures() async throws {
+        let server = PreviewServer(enabling: ["tasks"], maintenance: true)
+        let connection = try #require(ServerConnection.preview(server))
+        let answer = await connection.launchConfiguration.load()
+        #expect(!answer.gate.admits && answer.enabledFeatures.isEmpty)
+        let unavailable = MobileLaunchConfiguration(gate: .unavailable, enabledFeatures: ["tasks"])
+        #expect(unavailable.enabledFeatures.isEmpty)
+    }
+
     @Test func noAnswerIsUnavailableNotSupported() async throws {
         let server = PreviewServer()
         await server.failNext("/v1/config", .offline)

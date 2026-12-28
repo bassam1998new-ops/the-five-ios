@@ -13,6 +13,7 @@ struct CalendarEventView: View {
 
     var body: some View {
         List {
+            OnceWriteNotice(write: model.write, language: copy.language)
             if let event = model.event(id) {
                 if let problem = model.range.problem {
                     Label(LiveCopy.stale(problem, language: copy.language), systemImage: "exclamationmark.circle")
@@ -106,7 +107,6 @@ struct CalendarEventView: View {
                 .frame(minHeight: CGFloat.five.minTapTarget)
                 .disabled(model.write.isSending)
                 .accessibilityIdentifier("calendar-delete")
-            OnceWriteNotice(write: model.write, language: copy.language)
         }
     }
 }
@@ -119,7 +119,7 @@ struct CalendarFormSheet: View {
     var body: some View {
         WorkFormSheet(
             title: copy(model.event == nil ? "add" : "edit"), identifier: "calendar-form", write: model.write,
-            copy: copy, save: model.save, close: close
+            copy: copy, save: model.save, close: close, isAdmitted: model.context.isCurrent()
         ) {
             Section {
                 WorkTextField(label: copy("title"), text: $model.title, identifier: "calendar-form-title")

@@ -10,12 +10,12 @@ struct WorkspaceView: View {
     let workspace: Workspace
 
     var body: some View {
-        if let space = model.space(in: workspace) {
+        if let space = model.space(in: workspace), let lease = model.featureRetirement(in: workspace, space: space) {
             SpaceView(
-                model: model, workspace: workspace, space: space,
+                model: model, workspace: workspace, space: space, spaceLease: lease,
                 destinations: model.destinations(in: workspace, space: space)
             )
-            .id(space)
+            .id(lease.id)
         } else {
             AccessUnverifiedView(model: model, knownDenial: model.isCurrentWorkspace(workspace))
         }
@@ -26,6 +26,7 @@ struct SpaceView: View {
     let model: AppModel
     let workspace: Workspace
     let space: HRSpace
+    let spaceLease: HRFeatureRetirement
     let destinations: [HRSpaceDestination]
 
     @State private var tab: HRSpaceTab?
@@ -36,11 +37,13 @@ struct SpaceView: View {
     }
 
     var body: some View {
-        TabView(selection: Binding(get: { tab ?? tabs.first ?? .home }, set: { tab = $0 })) {
+        TabView(selection: Binding(get: { tab ?? tabs.first ?? .home }, set: select)) {
             ForEach(tabs, id: \.self) { tab in
-                NavigationStack(path: Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 })) {
+                NavigationStack(path: Binding(get: { paths[tab] ?? [] }, set: { setPath($0, for: tab) })) {
                     root(of: tab)
-                        .toolbar { toolbar }
+                        .toolbar {
+                            if (self.tab ?? tabs.first) == tab, current(spaceLease) { toolbar }
+                        }
                         .navigationDestination(for: HRSpaceDestination.self) { destination in
                             page(destination)
                         }
@@ -51,7 +54,7 @@ struct SpaceView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { updateNotice }
         .onAppear {
-            if let arrival = model.takeArrival() {
+            if current(spaceLease), let arrival = model.takeArrival() {
                 open(arrival)
             }
         }
@@ -89,19 +92,36 @@ struct SpaceView: View {
 
     @ViewBuilder
     private func page(_ destination: HRSpaceDestination) -> some View {
-        if model.destinations(in: workspace, space: space).contains(destination) {
-            let context = context
-            let content = HRFeaturePages.page(destination, context: context)
-                .navigationTitle(copy(destination.entry.titleKey))
+        let lease = model.featureRetirement(in: workspace, space: space, destination: destination)
+        if let lease, current(lease), model.destinations(in: workspace, space: space).contains(destination) {
+            let pageContext = context(lease: lease, destination: destination)
+            let dossier = destination == .management(.people)
+                ? model.personDossierAdmission(in: workspace, space: space) : nil
+            let billing = destination == .management(.settings) ? model
+                .billingAdmission(in: workspace, space: space) : nil
+            let content = HRFeaturePages.page(
+                destination, context: pageContext,
+                checkinFlow: destination == .employee(.checkIn) ? model.checkinFlow(in: workspace) : nil,
+                personDossierAdmission: dossier, billingAdmission: billing
+            )
+            .navigationTitle(copy(destination.entry.titleKey))
             if destination == .management(.requests) || destination == .management(.home) {
-                // Recreate only question-bearing page models when their scope-bound store is retired.
-                content.id(context.payslipQuestionStore?.id ?? context.scope.generation)
+                content.id(pageContext.payslipQuestionStore?.id ?? lease.id).id(lease.id)
             } else if destination == .management(.attendance) {
-                // A retired store must not remain captured by the team's stateful page.
-                content.id(context.shiftTemplateStore?.id ?? context.scope.generation)
+                content.id(pageContext.shiftTemplateStore?.id ?? lease.id).id(lease.id)
+            } else if destination == .management(.candidates) || destination == .management(.hiringPipeline) {
+                content.id(pageContext.interviewIntentStore?.id ?? lease.id).id(lease.id)
+            } else if destination == .management(.people) {
+                content.id(dossier?.id ?? lease.id).id(lease.id)
+            } else if destination == .management(.settings) {
+                content.id(billing?.id ?? lease.id).id(lease.id)
             } else {
-                content
+                content.id(lease.id)
             }
+        } else if current(spaceLease), destinations.contains(destination) {
+            // Native TabView needs a concrete host for every admitted tab. An inactive route
+            // has no protected models, requests, data or actions mounted behind it.
+            Color.clear.navigationTitle(copy(destination.entry.titleKey))
         } else if model.isCurrentWorkspace(workspace) {
             LiveProblemView(problem: APIProblem(.denied), language: model.language, retry: model.confirmAccess)
         } else {
@@ -109,34 +129,90 @@ struct SpaceView: View {
         }
     }
 
-    private var context: HRFeatureContext {
-        HRFeatureContext(
+    private func current(_ lease: HRFeatureRetirement) -> Bool {
+        !lease.isRetired && !spaceLease.isRetired
+            && model.featureRetirement(in: workspace, space: space) === spaceLease
+    }
+
+    private func context(lease: HRFeatureRetirement, destination: HRSpaceDestination? = nil) -> HRFeatureContext {
+        let permits: @MainActor () -> Bool = { current(lease) }
+        return HRFeatureContext(
             scope: workspace.scope, api: model.api, space: space, organizationName: workspace.organizationName,
             employeeID: workspace.employeeID, destinations: Set(destinations), everywhere: everywhere,
-            features: workspace.features,
-            capabilities: model.capabilities(in: workspace),
-            language: model.language, open: open, report: { model.report($0) },
+            features: workspace.features, capabilities: model.capabilities(in: workspace), language: model.language,
+            open: { if permits() { open($0) } }, report: { if permits() { model.report($0) } },
             account: HRAccountActions(
-                setLanguage: { model.language = $0 }, signOut: { model.signOut() },
-                appearance: model.appearance, setAppearance: { model.appearance = $0 },
-                screenLock: model.screenLock, sendPasswordLink: { try await model.sendPasswordLink(to: $0) },
-                openDeletion: { model.openAccountDeletion(in: workspace, space: space) }
+                setLanguage: { if permits() { model.language = $0 } }, signOut: { if permits() { model.signOut() } },
+                appearance: model.appearance, setAppearance: { if permits() { model.appearance = $0 } },
+                screenLock: model.screenLock, sendPasswordLink: {
+                    guard permits() else { throw AuthWorkflowFailure.accessDenied }
+                    try await model.sendPasswordLink(to: $0)
+                }, openDeletion: { if permits() { model.openAccountDeletion(in: workspace, space: space) } }
             ),
             checkin: model.checkinDevice, payslipQuestionStore: model.payslipQuestionStore(in: workspace, space: space),
-            shiftTemplateStore: model.shiftTemplateStore(in: workspace, space: space)
+            shiftTemplateStore: model.shiftTemplateStore(in: workspace, space: space),
+            interviewIntentStore: model.interviewIntentStore(in: workspace, space: space),
+            authorityRevision: workspace.authorityRevision, admission: permits, retirement: lease,
+            refreshConfiguration: { if permits() { await model.activate() } },
+            payslipPDFAvailability: space == .employee ? model.payslipAvailability : nil,
+            approvalIntentStore: model.approvalIntentStore(in: workspace, space: space),
+            managementRequestArrival: model.pendingManagementRequest?.destination == destination ? model
+                .pendingManagementRequest : nil,
+            openManagementRequest: { if permits() { openManagementRequest($0) } },
+            consumeManagementRequest: {
+                permits() && destination == $0.destination && model.consumeManagementRequest($0)
+            },
+            requestedPayslipID: destination == .employee(.payslips) ? model.pendingPayslip : nil,
+            consumeRequestedPayslip: {
+                permits() && destination == .employee(.payslips) && model.consumeRequestedPayslip($0)
+            },
+            notePayslipSelection: {
+                if permits(), destination == .employee(.payslips) {
+                    model.noteOwnPayslipSelection($0, in: workspace, lease: lease)
+                }
+            }
         )
+    }
+
+    private var context: HRFeatureContext {
+        context(lease: spaceLease)
     }
 
     private var everywhere: Set<HRSpaceDestination> {
         Set(model.spaces(in: workspace).flatMap { model.destinations(in: workspace, space: $0) })
     }
 
-    private func open(_ destination: HRSpaceDestination) {
+    private func select(_ target: HRSpaceTab) {
+        guard tabs.contains(target), current(spaceLease), model.activatePage(
+            paths[target]?.last ?? rootPage(of: target), in: workspace, space: space, lease: spaceLease
+        ) else { return }
+        tab = target
+    }
+
+    private func setPath(_ path: [HRSpaceDestination], for target: HRSpaceTab) {
+        guard current(spaceLease), path.allSatisfy({ members(of: target).contains($0) }) else { return }
+        if (tab ?? tabs.first) == target {
+            guard model.activatePage(
+                path.last ?? rootPage(of: target), in: workspace, space: space, lease: spaceLease
+            ) else { return }
+        }
+        paths[target] = path
+    }
+
+    private func openManagementRequest(_ request: ManagementRequestRoute) {
+        guard let target = model.prepareManagementRequest(request, in: workspace) else { return }
+        if target.space == space { open(target, renew: true) }
+    }
+
+    private func open(_ destination: HRSpaceDestination, renew: Bool = false) {
+        guard current(spaceLease) else { return }
         guard model.destinations(in: workspace, space: space).contains(destination) else {
             model.open(destination, in: workspace)
             return
         }
         let target = destination.entry.tab
+        guard model.activatePage(destination, in: workspace, space: space, lease: spaceLease, renew: renew)
+        else { return }
         paths[target] = rootPage(of: target) == destination ? [] : [destination]
         tab = target
     }
@@ -145,27 +221,31 @@ struct SpaceView: View {
         guard tab != .home, let destination = rootPage(of: tab) else { return copy(tab.titleKey) }
         return copy(destination.entry.titleKey)
     }
+}
 
+private extension SpaceView {
     // MARK: Toolbar
 
     @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
+    var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { spaceMenu }
         if SearchModel.isAvailable(context) {
-            ToolbarItem(placement: .topBarTrailing) { HRSearchButton(context: context) }
+            ToolbarItem(placement: .topBarTrailing) {
+                HRSearchButton(context: context, dossier: model.personDossierAdmission(in: workspace, space: space))
+            }
         }
         ToolbarItem(placement: .topBarTrailing) { HRNotificationsButton(context: context) }
         ToolbarItem(placement: .topBarTrailing) { accountMenu }
     }
 
     @ViewBuilder
-    private var spaceMenu: some View {
+    var spaceMenu: some View {
         let spaces = model.spaces(in: workspace)
         if spaces.count > 1 {
             Menu {
                 ForEach(spaces, id: \.self) { option in
                     Button {
-                        model.choose(option, in: workspace)
+                        if current(spaceLease) { model.choose(option, in: workspace) }
                     } label: {
                         if option == space {
                             Label(name(option), systemImage: "checkmark")
@@ -191,13 +271,13 @@ struct SpaceView: View {
         }
     }
 
-    private var accountMenu: some View {
+    var accountMenu: some View {
         Menu {
             Section(workspace.organizationName) {
-                Button(copy("shell.languageEnglish")) { model.language = .english }
-                Button(copy("shell.languageArabic")) { model.language = .arabic }
+                Button(copy("shell.languageEnglish")) { if current(spaceLease) { model.language = .english } }
+                Button(copy("shell.languageArabic")) { if current(spaceLease) { model.language = .arabic } }
             }
-            Button(copy("shell.signOut"), role: .destructive) { model.signOut() }
+            Button(copy("shell.signOut"), role: .destructive) { if current(spaceLease) { model.signOut() } }
                 .accessibilityIdentifier("shell-sign-out")
         } label: {
             Image(systemName: "person.crop.circle")
@@ -208,7 +288,7 @@ struct SpaceView: View {
     }
 
     @ViewBuilder
-    private var updateNotice: some View {
+    var updateNotice: some View {
         if let url = model.recommendedUpdate {
             HStack(spacing: CGFloat.five.space12) {
                 Text(workspaceCopy("gate.recommended"))
@@ -231,25 +311,25 @@ struct SpaceView: View {
 
     // MARK: Copy
 
-    private func name(_ space: HRSpace) -> String {
+    func name(_ space: HRSpace) -> String {
         switch space {
         case .management: copy("space.management")
         case .employee: copy(workspace.employeeID == nil ? "space.work" : "space.employee")
         }
     }
 
-    private func shortName(_ space: HRSpace) -> String {
+    func shortName(_ space: HRSpace) -> String {
         switch space {
         case .management: copy("space.managementCompact")
         case .employee: copy(workspace.employeeID == nil ? "space.work" : "space.employeeCompact")
         }
     }
 
-    private func copy(_ key: String) -> String {
+    func copy(_ key: String) -> String {
         FiveLocalization.text(key, language: model.language)
     }
 
-    private func workspaceCopy(_ key: String) -> String {
+    func workspaceCopy(_ key: String) -> String {
         FiveFeatureLocalization.text(key, language: model.language, table: "Workspace")
     }
 }

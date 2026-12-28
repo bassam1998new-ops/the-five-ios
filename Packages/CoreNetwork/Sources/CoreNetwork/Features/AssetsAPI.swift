@@ -82,10 +82,15 @@ public struct AssetFields: Sendable, Equatable {
 }
 
 public extension LiveAPI {
-    func assets(_ scope: SessionScope, status: AssetStatus?) async -> Result<AssetList, APIProblem> {
+    func assets(
+        _ scope: SessionScope, status: AssetStatus?, category: String? = nil, assignedEmployeeID: UUID? = nil
+    ) async -> Result<AssetList, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listAssets(query: .init(status: status?.wireValue, limit: 100))
-                .ok.body.json.data
+            let data = try await client.listAssets(query: .init(
+                status: status?.wireValue, category: category,
+                assignedEmployeeId: assignedEmployeeID?.uuidString.lowercased(), limit: 100
+            ))
+            .ok.body.json.data
             let assets = try data.assets.map { item in
                 try Asset(
                     id: AttendanceWire.id(item.id), name: item.name, code: WorkToolsWire.text(item.code),
@@ -96,13 +101,21 @@ public extension LiveAPI {
                     stamp: item.updatedAt
                 )
             }
-            return AssetList(assets: assets, canManage: data.canManage, isTruncated: assets.count >= 100)
+            guard Set(assets.map(\.id)).count == assets.count, assets.count <= 100,
+                  assets.allSatisfy({ item in
+                      (status == nil || item.status == status)
+                          && (category == nil || item.category == category)
+                          && (assignedEmployeeID == nil || item.holderID == assignedEmployeeID)
+                  }) else { throw APIProblem(.unreachable) }
+            return AssetList(assets: assets, canManage: data.canManage, isTruncated: assets.count == 100)
         }
     }
 
     /// A new asset starts in stock; handing it out is its own step.
-    func createAsset(_ scope: SessionScope, _ fields: AssetFields) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func createAsset(
+        _ scope: SessionScope, key: UUID = UUID(), _ fields: AssetFields
+    ) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let data = try await client.createAsset(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 name: fields.name, code: WorkToolsWire.text(fields.code),
                 category: WorkToolsWire.text(fields.category), location: WorkToolsWire.text(fields.location),
@@ -113,12 +126,12 @@ public extension LiveAPI {
     }
 
     func updateAsset(
-        _ scope: SessionScope, id: UUID, stamp: String, _ fields: AssetFields
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String, _ fields: AssetFields
     ) async -> Result<UUID, APIProblem> {
         let optional = [
             "code": fields.code, "category": fields.category, "location": fields.location, "notes": fields.notes,
         ]
-        return await changeAsset(scope, id, .init(
+        return await changeAsset(scope, key: key, id, .init(
             name: fields.name, code: WorkToolsWire.text(fields.code),
             category: WorkToolsWire.text(fields.category), location: WorkToolsWire.text(fields.location),
             notes: WorkToolsWire.text(fields.notes), expectedUpdatedAt: stamp
@@ -126,7 +139,7 @@ public extension LiveAPI {
     }
 
     func moveAsset(
-        _ scope: SessionScope, id: UUID, stamp: String, _ move: AssetMove, now: Date = Date()
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String, _ move: AssetMove, now: Date = Date()
     ) async -> Result<UUID, APIProblem> {
         let body: Components.Schemas.UpdateAssetRequest = switch move {
         case let .assign(holder):
@@ -137,27 +150,31 @@ public extension LiveAPI {
         }
         // Leaving `assigned` ends the custody, and the server keeps the holder unless told otherwise.
         let nulls: Set<String> = if case .assign = move { [] } else { ["assignedEmployeeId"] }
-        return await changeAsset(scope, id, body, nulls: nulls)
+        return await changeAsset(scope, key: key, id, body, nulls: nulls)
     }
 
-    func archiveAsset(_ scope: SessionScope, id: UUID, stamp: String) async -> Result<UUID, APIProblem> {
-        await changeAsset(scope, id, .init(archived: true, expectedUpdatedAt: stamp))
+    func archiveAsset(
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, stamp: String
+    ) async -> Result<UUID, APIProblem> {
+        await changeAsset(scope, key: key, id, .init(archived: true, expectedUpdatedAt: stamp))
     }
 }
 
 extension LiveAPI {
     private func changeAsset(
-        _ scope: SessionScope, _ id: UUID, _ body: Components.Schemas.UpdateAssetRequest,
+        _ scope: SessionScope, key: UUID, _ id: UUID, _ body: Components.Schemas.UpdateAssetRequest,
         nulls: Set<String> = []
     ) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             let data = try await ExplicitNull.sending(nulls) {
                 try await client.updateAsset(
                     path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
                     body: .json(body)
                 ).ok.body.json.data
             }
-            return try AttendanceWire.id(data.id)
+            let receipt = try AttendanceWire.id(data.id)
+            guard receipt == id else { throw APIProblem(.outcomeUnknown) }
+            return receipt
         }
     }
 }

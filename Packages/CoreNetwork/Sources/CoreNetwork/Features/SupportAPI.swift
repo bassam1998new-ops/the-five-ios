@@ -61,8 +61,15 @@ public struct SupportRequest: Sendable, Equatable {
 public extension LiveAPI {
     func supportTickets(_ scope: SessionScope, offset: Int) async -> Result<SupportTicketPage, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listSupportTickets(query: .init(limit: 50, offset: offset))
-                .ok.body.json.data
+            let response = try await client.listSupportTickets(query: .init(limit: 50, offset: offset))
+                .ok.body.json
+            let data = response.data
+            guard response.ok, offset >= 0, data.tickets.count <= 50,
+                  let reporter = UUID(uuidString: scope.userID) else { throw APIProblem(.unreachable) }
+            if !data.canViewAll {
+                guard data.tickets.allSatisfy({ $0.reporterId.flatMap(UUID.init(uuidString:)) == reporter })
+                else { throw APIProblem(.unreachable) }
+            }
             let tickets = try data.tickets.map { item in
                 try SupportTicket(
                     id: AttendanceWire.id(item.id), subject: item.subject, body: item.body, kind: item.kind,
@@ -70,6 +77,7 @@ public extension LiveAPI {
                     createdAt: AttendanceWire.instant(item.createdAt)
                 )
             }
+            guard Set(tickets.map(\.id)).count == tickets.count else { throw APIProblem(.unreachable) }
             return SupportTicketPage(tickets: tickets, canViewAll: data.canViewAll, hasMore: tickets.count == 50)
         }
     }
@@ -77,9 +85,14 @@ public extension LiveAPI {
     /// Only the person who reported a case may read its thread. Anyone else gets `.notFound`.
     func supportThread(_ scope: SessionScope, id: UUID) async -> Result<SupportThread, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getSupportTicketsId(path: .init(id: id.uuidString.lowercased()))
-                .ok.body.json.data
+            let response = try await client.getSupportTicketsId(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json
+            let data = response.data
             let item = data.ticket
+            guard response.ok, try AttendanceWire.id(item.id) == id,
+                  let reporter = UUID(uuidString: scope.userID),
+                  item.reporterId.flatMap(UUID.init(uuidString:)) == reporter
+            else { throw APIProblem(.unreachable) }
             return try SupportThread(
                 ticket: SupportTicket(
                     id: AttendanceWire.id(item.id), subject: item.subject, body: item.body, kind: item.kind,

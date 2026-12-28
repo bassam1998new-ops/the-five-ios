@@ -193,7 +193,11 @@ let package = Package(
         ),
         .testTarget(
             name: "FeatureHRTests",
-            dependencies: ["FeatureHR", "DesignSystem", "CoreAuth", "CoreNetwork", "CoreContracts", "CoreEntitlements"],
+            dependencies: [
+                "FeatureHR", "DesignSystem", "CoreAuth", "CoreNetwork", "CoreContracts", "CoreEntitlements",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ],
             path: "Packages/FeatureHR/Tests/FeatureHRTests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),

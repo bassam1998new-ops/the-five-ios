@@ -63,20 +63,26 @@ final class CandidatesModel {
     private(set) var checking: Set<UUID> = []
     private(set) var notice: Notice?
 
+    @ObservationIgnored let context: HRFeatureContext
     @ObservationIgnored let api: LiveAPI
     @ObservationIgnored let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
     @ObservationIgnored private var indexTicket = UUID()
     @ObservationIgnored var cvModels: [UUID: CandidateCVModel] = [:]
+    @ObservationIgnored var applicationInterviewModels: [UUID: ApplicationInterviewsModel] = [:]
+    @ObservationIgnored weak var activeOffer: ApplicationOfferModel?
+    private(set) var accessEpoch = UUID()
 
     init(context: HRFeatureContext, pageSize: Int = 50, admission: HiringWriteAdmission = .held) {
         pages = HiringPages(pageSize: pageSize)
         self.admission = admission
         uploadsEnabled = context.has(.uploads)
-        api = context.api
+        self.context = context
+        api = context.currentWorkAPI
         scope = context.scope
         report = context.report
         interviews = InterviewsModel(context: context)
+        _ = context.onRetirement { [weak self] in self?.retireScope() }
     }
 
     // MARK: Moving
@@ -211,6 +217,7 @@ final class CandidatesModel {
     // MARK: Access
 
     func tell(_ problem: APIProblem) async {
+        guard context.isCurrent() else { retireScope(); return }
         if problem.concernsSession {
             report(problem)
         }
@@ -221,6 +228,7 @@ final class CandidatesModel {
 
     /// Nothing about a person stays in memory once they may not be seen.
     private func forget(_ problem: APIProblem) async {
+        retireChildren(problem)
         indexTicket = UUID()
         isIndexing = false
         unchecked = [:]
@@ -230,12 +238,38 @@ final class CandidatesModel {
         showsArchived = false
         seesArchived = false
         await pages.refuse(problem)
-        for cv in cvModels.values { cv.retire() }
-        cvModels = [:]
         await detail.refuse(problem)
         await rolePages.refuse(problem)
         await intakeAbility.refuse(problem)
         await interviews.forget(problem)
+    }
+}
+
+extension CandidatesModel {
+    private func retireScope() {
+        let problem = APIProblem(.denied)
+        retireChildren(problem)
+        pages.retire(problem)
+        rolePages.retire(problem)
+        detail.retire(problem)
+        intakeAbility.retire(problem)
+        indexTicket = UUID()
+        applications = [:]
+        isIndexing = false
+        indexProblem = problem
+        seesArchived = false
+        unchecked = [:]
+        checking = []
+        notice = nil
+    }
+
+    private func retireChildren(_ problem: APIProblem) {
+        accessEpoch = UUID()
+        activeOffer?.invalidate(problem)
+        for cv in cvModels.values { cv.retire() }
+        cvModels = [:]
+        for history in applicationInterviewModels.values { history.retire() }
+        applicationInterviewModels = [:]
     }
 }
 
@@ -312,7 +346,9 @@ extension CandidatesModel {
 
     /// Asks for the archived list once, so the choice is offered only to someone it is answered to.
     func askForArchived() async {
-        switch await api.hiringCandidates(scope, archived: true, limit: 1) {
+        let answer = await api.hiringCandidates(scope, archived: true, limit: 1)
+        guard context.isCurrent(), !Task.isCancelled else { return }
+        switch answer {
         case .success:
             seesArchived = true
         case let .failure(problem) where problem.kind == .denied:

@@ -75,8 +75,8 @@ struct PayrollRunsListPage: View {
                 }
                 if let problem = model.moreProblem {
                     EmployeeNote(text: problem.message ?? LiveCopy.title(problem, language: copy.language))
-                }
-                if page.hasMore {
+                    Button(LiveCopy.retry(copy.language)) { Task { await model.load(fresh: true) } }
+                } else if page.hasMore {
                     Button(copy("runs.more")) { Task { await model.loadMore() } }
                         .disabled(model.isLoadingMore)
                         .frame(minHeight: CGFloat.five.minTapTarget)

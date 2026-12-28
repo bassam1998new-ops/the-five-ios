@@ -29,9 +29,9 @@ public extension LiveAPI {
     }
 
     func createHiringRole(
-        _ scope: SessionScope, _ fields: HiringRoleFields
+        _ scope: SessionScope, key: UUID = UUID(), _ fields: HiringRoleFields
     ) async -> Result<HiringRole, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             guard let title = fields.title else { throw APIProblem(.invalid) }
             let data = try await client.createHiringRole(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 title: title, dept: fields.department, city: fields.city, seniority: fields.seniority,
@@ -45,14 +45,14 @@ public extension LiveAPI {
     }
 
     func updateHiringRole(
-        _ scope: SessionScope, id: UUID, _ fields: HiringRoleFields
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, _ fields: HiringRoleFields
     ) async -> Result<HiringRole, APIProblem> {
         let texts = [
             "dept": fields.department, "city": fields.city, "seniority": fields.seniority,
             "experience": fields.experience,
         ]
         let emptied = texts.filter { $0.value?.isEmpty == true }.keys
-        return await patchRole(scope, id: id, .init(
+        return await patchRole(scope, key: key, id: id, .init(
             title: fields.title, dept: fields.department, city: fields.city, seniority: fields.seniority,
             experience: fields.experience, priority: fields.priority.flatMap { .init(rawValue: $0.rawValue) },
             vacancies: fields.vacancies, salaryMin: fields.salaryMin.map(HiringWire.number),
@@ -62,16 +62,16 @@ public extension LiveAPI {
 
     /// Marks a role filled (`placed`) or opens it again. Archiving has its own call.
     func setHiringRoleStatus(
-        _ scope: SessionScope, id: UUID, _ status: HiringRole.Status
+        _ scope: SessionScope, key: UUID = UUID(), id: UUID, _ status: HiringRole.Status
     ) async -> Result<HiringRole, APIProblem> {
         guard let value = Components.Schemas.UpdateHiringRoleRequest.statusPayload(rawValue: status.rawValue) else {
             return .failure(APIProblem(.invalid))
         }
-        return await patchRole(scope, id: id, .init(status: value))
+        return await patchRole(scope, key: key, id: id, .init(status: value))
     }
 
-    func archiveHiringRole(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func archiveHiringRole(_ scope: SessionScope, key: UUID = UUID(), id: UUID) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, key in
             let data = try await client.archiveHiringRole(
                 path: .init(id: id.uuidString.lowercased()),
                 headers: .init(Idempotency_hyphen_Key: key)
@@ -84,9 +84,9 @@ public extension LiveAPI {
     }
 
     func createHiringInterview(
-        _ scope: SessionScope, _ draft: HiringInterviewDraft
+        _ scope: SessionScope, key: UUID = UUID(), _ draft: HiringInterviewDraft
     ) async -> Result<HiringInterview, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             guard let kind = Components.Schemas.CreateHiringInterviewRequest.kindPayload(
                 rawValue: draft.kind.wireValue
             ) else { throw APIProblem(.invalid) }
@@ -106,7 +106,14 @@ public extension LiveAPI {
     func updateHiringInterview(
         _ scope: SessionScope, id: UUID, _ change: HiringInterviewChange
     ) async -> Result<HiringInterview, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await updateHiringInterview(scope, key: UUID(), id: id, application: nil, change)
+    }
+
+    /// Same key and body for one reviewed interview change, scoped to the exact application when supplied.
+    func updateHiringInterview(
+        _ scope: SessionScope, key: UUID, id: UUID, application: UUID?, _ change: HiringInterviewChange
+    ) async -> Result<HiringInterview, APIProblem> {
+        let result = await write(scope, key: key) { client, header in
             let body: Components.Schemas.UpdateHiringInterviewRequest = switch change {
             case let .reschedule(start, end, place): .init(startsAt: start, endsAt: end, locationOrLink: place)
             case .cancel: .init(status: .cancelled)
@@ -119,20 +126,25 @@ public extension LiveAPI {
             }
             let data = try await ExplicitNull.sending(nulls) {
                 try await client.updateHiringInterview(
-                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),
+                    path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header),
                     body: .json(body)
                 ).ok.body.json.data
             }
             let interview = try HiringInterview(data)
-            guard interview.id == id else { throw APIProblem(.unreachable) }
+            guard interview.id == id, application == nil || interview.applicationID == application else {
+                throw APIProblem(.unreachable)
+            }
             return interview
         }
+        // Do not publish a receipt after a local account/workspace retirement.
+        guard await authorization.owns(scope) else { return .failure(.init(.signedOut)) }
+        return result
     }
 
     func createHiringLink(
-        _ scope: SessionScope, _ draft: HiringLinkDraft
+        _ scope: SessionScope, key: UUID = UUID(), _ draft: HiringLinkDraft
     ) async -> Result<HiringLink, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             let data = try await client.createHiringLink(headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
                 roleId: draft.roleID.uuidString.lowercased(), label: draft.label, labelAr: draft.labelArabic,
                 channel: draft.channel, isDefault: draft.isDefault
@@ -144,10 +156,10 @@ public extension LiveAPI {
 
 extension LiveAPI {
     private func patchRole(
-        _ scope: SessionScope, id: UUID, _ body: Components.Schemas.UpdateHiringRoleRequest,
+        _ scope: SessionScope, key: UUID, id: UUID, _ body: Components.Schemas.UpdateHiringRoleRequest,
         nulls: Set<String> = []
     ) async -> Result<HiringRole, APIProblem> {
-        await writeOnce(scope) { client, key in
+        await write(scope, key: key) { client, key in
             let data = try await ExplicitNull.sending(nulls) {
                 try await client.updateHiringRole(
                     path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key),

@@ -8,33 +8,34 @@ import SwiftUI
 @Observable
 final class AwayModel {
     let context: HRFeatureContext
-    let leave = LiveLoad<[TeamLeaveRequest]>()
+    private(set) var leave = LiveLoad<[TeamLeaveRequest]>()
     private(set) var day: String
 
     init(context: HRFeatureContext, now: Date = Date()) {
         self.context = context
         day = WorkplaceTime.day(of: now)
+        context.onRetirement { [weak self] in self?.leave = LiveLoad() }
     }
 
     /// Both ends of a leave count. Day keys sort as dates.
     var away: [TeamLeaveRequest] {
-        (leave.value ?? [])
+        guard context.isCurrent() else { return [] }
+        return (leave.value ?? [])
             .filter { $0.status == .approved && $0.startDate <= day && day <= $0.endDate }
             .sorted { ($0.employeeName ?? "").localizedStandardCompare($1.employeeName ?? "") == .orderedAscending }
     }
 
     func load() async {
+        guard context.isCurrent() else { return }
         let problem = await leave.load { [context] in
-            await context.api.teamLeave(context.scope, status: .approved).map { items in
+            await context.managementAPI.teamLeave(context.scope, status: .approved).map { items in
                 items.compactMap { item in
                     guard case let .leave(request) = item else { return nil }
                     return request
                 }
             }
         }
-        if let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) {
-            context.report(problem)
-        }
+        context.reportManagementProblem(problem)
     }
 
     /// Every approved request is already loaded, so another day needs no new read.

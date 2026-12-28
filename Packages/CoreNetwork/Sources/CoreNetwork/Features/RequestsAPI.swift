@@ -146,12 +146,13 @@ public extension LiveAPI {
         }
     }
 
-    func cancelDetailsRequest(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func cancelDetailsRequest(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, header in
             let data = try await client.postRequestsDetailsIdCancel(
-                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key)
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header)
             ).ok.body.json.data
-            return try AttendanceWire.id(data.id)
+            guard try AttendanceWire.id(data.id) == id else { throw APIProblem(.unreachable) }
+            return id
         }
     }
 
@@ -211,12 +212,13 @@ public extension LiveAPI {
         }
     }
 
-    func cancelServiceRequest(_ scope: SessionScope, id: UUID) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
+    func cancelServiceRequest(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, header in
             let data = try await client.postRequestsServicesIdCancel(
-                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: key)
+                path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header)
             ).ok.body.json.data
-            return try AttendanceWire.id(data.id)
+            guard try AttendanceWire.id(data.id) == id else { throw APIProblem(.unreachable) }
+            return id
         }
     }
 }

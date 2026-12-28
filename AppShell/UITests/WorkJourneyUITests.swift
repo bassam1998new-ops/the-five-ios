@@ -80,10 +80,113 @@ final class WorkJourneyUITests: XCTestCase {
         XCTAssertFalse(journey.button("approval-approve").exists)
     }
 
+    @MainActor func testOpenThePayslipPDF() throws {
+        let journey = AppJourney(self, "en", person: "employee", features: AppJourney.everyFeature)
+        let bar = journey.app.tabBars.firstMatch
+        journey.expect(bar)
+        bar.buttons.element(boundBy: 2).tap()
+        journey.tap("payslip-row")
+
+        // Use the selected detail's month, not a date hardcoded into the test fixture.
+        let month = journey.app.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND label MATCHES %@", "payslip-detail", "[A-Za-z]+ [0-9]{4}"
+        )).firstMatch
+        journey.expect(month, "selected payslip month")
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMM y")
+        let date = try XCTUnwrap(formatter.date(from: month.label), "The selected payslip must show its month")
+        formatter.dateFormat = "yyyy-MM"
+        let title = "payslip-\(formatter.string(from: date))"
+        journey.tap("payslip-pdf")
+
+        // The slow Mac's failure hierarchy showed Quick Look after the generic title wait expired.
+        // Bound only this modal's readiness; keep other screens' wait unchanged.
+        let close = journey.button("QLOverlayDoneButtonAccessibilityIdentifier")
+        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not open")
+        journey.expect(journey.app.navigationBars.matching(identifier: title).firstMatch, "selected payslip title")
+        let pdf = journey.app.otherElements.matching(identifier: "QLPDFViewControllerViewAccessibilityIdentifier")
+        journey.expect(pdf.firstMatch, "Quick Look PDF viewer")
+        journey.capture("payslip-pdf")
+    }
+
+    @MainActor func testOwnPayslipPDFOpensFromArabicEmployeeSpace() throws {
+        let journey = AppJourney(self, "ar", person: "employee", features: AppJourney.everyFeature)
+        let bar = journey.app.tabBars.firstMatch
+        journey.expect(bar)
+        bar.buttons.element(boundBy: 2).tap()
+        journey.tap("payslip-row")
+        journey.expect(journey.element("payslip-detail"))
+        journey.expect(journey.button("payslip-pdf"))
+
+        // Match the displayed Gregorian month in the app's Arabic locale with Western digits.
+        var locale = Locale.Components(locale: Locale(identifier: "ar"))
+        locale.numberingSystem = Locale.NumberingSystem("latn")
+        let formatter = DateFormatter()
+        formatter.locale = Locale(components: locale)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMM y")
+        let monthLabels = journey.app.staticTexts.matching(identifier: "payslip-detail")
+            .allElementsBoundByAccessibilityElement.map(\.label)
+        let dates = monthLabels.compactMap { label -> Date? in
+            guard let date = formatter.date(from: label), formatter.string(from: date) == label else { return nil }
+            return date
+        }
+        XCTAssertEqual(dates.count, 1, "The selected detail must show one Arabic month")
+        let date = try XCTUnwrap(dates.first)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM"
+        let title = "payslip-\(formatter.string(from: date))"
+        let close = journey.button("QLOverlayDoneButtonAccessibilityIdentifier")
+        let preview = journey.app.navigationBars.matching(identifier: title).firstMatch
+        let pdf = journey.app.otherElements.matching(identifier: "QLPDFViewControllerViewAccessibilityIdentifier")
+            .firstMatch
+        journey.tap("payslip-pdf")
+        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not open")
+        journey.expect(preview, "selected Arabic payslip title")
+        journey.expect(pdf, "Quick Look PDF viewer")
+
+        XCUIDevice.shared.press(.home)
+        journey.app.activate()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: preview)
+        if XCTWaiter.wait(for: [closed], timeout: 15) != .completed {
+            XCTAssertFalse(preview.exists, "A private preview must not survive backgrounding")
+        }
+        XCTAssertFalse(close.exists, "Quick Look must close on background")
+        XCTAssertFalse(pdf.exists, "The private viewer must retire")
+        journey.expect(journey.button("payslip-pdf"))
+        journey.tap("payslip-pdf")
+        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not reopen")
+        journey.expect(preview, "same selected Arabic payslip title")
+        journey.expect(pdf, "Quick Look PDF viewer")
+    }
+
+    @MainActor func testDeleteAccountNeedsTheWordAndGivesAReceipt() {
+        let journey = AppJourney(self, "en", person: "employee")
+        journey.openLastTab()
+        journey.tap("account-delete")
+        journey.expect(journey.element("delete-keep"))
+        journey.expect(journey.reach("delete-submit"))
+        XCTAssertFalse(journey.button("delete-submit").isEnabled)
+        journey.type("DELETE", into: "delete-confirm-field")
+        journey.capture("delete-account")
+        journey.tap("delete-submit")
+        journey.confirm("Delete my account")
+        journey.expect(journey.element("delete-done"))
+        journey.tap("delete-sign-out")
+        journey.expect(journey.button("auth-sign-in"))
+    }
+}
+
+private extension WorkJourneyUITests {
     /// Home lays out the requests button before the asynchronous list and dashboard settle.
     /// Do not query hittability on the transient invalid frame or use an unbound fallback element.
     @MainActor
-    private func openLoadedManagementRequests(_ journey: AppJourney) -> Bool {
+    func openLoadedManagementRequests(_ journey: AppJourney) -> Bool {
         let app = journey.app
         let buttons = app.buttons.matching(NSPredicate(
             format: "identifier == %@ AND label == %@", "management-open-requests", "See all requests"
@@ -126,7 +229,7 @@ final class WorkJourneyUITests: XCTestCase {
     }
 
     @MainActor
-    private func confirmLoadedManagementRequests(
+    func confirmLoadedManagementRequests(
         _ journey: AppJourney, buttons: XCUIElementQuery, frame: CGRect, requireCount: Bool
     ) -> XCUIElement? {
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
@@ -142,7 +245,7 @@ final class WorkJourneyUITests: XCTestCase {
     }
 
     @MainActor
-    private func loadedManagementViewport(_ journey: AppJourney, requireCount: Bool) -> CGRect? {
+    func loadedManagementViewport(_ journey: AppJourney, requireCount: Bool) -> CGRect? {
         let app = journey.app
         // After the single scroll, the already-observed count may be virtualized offscreen.
         guard journey.element("management-home").exists,
@@ -169,13 +272,13 @@ final class WorkJourneyUITests: XCTestCase {
         return usable(viewport) ? viewport : nil
     }
 
-    private func usable(_ frame: CGRect) -> Bool {
+    func usable(_ frame: CGRect) -> Bool {
         !frame.isNull && !frame.isInfinite && !frame.isEmpty &&
             frame.minX.isFinite && frame.minY.isFinite && frame.maxX.isFinite && frame.maxY.isFinite
     }
 
     @MainActor
-    private func returnToApprovedInbox(_ journey: AppJourney) {
+    func returnToApprovedInbox(_ journey: AppJourney) {
         // The page attempts an automatic return on decision, but the native run retained the
         // detail with its receipt and gone state. Functional QA does not establish auto-return.
         let receipt = NSPredicate(format: "identifier == %@ AND label == %@", "approvals-decided", "Leave approved")
@@ -225,53 +328,5 @@ final class WorkJourneyUITests: XCTestCase {
         XCTAssertTrue(atInbox(), "The Requests inbox must be current")
         journey.expect(inbox.descendants(matching: .any).matching(receipt).firstMatch, "receipt in inbox")
         journey.settle("inbox after approval")
-    }
-
-    @MainActor func testOpenThePayslipPDF() throws {
-        let journey = AppJourney(self, "en", person: "employee", features: AppJourney.everyFeature)
-        let bar = journey.app.tabBars.firstMatch
-        journey.expect(bar)
-        bar.buttons.element(boundBy: 2).tap()
-        journey.tap("payslip-row")
-
-        // Use the selected detail's month, not a date hardcoded into the test fixture.
-        let month = journey.app.staticTexts.matching(NSPredicate(
-            format: "identifier == %@ AND label MATCHES %@", "payslip-detail", "[A-Za-z]+ [0-9]{4}"
-        )).firstMatch
-        journey.expect(month, "selected payslip month")
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .gmt
-        formatter.setLocalizedDateFormatFromTemplate("MMMM y")
-        let date = try XCTUnwrap(formatter.date(from: month.label), "The selected payslip must show its month")
-        formatter.dateFormat = "yyyy-MM"
-        let title = "payslip-\(formatter.string(from: date))"
-        journey.tap("payslip-pdf")
-
-        // The slow Mac's failure hierarchy showed Quick Look after the generic title wait expired.
-        // Bound only this modal's readiness; keep other screens' wait unchanged.
-        let close = journey.button("QLOverlayDoneButtonAccessibilityIdentifier")
-        XCTAssertTrue(close.waitForExistence(timeout: 60) || close.exists, "Quick Look did not open")
-        journey.expect(journey.app.navigationBars.matching(identifier: title).firstMatch, "selected payslip title")
-        let pdf = journey.app.otherElements.matching(identifier: "QLPDFViewControllerViewAccessibilityIdentifier")
-        journey.expect(pdf.firstMatch, "Quick Look PDF viewer")
-        journey.capture("payslip-pdf")
-    }
-
-    @MainActor func testDeleteAccountNeedsTheWordAndGivesAReceipt() {
-        let journey = AppJourney(self, "en", person: "employee")
-        journey.openLastTab()
-        journey.tap("account-delete")
-        journey.expect(journey.element("delete-keep"))
-        journey.expect(journey.reach("delete-submit"))
-        XCTAssertFalse(journey.button("delete-submit").isEnabled)
-        journey.type("DELETE", into: "delete-confirm-field")
-        journey.capture("delete-account")
-        journey.tap("delete-submit")
-        journey.confirm("Delete my account")
-        journey.expect(journey.element("delete-done"))
-        journey.tap("delete-sign-out")
-        journey.expect(journey.button("auth-sign-in"))
     }
 }

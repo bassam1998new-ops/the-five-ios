@@ -16,6 +16,8 @@ final class DinaFilesModel {
     var order: Order = .newest
     private(set) var openingID: UUID?
     private(set) var openProblem: APIProblem?
+    private(set) var isRetired = false
+    @ObservationIgnored private var previewTicket = UUID()
     private var previewedFile: DinaFile?
     /// The temporary copy shown by the preview. It is removed as soon as the preview lets go of it.
     var previewURL: URL? {
@@ -31,6 +33,7 @@ final class DinaFilesModel {
 
     init(context: HRFeatureContext) {
         self.context = context
+        context.onRetirement { [weak self] in self?.retire() }
     }
 
     deinit {
@@ -39,6 +42,14 @@ final class DinaFilesModel {
 
     var copy: DinaCopy {
         DinaCopy(language: context.language)
+    }
+
+    private var admitted: Bool {
+        !isRetired && context.has(.dina)
+    }
+
+    private var api: LiveAPI {
+        context.api.dinaAdmitted { [weak self] in self?.admitted == true }
     }
 
     private var search: String {
@@ -76,7 +87,7 @@ final class DinaFilesModel {
     }
 
     private func isCurrent(_ file: DinaFile) -> Bool {
-        !files.isLoading && files.problem == nil && files.value?.contains(file) == true && file.isReady
+        admitted && !files.isLoading && files.problem == nil && files.value?.contains(file) == true && file.canPreview
     }
 
     func canOpen(_ file: DinaFile) -> Bool {
@@ -84,57 +95,69 @@ final class DinaFilesModel {
     }
 
     func load() async {
-        if let problem = await files.load({ [context] in await context.api.dinaFiles(context.scope) }) {
-            await note(problem)
+        guard admitted else { return }
+        let api = api
+        if let problem = await files.load({ [context] in await api.dinaFiles(context.scope) }) {
+            guard admitted, !Task.isCancelled else { return }
+            note(problem)
         }
         if let previewedFile, !isCurrent(previewedFile) {
-            previewURL = nil
+            closePreview()
         }
     }
 
     func open(_ file: DinaFile) async {
         guard canOpen(file) else { return }
+        let ticket = UUID()
+        previewTicket = ticket
         openingID = file.id
         openProblem = nil
-        defer { openingID = nil }
-        switch await fetch(file) {
+        defer { if previewTicket == ticket { openingID = nil } }
+
+        // Confirm the exact row immediately before issuing a link, then again after fetching bytes.
+        await load()
+        guard previewTicket == ticket, isCurrent(file), !Task.isCancelled else { return }
+        let api = context.api.dinaAdmitted { [weak self] in
+            guard let self else { return false }
+            return admitted && previewTicket == ticket && isCurrent(file)
+        }
+        switch await api.downloadedDinaArtifact(context.scope, file: file) {
         case let .success(payload):
-            // A refresh may have removed or refused the file while the bytes were arriving.
-            guard let (link, data) = payload, isCurrent(file), !Task.isCancelled else { return }
+            guard previewTicket == ticket, admitted, !Task.isCancelled else { return }
+            await load()
+            guard previewTicket == ticket, isCurrent(file), !Task.isCancelled else { return }
             do {
-                previewURL = try DocumentPreviewFile.write(data, named: link.filename, in: folder)
+                previewURL = try DocumentPreviewFile.write(payload.data, named: payload.name, in: folder)
                 previewedFile = file
             } catch {
                 openProblem = APIProblem(.unreachable)
             }
         case let .failure(problem):
-            guard !Task.isCancelled else { return }
+            guard previewTicket == ticket, isCurrent(file), !Task.isCancelled else { return }
             openProblem = problem
-            await note(problem)
+            note(problem)
         }
     }
 
-    private func fetch(_ file: DinaFile) async -> Result<(DocumentLink, Data)?, APIProblem> {
-        let link: DocumentLink
-        switch await context.api.dinaFileLink(context.scope, id: file.id) {
-        case let .success(value): link = value
-        case let .failure(problem): return .failure(problem)
-        }
-        guard isCurrent(file), !Task.isCancelled else { return .success(nil) }
-        switch await context.api.documentData(context.scope, link) {
-        case let .success(data): return .success((link, data))
-        case let .failure(problem): return .failure(problem)
-        }
-    }
-
-    private func note(_ problem: APIProblem) async {
-        guard [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+    /// The temporary file and pending download lease go away together on background or retirement.
+    func closePreview() {
+        previewTicket = UUID()
+        openingID = nil
         previewURL = nil
+    }
+
+    private func retire(_ problem: APIProblem = APIProblem(.signedOut)) {
+        guard !isRetired else { return }
+        isRetired = true
+        closePreview()
         clearFilter()
-        // Retire an older list when the file-link or storage read refused this scope, not only on list failure.
-        if files.value != nil || files.problem != problem {
-            await files.load(fresh: true) { .failure(problem) }
-        }
+        openProblem = nil
+        files.retire(problem)
+    }
+
+    private func note(_ problem: APIProblem) {
+        guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind) else { return }
+        retire(problem)
         context.report(problem)
     }
 }

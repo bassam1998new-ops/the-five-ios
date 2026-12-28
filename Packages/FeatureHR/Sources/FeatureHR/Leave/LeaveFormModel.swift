@@ -53,7 +53,7 @@ public class LeaveDraft {
 
     public var end: LeaveDay
     public var reason = ""
-    public let balances = LiveLoad<LeaveBalances>()
+    public private(set) var balances = LiveLoad<LeaveBalances>()
     private var quoted: Counted?
     @ObservationIgnored private var ticket = UUID()
     @ObservationIgnored private let limits: Limits?
@@ -120,6 +120,7 @@ public class LeaveDraft {
     }
 
     public func loadBalances() async {
+        guard context.isCurrent() else { return }
         let year = start.year
         let stale = balances.value.map { $0.year != year } ?? false
         await context.noteEmployeeProblem(
@@ -137,9 +138,9 @@ public class LeaveDraft {
         if debounce > .zero {
             try? await Task.sleep(for: debounce)
         }
-        guard !Task.isCancelled, ticket == current else { return }
+        guard context.isCurrent(), !Task.isCancelled, ticket == current else { return }
         let result = await count(employeeID, range.start, range.end)
-        guard !Task.isCancelled, ticket == current else { return }
+        guard context.isCurrent(), !Task.isCancelled, ticket == current else { return }
         switch result {
         case let .success(value):
             quoted?.quote = .ready(value)
@@ -154,6 +155,14 @@ public class LeaveDraft {
         quoted = nil
         await loadQuote(debounce: .zero)
         await loadBalances()
+    }
+
+    func retireDraft() {
+        ticket = UUID()
+        quoted = nil
+        balances = LiveLoad()
+        reason = ""
+        typeID = nil
     }
 
     /// Forgets the dates and the note.
@@ -174,14 +183,22 @@ public final class LeaveFormModel: LeaveDraft {
     public let write: SafeWrite<LeaveSubmission, LeaveReceipt>
 
     public init(context: HRFeatureContext, today: LeaveDay) {
+        let api = context.ownAPI(.leave, requiring: [.leave])
         write = SafeWrite { submission, key in
-            await context.api.createLeaveRequest(context.scope, key: key, submission)
+            await api.createLeaveRequest(context.scope, key: key, submission)
         }
         super.init(
             context: context, today: today, limits: Limits(daysBack: 30, monthsAhead: 12, longest: 90),
-            count: { await context.api.leaveWorkdays(context.scope, start: $1.key, end: $2.key) },
-            balances: { await context.api.leaveBalances(context.scope, year: $1) }
+            count: { await api.leaveWorkdays(context.scope, start: $1.key, end: $2.key) },
+            balances: { await api.leaveBalances(context.scope, year: $1) }
         )
+        _ = context.onRetirement { [weak self] in self?.retireOwnDraft() }
+    }
+
+    func retireOwnDraft() {
+        write.retire()
+        scheduleChanged = false
+        retireDraft()
     }
 
     public var receipt: LeaveReceipt? {
@@ -202,7 +219,8 @@ public final class LeaveFormModel: LeaveDraft {
     }
 
     public var submission: LeaveSubmission? {
-        guard let typeID, dateProblem == nil, let workdays, workdays.workdays > 0, !isOverBalance,
+        guard context.admitsOwn(.leave, requiring: [.leave]), let typeID, dateProblem == nil, let workdays,
+              workdays.workdays > 0, !isOverBalance,
               reason.count <= Self.reasonLimit
         else { return nil }
         let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -213,7 +231,8 @@ public final class LeaveFormModel: LeaveDraft {
     }
 
     public func send() async {
-        guard let submission = write.unconfirmedDraft ?? submission else { return }
+        guard context.admitsOwn(.leave, requiring: [.leave]),
+              let submission = write.unconfirmedDraft ?? submission else { return }
         scheduleChanged = false
         await write.send(submission)
         if !write.isSaved {

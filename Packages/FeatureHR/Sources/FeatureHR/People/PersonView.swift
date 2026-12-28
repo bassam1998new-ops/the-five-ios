@@ -12,12 +12,84 @@ struct PersonView: View {
     @State private var isEditing = false
     @State private var confirming: PersonStatus?
     @State private var manager: UUID?
+    @State private var selectedArea = PersonRecordArea.overview
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var copy: PeopleCopy {
         PeopleCopy(language: model.context.language)
     }
 
+    private var activeArea: PersonRecordArea {
+        model.recordAreas.contains(selectedArea) ? selectedArea : .overview
+    }
+
+    private var recordTitle: String {
+        activeArea == .overview ? copy.text("person.title") : model.record.value?.name ?? copy.text("person.title")
+    }
+
     var body: some View {
+        VStack(spacing: 0) {
+            if model.recordAreas.count > 1 {
+                areaPicker
+                    .padding(.horizontal, CGFloat.five.screenMargin)
+                    .padding(.vertical, CGFloat.five.space8)
+            }
+            areaContent
+        }
+        .background(Color.five.grouped)
+        .navigationTitle(recordTitle)
+        .task { await model.load() }
+        .onDisappear { model.access.forget() }
+        .onChange(of: model.recordAreas) { _, available in
+            if !available.contains(selectedArea) { selectedArea = .overview }
+        }
+        .sheet(isPresented: $isEditing) {
+            if let form = model.form {
+                PersonFormSheet(model: form)
+            }
+        }
+        .navigationDestination(item: $manager) { id in
+            PersonView(model: related(id), related: related, linksToPages: linksToPages)
+        }
+    }
+
+    @ViewBuilder private var areaPicker: some View {
+        let selection = Binding(get: { activeArea }, set: { area in
+            if model.recordAreas.contains(area) { selectedArea = area }
+        })
+        let picker = Picker(copy.text("record.section"), selection: selection) {
+            ForEach(model.recordAreas, id: \.self) { area in
+                Text(areaName(area)).tag(area)
+                    .accessibilityIdentifier("person-area-\(area.rawValue)")
+            }
+        }
+        .frame(minHeight: CGFloat.five.minTapTarget)
+        .accessibilityIdentifier("person-record-sections")
+        if textSize.isAccessibilitySize { picker.pickerStyle(.menu) }
+        else { picker.pickerStyle(.segmented) }
+    }
+
+    private func areaName(_ area: PersonRecordArea) -> String {
+        switch area {
+        case .overview: copy.text("record.overview")
+        case .leaves: copy.text("page.leaves")
+        case .documents: copy.text("page.documents")
+        }
+    }
+
+    @ViewBuilder private var areaContent: some View {
+        if let admission = model.recordAdmission, let person = model.record.value, activeArea == .leaves {
+            PersonLeaveDetailsPage(context: model.context, person: person, admission: admission)
+                .id(admission.id)
+        } else if let admission = model.recordAdmission, let person = model.record.value, activeArea == .documents {
+            DocumentsPage(context: model.context, audience: .person(person.id), person: model, admission: admission)
+                .id(admission.id)
+        } else {
+            overview
+        }
+    }
+
+    private var overview: some View {
         ScrollView {
             VStack(spacing: CGFloat.five.space16) {
                 LiveStateView(
@@ -27,19 +99,7 @@ struct PersonView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
-        .navigationTitle(copy.text("person.title"))
-        .task { await model.load() }
-        .onDisappear { model.access.forget() }
         .refreshable { await model.load() }
-        .sheet(isPresented: $isEditing) {
-            if let form = model.form {
-                PersonFormSheet(model: form)
-            }
-        }
-        .navigationDestination(item: $manager) { id in
-            PersonView(model: related(id), related: related, linksToPages: linksToPages)
-        }
     }
 
     @ViewBuilder
@@ -181,15 +241,6 @@ struct PersonView: View {
     }
 
     private func pageName(_ page: HRSpaceDestination) -> String {
-        switch page {
-        case .management(.leaves):
-            copy.text("page.leaves")
-        case .management(.attendance):
-            copy.text("page.attendance")
-        case .management(.documents):
-            copy.text("page.documents")
-        default:
-            copy.text("page.assets")
-        }
+        page == .management(.attendance) ? copy.text("page.attendance") : copy.text("page.assets")
     }
 }

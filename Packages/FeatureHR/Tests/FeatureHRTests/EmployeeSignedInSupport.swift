@@ -39,7 +39,10 @@ final class EmployeePage {
         get throws { try #require(made) }
     }
 
-    init(_ person: PreviewPerson = .employee, server: PreviewServer = PreviewServer()) async throws {
+    init(
+        _ person: PreviewPerson = .employee, server: PreviewServer = PreviewServer(),
+        including extraFeatures: Set<HRServerFeature> = []
+    ) async throws {
         self.server = server
         let connection = try #require(ServerConnection.preview(server))
         let session = AuthSession(
@@ -50,12 +53,13 @@ final class EmployeePage {
             throw SessionError.signedOut
         }
         let authority = try #require(await session.authority(for: scope))
-        let grant = HRWorkspaceAccess.grants(authority: authority, features: [.leave, .payslips])
+        let features = Set<HRServerFeature>([.leave, .payslips, .payrollCalculate]).union(extraFeatures)
+        let grant = HRWorkspaceAccess.grants(authority: authority, features: features)
             .first { $0.space == .employee }
         made = HRFeatureContext(
             scope: scope, api: connection.api(authorization: session), space: .employee,
             organizationName: authority.organizationName, employeeID: authority.employeeID,
-            destinations: grant?.destinations ?? [], features: [.leave, .payslips, .payrollCalculate],
+            destinations: grant?.destinations ?? [], features: features,
             language: .english,
             open: { [weak self] in self?.opened.append($0) }, report: { _ in },
             account: HRAccountActions(setLanguage: { _ in }, signOut: {})

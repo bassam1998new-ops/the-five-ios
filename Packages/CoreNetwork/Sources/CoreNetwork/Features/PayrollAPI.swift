@@ -5,7 +5,12 @@ import OpenAPIRuntime
 public extension LiveAPI {
     func payrollHub(_ scope: SessionScope) async -> Result<PayrollHub, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getHrPayrollHub().ok.body.json.data
+            let response = try await client.getHrPayrollHub().ok.body.json
+            let data = response.data
+            guard response.ok, let organization = UUID(uuidString: scope.organizationID),
+                  try employeeUUID(data.orgId) == organization else { throw APIProblem(.unreachable) }
+            let recentIDs = try data.recentRuns.map { try employeeUUID($0.id) }
+            guard Set(recentIDs).count == recentIDs.count else { throw APIProblem(.unreachable) }
             let kpis = data.kpis
             return try PayrollHub(
                 currency: payrollCurrency(data.currency), payDay: data.payDay.map(payrollDayOfMonth),
@@ -33,35 +38,57 @@ public extension LiveAPI {
         await read(scope) { client in
             typealias Filter = Operations.listHrPayrollRuns.Input.Query.statusPayload
             let filter = status.flatMap { Filter(rawValue: $0.rawValue) }
-            let data = try await client.listHrPayrollRuns(query: .init(status: filter, page: page, limit: limit))
-                .ok.body.json.data
-            guard data.page == page else { throw APIProblem(.unreachable) }
-            return try PayrollRunsPage(
-                items: data.items.map { row in
-                    try PayrollRunSummary(
-                        row.id, row.period, row.status.rawValue, row.currency, row.itemCount, row.netMinor
-                    )
-                },
-                page: page, hasMore: data.hasMore
-            )
+            guard (1 ... 10000).contains(page), (1 ... 100).contains(limit) else { throw APIProblem(.invalid) }
+            let response = try await client.listHrPayrollRuns(query: .init(status: filter, page: page, limit: limit))
+                .ok.body.json
+            let data = response.data
+            guard response.ok, data.page == page, data.limit == limit, data.items.count <= limit,
+                  data.total.map({ $0 >= 0 }) != false, !data.hasMore || !data.items.isEmpty
+            else { throw APIProblem(.unreachable) }
+            let offset = (page - 1) * limit
+            if let total = data.total {
+                guard data.items.count <= max(0, total - offset),
+                      data.hasMore == (offset + data.items.count < total)
+                else { throw APIProblem(.unreachable) }
+            }
+            let items = try data.items.map { row in
+                try PayrollRunSummary(
+                    row.id,
+                    row.period,
+                    row.status.rawValue,
+                    row.currency,
+                    row.itemCount,
+                    row.netMinor
+                )
+            }
+            guard Set(items.map(\.id)).count == items.count,
+                  items.allSatisfy({ status == nil || $0.status == status })
+            else { throw APIProblem(.unreachable) }
+            return PayrollRunsPage(items: items, page: page, hasMore: data.hasMore, total: data.total)
         }
     }
 
     func payrollRun(_ scope: SessionScope, id: UUID) async -> Result<PayrollRunDetail, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getHrPayrollRunDetail(path: .init(id: id.uuidString.lowercased()))
-                .ok.body.json.data
-            guard try employeeUUID(data.id) == id, ServerDate.isMonth(data.period),
-                  let status = PayrollStatus(rawValue: data.status.rawValue),
+            let response = try await client.getHrPayrollRunDetail(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json
+            let data = response.data
+            guard response.ok, try employeeUUID(data.id) == id, ServerDate.isMonth(data.period),
+                  let status = PayrollStatus(rawValue: data.status.rawValue), data.inputVersion > 0,
+                  data.calculationVersion.map({ $0 >= 0 }) != false,
                   data.totals.itemCount == data.items.count
             else { throw APIProblem(.unreachable) }
+            let lineIDs = try data.items.map { try employeeUUID($0.id) }
+            guard Set(lineIDs).count == lineIDs.count else { throw APIProblem(.unreachable) }
             let totals = data.totals
             return try PayrollRunDetail(
                 id: id, period: data.period, status: status, currency: payrollCurrency(data.currency),
                 createdBy: data.createdBy.map(employeeUUID), reviewedBy: data.reviewedBy.map(employeeUUID),
                 approvedBy: data.approvedBy.map(employeeUUID), reviewedAt: data.reviewedAt.map(employeeInstant),
                 approvedAt: data.approvedAt.map(employeeInstant), paidAt: data.paidAt.map(employeeInstant),
-                calculationVersion: data.calculationVersion, people: totals.itemCount,
+                inputVersion: data.inputVersion, calculationVersion: data.calculationVersion,
+                calculationState: employeeText(data.calculationState),
+                calculatedAt: data.calculatedAt.map(employeeInstant), people: totals.itemCount,
                 totals: PayrollAmounts(
                     gross: payrollAmount(totals.grossMinor), incomeTax: payrollAmount(totals.incomeTaxMinor),
                     employeeInsurance: payrollAmount(totals.employeeInsuranceMinor),
@@ -93,9 +120,10 @@ public extension LiveAPI {
 
     func payrollDelivery(_ scope: SessionScope, id: UUID) async -> Result<PayrollDelivery, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getHrPayrollRunDelivery(path: .init(id: id.uuidString.lowercased()))
-                .ok.body.json.data
-            guard try employeeUUID(data.runId) == id, ServerDate.isMonth(data.period) else {
+            let response = try await client.getHrPayrollRunDelivery(path: .init(id: id.uuidString.lowercased()))
+                .ok.body.json
+            let data = response.data
+            guard response.ok, try employeeUUID(data.runId) == id, ServerDate.isMonth(data.period) else {
                 throw APIProblem(.unreachable)
             }
             let items = try data.items.map { row in
@@ -122,9 +150,10 @@ public extension LiveAPI {
         _ scope: SessionScope, page: Int, limit: Int = 50
     ) async -> Result<PayrollEmployeesPage, APIProblem> {
         await read(scope) { client in
-            let data = try await client.listHrPayrollEmployees(query: .init(page: page, limit: limit))
-                .ok.body.json.data
-            guard data.page == page, data.limit == limit, (1 ... 10000).contains(page),
+            let response = try await client.listHrPayrollEmployees(query: .init(page: page, limit: limit))
+                .ok.body.json
+            let data = response.data
+            guard response.ok, data.page == page, data.limit == limit, (1 ... 10000).contains(page),
                   (1 ... 100).contains(limit), data.items.count <= limit,
                   data.total.map({ $0 >= 0 }) != false
             else { throw APIProblem(.unreachable) }
@@ -158,7 +187,10 @@ public extension LiveAPI {
 
     func payrollSettings(_ scope: SessionScope) async -> Result<PayrollSettings, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getHrPayrollSettings().ok.body.json.data
+            let response = try await client.getHrPayrollSettings().ok.body.json
+            let data = response.data
+            guard response.ok, let organization = UUID(uuidString: scope.organizationID),
+                  try employeeUUID(data.orgId) == organization else { throw APIProblem(.unreachable) }
             return try PayrollSettings(
                 calcMode: employeeText(data.calcMode), workingDaysBasis: employeeText(data.workingDaysBasis),
                 dailyHours: payrollHours(data.dailyHours),

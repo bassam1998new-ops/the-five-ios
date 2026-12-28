@@ -9,6 +9,7 @@ final class PayrollPayItemsModel {
     let subject: PayItemSubject
     let list = LiveLoad<PayrollPayItems>()
     let write: SafeWrite<PayItemIntent, Int>
+    @ObservationIgnored private let session: PayrollSession
     private(set) var review: PayItemIntent?
     private(set) var changed = false
     private(set) var busy = false
@@ -17,11 +18,13 @@ final class PayrollPayItemsModel {
     init(context: HRFeatureContext, subject: PayItemSubject) {
         self.context = context
         self.subject = subject
-        write = PayrollSession.of(context).payItemWrite(for: subject)
+        session = PayrollSession.of(context)
+        write = session.payItemWrite(for: subject)
+        session.follow { [weak self] in self?.retireDisplay() }
     }
 
     var eligible: Bool {
-        context.space == .management && context.has(.payroll) &&
+        session.isCurrent && context.space == .management && context.has(.payroll) &&
             (context.can(.management(.payrollOverview)) || context.can(.management(.payrollRuns)) ||
                 context.can(.management(.payrollHistory)))
     }
@@ -32,16 +35,20 @@ final class PayrollPayItemsModel {
     }
 
     func load() async {
-        let error = await list.load {
-            guard eligible else { return .failure(APIProblem(.denied)) }
-            return await context.api.payItems(context.scope, subject)
+        guard eligible else {
+            list.retire(APIProblem(.denied))
+            return
         }
+        // Keeping the current version during a healthy read also keeps the editor's reviewed
+        // intent intact. A retired scope instead clears the list and intent synchronously.
+        let error = await list.load { await session.readPayItems(subject) }
+        guard eligible, !Task.isCancelled else { return }
         if let error, [.signedOut, .denied, .notAvailable, .notFound, .updateRequired].contains(error.kind) {
             write.retire()
             review = nil
             receivedVersion = nil
             _ = await list.load(fresh: true) { .failure(error) }
-            context.noteEmployeeProblem(error)
+            context.noteBusinessProblem(error)
             return
         }
         if let version = receivedVersion, let current = list.value, current.version < version {
@@ -73,7 +80,7 @@ final class PayrollPayItemsModel {
         busy = true
         defer { busy = false }
         await load()
-        guard !Task.isCancelled, review == intent, list.problem == nil, let current = list.value,
+        guard eligible, !Task.isCancelled, review == intent, list.problem == nil, let current = list.value,
               current.version == intent.version, current.allows(intent.change) else { return }
         review = nil
         await write.send(intent)
@@ -82,17 +89,27 @@ final class PayrollPayItemsModel {
 
     /// A fresh read verifies this person is still visible. Only the identical unresolved operation is replayed.
     func retry() async {
-        guard !busy, let pending = write.unconfirmedDraft, pending.subject == subject else { return }
+        guard eligible, !busy, let pending = write.unconfirmedDraft, pending.subject == subject else { return }
         busy = true
         defer { busy = false }
         await load()
-        guard !Task.isCancelled, list.problem == nil, let current = list.value,
+        guard eligible, !Task.isCancelled, list.problem == nil, let current = list.value,
               current.blocked == nil, write.unconfirmedDraft == pending else { return }
         await write.retry()
         await settle()
     }
 
+    private func retireDisplay() {
+        list.retire(APIProblem(.notAvailable))
+        write.retire()
+        review = nil
+        changed = false
+        busy = false
+        receivedVersion = nil
+    }
+
     private func settle() async {
+        guard eligible, !Task.isCancelled else { return }
         let problem = write.problem
         if case let .confirmed(version) = write.phase {
             receivedVersion = version
@@ -102,7 +119,7 @@ final class PayrollPayItemsModel {
             review = nil
             receivedVersion = nil
             _ = await list.load(fresh: true) { .failure(problem) }
-            context.noteEmployeeProblem(problem)
+            context.noteBusinessProblem(problem)
             return
         }
         if problem?.kind == .conflict {

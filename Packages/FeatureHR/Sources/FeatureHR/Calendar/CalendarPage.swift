@@ -18,6 +18,7 @@ struct CalendarPage: View {
     var body: some View {
         List {
             header
+            OnceWriteNotice(write: model.write, language: copy.language)
             if model.isCurrentQuestion {
                 RecordRows(load: model.range, language: copy.language, retry: model.load) { range in
                     agenda(range)
@@ -71,6 +72,7 @@ struct CalendarPage: View {
                         Label(copy("add"), systemImage: "plus")
                             .frame(minHeight: CGFloat.five.minTapTarget)
                     }
+                    .disabled(model.write.isLocked)
                     .accessibilityIdentifier("calendar-add")
                 }
             }

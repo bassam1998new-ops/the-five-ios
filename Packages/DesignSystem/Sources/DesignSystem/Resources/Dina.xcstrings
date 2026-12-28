@@ -273,6 +273,57 @@
         }
       }
     },
+    "automations.bound": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض ما يصل إلى ١٠٠ عملية أتمتة أعادها الخادم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing up to 100 automations returned by the server."
+          }
+        }
+      }
+    },
+    "automations.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّرت عملية الأتمتة أو صلاحيتك. راجع السجل الحالي مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The automation or your access changed. Review the current row again."
+          }
+        }
+      }
+    },
+    "automations.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقّق من الإيقاف المؤقت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check pause"
+          }
+        }
+      }
+    },
     "automations.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -307,6 +358,40 @@
         }
       }
     },
+    "automations.link": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأتمتة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automations"
+          }
+        }
+      }
+    },
+    "automations.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تعد عملية الأتمتة التي راجعتها تظهر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reviewed automation is no longer returned."
+          }
+        }
+      }
+    },
     "automations.nextRun": {
       "extractionState": "manual",
       "localizations": {
@@ -320,6 +405,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next run %@"
+          }
+        }
+      }
+    },
+    "automations.observedPaused": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض الخادم الآن عملية الأتمتة متوقفة مؤقتًا. لم يُؤكّد الإجراء السابق."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server now shows this automation as paused. The earlier action was not confirmed."
           }
         }
       }
@@ -354,6 +456,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” is paused."
+          }
+        }
+      }
+    },
+    "automations.pause.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد الإيقاف المؤقت، لكن تعذّر تحديث الحالة الحالية."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause confirmed, but the current status could not be refreshed."
           }
         }
       }
@@ -528,6 +647,23 @@
         }
       }
     },
+    "automations.uncertain": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُؤكّد الإيقاف المؤقت. تحقّق من عملية الأتمتة الحالية قبل محاولة الإجراء نفسه."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause not confirmed. Check the current automation before trying the same action."
+          }
+        }
+      }
+    },
     "automations.unknownState": {
       "extractionState": "manual",
       "localizations": {
@@ -579,19 +715,138 @@
         }
       }
     },
+    "chat.archive.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّرت هذه المحادثة. راجع تفاصيلها الحالية مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chat changed. Review its current details again."
+          }
+        }
+      }
+    },
+    "chat.archive.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقّق من حالة المحادثة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check chat status"
+          }
+        }
+      }
+    },
+    "chat.archive.noLongerListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يعد الخادم يعرض هذه المحادثة. لم يُؤكّد إجراء الأرشفة الأصلي."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server no longer returns this chat. The original archive action was not confirmed."
+          }
+        }
+      }
+    },
+    "chat.archive.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تأكيد الأرشفة، لكن تعذّر تحديث القائمة الأخيرة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive confirmed, but the recent list could not be refreshed."
+          }
+        }
+      }
+    },
+    "chat.archive.stillListed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تزال المحادثة متاحة. راجعها مرة أخرى إذا أردت أرشفتها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chat is still available. Review it again if you want to archive it."
+          }
+        }
+      }
+    },
+    "chat.archive.uncertain": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تُؤكّد الأرشفة. تحقّق من المحادثة نفسها قبل إجراء تغيير آخر."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive not confirmed. Check the same chat before making another change."
+          }
+        }
+      }
+    },
+    "chat.bound": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض آخر ٥٠ محادثة أعادها الخادم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the latest 50 chats returned by the server."
+          }
+        }
+      }
+    },
     "chat.delete": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حذف المحادثة"
+            "value": "أرشف المحادثة"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete chat"
+            "value": "Archive chat"
           }
         }
       }
@@ -602,13 +857,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ستُزال من قائمتك."
+            "value": "ستُزال المحادثة من قائمتك الأخيرة. هذا ليس حذفًا دائمًا للبيانات."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It is removed from your list."
+            "value": "The chat is removed from your recent list. This is not a permanent data deletion."
           }
         }
       }
@@ -619,13 +874,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "احذف المحادثة"
+            "value": "أرشف المحادثة"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete chat"
+            "value": "Archive chat"
           }
         }
       }
@@ -636,13 +891,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حذف هذه المحادثة؟"
+            "value": "أرشفة هذه المحادثة؟"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete this chat?"
+            "value": "Archive this chat?"
           }
         }
       }
@@ -653,13 +908,115 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حُذفت المحادثة."
+            "value": "تمت أرشفة المحادثة."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The chat was deleted."
+            "value": "The chat was archived."
+          }
+        }
+      }
+    },
+    "chat.filteredEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد محادثات أخيرة مطابقة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching recent chats."
+          }
+        }
+      }
+    },
+    "chat.historyTruth": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قد لا تُحفظ الإجابة المباشرة في السجل. عند فتح المحادثة مجددًا تظهر فقط الرسائل التي يعيدها الخادم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A streamed reply may not be saved in your history. Reopening a chat shows only the messages the server returns."
+          }
+        }
+      }
+    },
+    "chat.retry.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ربما وصلت الرسالة السابقة بالفعل. قد يؤدي إعادة إرسالها إلى إجابة أخرى واستخدام رصيدك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The earlier message may already have been received. Sending again may create a second answer and use your allowance."
+          }
+        }
+      }
+    },
+    "chat.retry.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال مرة أخرى"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        }
+      }
+    },
+    "chat.retry.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال هذه الرسالة مرة أخرى؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this message again?"
+          }
+        }
+      }
+    },
+    "chat.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في المحادثات الأخيرة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search recent chats"
           }
         }
       }
@@ -800,6 +1157,23 @@
         }
       }
     },
+    "files.attachmentNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملفات التي أعادتها خدمة مرفقات دينا. الملفات القابلة للتعديل والمجلدات والمشاركة متاحة على الموقع."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files returned by Dina's attachment service. Editable files, folders and sharing remain on the website."
+          }
+        }
+      }
+    },
     "files.blocked": {
       "extractionState": "manual",
       "localizations": {
@@ -813,6 +1187,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "This file can't be opened."
+          }
+        }
+      }
+    },
+    "files.bound": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض ما يصل إلى ١٠٠ مرفق أعادها الخادم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing up to 100 attachments returned by the server."
           }
         }
       }
@@ -1140,6 +1531,23 @@
         }
       }
     },
+    "files.previewUnsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن معاينة هذا المرفق بأمان على هذا الجهاز."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This attachment cannot be previewed safely on this device."
+          }
+        }
+      }
+    },
     "files.search": {
       "extractionState": "manual",
       "localizations": {
@@ -1170,6 +1578,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dina can't change anything from this app. To carry out a suggestion, do it on the website. AI can make mistakes, so check important details."
+          }
+        }
+      }
+    },
+    "history.bound": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعاد الخادم ما يصل إلى ٢٠٠ رسالة. قد لا تظهر بعض الرسائل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server returned up to 200 messages. Some history may be missing."
           }
         }
       }

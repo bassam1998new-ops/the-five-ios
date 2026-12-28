@@ -54,12 +54,13 @@ final class RoleFormModel {
     /// A new role: a lost answer is left for the person to look up.
     let creation = OnceWrite()
     /// A saved role: a lost answer is checked against the role.
-    let update = RepeatableWrite()
+    let update: RepeatableWrite
     @ObservationIgnored private weak var owner: RolesModel?
 
     init(owner: RolesModel, editing role: HiringRole?) {
         self.owner = owner
         original = role
+        update = role.map { owner.reviewedWrite($0.id) } ?? RepeatableWrite()
         title = role?.title ?? ""
         department = role?.department ?? ""
         city = role?.city ?? ""
@@ -74,6 +75,8 @@ final class RoleFormModel {
         deadline = role?.deadline.flatMap(WorkplaceTime.noon(of:)) ?? Date()
     }
 
+    var isRetired: Bool { owner?.context.isCurrent() != true }
+
     var isSending: Bool {
         creation.isSending || update.isSending
     }
@@ -84,7 +87,12 @@ final class RoleFormModel {
 
     /// No second send while the answer is unknown, or once the change is known to be saved.
     var canSave: Bool {
-        !isLocked && !isSaved
+        guard owner?.context.isCurrent() == true, !isSaved, !creation.savedEarlier else { return false }
+        if update.phase == .saved, original != nil { return false }
+        if let original, update.phase == .found(false) {
+            return update.intent == .fields(original, changes)
+        }
+        return !isLocked
     }
 
     var skillList: [String] {
@@ -185,13 +193,18 @@ final class RoleFormModel {
         showsErrors = true
         guard errors.isEmpty, hasChanges, canSave, let owner else { return }
         let fields = changes
-        guard let id = original?.id else { return await create(fields, owner) }
-        let result = await update.run {
-            await owner.api.updateHiringRole(owner.scope, id: id, fields)
-        }
-        check: {
-            await owner.check(id) { fields.isApplied(to: $0) }
-        }
+        guard let original else { return await create(fields, owner) }
+        let id = original.id
+        let result = await update.run(
+            owner.context, intent: .fields(original, fields), retryReview: { [weak owner] in
+                await owner?.reviewRole(original) ?? .failure(APIProblem(.denied))
+            }, send: { [weak owner] key in
+                guard let owner else { return .failure(APIProblem(.denied)) }
+                return await owner.api.updateHiringRole(owner.scope, key: key, id: id, fields)
+            }, check: { [weak owner] in
+                await owner?.check(id) { fields.isApplied(to: $0) } ?? .failure(APIProblem(.denied))
+            }
+        )
         switch result {
         case let .success(role):
             isSaved = true
@@ -207,8 +220,8 @@ final class RoleFormModel {
     }
 
     private func create(_ fields: HiringRoleFields, _ owner: RolesModel) async {
-        let role = await creation.run(owner.context, reload: owner.reload) {
-            await owner.api.createHiringRole(owner.scope, fields)
+        let role = await creation.runReviewed(owner.context, reload: owner.reload) { key in
+            await owner.api.createHiringRole(owner.scope, key: key, fields)
         }
         isSaved = role != nil
         // The session was told already; only the screen is left to clear.
@@ -219,7 +232,7 @@ final class RoleFormModel {
 
     /// A new edit makes an earlier answer out of date.
     func edited() {
-        if !creation.isLocked {
+        if !creation.isLocked, !creation.savedEarlier {
             creation.clear()
         }
         update.edited()

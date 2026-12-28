@@ -44,15 +44,18 @@ struct RootView: View {
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     // Locks before the privacy cover lifts, so nothing shows in between.
                     followLock(model, phase)
-                    // The cover keeps salaries out of the app switcher. Pages keep their place.
+                    // The cover hides private content while the root retires background leases.
                     cover.isVisible = phase != .active && !isPreview
                     if phase == .background {
+                        model.setForeground(false)
                         model.auth.clearSensitiveInput()
                     }
                 }
                 .task(id: scenePhase == .active) {
                     guard scenePhase == .active else { return }
+                    model.setForeground(true)
                     await model.activate()
+                    guard !Task.isCancelled else { return }
                     await model.keepAccessFresh()
                 }
         } else {

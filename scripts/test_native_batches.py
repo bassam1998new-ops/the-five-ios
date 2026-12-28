@@ -27,10 +27,10 @@ class BatchPlanTests(unittest.TestCase):
         self.assertEqual(list(plan), [
             "a-unit", "a-foundation", "a-management", "b-pages", "b-people", "b-worktools", "b-work",
         ])
-        self.assertEqual([batch["minimum"] for batch in plan.values()], [37, 18, 15, 5, 6, 10, 6])
+        self.assertEqual([batch["minimum"] for batch in plan.values()], [49, 18, 15, 5, 6, 10, 7])
         self.assertEqual([len(batch["checkpoints"]) for batch in plan.values()], [0, 12, 7, 79, 8, 12, 8])
         self.assertEqual(plan["a-unit"]["selectors"], ["-only-testing:AppShellTests"])
-        self.assertEqual(sum(batch["minimum"] for batch in plan.values()), 97)
+        self.assertEqual(sum(batch["minimum"] for batch in plan.values()), 110)
         self.assertNotIn("-only-testing:AppShellTests", plan["a-foundation"]["selectors"])
         selectors = [selector for batch in plan.values() for selector in batch["selectors"]]
         self.assertEqual(len(selectors), 12)
@@ -235,11 +235,11 @@ class BatchEvidenceTests(unittest.TestCase):
         return merge(self.source, output or self.output, SHA, plan)
 
     @staticmethod
-    def unit_counts(total=37, passed=37, failed=0, skipped=0, expected=0):
+    def unit_counts(total=49, passed=49, failed=0, skipped=0, expected=0):
         return dict(totalTestCount=total, passedTests=passed, failedTests=failed,
                     skippedTests=skipped, expectedFailures=expected)
 
-    def test_unit_manifest_has_exact_37_passes_and_no_named_images(self):
+    def test_unit_manifest_has_exact_49_passes_and_no_named_images(self):
         generic = [{"attachments": [{"suggestedHumanReadableName": "_generic",
                                       "exportedFileName": "never-copied.png"}]}]
         with patch.object(Path, "read_bytes", side_effect=AssertionError("Generic attachment must not be read")), \
@@ -256,7 +256,7 @@ class BatchEvidenceTests(unittest.TestCase):
         self.fixture("second", 2)
         self.assertTrue(self.combined_with_unit())
         result = json.loads((self.output / "manifest.json").read_text())
-        self.assertEqual(result["test_counts"]["passedTests"], 42)
+        self.assertEqual(result["test_counts"]["passedTests"], 54)
         self.assertEqual(result["validated_checkpoint_count"], 2)
 
     def test_unit_manifest_is_required_even_when_every_image_is_present(self):
@@ -272,9 +272,11 @@ class BatchEvidenceTests(unittest.TestCase):
         for counts, native_exit in (
             (self.unit_counts(total=30, passed=30), 0),
             (self.unit_counts(total=36, passed=36), 0),
-            (self.unit_counts(total=38, passed=38), 0),
-            (self.unit_counts(passed=36, failed=1), 0),
-            (self.unit_counts(passed=36, skipped=1), 0),
+            (self.unit_counts(total=37, passed=37), 0),
+            (self.unit_counts(total=48, passed=48), 0),
+            (self.unit_counts(total=50, passed=50), 0),
+            (self.unit_counts(passed=48, failed=1), 0),
+            (self.unit_counts(passed=48, skipped=1), 0),
             (self.unit_counts(expected=1), 0),
             (self.unit_counts(), 65),
         ):
@@ -401,9 +403,10 @@ class BatchRunnerTests(unittest.TestCase):
         plan = native_batch_plan.plan()
         cases = (
             ("a-management", 15, 0, "manifest"), ("a-management", 15, 65, "manifest"),
-            ("a-unit", 37, 0, "manifest"), ("a-unit", 37, 65, "manifest"),
-            ("a-unit", 30, 0, "manifest"), ("a-unit", 36, 0, "manifest"), ("a-unit", 38, 0, "manifest"),
-            ("a-unit", 37, 0, "empty-directory"), ("a-unit", 37, 0, "failed"),
+            ("a-unit", 49, 0, "manifest"), ("a-unit", 49, 65, "manifest"),
+            ("a-unit", 30, 0, "manifest"), ("a-unit", 36, 0, "manifest"), ("a-unit", 37, 0, "manifest"),
+            ("a-unit", 48, 0, "manifest"), ("a-unit", 50, 0, "manifest"),
+            ("a-unit", 49, 0, "empty-directory"), ("a-unit", 49, 0, "failed"),
             ("a-foundation", 18, 0, "manifest"),
         )
         for batch, count, native_exit, export_mode in cases:
@@ -459,7 +462,7 @@ else:
                            TEST_COUNT=str(count), EXPORT_MODE=export_mode)
                 result = subprocess.run(["bash", str(script), "batch", batch], env=env,
                                         text=True, capture_output=True, check=False)
-                passed = native_exit == 0 and (not public or (count == 37 and export_mode != "failed"))
+                passed = native_exit == 0 and (not public or (count == 49 and export_mode != "failed"))
                 self.assertEqual(result.returncode == 0, passed, result.stdout + result.stderr)
                 calls = [json.loads(line) for line in calls_path.read_text().splitlines()]
                 build = [call for call in calls if call[0] == "xcodebuild" and call[-1] != "-version"]

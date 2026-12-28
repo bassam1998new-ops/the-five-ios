@@ -307,6 +307,56 @@
         }
       }
     },
+    "pdf.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تحديث قسيمة الراتب. راجع التفاصيل الجديدة ثم افتح الملف مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This payslip changed. Review the updated details, then open the PDF again."
+          }
+        }
+      }
+    },
+    "pdf.hiddenWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المبالغ مخفية في التطبيق، لكن ملف قسيمة الراتب يحتوي عليها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amounts are hidden in the app, but the payslip PDF includes them."
+          }
+        }
+      }
+    },
+    "pdf.featureUnavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The PDF is not available right now."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف كشف الراتب غير متاح الآن."
+          }
+        }
+      }
+    },
     "pdf.failed": {
       "extractionState": "manual",
       "localizations": {

@@ -9,9 +9,9 @@ final class MyAttendanceModel {
     static let daysBack = 60
 
     let context: HRFeatureContext
-    let corrections = LiveLoad<[AttendanceCorrection]>()
-    let month = LiveLoad<AttendanceMonth>()
-    let dayDetail = LiveLoad<AttendanceDayDetail>()
+    private(set) var corrections = LiveLoad<[AttendanceCorrection]>()
+    private(set) var month = LiveLoad<AttendanceMonth>()
+    private(set) var dayDetail = LiveLoad<AttendanceDayDetail>()
     let write: SafeWrite<CorrectionRequest, CorrectionReceipt>
     private(set) var shownMonth: String
     var day: Date
@@ -35,13 +35,27 @@ final class MyAttendanceModel {
         let noon = WorkplaceTime.noon(of: today) ?? now()
         day = noon
         time = WorkplaceTime.calendar.date(bySettingHour: 9, minute: 0, second: 0, of: noon) ?? noon
-        write = SafeWrite { [context] draft, key in
-            await context.api.requestCorrection(context.scope, key: key, draft)
+        let api = context.ownAPI(.attendance)
+        write = SafeWrite { draft, key in
+            await api.requestCorrection(context.scope, key: key, draft)
         }
+        _ = context.onRetirement { [weak self] in self?.retire() }
     }
 
+    var isAdmitted: Bool { context.admitsOwn(.attendance) }
+
     var showsMonth: Bool {
-        context.has(.attendance)
+        isAdmitted && context.has(.attendance)
+    }
+
+    private func retire() {
+        corrections = LiveLoad()
+        month = LiveLoad()
+        dayDetail = LiveLoad()
+        write.retire()
+        reason = ""
+        proofs.values.forEach { $0.retire() }
+        proofs.removeAll()
     }
 
     var today: String {
@@ -71,12 +85,19 @@ final class MyAttendanceModel {
     }
 
     func proof(for correction: UUID) -> CorrectionProofModel {
-        if let model = proofs[correction] {
-            return model
-        }
-        let model = CorrectionProofModel(context: context, correction: correction, media: media) { [weak self] in
-            await self?.loadCorrections()
-        }
+        let askedAt = corrections.value?.first { $0.id == correction }?.evidence?.askedAt
+        if let model = proofs[correction], model.askedAt == askedAt { return model }
+        proofs[correction]?.retire()
+        let model = CorrectionProofModel(
+            context: context, correction: correction, askedAt: askedAt, media: media,
+            current: { [weak self] in
+                guard let self, isAdmitted, corrections.problem == nil, !corrections.isLoading else { return nil }
+                return corrections.value?.first { $0.id == correction }
+            },
+            reload: { [weak self] in
+                await self?.loadCorrections()
+            }
+        )
         proofs[correction] = model
         return model
     }
@@ -89,14 +110,29 @@ final class MyAttendanceModel {
     }
 
     func loadCorrections() async {
-        await note(corrections.load { [context] in await context.api.myCorrections(context.scope) })
+        guard isAdmitted else { return }
+        let load = corrections
+        let api = context.ownAPI(.attendance)
+        let problem = await load.load { await api.myCorrections(context.scope) }
+        guard isAdmitted, corrections === load, !Task.isCancelled else { return }
+        if problem == nil {
+            for (id, proof) in Array(proofs) where !proof.isCurrentRequest {
+                proof.retire()
+                proofs.removeValue(forKey: id)
+            }
+        }
+        note(problem)
     }
 
     func loadMonth(fresh: Bool = false) async {
+        guard showsMonth else { return }
         let wanted = shownMonth
-        await note(month.load(fresh: fresh) { [context] in
-            await context.api.myAttendance(context.scope, month: wanted)
-        })
+        let load = month
+        let api = context.ownAPI(.attendance, requiring: [.attendance]) { [weak self] in
+            self?.shownMonth == wanted && self?.month === load
+        }
+        let problem = await load.load(fresh: fresh) { await api.myAttendance(context.scope, month: wanted) }
+        if showsMonth, month === load, shownMonth == wanted, !Task.isCancelled { note(problem) }
     }
 
     func moveMonth(_ delta: Int) async {
@@ -106,19 +142,23 @@ final class MyAttendanceModel {
     }
 
     func loadDay(_ key: String) async {
-        let fresh = dayDetail.value?.day.day != key
-        await note(dayDetail.load(fresh: fresh) { [context] in
-            await context.api.myAttendanceDay(context.scope, day: key)
-        })
+        guard showsMonth, ServerDate.isDay(key) else { return }
+        let load = LiveLoad<AttendanceDayDetail>()
+        dayDetail = load
+        let api = context.ownAPI(.attendance, requiring: [.attendance]) { [weak self] in self?.dayDetail === load }
+        let problem = await load.load { await api.myAttendanceDay(context.scope, day: key) }
+        if showsMonth, dayDetail === load, !Task.isCancelled { note(problem) }
     }
 
     func send() async {
+        guard isAdmitted else { return }
         guard let request else {
             showsInvalid = true
             return
         }
         showsInvalid = false
         await write.send(request)
+        guard isAdmitted, !Task.isCancelled else { return }
         if write.isSaved {
             await confirmed()
         } else {
@@ -140,7 +180,7 @@ final class MyAttendanceModel {
     }
 
     private func note(_ problem: APIProblem?) {
-        guard let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
+        guard isAdmitted, let problem, [.signedOut, .denied, .updateRequired].contains(problem.kind) else { return }
         context.report(problem)
     }
 }

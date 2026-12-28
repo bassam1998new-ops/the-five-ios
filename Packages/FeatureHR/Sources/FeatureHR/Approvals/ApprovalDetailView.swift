@@ -49,6 +49,12 @@ struct ApprovalDetailView: View {
                         model.notice == .asked(id) ? "approval-waits-for-answer" : "approval-gone"
                     )
             }
+            if model.recoverable.contains(id) {
+                Section {
+                    Button(copy("list.checkOriginal")) { Task { await model.recover(id) } }
+                        .frame(minHeight: CGFloat.five.minTapTarget)
+                }
+            }
         }
         .accessibilityIdentifier("approval-detail")
         .navigationTitle(copy("detail.title"))
@@ -139,31 +145,15 @@ struct ApprovalDetailView: View {
             }
             fact("detail.received", copy.received(item.createdAt))
             if case let .service(request) = item {
-                RequestProofButton(request: request, preview: model.requestProof, copy: copy.requests)
+                RequestProofButton(
+                    request: request, preview: model.requestProof, copy: copy.requests,
+                    access: model.api.managementAdmitted { model.currentItem(id) == item },
+                    stillCurrent: { model.currentItem(id) == item }
+                )
             }
         } footer: {
             Text(copy("detail.deviceTime"))
         }
-    }
-
-    @ViewBuilder
-    private func optionalFact(_ key: String, _ value: String?) -> some View {
-        if let value, !value.isEmpty {
-            fact(key, value)
-        }
-    }
-
-    private func fact(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(copy(key))
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-            Text(value)
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.ink)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
     }
 
     private func withdrawalSummary(_ request: TeamLeaveRequest) -> String {
@@ -172,7 +162,8 @@ struct ApprovalDetailView: View {
 
     @ViewBuilder
     private func withdrawalRow(_ item: ApprovalItem) -> some View {
-        if case let .leave(request) = item, request.canUndo, model.withdrawal.isOpen(to: request.id) {
+        let canWithdraw = model.currentItem(id) == item && !model.intents.isOpen(id)
+        if case let .leave(request) = item, request.canUndo, canWithdraw, model.withdrawal.isOpen(to: request.id) {
             Section {
                 Button(LeaveCopy(language: language).text("undo.button"), role: .destructive) {
                     model.withdrawal.clear()
@@ -203,7 +194,7 @@ struct ApprovalDetailView: View {
                 if ask?.isSending == true {
                     ProgressView(copy("ask.busy"))
                         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
-                } else if !isOpen, !isAskOpen {
+                } else if !isOpen, !isAskOpen, model.currentItem(id) == item, !model.intents.isOpen(id) {
                     buttons(item, isSending: write?.isSending == true)
                 }
             }
@@ -255,5 +246,27 @@ struct ApprovalDetailView: View {
             }
             .accessibilityIdentifier("approval-reject")
         }
+    }
+}
+
+private extension ApprovalDetailView {
+    @ViewBuilder
+    func optionalFact(_ key: String, _ value: String?) -> some View {
+        if let value, !value.isEmpty {
+            fact(key, value)
+        }
+    }
+
+    func fact(_ key: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy(key))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            Text(value)
+                .font(Font.five.body)
+                .foregroundStyle(Color.five.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }

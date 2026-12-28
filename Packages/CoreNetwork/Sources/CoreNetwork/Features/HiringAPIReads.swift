@@ -88,7 +88,10 @@ public extension LiveAPI {
                 limit: limit.map(String.init), offset: offset > 0 ? String(offset) : nil
             )
             let data = try await client.listHiringLinks(query: query).ok.body.json.data
-            return try HiringLinkList(links: data.links.map { try HiringLink($0) }, total: data.total)
+            let links = try data.links.map { try HiringLink($0) }
+            guard links.allSatisfy({ (roleID == nil || $0.roleID == roleID) && (status == nil || $0.status == status) })
+            else { throw APIProblem(.unreachable) }
+            return HiringLinkList(links: links, total: data.total)
         }
     }
 }

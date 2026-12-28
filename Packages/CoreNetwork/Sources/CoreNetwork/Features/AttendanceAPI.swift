@@ -166,7 +166,7 @@ public extension LiveAPI {
     func myCorrections(_ scope: SessionScope) async -> Result<[AttendanceCorrection], APIProblem> {
         await read(scope) { client in
             let data = try await client.getAttendanceCorrectionsMe().ok.body.json.data
-            return try data.items.map { item in
+            let rows = try data.items.map { item in
                 guard let kind = PunchKind(rawValue: item.kind.rawValue),
                       let status = AttendanceCorrection.Status(rawValue: item.status.rawValue)
                 else { throw APIProblem(.unreachable) }
@@ -182,6 +182,8 @@ public extension LiveAPI {
                     decisionNote: item.decisionNote, createdAt: AttendanceWire.instant(item.createdAt)
                 )
             }
+            guard Set(rows.map(\.id)).count == rows.count else { throw APIProblem(.unreachable) }
+            return rows
         }
     }
 
@@ -212,6 +214,11 @@ public extension LiveAPI {
                     workedMinutes: item.workedMinutes, placeName: item.placeName
                 )
             }
+            let summary = data.summary
+            let counts = [summary.present, summary.late, summary.absent, summary.leave, summary.totalMinutes]
+            guard days.allSatisfy({ $0.day.hasPrefix(month + "-") }), Set(days.map(\.day)).count == days.count,
+                  counts.allSatisfy({ $0 >= 0 }), days.allSatisfy({ ($0.workedMinutes ?? 0) >= 0 })
+            else { throw APIProblem(.unreachable) }
             return AttendanceMonth(
                 month: data.month, present: data.summary.present, late: data.summary.late,
                 absent: data.summary.absent, leave: data.summary.leave,
@@ -236,6 +243,8 @@ public extension LiveAPI {
                     recordedAt: AttendanceWire.instant(item.recordedAt), placeName: item.placeName
                 )
             }
+            guard Set(events.map(\.id)).count == events.count, events.allSatisfy({ !$0.id.isEmpty }),
+                  (summary.workedMinutes ?? 0) >= 0 else { throw APIProblem(.unreachable) }
             return AttendanceDayDetail(day: summary, events: events, correctionPending: data.correctionPending)
         }
     }

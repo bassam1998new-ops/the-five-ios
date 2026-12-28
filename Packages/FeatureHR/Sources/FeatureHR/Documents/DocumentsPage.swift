@@ -8,9 +8,15 @@ struct DocumentsPage: View {
     @State private var upload: DocumentUploadModel?
     @State private var showsUpload = false
     @State private var requestedDocument: EmployeeDocument?
+    @Environment(\.scenePhase) private var scenePhase
+    private let person: PersonModel?
 
-    init(context: HRFeatureContext, audience: DocumentsAudience) {
-        _model = State(initialValue: DocumentsModel(context: context, audience: audience))
+    init(
+        context: HRFeatureContext, audience: DocumentsAudience, person: PersonModel? = nil,
+        admission: PersonDossierAdmission? = nil
+    ) {
+        self.person = person
+        _model = State(initialValue: DocumentsModel(context: context, audience: audience, admission: admission))
     }
 
     private var copy: DocumentsCopy {
@@ -19,6 +25,17 @@ struct DocumentsPage: View {
 
     var body: some View {
         List {
+            if let person, let record = person.record.value, record.id == model.personID {
+                Section {
+                    Text(record.name)
+                        .font(Font.five.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("person-documents-subject")
+                    if person.canUploadDocument {
+                        PersonDocumentUpload(model: person, person: record, uploaded: model.load)
+                    }
+                }
+            }
             if model.canUpload, model.documents.value != nil {
                 Section {
                     Button {
@@ -42,6 +59,13 @@ struct DocumentsPage: View {
                             .foregroundStyle(Color.five.destructive)
                             .accessibilityIdentifier("documents-open-failed")
                     }
+                    if model.isBoundedOwnList { EmployeeNote(text: copy("list.boundedOwn")) }
+                    if model.isBoundedPersonList {
+                        Text(PeopleCopy(language: copy.language).text("record.documentsBound"))
+                            .font(Font.five.secondary)
+                            .foregroundStyle(Color.five.inkSecondary)
+                            .accessibilityIdentifier("person-documents-bounded")
+                    }
                     if model.rows.isEmpty {
                         FiveEmptyRow(systemName: "folder", text: copy(all.isEmpty ? "empty" : "noMatch"))
                             .accessibilityIdentifier("documents-empty")
@@ -60,7 +84,19 @@ struct DocumentsPage: View {
                 requestedDocument = nil
             }
         }
-        .onDisappear { requestedDocument = nil }
+        .onDisappear {
+            requestedDocument = nil
+            if model.preview.url == nil { model.retireDossier() }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background, model.audience == .mine {
+                requestedDocument = nil
+                model.backgroundOwn()
+            }
+        }
+        .task(id: scenePhase == .active) {
+            if scenePhase == .active { await model.activateOwn() }
+        }
         .quickLookPreview(Bindable(model.preview).url)
         .sheet(isPresented: $showsUpload, onDismiss: closeUpload) {
             if let upload {

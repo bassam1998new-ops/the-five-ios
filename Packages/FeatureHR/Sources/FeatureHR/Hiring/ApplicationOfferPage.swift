@@ -1,11 +1,14 @@
 import CoreNetwork
 import DesignSystem
+import Foundation
 import SwiftUI
 
-/// A private, read-only offer status for the selected application, with distinct unavailable states.
+/// A private, read-only offer and chronology for the exact selected application.
 struct ApplicationOfferPage: View {
     @State private var model: ApplicationOfferModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var isVisible = false
+    @State private var reloadID = UUID()
     let language: FiveAppLanguage
 
     init(parent: CandidatesModel, candidateID: UUID, roleID: UUID, applicationID: UUID, language: FiveAppLanguage) {
@@ -17,6 +20,15 @@ struct ApplicationOfferPage: View {
 
     private var copy: HiringCopy {
         HiringCopy(language: language)
+    }
+
+    private struct DisplayLoad: Equatable {
+        let active: Bool
+        let reloadID: UUID
+    }
+
+    private var displayLoad: DisplayLoad {
+        DisplayLoad(active: isVisible && scenePhase == .active, reloadID: reloadID)
     }
 
     var body: some View {
@@ -33,11 +45,20 @@ struct ApplicationOfferPage: View {
             }
         }
         .navigationTitle(copy("offer.title"))
-        .task(id: scenePhase) {
-            if scenePhase == .active { await model.load() } else { model.retire() }
+        .onAppear { isVisible = true }
+        .task(id: displayLoad) {
+            if displayLoad.active { await model.load() }
         }
-        .refreshable { await model.load() }
-        .onDisappear { model.retire() }
+        .refreshable {
+            if displayLoad.active { await model.load() }
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase != .active { model.retire() }
+        }
+        .onDisappear {
+            isVisible = false
+            model.retire()
+        }
         .accessibilityIdentifier("application-offer-status")
     }
 
@@ -65,9 +86,24 @@ struct ApplicationOfferPage: View {
                     .accessibilityIdentifier("offer-none-confirmed")
             }
         }
+        if let offer = record.response.offer {
+            Section(copy("offer.timeline")) {
+                timelineFact("offer.timeline.sent", offer.sentAt, identifier: "offer-sent-at")
+                timelineFact("offer.timeline.signed", offer.candidateSignedAt, identifier: "offer-candidate-signed-at")
+                timelineFact("offer.timeline.expires", offer.expiresAt, identifier: "offer-expires-at")
+            }
+        }
         Section {
             HiringNote(copy("offer.readOnly"))
         }
+    }
+
+    private func timelineFact(_ key: String, _ date: Date?, identifier: String) -> some View {
+        HiringFact(
+            copy(key), date.map { copy.format("time.cairo", copy.date($0, time: true)) }
+                ?? copy("offer.timeline.notRecorded")
+        )
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder
@@ -85,7 +121,9 @@ struct ApplicationOfferPage: View {
                 checkAgain
             }
         } else if problem.kind == .signedOut || problem.kind == .updateRequired {
-            LiveProblemView(problem: problem, language: language, retry: model.load)
+            LiveProblemView(problem: problem, language: language) {
+                if displayLoad.active { reloadID = UUID() }
+            }
         } else {
             Section {
                 HiringNote(copy("offer.unknown"), symbol: "exclamationmark.circle")
@@ -97,7 +135,7 @@ struct ApplicationOfferPage: View {
 
     private var checkAgain: some View {
         Button(copy("offer.checkAgain")) {
-            Task { await model.load() }
+            reloadID = UUID()
         }
         .frame(minHeight: CGFloat.five.minTapTarget)
         .accessibilityIdentifier("offer-status-retry")

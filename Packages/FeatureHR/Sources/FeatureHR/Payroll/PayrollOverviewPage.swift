@@ -9,15 +9,21 @@ import SwiftUI
 final class PayrollOverviewModel {
     let context: HRFeatureContext
     let hub = LiveLoad<PayrollHub>()
+    @ObservationIgnored private let session: PayrollSession
 
     init(context: HRFeatureContext) {
         self.context = context
+        session = PayrollSession.of(context)
+        session.follow { [weak self] in self?.hub.retire(APIProblem(.notAvailable)) }
     }
 
     func load() async {
-        let problem = await hub.load { await context.api.payrollHub(context.scope) }
+        guard session.isCurrent, context.has(.payroll) else { return }
+        let problem = await hub.load(fresh: true) { await session.read.hub() }
+        guard session.isCurrent, context.has(.payroll), !Task.isCancelled else { return }
         if context.payrollProblem(problem) {
-            PayrollSession.of(context).retire()
+            session.retire()
+            hub.retire(problem)
         }
     }
 }

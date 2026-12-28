@@ -20,7 +20,17 @@ struct AutomationsPage: View {
                 Label(done, systemImage: "checkmark.circle")
                     .accessibilityIdentifier("automations-receipt")
             }
-            LiveWriteNotice(model.change, language: copy.language) { _ in }
+            if let problem = model.problem {
+                Text(LiveCopy.title(problem, language: copy.language))
+                    .foregroundStyle(Color.five.destructive)
+            }
+            if model.pending != nil {
+                Text(copy("automations.uncertain"))
+                Button(copy("automations.check")) { Task { await model.check() } }
+                    .disabled(model.busy)
+                    .accessibilityIdentifier("automations-check")
+            }
+            if model.busy { ProgressView() }
             Section {
                 RecordRows(load: model.automations, language: copy.language, retry: model.load) { all in
                     if !all.canManage, !all.items.isEmpty {
@@ -33,6 +43,7 @@ struct AutomationsPage: View {
                             .accessibilityIdentifier("automations-empty")
                     }
                     ForEach(all.items) { row($0) }
+                    if all.items.count == 100 { Text(copy("automations.bound")).font(Font.five.secondary) }
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: CGFloat.five.space4) {
@@ -44,6 +55,9 @@ struct AutomationsPage: View {
         }
         .task { await model.load() }
         .refreshable { await model.load() }
+        .onChange(of: model.isRetired) {
+            if model.isRetired { confirming = nil }
+        }
         .confirmationDialog(
             confirming.map { copy.filled("automations.pause.title", $0.name) } ?? "",
             isPresented: isConfirming, titleVisibility: .visible, presenting: confirming
@@ -51,6 +65,7 @@ struct AutomationsPage: View {
             Button(copy("automations.pause")) {
                 Task { await model.pause(change) }
             }
+            .disabled(!model.canPause(change.row))
             .accessibilityIdentifier("automations-confirm")
             Button(copy("cancel"), role: .cancel) {}
         } message: { change in
@@ -91,7 +106,7 @@ struct AutomationsPage: View {
             .accessibilityElement(children: .combine)
             if model.canPause(automation) {
                 Button(copy("automations.pause")) {
-                    confirming = AutomationPause(id: automation.id, name: automation.name)
+                    confirming = AutomationPause(row: automation)
                 }
                 .buttonStyle(.borderless)
                 .frame(minHeight: CGFloat.five.minTapTarget)

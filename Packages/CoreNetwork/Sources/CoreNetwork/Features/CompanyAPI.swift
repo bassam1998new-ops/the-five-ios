@@ -40,7 +40,12 @@ public struct CompanyChange: Sendable, Equatable {
 public extension LiveAPI {
     func companySettings(_ scope: SessionScope) async -> Result<CompanySettings, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getCompanySettings().ok.body.json.data
+            let response = try await client.getCompanySettings().ok.body.json
+            let data = response.data
+            guard response.ok, let organization = UUID(uuidString: scope.organizationID),
+                  try employeeUUID(data.id) == organization
+            else { throw APIProblem(.unreachable) }
+            _ = try employeeInstant(data.updatedAt)
             let values: [CompanyField: String?] = [
                 .name: data.name, .legalName: data.legalName, .legalNameAr: data.legalNameAr,
                 .industry: data.industry, .teamSize: data.teamSize, .email: data.email,
@@ -63,7 +68,7 @@ public extension LiveAPI {
             let emptied = change.values.filter { $0.value.isEmpty && $0.key.isClearable }.keys
             let values = change.values.filter { !emptied.contains($0.key) }
             return try await ExplicitNull.sending(Set(emptied.map(\.rawValue))) {
-                try await client.updateCompanySettings(
+                let response = try await client.updateCompanySettings(
                     headers: .init(Idempotency_hyphen_Key: header),
                     body: .json(.init(
                         name: values[.name], legalName: values[.legalName], legalNameAr: values[.legalNameAr],
@@ -75,7 +80,12 @@ public extension LiveAPI {
                         financialYearStart: values[.financialYearStart], teamSize: values[.teamSize],
                         expectedUpdatedAt: change.stamp
                     ))
-                ).ok.body.json.data.updatedAt
+                ).ok.body.json
+                guard response.ok, let organization = UUID(uuidString: scope.organizationID),
+                      try employeeUUID(response.data.id) == organization
+                else { throw APIProblem(.unreachable) }
+                _ = try employeeInstant(response.data.updatedAt)
+                return response.data.updatedAt
             }
         }
     }

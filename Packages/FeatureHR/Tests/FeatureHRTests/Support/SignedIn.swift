@@ -53,16 +53,18 @@ struct SignedIn {
     @MainActor
     func context(
         features: Set<HRServerFeature> = [], capabilities: Set<HRCapability> = [],
-        destinations: Set<HRSpaceDestination> = [],
+        destinations: Set<HRSpaceDestination> = [], space: HRSpace = .employee,
+        interviewIntentStore: InterviewIntentStore? = nil,
         report: @escaping @MainActor (APIProblem) -> Void = { _ in }
     ) async throws -> HRFeatureContext {
         let authority = try #require(await session.authority(for: scope))
         return HRFeatureContext(
-            scope: scope, api: api, space: .employee, organizationName: authority.organizationName,
+            scope: scope, api: api, space: space, organizationName: authority.organizationName,
             employeeID: authority.employeeID, destinations: destinations,
             features: features, capabilities: capabilities, language: .english,
             open: { _ in }, report: report,
-            account: HRAccountActions(setLanguage: { _ in }, signOut: {})
+            account: HRAccountActions(setLanguage: { _ in }, signOut: {}),
+            interviewIntentStore: interviewIntentStore
         )
     }
 }

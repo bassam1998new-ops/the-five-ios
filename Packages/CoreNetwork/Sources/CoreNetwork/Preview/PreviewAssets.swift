@@ -12,9 +12,13 @@ enum PreviewAssets {
         switch (call.method, pieces.count) {
         case ("GET", 0):
             let shown = rows.filter { row in
-                row["archived"] != true && (call.query["status"].map { $0 == row["status"].text } ?? true)
+                row["archived"] != true
+                    && (call.query["status"].map { $0 == row["status"].text } ?? true)
+                    && (call.query["category"].map { $0 == row["category"].text } ?? true)
+                    && (call.query["assignedEmployeeId"].map { $0 == row["assignedEmployeeId"].text } ?? true)
             }
-            return .success(["assets": .array(shown), "canManage": true])
+            let limit = min(100, max(1, Int(call.query["limit"] ?? "") ?? 100))
+            return .success(["assets": .array(Array(shown.prefix(limit))), "canManage": true])
         case ("POST", 0):
             return create(call, rows, &state)
         case ("PATCH", 1):
