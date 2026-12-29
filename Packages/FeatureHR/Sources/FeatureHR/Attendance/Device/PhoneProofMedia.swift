@@ -33,31 +33,35 @@ struct PhoneProofMedia: ProofConverting {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
-    func mp4(at url: URL) async -> Result<Data, ProofFault> {
+    func mp4(at url: URL, using lease: ProofFileLease) async -> Result<Data, ProofFault> {
         let asset = AVURLAsset(url: url)
         guard let duration = try? await asset.load(.duration),
               let tracks = try? await asset.loadTracks(withMediaType: .video), !tracks.isEmpty
         else { return .failure(.unreadable) }
         let presets = [AVAssetExportPreset1280x720, AVAssetExportPreset960x540, AVAssetExportPreset640x480]
         return await ProofPlan.video(seconds: duration.seconds) { step in
-            await export(asset, preset: presets[step], duration: duration)
+            await export(asset, preset: presets[step], duration: duration, using: lease)
         }
     }
 
-    private func export(_ asset: AVURLAsset, preset: String, duration: CMTime) async -> Data? {
-        guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { return nil }
-        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
-        defer { try? FileManager.default.removeItem(at: output) }
+    private func export(
+        _ asset: AVURLAsset, preset: String, duration: CMTime, using lease: ProofFileLease
+    ) async -> Data? {
+        let copies = PrivateProofCopies.owner
+        guard !Task.isCancelled, let session = AVAssetExportSession(asset: asset, presetName: preset),
+              let output = try? copies.output(lease) else { return nil }
+        defer { copies.removeOutput(lease) }
         session.outputURL = output
         session.outputFileType = .mp4
+        session.directoryForTemporaryFiles = output.deletingLastPathComponent()
         session.shouldOptimizeForNetworkUse = true
         session.metadata = []
         session.metadataItemFilter = .forSharing()
         let longest = CMTime(seconds: ProofLimits.videoSeconds.upperBound, preferredTimescale: 600)
         session.timeRange = CMTimeRange(start: .zero, duration: CMTimeMinimum(duration, longest))
         await session.export()
-        guard session.status == .completed else { return nil }
-        return try? Data(contentsOf: output)
+        guard session.status == .completed, !Task.isCancelled else { return nil }
+        return try? copies.readOutput(lease)
     }
 }
 #endif

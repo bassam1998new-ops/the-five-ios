@@ -34,7 +34,10 @@ struct CandidateDetailView: View {
             StageMoveNotices(model: model, language: language)
             InterviewNotice(model: model.interviews, language: language)
             if detail == nil || model.detail.problem != nil {
-                LiveStateView(model.detail, language: language, retry: { await model.open(id) }, content: { _ in
+                LiveStateView(model.detail, language: language, retry: {
+                    await model.open(id)
+                    await cv.activateIfNeeded()
+                }, content: { _ in
                     EmptyView()
                 })
             }
@@ -63,11 +66,11 @@ struct CandidateDetailView: View {
         .task {
             await model.open(id)
             await record.load()
-            await cv.activate()
+            await cv.activateIfNeeded()
         }
         .refreshable {
             await model.open(id, fresh: false)
-            await cv.activate()
+            await cv.activateIfNeeded()
         }
         .quickLookPreview(Bindable(cv).previewURL)
         .onDisappear { model.pauseCV(id) }

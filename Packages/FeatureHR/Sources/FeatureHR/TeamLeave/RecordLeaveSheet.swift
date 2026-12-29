@@ -6,6 +6,7 @@ import SwiftUI
 struct RecordLeaveSheet: View {
     @State private var model: RecordLeaveModel
     @State private var isConfirming = false
+    @State private var reviewed: RecordLeaveModel.Review?
     @State private var quoteAttempt = 0
     @Environment(\.dismiss) private var dismiss
     private let onSaved: () async -> Void
@@ -104,10 +105,15 @@ struct RecordLeaveSheet: View {
         .disabled(model.isLocked)
         Section(copy.text("request.workdays")) {
             LeaveQuoteRows(form: model.draft, copy: copy, overKey: "record.over") { quoteAttempt += 1 }
+            if let problem = model.balanceProblem {
+                LiveProblemView(problem: problem, language: copy.language) { await model.draft.loadBalances() }
+            } else if !model.draft.hasCurrentBalances {
+                ProgressView().accessibilityLabel(copy.text("quote.counting"))
+            }
         }
         Section {
             LeaveNoteField(draft: model.draft, problems: problems, isLocked: model.isLocked)
-            if model.draft.isOverBalance {
+            if model.isOverBalance {
                 TextField(copy.text("record.overNote"), text: $model.overrideNote, axis: .vertical)
                     .lineLimit(2...)
                     .disabled(model.isLocked)
@@ -136,28 +142,34 @@ struct RecordLeaveSheet: View {
     private var sendButton: some View {
         FiveButton(
             copy.text(model.write.isSending ? "request.busy" : "record.send"),
-            isDisabled: model.record == nil || model.write.isSending
+            isDisabled: model.review == nil || model.write.isSending
         ) {
+            guard let review = model.review else { return }
+            reviewed = review
             isConfirming = true
         }
         .accessibilityIdentifier("record-leave-send")
         .confirmationDialog(copy.text("record.confirm.title"), isPresented: $isConfirming, titleVisibility: .visible) {
             Button(copy.text("record.send")) {
+                guard let review = reviewed else { return }
+                reviewed = nil
                 Task {
-                    await model.send()
+                    await model.send(reviewed: review)
                     if model.write.isSaved {
                         await onSaved()
                     }
                 }
             }
-            Button(copy.text("request.confirm.back"), role: .cancel) {}
+            Button(copy.text("request.confirm.back"), role: .cancel) { reviewed = nil }
         } message: {
             Text(summary)
         }
     }
 
     private var summary: String {
-        let days = model.draft.workdays.map { copy.days(Decimal($0.workdays)) } ?? ""
-        return "\(model.personName) · \(copy.range(model.draft.start.key, model.draft.end.key)) · \(days)"
+        guard let reviewed else { return "" }
+        let leave = reviewed.record.leave
+        let days = copy.days(Decimal(leave.workdays))
+        return "\(reviewed.name) · \(copy.range(leave.startDate, leave.endDate)) · \(days)"
     }
 }

@@ -10,7 +10,7 @@ struct SupportFormSheet: View {
     var body: some View {
         WorkFormSheet(
             title: copy("add"), identifier: "support-form", write: model.write, copy: copy,
-            save: model.save, close: close
+            save: model.save, close: close, isAdmitted: model.isAdmitted
         ) {
             Section {
                 Picker(copy("kind"), selection: $model.kind) {

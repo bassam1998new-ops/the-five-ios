@@ -24,7 +24,7 @@ final class PayrollRunModel {
     private(set) var isChecking = false
     /// A check found the run as it was before the lost change.
     private(set) var isChangeMissing = false
-    /// A check found the lost change made.
+    /// A fresh read found the requested current state; it is not a reconstructed operation receipt.
     private(set) var isChangeFound = false
     var exportURL: URL?
     private(set) var exportProblem: APIProblem?
@@ -40,7 +40,9 @@ final class PayrollRunModel {
         session.follow { [weak self] in self?.retireDisplay() }
     }
 
-    var admitted: Bool { session.isCurrent && context.has(.payroll) }
+    var admitted: Bool {
+        session.isCurrent && context.has(.payroll)
+    }
 
     var write: PayrollSession.ActionWrite {
         session.action(on: id)
@@ -61,6 +63,11 @@ final class PayrollRunModel {
     /// Nothing new is offered while an earlier step or change still waits for its answer.
     private var isSettled: Bool {
         write.unconfirmedDraft == nil && change.unconfirmedDraft == nil
+    }
+
+    var calculationResultIsCurrent: Bool {
+        admitted && detail.problem == nil && detail.value?.status == .draft
+            && detail.value?.hasCurrentCalculation == true
     }
 
     var mayCalculate: Bool {
@@ -208,7 +215,9 @@ final class PayrollRunModel {
 
     func removeExport() {
         exportTicket += 1
-        if let exportURL { PayrollExportFile.remove(file: exportURL) }
+        if let exportURL {
+            PayrollExportFile.remove(file: exportURL)
+        }
         exportURL = nil
         exportProblem = nil
     }
@@ -307,7 +316,8 @@ extension PayrollRunModel {
         write.clear()
         change.retire()
         await change.send(PayrollRunChange(
-            kind: kind, runID: id, status: run.status, calculation: run.calculationVersion
+            kind: kind, runID: id, status: run.status, calculation: run.calculationVersion,
+            inputVersion: run.inputVersion, calculationState: run.calculationState, calculatedAt: run.calculatedAt
         ))
         await settleChange()
     }
@@ -318,6 +328,7 @@ extension PayrollRunModel {
         isChecking = true
         defer { isChecking = false }
         stop = nil
+        isChangeMissing = false
         let result = await session.read.run(id: id)
         guard admitted, !Task.isCancelled else { return }
         switch result {
@@ -332,16 +343,19 @@ extension PayrollRunModel {
             } else if run.status != draft.status {
                 change.retire()
                 stop = .changed
-            } else {
+            } else if draft.isUnchanged(in: run) {
                 isChangeMissing = true
             }
+            // If inputs or calculation state changed while no valid calculation is visible,
+            // keep the original unresolved key and the check-only state. No "unchanged" resend.
         }
     }
 
     /// The person saw an unchanged run and asks again. The same key keeps it to one change.
     func sendChangeAgain() async {
-        guard admitted, isChangeMissing, change.unconfirmedDraft != nil, !isBusy else { return }
+        guard admitted, isChangeMissing, let draft = change.unconfirmedDraft, !isBusy else { return }
         isChangeMissing = false
+        guard let run = detail.value, detail.problem == nil, draft.isUnchanged(in: run) else { return }
         await change.retry()
         await settleChange()
     }

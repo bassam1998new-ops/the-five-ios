@@ -1,9 +1,6 @@
 import CoreNetwork
 import DesignSystem
 import SwiftUI
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#endif
 
 /// What HR asked for, what has arrived, and the buttons that send the rest.
 struct CorrectionProofView: View {
@@ -11,10 +8,9 @@ struct CorrectionProofView: View {
     let evidence: EvidenceRequest
     let model: CorrectionProofModel
     let copy: AttendanceCopy
-    @State private var picking: ProofKind?
-    @State private var isPicking = false
-    @State private var showsCamera = false
-    @State private var showsPhotos = false
+    @State private var files: ProofSelection?
+    @State private var camera: ProofSelection?
+    @State private var photos: ProofSelection?
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space8) {
@@ -27,14 +23,44 @@ struct CorrectionProofView: View {
             }
             if item.status == .pending { progress }
         }
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: allowedTypes) { result in
-            if case let .success(url) = result {
-                Task { await choose(url) }
+        .overlay {
+            if let ticket = files {
+                ProofFileImporter(ticket: ticket, model: model) {
+                    if files == ticket { files = nil }
+                }
+                .id(ticket.id)
             }
         }
-        .proofSources(camera: $showsCamera, photos: $showsPhotos, video: picking == .video) { await choose($0) }
+        #if os(iOS)
+        .sheet(item: $photos) { ticket in
+            NativeProofPicker(ticket: ticket, model: model) {
+                if photos == ticket { photos = nil }
+            }
+            .id(ticket.id)
+            .onDisappear { model.presentationEnded(ticket) }
+        }
+        .fullScreenCover(item: $camera) { ticket in
+            NativeProofPicker(ticket: ticket, model: model) {
+                if camera == ticket { camera = nil }
+            }
+            .id(ticket.id)
+            .ignoresSafeArea()
+            .onDisappear { model.presentationEnded(ticket) }
+        }
+        #endif
+        .onChange(of: model.selection) { _, current in
+            if files != current { files = nil }
+            if photos != current { photos = nil }
+            if camera != current { camera = nil }
+        }
         .onChange(of: model.isCurrentRequest) { _, current in
-            if !current { picking = nil; isPicking = false; showsCamera = false; showsPhotos = false }
+            if !current { model.invalidatePresentation() }
+        }
+        .onDisappear {
+            // Permission can still be awaiting a reply before any child picker has appeared.
+            if let selected = model.selection, files == nil, photos == nil, camera == nil {
+                model.presentationEnded(selected)
+            }
         }
     }
 
@@ -134,18 +160,14 @@ struct CorrectionProofView: View {
             }
             if ProofSources.hasPhotos {
                 Button {
-                    guard model.canSend(proof) else { return }
-                    picking = proof
-                    showsPhotos = true
+                    if let ticket = model.beginSelection(proof, source: .photos) { photos = ticket }
                 } label: {
                     Label(copy("proof.from.photos"), systemImage: "photo")
                 }
                 .accessibilityIdentifier("attendance-proof-library")
             }
             Button {
-                guard model.canSend(proof) else { return }
-                picking = proof
-                isPicking = true
+                if let ticket = model.beginSelection(proof, source: .files) { files = ticket }
             } label: {
                 Label(copy("proof.from.files"), systemImage: "folder")
             }
@@ -170,20 +192,13 @@ struct CorrectionProofView: View {
     }
 
     private func openCamera(_ proof: ProofKind) async {
-        guard model.canSend(proof) else { return }
-        picking = proof
-        let allowed = await ProofSources.cameraAllowed(video: proof == .video)
-        guard model.canSend(proof), picking == proof, !Task.isCancelled else { return }
+        guard let ticket = model.beginSelection(proof, source: .camera) else { return }
+        let allowed = await ProofSources.cameraAllowed(video: ticket.kind == .video)
+        guard model.mayPresent(ticket), !Task.isCancelled else { model.presentationEnded(ticket); return }
         if allowed {
-            showsCamera = true
+            camera = ticket
         } else {
-            model.cameraRefused()
-        }
-    }
-
-    private func choose(_ url: URL) async {
-        if let proof = picking {
-            await model.choose(url, for: proof)
+            model.cameraRefused(ticket)
         }
     }
 
@@ -222,13 +237,5 @@ struct CorrectionProofView: View {
             .foregroundStyle(Color.five.destructive)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("attendance-proof-problem")
-    }
-
-    private var allowedTypes: [UTType] {
-        #if canImport(UniformTypeIdentifiers)
-        picking == .video ? [.movie] : [.image]
-        #else
-        []
-        #endif
     }
 }

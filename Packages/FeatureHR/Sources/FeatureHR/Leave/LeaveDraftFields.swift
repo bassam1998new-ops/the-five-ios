@@ -34,7 +34,7 @@ struct LeaveTypeRow: View {
     }
 
     private func label(_ type: LeaveType) -> String {
-        guard let balance = draft.balances.value?.items.first(where: { $0.typeID == type.id }) else { return type.name }
+        guard let balance = draft.balance(for: type.id) else { return type.name }
         return copy.text("request.typeLeft", type.name, copy.days(balance.remaining))
     }
 }

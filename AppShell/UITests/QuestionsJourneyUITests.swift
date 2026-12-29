@@ -25,7 +25,8 @@ final class QuestionsJourneyUITests: XCTestCase {
 
     @MainActor func testOpenThePhotoSentForACorrectionEN() {
         let journey = AppJourney(self, "en", person: "owner", features: AppJourney.everyFeature)
-        journey.tap("management-open-requests")
+        guard AppJourney.openLoadedManagementRequests(journey) else { return }
+        journey.expect(journey.element("requests-inbox"))
         journey.tap("approval-row-req-3c4d5e")
         journey.tap("approval-proof-image")
         journey.expectPicture("approval-proof-photo-shown")

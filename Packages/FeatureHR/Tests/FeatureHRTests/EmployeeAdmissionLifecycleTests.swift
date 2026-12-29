@@ -113,9 +113,14 @@ struct EmployeeAdmissionLifecycleTests {
         await model.loadCorrections()
         let id = try #require(model.corrections.value?.first { $0.evidence?.missing.contains(.photo) == true }?.id)
         let proof = model.proof(for: id)
+        let ticket = try #require(proof.beginSelection(.photo, source: .files))
+        try #require(proof.claim(ticket))
+        let file = try PrivateProofCopies.owner.store(Data([1]), extension: "jpg", for: ticket.files)
         let before = await page.user.server.requests
-        await proof.choose(URL(fileURLWithPath: "/synthetic-proof.jpg"), for: .photo)
+        await proof.choose(.success(file), for: ticket)
         #expect(!proof.isCurrentRequest && proof.phase == .idle)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+        #expect(!PrivateProofCopies.owner.isCurrent(ticket.files))
         #expect(await page.user.server.requests == before)
     }
 }
@@ -127,7 +132,7 @@ private struct RetiringMedia: ProofConverting {
         return .success(Data([1]))
     }
 
-    func mp4(at _: URL) async -> Result<Data, ProofFault> {
+    func mp4(at _: URL, using _: ProofFileLease) async -> Result<Data, ProofFault> {
         await retirement.retire()
         return .success(Data([1]))
     }

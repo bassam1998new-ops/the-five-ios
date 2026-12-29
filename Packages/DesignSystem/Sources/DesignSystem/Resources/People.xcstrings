@@ -35,6 +35,23 @@
         }
       }
     },
+    "access.checkStatus": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقق من حالة تسجيل الدخول"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check sign-in status"
+          }
+        }
+      }
+    },
     "access.done.removeAccess": {
       "extractionState": "manual",
       "localizations": {
@@ -65,6 +82,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "The password reset email was sent."
+          }
+        }
+      }
+    },
+    "access.invitationUnconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر التأكد من نتيجة الدعوة السابقة. لا تثبت حالة تسجيل الدخول وصول البريد أو نتيجة الرابط السابق. راجع الدعوة على الموقع قبل أن تقرر ما ستفعله."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The previous invitation outcome could not be confirmed. Sign-in status cannot verify email delivery or the previous link. Review the invitation on the website before deciding what to do."
           }
         }
       }
@@ -354,6 +388,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Access removed"
+          }
+        }
+      }
+    },
+    "access.statusUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذرت قراءة أحدث حالة لتسجيل الدخول. قد تكون الحالة المعروضة قديمة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The latest sign-in status could not be read. The status shown may be out of date."
           }
         }
       }

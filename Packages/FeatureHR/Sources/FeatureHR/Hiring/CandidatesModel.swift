@@ -112,6 +112,8 @@ final class CandidatesModel {
     }
 
     private func isStill(_ move: HiringStageMove) async -> Bool {
+        let cvRead = beginSelectedCVRead(move.candidateID)
+        defer { if let (cv, ticket) = cvRead { cv.finishParentDetailRead(ticket) } }
         switch await api.hiringCandidate(scope, id: move.candidateID) {
         case let .failure(problem):
             await tell(problem)
@@ -195,6 +197,8 @@ final class CandidatesModel {
 
     @discardableResult
     private func refresh(_ candidate: UUID) async -> APIProblem? {
+        let cvRead = beginSelectedCVRead(candidate)
+        defer { if let (cv, ticket) = cvRead { cv.finishParentDetailRead(ticket) } }
         switch await api.hiringCandidate(scope, id: candidate) {
         case let .success(value):
             adopt(value)
@@ -208,9 +212,17 @@ final class CandidatesModel {
         }
     }
 
+    private func beginSelectedCVRead(_ id: UUID) -> (CandidateCVModel, UUID)? {
+        guard detail.value?.candidate.id == id, let cv = cvModels[id] else { return nil }
+        return (cv, cv.beginParentDetailRead())
+    }
+
     private func adopt(_ value: HiringCandidateDetail) {
         applications[value.candidate.id] = value.applications
         if detail.value?.candidate.id == value.candidate.id {
+            // A stage read can replace the selected record even if it began on another page.
+            // The CV section offers an explicit fresh rights recheck; do not add an await to a stage write.
+            cvModels[value.candidate.id]?.invalidateRights()
             activeStageHistory?.invalidate(APIProblem(.conflict))
             detail.replace(value)
         }
@@ -280,13 +292,21 @@ extension CandidatesModel {
     // MARK: Reading
 
     func open(_ id: UUID, fresh: Bool = true) async {
+        // Even a same-ID record read withdraws all earlier CV preview admissions before its first await.
+        let cv = cvModels[id]
+        let ticket = cv?.beginParentDetailRead()
+        for other in cvModels.values where other.candidate != id { other.invalidateRights() }
         activeStageHistory?.invalidate(APIProblem(.conflict))
         let fresh = fresh || detail.value?.candidate.id != id
         let problem = await detail.load(fresh: fresh) { [api, scope] in await api.hiringCandidate(scope, id: id) }
+        let currentCV = if let cv, let ticket { cv.finishParentDetailRead(ticket) } else { false }
         if let problem {
             await tell(problem)
         } else if let value = detail.value, value.candidate.id == id {
             applications[id] = value.applications
+            if currentCV, let cv, let ticket, cvModels[id] === cv {
+                await cv.reloadAfterParentDetail(ticket)
+            }
         }
     }
 

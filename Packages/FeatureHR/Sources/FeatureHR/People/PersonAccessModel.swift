@@ -35,6 +35,18 @@ public final class PersonAccessModel: PersonDossierRetiring {
     public private(set) var changed: PersonAccessChange?
     /// What the last invitation did. Held in memory only, and dropped when the page closes.
     public private(set) var invite: PersonInvite?
+    public private(set) var isInvitationSending = false
+    /// Sign-in status cannot establish whether an earlier unkeyed send delivered an email or link.
+    /// Keep this hold with the retained selected-person model, not its private display receipt.
+    public private(set) var invitationUnconfirmed = false
+    @ObservationIgnored private var inviteDisplay = UUID()
+
+    public var canStartInvitation: Bool {
+        context.isCurrent() && (!requiresDossier || leases.current?.isCurrent == true)
+            && signIn.value?.canInvite == true && signIn.problem == nil && !signIn.isLoading
+            && !isInvitationSending && !invitationUnconfirmed && !write.isLocked
+            && !change.isSending && change.unconfirmedDraft == nil
+    }
 
     public init(context: HRFeatureContext, id: UUID, requiresDossier: Bool = false) {
         self.context = context
@@ -71,15 +83,21 @@ public final class PersonAccessModel: PersonDossierRetiring {
 
     /// A callback belongs to the lease that started it, not a newer selection of the same UUID.
     private func stillAdmitted(_ selected: PersonDossierAdmission?) -> Bool {
+        guard context.isCurrent() else { return false }
         if !requiresDossier { return true }
         return leases.admits(selected, employee: id)
+    }
+
+    private func access(for selected: PersonDossierAdmission?) -> PersonDossierAccess {
+        context.api.personDossier(context.scope, employee: id) { area in
+            self.stillAdmitted(selected) && (!self.requiresDossier || selected?.allows(area) == true)
+        }
     }
 
     private func read(for selected: PersonDossierAdmission?) async {
         guard stillAdmitted(selected) else { return }
         let problem = await signIn.load {
-            guard let selected else { return await context.api.personSignIn(context.scope, id: id) }
-            let answer = await leases.access(context, employee: id, selected: selected).signIn()
+            let answer = await access(for: selected).signIn()
             guard stillAdmitted(selected), !Task.isCancelled else { return .failure(APIProblem(.denied)) }
             return answer
         }
@@ -92,26 +110,42 @@ public final class PersonAccessModel: PersonDossierRetiring {
 
     public func send(_ delivery: InviteDelivery) async {
         let selected = leases.current
-        guard stillAdmitted(selected), signIn.value?.canInvite == true, !change.isSending else { return }
+        guard stillAdmitted(selected), canStartInvitation else { return }
+        let display = inviteDisplay
+        isInvitationSending = true
+        defer { isInvitationSending = false }
         invite = nil
         changed = nil
         let answer = await write.run(
             context, reload: { await read(for: selected) }, reports: { stillAdmitted(selected) },
-            {
-                guard requiresDossier else { return await context.api.invitePerson(context.scope, id: id, delivery) }
-                guard let selected, stillAdmitted(selected) else { return .failure(APIProblem(.signedOut)) }
-                let answer = await leases.access(context, employee: id, selected: selected).invite(delivery)
-                _ = selected.checkCurrent()
-                return answer
-            }
+            { await access(for: selected).invite(delivery) }
         )
-        if stillAdmitted(selected) { invite = answer }
+        if write.phase == .unconfirmed || answer == .emailUnknown {
+            invitationUnconfirmed = true
+        } else if declinedInviteNeedsFreshStatus {
+            await read(for: selected)
+        }
+        guard stillAdmitted(selected), display == inviteDisplay, !Task.isCancelled else { return }
+        invite = answer
+    }
+
+    private var declinedInviteNeedsFreshStatus: Bool {
+        guard case let .refused(problem) = write.phase else { return false }
+        return [.signedOut, .denied, .notAvailable].contains(problem.kind)
+    }
+
+    /// Refresh only the current person's sign-in status. Even an invited status is not evidence
+    /// of the earlier unkeyed operation, so a successful read never removes the hold.
+    public func checkInvitationStatus() async {
+        guard invitationUnconfirmed, !isInvitationSending, !signIn.isLoading else { return }
+        await read(for: leases.current)
     }
 
     public func perform(_ next: PersonAccessChange) async {
         let current = leases.current
         let allowed = next == .resetSignIn ? signIn.value?.canResetSignIn == true : canCancelInvitation
-        guard stillAdmitted(current), allowed, !write.isSending else { return }
+        guard stillAdmitted(current), allowed, !isInvitationSending,
+              !signIn.isLoading, signIn.problem == nil else { return }
         if !change.isSending, change.unconfirmedDraft == nil { leases.intent = current }
         let selected = leases.intent
         invite = nil
@@ -135,6 +169,7 @@ public final class PersonAccessModel: PersonDossierRetiring {
     }
 
     func retireDossier() {
+        inviteDisplay = UUID()
         signIn = LiveLoad()
         invite = nil
         changed = nil
@@ -142,9 +177,10 @@ public final class PersonAccessModel: PersonDossierRetiring {
     }
 
     public func forget() {
+        inviteDisplay = UUID()
         invite = nil
         changed = nil
-        write.clear()
+        if !isInvitationSending, !invitationUnconfirmed { write.clear() }
         change.clear()
     }
 }

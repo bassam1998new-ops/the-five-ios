@@ -19,10 +19,16 @@ public extension LiveAPI {
     /// Calculates a draft run again and answers with the number of the new calculation.
     func calculatePayrollRun(_ scope: SessionScope, key: UUID, id: UUID) async -> Result<Int?, APIProblem> {
         await write(scope, key: key) { client, header in
-            let data = try await client.postPayrollRunsIdCalculate(
+            let response = try await client.postPayrollRunsIdCalculate(
                 path: .init(id: id.uuidString.lowercased()), headers: .init(Idempotency_hyphen_Key: header)
-            ).ok.body.json.data
-            guard try employeeUUID(data.id) == id else { throw APIProblem(.unreachable) }
+            ).ok.body.json
+            let data = response.data
+            guard response.ok, try employeeUUID(data.id) == id, data.status == .draft,
+                  PayrollCalculationTruth.isCurrent(
+                      inputVersion: data.inputVersion, calculationVersion: data.calculationVersion,
+                      state: data.calculationState
+                  )
+            else { throw APIProblem(.unreachable) }
             return data.calculationVersion
         }
     }

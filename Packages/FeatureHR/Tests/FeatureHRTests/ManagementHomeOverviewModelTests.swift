@@ -1,5 +1,5 @@
 import CoreContracts
-import CoreNetwork
+@testable import CoreNetwork
 import CoreObservability
 @testable import FeatureHR
 import Foundation

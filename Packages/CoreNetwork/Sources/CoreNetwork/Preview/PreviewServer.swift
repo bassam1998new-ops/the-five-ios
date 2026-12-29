@@ -129,6 +129,17 @@ public actor PreviewServer: ClientTransport {
         state.tables["leaveSchedule", default: []].append(.null)
     }
 
+    /// Invalidates a sample run after its original answer was lost.
+    public func invalidatePayrollCalculation(_ id: UUID) {
+        var rows = PreviewPayroll.runs(&state)
+        guard let index = rows.firstIndex(where: { $0["id"].text == id.uuidString.lowercased() }) else { return }
+        rows[index]["inputVersion"] = .number((rows[index]["inputVersion"].double ?? 0) + 1)
+        rows[index]["calculationVersion"] = .null
+        rows[index]["calculationState"] = "stale"
+        rows[index]["calculatedAt"] = .null
+        state.tables["payrollRuns"] = rows
+    }
+
     /// Changes what the signed-in person may open, as an administrator would.
     public func setReach(_ section: String, _ reach: String, for person: PreviewPerson) {
         state.reachChanges[person, default: [:]][section] = reach
@@ -251,9 +262,13 @@ public actor PreviewResponseHold {
 
     public func waitForArrival() async -> Bool {
         for _ in 0 ..< 200 {
-            if reached { return true }
+            if reached {
+                return true
+            }
             try? await Task.sleep(for: .milliseconds(50))
-            if Task.isCancelled { return false }
+            if Task.isCancelled {
+                return false
+            }
         }
         return false
     }
@@ -265,7 +280,9 @@ public actor PreviewResponseHold {
     fileprivate func waitForRelease() async {
         reached = true
         for _ in 0 ..< 200 {
-            if released || Task.isCancelled { return }
+            if released || Task.isCancelled {
+                return
+            }
             try? await Task.sleep(for: .milliseconds(50))
         }
     }

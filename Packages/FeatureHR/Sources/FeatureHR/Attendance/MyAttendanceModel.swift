@@ -24,6 +24,7 @@ final class MyAttendanceModel {
     private let now: () -> Date
     @ObservationIgnored private let media: any ProofConverting
     @ObservationIgnored private var proofs: [UUID: CorrectionProofModel] = [:]
+    private let proofSelections = ProofSelectionOwner()
 
     init(
         context: HRFeatureContext, now: @escaping () -> Date = Date.init, media: any ProofConverting = ProofMedia.phone
@@ -91,7 +92,7 @@ final class MyAttendanceModel {
         if let model = proofs[correction], model.askedAt == askedAt { return model }
         proofs[correction]?.retire()
         let model = CorrectionProofModel(
-            context: context, correction: correction, askedAt: askedAt, media: media,
+            context: context, correction: correction, askedAt: askedAt, media: media, selections: proofSelections,
             current: { [weak self] in
                 guard let self, isAdmitted, corrections.problem == nil, !corrections.isLoading else { return nil }
                 return corrections.value?.first { $0.id == correction }
@@ -115,6 +116,8 @@ final class MyAttendanceModel {
 
     func loadCorrections() async {
         guard isAdmitted else { return }
+        // An in-flight picker must not gain admission again across a suspended record read.
+        proofs.values.forEach { $0.invalidatePresentation() }
         let load = corrections
         let api = context.ownAPI(.attendance)
         let problem = await load.load { await api.myCorrections(context.scope) }

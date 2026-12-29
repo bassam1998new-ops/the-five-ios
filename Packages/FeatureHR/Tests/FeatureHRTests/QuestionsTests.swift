@@ -75,7 +75,9 @@ struct QuestionsTests {
         let file = DocumentFile(name: "door.png", contentType: "image/png", data: Data([1]))
         await session.server.failNext("/finish", .answerLost)
 
-        await proof.send(file, for: .photo)
+        let ticket = try #require(proof.beginSelection(.photo, source: .files))
+        try #require(proof.claim(ticket))
+        await proof.sendPrepared(file, for: ticket)
         guard case .unconfirmed = proof.phase else {
             Issue.record("Expected an unsettled send, got \(proof.phase)")
             return

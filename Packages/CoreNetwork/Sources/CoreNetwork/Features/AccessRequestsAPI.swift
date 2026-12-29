@@ -105,18 +105,22 @@ public extension LiveAPI {
         }
     }
 
-    /// Never sent again by itself. After a lost answer, read the pending list before sending again.
+    /// Only the original keyed command can confirm this request. A stored reply may lack details.
     func createAccessRequest(
-        _ scope: SessionScope, _ draft: AccessAskDraft
+        _ scope: SessionScope, key: UUID, _ draft: AccessAskDraft,
+        whileAdmitted: @escaping @MainActor @Sendable () -> Bool = { true }
     ) async -> Result<AccessRequestReceipt, APIProblem> {
-        await writeOnce(scope) { client, key in
-            let data = try await client.createAccessRequest(
-                headers: .init(Idempotency_hyphen_Key: key), body: .json(.init(
+        await locallyAdmitted(whileAdmitted).write(scope, key: key) { client, header in
+            let response = try await client.createAccessRequest(
+                headers: .init(Idempotency_hyphen_Key: header), body: .json(.init(
                     section: draft.section,
                     note: draft.note
                 ))
-            ).ok.body.json.data
-            guard data.section == draft.section, data.grantorCount >= 0 else { throw APIProblem(.unreachable) }
+            ).ok.body.json
+            let data = response.data
+            guard response.ok, data.section == draft.section, data.status == "pending",
+                  (0 ... 9_007_199_254_740_991).contains(data.grantorCount)
+            else { throw APIProblem(.unreachable) }
             return try AccessRequestReceipt(
                 id: employeeText(data.id), section: data.section, grantorCount: data.grantorCount
             )

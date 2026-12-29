@@ -23,7 +23,7 @@ enum ProofFault: String, Error {
 /// Turns what the person chose into a file the server takes: a JPEG or an MP4, with no location in it.
 protocol ProofConverting: Sendable {
     func jpeg(at url: URL) async -> Result<Data, ProofFault>
-    func mp4(at url: URL) async -> Result<Data, ProofFault>
+    func mp4(at url: URL, using lease: ProofFileLease) async -> Result<Data, ProofFault>
 }
 
 /// The choices a converter makes, apart from the phone's media libraries.
@@ -85,7 +85,7 @@ private struct NoProofMedia: ProofConverting {
         .failure(.unreadable)
     }
 
-    func mp4(at _: URL) async -> Result<Data, ProofFault> {
+    func mp4(at _: URL, using _: ProofFileLease) async -> Result<Data, ProofFault> {
         .failure(.unreadable)
     }
 }

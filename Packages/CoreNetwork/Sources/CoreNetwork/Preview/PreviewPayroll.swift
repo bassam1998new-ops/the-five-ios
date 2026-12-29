@@ -114,9 +114,9 @@ enum PreviewPayroll {
         guard let run = find(id, &state) else { return missing() }
         let rows = items(id, &state)
         var result: [String: PreviewJSON] = [
-            "status": .string(status(run)), "inputVersion": 1,
-            "calculationVersion": run["calculationVersion"], "calculationState": "idle",
-            "calculatedAt": .null, "totals": .object(totals(rows)), "items": .array(rows),
+            "status": .string(status(run)), "inputVersion": run["inputVersion"],
+            "calculationVersion": run["calculationVersion"], "calculationState": run["calculationState"],
+            "calculatedAt": run["calculatedAt"], "totals": .object(totals(rows)), "items": .array(rows),
         ]
         for key in ["id", "period", "currency", "createdBy", "reviewedBy", "reviewedAt", "approvedBy"] {
             result[key] = run[key]
@@ -212,6 +212,8 @@ enum PreviewPayroll {
         }
         var row = run(all.count + 1, period, "draft", by: person.userID)
         row["calculationVersion"] = .null
+        row["calculationState"] = "stale"
+        row["calculatedAt"] = .null
         row["currency"] = .string(call.body["currency"].text?.uppercased() ?? "EGP")
         row["createdAt"] = .string(PreviewClock.now)
         row["updatedAt"] = .string(PreviewClock.now)

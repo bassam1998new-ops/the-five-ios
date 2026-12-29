@@ -23,6 +23,14 @@ public struct TeamLeaveBalances: Sendable, Equatable {
     public func balances(of employee: UUID?) -> LeaveBalances {
         LeaveBalances(year: year, items: people.first { $0.id == employee }?.balances ?? [])
     }
+
+    /// A missing or unrecordable colleague is not an authoritative empty balance.
+    public func recordableBalances(of employee: UUID) -> LeaveBalances? {
+        let rows = people.filter { $0.id == employee }
+        guard rows.count == 1, let person = rows.first, person.canRecord,
+              Set(person.balances.map(\.typeID)).count == person.balances.count else { return nil }
+        return LeaveBalances(year: year, items: person.balances)
+    }
 }
 
 /// Leave that HR writes down for somebody else. It waits for approval like any request.
@@ -121,9 +129,10 @@ public extension LiveAPI {
     /// The people whose leave the server lets this person record or cover.
     func teamLeaveBalances(_ scope: SessionScope, year: Int) async -> Result<TeamLeaveBalances, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getLeaveTeamBalances(query: .init(year: String(year))).ok.body.json.data
-            guard data.year == year else { throw APIProblem(.unreachable) }
-            return try TeamLeaveBalances(year: data.year, people: data.employees.map { person in
+            let response = try await client.getLeaveTeamBalances(query: .init(year: String(year))).ok.body.json
+            let data = response.data
+            guard response.ok, data.year == year else { throw APIProblem(.unreachable) }
+            let people = try data.employees.map { person in
                 try TeamMemberBalances(
                     id: employeeUUID(person.employeeId), name: person.employeeName, canRecord: person.canRecord,
                     balances: person.balances.map { row in
@@ -134,7 +143,11 @@ public extension LiveAPI {
                         )
                     }
                 )
-            })
+            }
+            guard Set(people.map(\.id)).count == people.count,
+                  people.allSatisfy({ Set($0.balances.map(\.typeID)).count == $0.balances.count })
+            else { throw APIProblem(.unreachable) }
+            return TeamLeaveBalances(year: data.year, people: people)
         }
     }
 
@@ -145,8 +158,10 @@ public extension LiveAPI {
             let query = Operations.getLeaveTeamWorkdays.Input.Query(
                 employeeId: employee.uuidString.lowercased(), startDate: start, endDate: end
             )
-            let data = try await client.getLeaveTeamWorkdays(query: query).ok.body.json.data
-            guard data.startDate == start, data.endDate == end else { throw APIProblem(.unreachable) }
+            let response = try await client.getLeaveTeamWorkdays(query: query).ok.body.json
+            let data = response.data
+            guard response.ok, data.startDate == start, data.endDate == end, data.workdays >= 0,
+                  data.standardWeekendDays >= 0 else { throw APIProblem(.unreachable) }
             return try LeaveWorkdays(
                 startDate: data.startDate, endDate: data.endDate, workdays: data.workdays,
                 revision: employeeText(data.revision), standardWeekendDays: data.standardWeekendDays
@@ -155,9 +170,10 @@ public extension LiveAPI {
     }
 
     func recordLeave(
-        _ scope: SessionScope, key: UUID, _ record: TeamLeaveRecord
+        _ scope: SessionScope, key: UUID, _ record: TeamLeaveRecord,
+        whileAdmitted: @escaping @MainActor @Sendable () -> Bool = { true }
     ) async -> Result<RecordedLeave, APIProblem> {
-        await write(scope, key: key) { client, header in
+        await locallyAdmitted(whileAdmitted).write(scope, key: key) { client, header in
             let data = try await client.postLeaveTeamRequests(
                 headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(

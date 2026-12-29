@@ -41,8 +41,10 @@ public enum PersonInvite: Sendable, Equatable {
 public extension LiveAPI {
     func personSignIn(_ scope: SessionScope, id: UUID) async -> Result<PersonSignIn, APIProblem> {
         await read(scope) { client in
-            let data = try await client.getPeopleIdSignin(path: .init(id: id.uuidString.lowercased())).ok.body.json.data
-            guard try employeeUUID(data.employeeId) == id,
+            let response = try await client.getPeopleIdSignin(path: .init(id: id.uuidString.lowercased())).ok.body.json
+            let data = response.data
+            guard response.ok, data.orgId.lowercased() == scope.organizationID.lowercased(),
+                  try employeeUUID(data.employeeId) == id,
                   let status = PersonSignIn.Status(rawValue: data.status.rawValue)
             else { throw APIProblem(.unreachable) }
             return PersonSignIn(
@@ -56,15 +58,21 @@ public extension LiveAPI {
     func invitePerson(
         _ scope: SessionScope, id: UUID, _ delivery: InviteDelivery
     ) async -> Result<PersonInvite, APIProblem> {
-        await writeOnce(scope) { client, _ in
-            let data = try await client.postPeopleIdInvite(
+        await writeUnkeyed(scope) { client in
+            let response = try await client.postPeopleIdInvite(
                 path: .init(id: id.uuidString.lowercased()),
                 body: .json(.init(
                     send: delivery == .email ? .email : .link, replace: delivery == .newLink ? true : nil
                 ))
-            ).ok.body.json.data
+            ).ok.body.json
+            let data = response.data
+            guard response.ok, data.orgId.lowercased() == scope.organizationID.lowercased()
+            else { throw APIProblem(.unreachable) }
             if delivery != .email {
-                guard let link = data.link.flatMap(URL.init(string:)) else { throw APIProblem(.unreachable) }
+                guard let raw = data.link, let parts = URLComponents(string: raw),
+                      parts.scheme?.lowercased() == "https", let host = parts.host, !host.isEmpty,
+                      parts.user == nil, parts.password == nil, let link = parts.url
+                else { throw APIProblem(.unreachable) }
                 return .link(link)
             }
             return switch data.email {

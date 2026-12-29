@@ -69,6 +69,20 @@ public struct LiveAPI: Sendable {
         }
     }
 
+    /// An endpoint with no idempotency key admits only this one transport operation.
+    /// In particular, a credential refresh must not cause the caller's POST to be repeated.
+    func writeUnkeyed<Value: Sendable>(
+        _ scope: SessionScope, _ operation: (Client) async throws -> Value
+    ) async -> Result<Value, APIProblem> {
+        do {
+            return try await .success(operation(client(scope)))
+        } catch {
+            let problem = APIProblem(error)
+            // A replay marker cannot prove an earlier send of an endpoint with no key.
+            return .failure(problem.kind == .savedEarlier ? APIProblem(.outcomeUnknown) : problem)
+        }
+    }
+
     private func client(_ scope: SessionScope) -> Client {
         network.generatedScopedClient(
             serverURL: serverURL, scope: scope, authorization: authorization,

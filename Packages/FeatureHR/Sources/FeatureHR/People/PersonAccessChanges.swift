@@ -12,7 +12,7 @@ struct PersonAccessChanges: View {
     }
 
     private var isBusy: Bool {
-        model.change.isSending || model.write.isSending
+        model.change.isSending || model.isInvitationSending || model.signIn.isLoading || model.signIn.problem != nil
     }
 
     var body: some View {

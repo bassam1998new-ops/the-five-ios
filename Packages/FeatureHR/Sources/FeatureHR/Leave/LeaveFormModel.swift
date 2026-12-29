@@ -32,30 +32,75 @@ public class LeaveDraft {
 
     public static let reasonLimit = 1000
 
-    private struct Counted {
+    private struct QuoteSubject: Equatable {
+        let employee: UUID?
         let start: LeaveDay
         let end: LeaveDay
+    }
+
+    private struct BalanceSubject: Equatable {
+        let employee: UUID?
+        let year: Int
+    }
+
+    private struct Counted {
+        let subject: QuoteSubject
         var quote: Quote
+    }
+
+    struct ReviewStamp: Equatable {
+        let selection: UUID
+        let quote: UUID
+        let balances: UUID
     }
 
     public let context: HRFeatureContext
     public let today: LeaveDay
     /// Whose leave this is when it is not one's own.
-    public var employeeID: UUID?
-    public var typeID: UUID?
+    public var employeeID: UUID? {
+        didSet {
+            guard employeeID != oldValue else { return }
+            reason = ""
+            invalidateQuote()
+            invalidateBalances()
+            selectionChanged()
+        }
+    }
+
+    public var typeID: UUID? {
+        didSet {
+            if typeID != oldValue { selectionChanged() }
+        }
+    }
+
     public var start: LeaveDay {
         didSet {
+            guard start != oldValue else { return }
+            invalidateQuote()
+            if start.year != oldValue.year { invalidateBalances() }
+            selectionChanged()
             if end < start {
                 end = start
             }
         }
     }
 
-    public var end: LeaveDay
+    public var end: LeaveDay {
+        didSet {
+            guard end != oldValue else { return }
+            invalidateQuote()
+            selectionChanged()
+        }
+    }
+
     public var reason = ""
     public private(set) var balances = LiveLoad<LeaveBalances>()
     private var quoted: Counted?
+    private var balanced: BalanceSubject?
+    private var selection = UUID()
     @ObservationIgnored private var ticket = UUID()
+    @ObservationIgnored private var balanceTicket = UUID()
+    @ObservationIgnored var onSelectionChanged: (@MainActor () -> Void)?
     @ObservationIgnored private let limits: Limits?
     @ObservationIgnored private let count: Count
     @ObservationIgnored private let balanceReader: Balances
@@ -89,9 +134,28 @@ public class LeaveDraft {
         return start.span(to: end) > limits.longest ? .tooLong : nil
     }
 
-    /// Only the count for the dates on screen. An answer for earlier dates is never used.
+    private var quoteSubject: QuoteSubject { QuoteSubject(employee: employeeID, start: start, end: end) }
+    private var balanceSubject: BalanceSubject { BalanceSubject(employee: employeeID, year: start.year) }
+
+    private func selectionChanged() {
+        selection = UUID()
+        onSelectionChanged?()
+    }
+
+    private func invalidateQuote() {
+        ticket = UUID()
+        quoted = nil
+    }
+
+    private func invalidateBalances() {
+        balanceTicket = UUID()
+        balanced = nil
+        balances.retire()
+    }
+
+    /// Only the count for the exact subject and dates on screen. ABA changes invalidate its ticket.
     public var quote: Quote {
-        guard let quoted, quoted.start == start, quoted.end == end else { return .counting }
+        guard context.isCurrent(), let quoted, quoted.subject == quoteSubject else { return .counting }
         return quoted.quote
     }
 
@@ -102,10 +166,30 @@ public class LeaveDraft {
         return nil
     }
 
+    /// Current successful balance evidence for the selected subject/year, not a retained old load.
+    var hasCurrentBalances: Bool {
+        context.isCurrent() && balanced == balanceSubject && balances.value?.year == start.year
+            && !balances.isLoading && balances.problem == nil
+    }
+
+    /// A confirmation includes the original selection and the two successful read tickets.
+    var reviewStamp: ReviewStamp? {
+        guard workdays != nil, hasCurrentBalances else { return nil }
+        return ReviewStamp(selection: selection, quote: ticket, balances: balanceTicket)
+    }
+
+    /// Own leave retains a same-year refresh value as before. HR must not use a stale colleague preview.
+    func balance(for type: UUID) -> LeaveBalance? {
+        guard context.isCurrent(), balanced == balanceSubject,
+              let value = balances.value, value.year == start.year,
+              employeeID == nil || hasCurrentBalances else { return nil }
+        return value.items.first { $0.typeID == type }
+    }
+
     /// The balance of the chosen paid type, in the year the leave starts.
     public var balance: LeaveBalance? {
-        guard let value = balances.value, value.year == start.year else { return nil }
-        return value.items.first { $0.typeID == typeID }
+        guard let typeID else { return nil }
+        return balance(for: typeID)
     }
 
     public var isOverBalance: Bool {
@@ -121,29 +205,43 @@ public class LeaveDraft {
 
     public func loadBalances() async {
         guard context.isCurrent() else { return }
-        let year = start.year
-        let stale = balances.value.map { $0.year != year } ?? false
-        await context.noteEmployeeProblem(
-            balances.load(fresh: stale) { await balanceReader(employeeID, year) }
-        )
+        let subject = balanceSubject
+        let current = UUID()
+        balanceTicket = current
+        let fresh = balanced != subject || subject.employee != nil
+        balanced = subject
+        let problem = await balances.load(fresh: fresh) {
+            let result = await balanceReader(subject.employee, subject.year)
+            guard context.isCurrent(), !Task.isCancelled, balanceTicket == current,
+                  balanceSubject == subject else { return .failure(APIProblem(.notAvailable)) }
+            return result.flatMap { value in
+                value.year == subject.year ? .success(value) : .failure(APIProblem(.unreachable))
+            }
+        }
+        guard context.isCurrent(), !Task.isCancelled, balanceTicket == current,
+              balanceSubject == subject else { return }
+        context.noteEmployeeProblem(problem)
     }
 
     /// Waits for the person to stop changing dates, then asks. A newer question wins.
     public func loadQuote(debounce: Duration = .milliseconds(350)) async {
-        let current = UUID()
-        ticket = current
-        let range = (start: start, end: end)
-        guard dateProblem == nil else { return }
-        quoted = Counted(start: range.start, end: range.end, quote: .counting)
+        invalidateQuote()
+        guard context.isCurrent(), dateProblem == nil else { return }
+        let current = ticket
+        let subject = quoteSubject
+        quoted = Counted(subject: subject, quote: .counting)
         if debounce > .zero {
             try? await Task.sleep(for: debounce)
         }
-        guard context.isCurrent(), !Task.isCancelled, ticket == current else { return }
-        let result = await count(employeeID, range.start, range.end)
-        guard context.isCurrent(), !Task.isCancelled, ticket == current else { return }
+        guard context.isCurrent(), !Task.isCancelled, ticket == current, quoteSubject == subject else { return }
+        let result = await count(subject.employee, subject.start, subject.end)
+        guard context.isCurrent(), !Task.isCancelled, ticket == current, quoteSubject == subject else { return }
         switch result {
-        case let .success(value):
+        case let .success(value) where value.startDate == subject.start.key && value.endDate == subject.end.key
+            && value.workdays >= 0 && value.standardWeekendDays >= 0:
             quoted?.quote = .ready(value)
+        case .success:
+            quoted?.quote = .failed(APIProblem(.unreachable))
         case let .failure(problem):
             context.noteEmployeeProblem(problem)
             quoted?.quote = .failed(problem)
@@ -152,15 +250,18 @@ public class LeaveDraft {
 
     /// Asks again for the count and the balance, for when the server says they moved.
     func recount() async {
-        quoted = nil
+        let subject = quoteSubject
+        invalidateQuote()
+        invalidateBalances()
         await loadQuote(debounce: .zero)
+        guard context.isCurrent(), quoteSubject == subject else { return }
         await loadBalances()
     }
 
     func retireDraft() {
-        ticket = UUID()
-        quoted = nil
-        balances = LiveLoad()
+        invalidateQuote()
+        invalidateBalances()
+        selectionChanged()
         reason = ""
         typeID = nil
     }
@@ -170,7 +271,7 @@ public class LeaveDraft {
         reason = ""
         start = today.nextLikelyWorkday
         end = start
-        quoted = nil
+        invalidateQuote()
     }
 }
 

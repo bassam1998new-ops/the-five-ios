@@ -91,7 +91,8 @@ struct DinaPresentationTests {
         await hub.load()
         let saved = try #require(hub.conversations.value?.first)
         await hub.chat.open(saved.id)
-        let mine = try #require(hub.chat.entries.first(where: \.mine))
+        let mineCandidate = hub.chat.entries.first { $0.mine }
+        let mine = try #require(mineCandidate)
         let answer = try #require(hub.chat.entries.first { !$0.mine })
         #expect(hub.chat.copyableText(mine) == nil)
         #expect(hub.chat.copyableText(answer) == answer.text)
@@ -133,7 +134,8 @@ struct DinaPresentationTests {
         await hub.load()
         let files = hub.files
         await files.load()
-        let ready = try #require(files.files.value?.first(where: \.canPreview))
+        let readyCandidate = files.files.value?.first { $0.canPreview }
+        let ready = try #require(readyCandidate)
         await files.open(ready)
         let previousURL = try #require(files.previewURL)
         #expect(FileManager.default.fileExists(atPath: previousURL.path))

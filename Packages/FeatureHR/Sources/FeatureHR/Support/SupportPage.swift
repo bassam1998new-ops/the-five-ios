@@ -15,11 +15,19 @@ struct SupportPage: View {
         WorkCopy(language: model.context.language, table: "Support")
     }
 
+    private var addTitle: String {
+        if model.isSendingTicket { return copy.shared("saving") }
+        return model.hasUnconfirmedTicket ? copy.shared("write.retrySame") : copy("add")
+    }
+
     var body: some View {
         List {
             Section {
-                FiveButton(copy("add"), systemName: "plus") {
-                    form = SupportFormModel(context: model.context, reload: model.load)
+                FiveButton(
+                    addTitle, isDisabled: model.isSendingTicket || !model.context.has(.support),
+                    systemName: model.hasUnconfirmedTicket ? "arrow.clockwise" : "plus"
+                ) {
+                    form = model.formForNewTicket()
                 }
                 .accessibilityIdentifier("support-add")
             }
@@ -50,8 +58,12 @@ struct SupportPage: View {
         .navigationDestination(item: $selected) { id in
             SupportTicketView(model: model.threadModel(id: id), copy: copy)
         }
-        .sheet(item: $form) { form in
-            SupportFormSheet(model: form, copy: copy) { self.form = nil }
+        .sheet(item: $form) { shown in
+            SupportFormSheet(model: shown, copy: copy) {
+                guard form === shown else { return }
+                model.dismissForm(shown)
+                form = nil
+            }
         }
     }
 

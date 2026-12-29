@@ -89,6 +89,14 @@ public struct PayrollLine: Sendable, Equatable, Identifiable {
     public let note: String?
 }
 
+enum PayrollCalculationTruth {
+    static func isCurrent(inputVersion: Int, calculationVersion: Int?, state: String) -> Bool {
+        guard let calculationVersion else { return false }
+        return (1 ... 9_007_199_254_740_991).contains(inputVersion)
+            && calculationVersion == inputVersion && state == "current"
+    }
+}
+
 public struct PayrollRunDetail: Sendable, Equatable, Identifiable {
     public let id: UUID
     public let period: String
@@ -110,6 +118,13 @@ public struct PayrollRunDetail: Sendable, Equatable, Identifiable {
     public let people: Int
     public let totals: PayrollAmounts
     public let lines: [PayrollLine]
+
+    /// The current input version was actually calculated; a stale/failed/null version is not a receipt.
+    public var hasCurrentCalculation: Bool {
+        PayrollCalculationTruth.isCurrent(
+            inputVersion: inputVersion, calculationVersion: calculationVersion, state: calculationState
+        )
+    }
 }
 
 public enum PayrollDeliveryStatus: Sendable, Equatable {

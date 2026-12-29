@@ -15,14 +15,29 @@ struct PayrollChangeNotice: View {
         switch model.change.phase {
         case .idle, .sending:
             if model.isChangeFound {
-                done
+                observedResult
             }
         case .confirmed, .savedEarlier:
-            done
+            observedResult
         case let .refused(problem):
             PayrollRefusal(problem: problem, copy: copy)
         case .unconfirmed:
             unconfirmed
+        }
+    }
+
+    @ViewBuilder
+    private var observedResult: some View {
+        if model.changeKind != .calculate || model.calculationResultIsCurrent {
+            done
+        } else {
+            // An old saved action is not evidence that today's inputs are calculated.
+            Button(copy("calculate.check")) {
+                Task { await model.load() }
+            }
+            .disabled(model.isBusy)
+            .frame(minHeight: CGFloat.five.minTapTarget)
+            .accessibilityIdentifier("payroll-change-check")
         }
     }
 

@@ -198,11 +198,37 @@ struct PeopleAccessAndSearchTests {
         await page.server.failNext("/v1/access-requests", .answerLost)
         await model.send()
         #expect(model.isLocked)
-        #expect(await model.write.retry()?.section == "reports")
+        let retry = await model.write.retry()
+        #expect(retry == nil)
+        #expect(model.write.isSaved && model.receipt == nil, "the stored answer confirms without invented details")
         await model.load()
         #expect(model.pending.value?.map(\.section) == ["reports"])
         #expect(!model.choices.contains("reports"))
-        #expect(await page.server.requests.count { $0 == "POST /v1/access-requests" } == 1)
+        #expect(await page.server.requests.count { $0 == "POST /v1/access-requests" } == 2)
+        let keys = await page.server.writeKeys
+        #expect(keys.count == 2 && Set(keys).count == 1)
+    }
+
+    @Test func anotherPendingRequestIsNotTheLostOriginal() async throws {
+        let page = try await StaffPage(.lead)
+        let model = try AccessRequestsModel(context: page.context)
+        await model.load()
+        model.section = "reports"
+        model.note = "Original request"
+        await page.server.failNext("/v1/access-requests", .offline)
+        await model.send()
+        #expect(model.isLocked)
+
+        // A different, successful action on the same account/section is not a receipt for the first.
+        let other = await model.context.api.createAccessRequest(
+            model.context.scope, key: UUID(), AccessAskDraft(section: "reports", note: "Other request")
+        )
+        _ = try other.get()
+        await model.send()
+        #expect(model.receipt == nil && !model.write.isSaved)
+        #expect(model.pending.value?.first?.note == "Other request")
+        let keys = await page.server.writeKeys
+        #expect(keys.count == 3 && keys.first == keys.last && Set(keys).count == 2)
     }
 
     @Test func aDualAdmittedPaidPayrollRouteDoesNotOfferDuplicateAccessRequests() async throws {

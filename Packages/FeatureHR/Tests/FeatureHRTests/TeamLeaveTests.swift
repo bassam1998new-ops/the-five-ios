@@ -53,6 +53,103 @@ struct TeamLeaveTests {
         #expect(model.write.isSaved)
     }
 
+    @Test func changingColleagueWithTheSameYearAndDatesClearsBothProofsAndOverride() async throws {
+        let (model, signedIn) = try await recording()
+        try await choose(model, daysFromNow: 100, length: 60)
+        #expect(model.draft.isOverBalance)
+        model.draft.reason = "Note for the first colleague"
+        model.overrideNote = "Reason for the first colleague"
+        let old = try #require(model.review)
+        #expect(old.record.leave.reason == "Note for the first colleague")
+        let first = try #require(model.draft.employeeID)
+        let second = try #require(model.people.value?.recordable.first { $0.id != first }).id
+        #expect(model.draft.balance != nil && model.draft.workdays != nil)
+
+        model.draft.employeeID = second
+        #expect(model.draft.start.key == old.record.leave.startDate && model.draft.end.key == old.record.leave.endDate)
+        #expect(model.draft.workdays == nil && model.draft.balance == nil)
+        #expect(model.draft.balances.value == nil && !model.draft.hasCurrentBalances)
+        #expect(!model.isOverBalance && model.overrideNote.isEmpty && model.record == nil)
+        #expect(model.draft.reason.isEmpty)
+        await model.send(reviewed: old)
+        #expect(await signedIn.server.writeKeys.isEmpty)
+
+        await model.draft.loadQuote(debounce: .zero)
+        await model.draft.loadBalances()
+        #expect(model.draft.hasCurrentBalances && model.draft.balance != nil)
+        if model.isOverBalance { model.overrideNote = "Reason for the second colleague" }
+        let current = try #require(model.review)
+        #expect(current.record.employeeID == second && current != old)
+        #expect(current.record.leave.reason == nil)
+        // Even after B has fresh proof, the original A confirmation cannot dispatch B.
+        await model.send(reviewed: old)
+        #expect(await signedIn.server.writeKeys.isEmpty)
+        await model.send(reviewed: current)
+        #expect(model.write.isSaved)
+        #expect(await signedIn.server.writeKeys.count == 1)
+    }
+
+    @Test func lateFirstColleagueAnswersCannotRepairTheSecondColleaguesFailedReads() async throws {
+        let (model, signedIn) = try await recording()
+        try await choose(model, daysFromNow: 100, length: 6)
+        let first = try #require(model.draft.employeeID)
+        let second = try #require(model.people.value?.recordable.first { $0.id != first }).id
+        let workdaysHold = PreviewResponseHold()
+        let balancesHold = PreviewResponseHold()
+        await signedIn.server.failNext("/v1/leave/team/workdays", .held(workdaysHold))
+        await signedIn.server.failNext("/v1/leave/team/balances", .held(balancesHold))
+        let counting = Task { await model.draft.loadQuote(debounce: .zero) }
+        let balancing = Task { await model.draft.loadBalances() }
+        defer {
+            counting.cancel()
+            balancing.cancel()
+            Task {
+                await workdaysHold.release()
+                await balancesHold.release()
+            }
+        }
+        #expect(await workdaysHold.waitForArrival())
+        #expect(await balancesHold.waitForArrival())
+
+        model.draft.employeeID = second
+        await signedIn.server.failNext("/v1/leave/team/workdays", .offline)
+        await signedIn.server.failNext("/v1/leave/team/balances", .offline)
+        await model.draft.loadQuote(debounce: .zero)
+        await model.draft.loadBalances()
+        #expect(model.draft.workdays == nil && model.balanceProblem?.kind == .unreachable)
+        #expect(model.draft.balance == nil && model.record == nil)
+
+        await workdaysHold.release()
+        await balancesHold.release()
+        await counting.value
+        await balancing.value
+        #expect(model.draft.employeeID == second && model.draft.workdays == nil)
+        #expect(model.draft.balance == nil && model.draft.balances.value == nil && !model.draft.hasCurrentBalances)
+        #expect(model.balanceProblem?.kind == .unreachable && model.record == nil)
+        await model.send()
+        #expect(await signedIn.server.writeKeys.isEmpty)
+    }
+
+    @Test func sameSubjectYearChangesAndAbaSelectionRequireNewProof() async throws {
+        let (model, signedIn) = try await recording()
+        try await choose(model, daysFromNow: 100, length: 6)
+        let old = try #require(model.review)
+        let first = try #require(model.draft.employeeID)
+        let second = try #require(model.people.value?.recordable.first { $0.id != first }).id
+        model.draft.employeeID = second
+        model.draft.employeeID = first
+        #expect(model.draft.workdays == nil && model.draft.balance == nil && model.record == nil)
+        await model.draft.loadQuote(debounce: .zero)
+        await model.draft.loadBalances()
+        #expect(model.review?.record == old.record && model.review?.stamp != old.stamp)
+        await model.send(reviewed: old)
+        #expect(await signedIn.server.writeKeys.isEmpty)
+
+        model.draft.start = model.draft.start.adding(days: 370)
+        #expect(model.draft.workdays == nil && model.draft.balance == nil)
+        #expect(model.draft.balances.value == nil && model.record == nil)
+    }
+
     @Test func aLostAnswerIsCheckedWithTheSameKey() async throws {
         let (model, signedIn) = try await recording()
         try await choose(model, daysFromNow: 100)

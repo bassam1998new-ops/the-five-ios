@@ -14,11 +14,36 @@ final class SupportModel {
     @ObservationIgnored private var nextOffset = 0
     /// Kept by case, so a reply still waiting to be checked survives leaving its page.
     @ObservationIgnored private var threads: [UUID: SupportThreadModel] = [:]
+    /// A sheet can close without losing an action whose answer has not arrived.
+    private(set) var currentForm: SupportFormModel?
 
     init(context: HRFeatureContext) {
         self.context = context
         access = context.businessAccess(.support)
         context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    var isSendingTicket: Bool {
+        currentForm?.isSending == true
+    }
+
+    var hasUnconfirmedTicket: Bool {
+        currentForm?.write.phase == .unconfirmed
+    }
+
+    func formForNewTicket() -> SupportFormModel? {
+        guard context.has(.support) else { return nil }
+        if let currentForm, currentForm.hasPendingAction { return currentForm }
+        currentForm?.retire()
+        let form = SupportFormModel(context: context) { [weak self] in await self?.load() }
+        currentForm = form
+        return form
+    }
+
+    func dismissForm(_ form: SupportFormModel) {
+        guard currentForm === form, !form.hasPendingAction else { return }
+        form.retire()
+        currentForm = nil
     }
 
     func threadModel(for ticket: SupportTicket) -> SupportThreadModel {
@@ -109,6 +134,8 @@ final class SupportModel {
         nextOffset = 0
         tickets.retire(APIProblem(.notAvailable))
         retireThreads()
+        currentForm?.retire()
+        currentForm = nil
         isLoadingMore = false
         moreProblem = nil
     }
@@ -118,19 +145,59 @@ final class SupportModel {
 @Observable
 final class SupportFormModel: Identifiable {
     let context: HRFeatureContext
-    private(set) var write = OnceWrite()
+    let write = OnceWrite()
     @ObservationIgnored private let access: BusinessPageAccess
-    var subject = ""
-    var body = ""
-    var kind = SupportKind.bug
-    var severity = SupportSeverity.normal
+    private var retired = false
+    private var submitting = false
+    private var completed = false
+    private var draftSubject = ""
+    private var draftBody = ""
+    private var draftKind = SupportKind.bug
+    private var draftSeverity = SupportSeverity.normal
     private let reload: @MainActor () async -> Void
+
+    /// SwiftUI can deliver a field change after a form was locked; keep its displayed draft exact too.
+    var subject: String {
+        get { draftSubject }
+        set { if canEditDraft { draftSubject = newValue } }
+    }
+
+    var body: String {
+        get { draftBody }
+        set { if canEditDraft { draftBody = newValue } }
+    }
+
+    var kind: SupportKind {
+        get { draftKind }
+        set { if canEditDraft { draftKind = newValue } }
+    }
+
+    var severity: SupportSeverity {
+        get { draftSeverity }
+        set { if canEditDraft { draftSeverity = newValue } }
+    }
 
     init(context: HRFeatureContext, reload: @escaping @MainActor () async -> Void) {
         self.context = context
         self.reload = reload
         access = context.businessAccess(.support)
         context.onRetirement { [weak self] in self?.retire() }
+    }
+
+    var isAdmitted: Bool {
+        !retired && context.has(.support)
+    }
+
+    var isSending: Bool {
+        submitting || write.isSending
+    }
+
+    var hasPendingAction: Bool {
+        isSending || write.phase == .unconfirmed
+    }
+
+    private var canEditDraft: Bool {
+        isAdmitted && !submitting && !completed && !write.isLocked && !write.savedEarlier
     }
 
     /// The server says what is too short or too long.
@@ -142,26 +209,30 @@ final class SupportFormModel: Identifiable {
     }
 
     func save() async -> Bool {
-        guard context.has(.support), !write.isLocked else { return false }
-        let sending = write
+        guard canEditDraft else { return false }
+        submitting = true
+        defer { submitting = false }
         let request = request
-        let submit: @MainActor () async -> Result<UUID, APIProblem> = { [access] in
-            await access.createSupportTicket(request)
+        let saved: UUID? = await write.runReviewed(context, reload: reload) { [weak self, access] key in
+            guard self?.isAdmitted == true else { return .failure(APIProblem(.signedOut)) }
+            let result = await access.createSupportTicket(key: key, request)
+            if case let .failure(problem) = result, problem.kind == .keyReused {
+                // A key conflict does not establish whether the earlier, possibly saved intent exists.
+                return .failure(APIProblem(.outcomeUnknown))
+            }
+            return result
         }
-        let saved: UUID? = await sending.run(
-            context, reload: { [weak self] in
-                guard let self, context.has(.support), write === sending else { return }
-                await reload()
-            }, submit
-        )
-        return context.has(.support) && write === sending && !Task.isCancelled && saved != nil
+        guard isAdmitted else { return false }
+        if saved != nil { completed = true }
+        return completed && !Task.isCancelled
     }
 
-    private func retire() {
-        write = OnceWrite()
-        subject = ""
-        body = ""
-        kind = .bug
-        severity = .normal
+    func retire() {
+        retired = true
+        write.retireReviewed()
+        draftSubject = ""
+        draftBody = ""
+        draftKind = .bug
+        draftSeverity = .normal
     }
 }

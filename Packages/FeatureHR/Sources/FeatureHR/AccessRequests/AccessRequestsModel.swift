@@ -23,23 +23,17 @@ public final class AccessRequestsModel {
         self.context = context
         let api = context.api
         let scope = context.scope
-        var sent: Set<UUID> = []
         write = SafeWrite { draft, key in
-            // The server takes no retry key, so a second send first looks for the first one.
-            if sent.contains(key) {
-                switch await api.pendingAccessRequests(scope) {
-                case let .success(items):
-                    if let item = items.first(where: { $0.section == draft.section }) {
-                        return .success(AccessRequestReceipt(
-                            id: item.id, section: item.section, grantorCount: item.grantorCount
-                        ))
-                    }
-                case .failure:
-                    return .failure(APIProblem(.unreachable))
-                }
+            guard context.isCurrent() else { return .failure(APIProblem(.notAvailable)) }
+            return await api.createAccessRequest(scope, key: key, draft) {
+                context.isCurrent()
             }
-            sent.insert(key)
-            return await api.createAccessRequest(scope, draft)
+        }
+        context.onRetirement { [weak self] in
+            self?.write.retire()
+            self?.pending.retire()
+            self?.section = nil
+            self?.note = ""
         }
     }
 
@@ -50,6 +44,7 @@ public final class AccessRequestsModel {
 
     public var choices: [String] {
         let waiting = Set((pending.value ?? []).map(\.section))
+        guard context.isCurrent() else { return [] }
         return Self.sections.filter { !opensPage($0) && !waiting.contains($0.rawValue) }.map(\.rawValue)
     }
 
@@ -80,16 +75,20 @@ public final class AccessRequestsModel {
     }
 
     public func load() async {
+        guard context.isCurrent() else { return }
         // A 403 here only hides the card, so it is not a sign the account's access changed.
         let problem = await pending.load { await context.api.pendingAccessRequests(context.scope) }
+        guard context.isCurrent() else { return }
         if let problem, [.signedOut, .updateRequired].contains(problem.kind) {
             context.report(problem)
         }
     }
 
     public func send() async {
-        guard let next = write.unconfirmedDraft ?? draft else { return }
-        if await write.send(next) != nil {
+        guard context.isCurrent(), let next = write.unconfirmedDraft ?? draft else { return }
+        await write.send(next)
+        guard context.isCurrent() else { return }
+        if write.isSaved {
             await load()
         } else if case let .refused(problem) = write.phase {
             context.noteEmployeeProblem(problem)
@@ -101,7 +100,7 @@ public final class AccessRequestsModel {
 
     public func reset() {
         guard !isLocked else { return }
-        if receipt != nil {
+        if write.isSaved {
             section = nil
             note = ""
         }

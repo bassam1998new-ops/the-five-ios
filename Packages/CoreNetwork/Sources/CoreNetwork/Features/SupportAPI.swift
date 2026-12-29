@@ -128,15 +128,24 @@ public extension LiveAPI {
         }
     }
 
-    func createSupportTicket(_ scope: SessionScope, _ request: SupportRequest) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
-            let data = try await client.createSupportTicket(
-                headers: .init(Idempotency_hyphen_Key: key),
+    func createSupportTicket(
+        _ scope: SessionScope, key: UUID, _ request: SupportRequest
+    ) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let response = try await client.createSupportTicket(
+                headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(
                     subject: request.subject, body: request.body, kind: request.kind.rawValue,
                     severity: request.severity.rawValue
                 ))
-            ).created.body.json.data
+            ).created.body.json
+            let data = response.data
+            // A full creation receipt must describe this exact submitted ticket, not another visible case.
+            guard response.ok, let reporter = UUID(uuidString: scope.userID),
+                  try data.reporterId.map(employeeUUID) == reporter,
+                  data.subject == request.subject, data.body == request.body,
+                  data.kind == request.kind.rawValue, data.severity == request.severity.rawValue
+            else { throw APIProblem(.outcomeUnknown) }
             return try AttendanceWire.id(data.id)
         }
     }

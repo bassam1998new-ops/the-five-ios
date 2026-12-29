@@ -10,7 +10,7 @@ private struct FakeMedia: ProofConverting {
         result
     }
 
-    func mp4(at _: URL) async -> Result<Data, ProofFault> {
+    func mp4(at _: URL, using _: ProofFileLease) async -> Result<Data, ProofFault> {
         result
     }
 }
@@ -41,19 +41,26 @@ struct ProofMediaTests {
         #expect(large == .failure(.videoTooLarge))
     }
 
+    private func choosePhoto(_ model: CorrectionProofModel) async throws {
+        let ticket = try #require(model.beginSelection(.photo, source: .files))
+        try #require(model.claim(ticket))
+        let file = try PrivateProofCopies.owner.store(Data([1]), extension: "heic", for: ticket.files)
+        await model.choose(.success(file), for: ticket)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+    }
+
     @Test func aChosenFileIsSentOnlyWhenItCanBeMadeToFit() async throws {
         let page = try await EmployeePage(.employee, including: [.correctionProof])
-        let file = URL(fileURLWithPath: "/sample.heic")
         let refused = try MyAttendanceModel(context: page.context, media: FakeMedia(result: .failure(.unreadable)))
         await refused.loadCorrections()
         let id = try #require(refused.corrections.value?.first { $0.evidence != nil }?.id)
-        await refused.proof(for: id).choose(file, for: .photo)
+        try await choosePhoto(refused.proof(for: id))
         #expect(refused.proof(for: id).phase == .rejected("proof.unreadable"))
         #expect(await page.server.requests.allSatisfy { !$0.hasSuffix("/evidence") })
 
         let taken = try MyAttendanceModel(context: page.context, media: FakeMedia(result: .success(Data([1]))))
         await taken.loadCorrections()
-        await taken.proof(for: id).choose(file, for: .photo)
+        try await choosePhoto(taken.proof(for: id))
         #expect(taken.corrections.value?.first { $0.id == id }?.evidence?.received == [.photo])
     }
 }

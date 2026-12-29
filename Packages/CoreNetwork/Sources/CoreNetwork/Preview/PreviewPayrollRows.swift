@@ -36,7 +36,8 @@ extension PreviewPayroll {
             "approvedAt": approver == nil ? .null : .string(PreviewClock.instant(-19)),
             "paidAt": status == "paid" ? .string(PreviewClock.instant(-18)) : .null,
             "createdAt": .string(PreviewClock.instant(-25)), "updatedAt": .string(PreviewClock.instant(-18)),
-            "archived": false, "calculationVersion": 1,
+            "archived": false, "inputVersion": 1, "calculationVersion": 1,
+            "calculationState": "current", "calculatedAt": .string(PreviewClock.instant(-21)),
         ]
     }
 
@@ -57,7 +58,15 @@ extension PreviewPayroll {
             let staff = PreviewPeople.rows(&state)
             state.tables["payrollItems-" + id] = staff.prefix(3).enumerated().map { item($0.offset, $0.element, id) }
         }
-        all[index]["calculationVersion"] = .number((all[index]["calculationVersion"].double ?? 0) + 1)
+        // A calculation saves the current input version; only an input edit advances it.
+        // Keep the sample timestamp monotonic without a sleep or wall-clock timing dependency.
+        let input = all[index]["inputVersion"].double ?? 1
+        let previous = all[index]["calculatedAt"].text.flatMap { try? employeeInstant($0) }
+        let now = Date()
+        let calculatedAt = max(now, previous?.addingTimeInterval(1) ?? now)
+        all[index]["calculationVersion"] = .number(input)
+        all[index]["calculationState"] = "current"
+        all[index]["calculatedAt"] = .string(calculatedAt.formatted(.iso8601))
         state.tables["payrollRuns"] = all
         state.tables["payrollChanges", default: []].append(.string(key))
         return detail(id, &state)

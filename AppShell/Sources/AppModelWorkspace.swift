@@ -52,12 +52,15 @@ struct Workspace: Identifiable, Equatable {
         scope == snapshot.scope && features == snapshot.features
             && authorityRevision == snapshot.authorityRevision
             && employeeID == snapshot.employeeID && organizationName == snapshot.organizationName
+            && entitlements.hasSameGrants(as: snapshot.entitlements)
     }
 }
 
 extension SessionState {
     var isAuthorized: Bool {
-        if case .authorized = self { return true }
+        if case .authorized = self {
+            return true
+        }
         return false
     }
 }
@@ -149,7 +152,9 @@ extension AppModel {
             lifetimes.begin(workspace: workspace, space: space, destinations: destinations(in: workspace, space: space))
         }
         chosenSpace = (account(workspace), space)
-        if space == .employee { publishPayslipAvailability(in: workspace) }
+        if space == .employee {
+            publishPayslipAvailability(in: workspace)
+        }
     }
 
     /// Changes space, then opens a page there.
@@ -193,7 +198,9 @@ extension AppModel {
                 pendingPayslip = nil
                 selectedPayslip = nil
             }
-            if pendingManagementRequest?.destination != destination { pendingManagementRequest = nil }
+            if pendingManagementRequest?.destination != destination {
+                pendingManagementRequest = nil
+            }
         }
         lifetimes.select(destination, renew: renew)
         return true
@@ -252,7 +259,9 @@ final class WorkspaceFeatureLifetimes {
         page = destination == nil ? nil : HRFeatureRetirement()
     }
 
-    var selectedDestination: HRSpaceDestination? { route }
+    var selectedDestination: HRSpaceDestination? {
+        route
+    }
 
     func token(workspace: UUID, space: HRSpace, destination: HRSpaceDestination?) -> HRFeatureRetirement? {
         guard workspaceID == workspace, self.space == space else { return nil }
