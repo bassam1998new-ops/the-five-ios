@@ -34,7 +34,10 @@ struct CandidateDetailView: View {
             StageMoveNotices(model: model, language: language)
             InterviewNotice(model: model.interviews, language: language)
             if detail == nil || model.detail.problem != nil {
-                LiveStateView(model.detail, language: language, retry: { await model.open(id) }, content: { _ in
+                LiveStateView(model.detail, language: language, retry: {
+                    await model.open(id)
+                    await cv.activateIfNeeded()
+                }, content: { _ in
                     EmptyView()
                 })
             }
@@ -57,15 +60,17 @@ struct CandidateDetailView: View {
                 CandidateNotesSection(model: record, language: language)
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("candidate.title"))
         .task {
             await model.open(id)
             await record.load()
-            await cv.activate()
+            await cv.activateIfNeeded()
         }
         .refreshable {
             await model.open(id, fresh: false)
-            await cv.activate()
+            await cv.activateIfNeeded()
         }
         .quickLookPreview(Bindable(cv).previewURL)
         .onDisappear { model.pauseCV(id) }
@@ -88,9 +93,14 @@ struct CandidateDetailView: View {
 
     private func about(_ candidate: HiringCandidate) -> some View {
         Section {
-            Text(candidate.name)
-                .font(Font.five.headline)
-                .accessibilityAddTraits(.isHeader)
+            FiveRecordRow(
+                candidate.name, leading: BoardRecordPresentation.leading(candidate.name)
+            ) {
+                if candidate.isWarm {
+                    FiveStatusBadge(accent: copy("candidate.warm"))
+                }
+            }
+            .accessibilityAddTraits(.isHeader)
             if candidate.isArchived {
                 HiringNote(copy("candidate.isArchived"), symbol: "archivebox")
             }
@@ -173,6 +183,9 @@ struct CandidateDetailView: View {
             .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityLabel(copy.format("offer.openRole", role))
             .accessibilityIdentifier("candidate-offer-\(application.id.uuidString.lowercased())")
+            if !candidate.isArchived, !application.isArchived, model.context.has(.hiring) {
+                stageHistoryLink(candidate, application: application, role: role)
+            }
             if model.interviews.list.value != nil, model.interviews.list.problem == nil {
                 NavigationLink(copy("interviews.title")) {
                     ApplicationInterviewsPage(
@@ -193,6 +206,20 @@ struct CandidateDetailView: View {
         .frame(minHeight: CGFloat.five.minTapTarget)
         .accessibilityIdentifier("candidate-scorecards")
         applicationActions(candidate, application)
+    }
+
+    private func stageHistoryLink(
+        _ candidate: HiringCandidate, application: HiringApplication, role: String
+    ) -> some View {
+        NavigationLink(copy("stageHistory.title")) {
+            ApplicationStageHistoryPage(
+                parent: model, selection: ApplicationStageSelection(candidate: candidate, application: application),
+                language: language
+            )
+        }
+        .frame(minHeight: CGFloat.five.minTapTarget)
+        .accessibilityLabel(copy.format("stageHistory.open", role))
+        .accessibilityIdentifier("candidate-stage-history-\(application.id.uuidString.lowercased())")
     }
 
     @ViewBuilder

@@ -24,6 +24,9 @@ struct CandidateIntakeView: View {
                 }
                 sendSection
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("intake.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

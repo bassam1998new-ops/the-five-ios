@@ -27,6 +27,23 @@ private struct WrongEmployeeLeaveTransport: ClientTransport {
 
 @Suite("Person-specific leave wire identity")
 struct PersonLeaveScopeTests {
+    @Test func missingOrUnrecordableColleagueCannotBecomeAnEmptyAuthoritativeBalance() async throws {
+        let owner = try await SignedIn(.owner)
+        let team = try await owner.api.teamLeaveBalances(owner.scope, year: 2026).get()
+        let known = try #require(team.recordable.first)
+        #expect(team.recordableBalances(of: known.id)?.items == known.balances)
+        let unknown = UUID()
+        #expect(team.people.allSatisfy { $0.id != unknown })
+        #expect(team.recordableBalances(of: unknown) == nil)
+
+        let server = PreviewServer()
+        await server.setReach("people", "none", for: .lead)
+        let lead = try await SignedIn(.lead, server: server)
+        let notAllowed = try await lead.api.teamLeaveBalances(lead.scope, year: 2026).get()
+        #expect(!notAllowed.people.isEmpty && notAllowed.recordable.isEmpty)
+        #expect(notAllowed.people.allSatisfy { notAllowed.recordableBalances(of: $0.id) == nil })
+    }
+
     @Test(arguments: [nil, "00000000-0000-4000-8000-000000000202"] as [String?])
     func aDifferentOrMissingEmployeeNeverAppearsInTheSelectedRecord(employee: String?) async throws {
         let owner = try await SignedIn(.owner)

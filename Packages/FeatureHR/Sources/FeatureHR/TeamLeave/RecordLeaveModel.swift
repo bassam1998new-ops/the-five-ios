@@ -6,6 +6,12 @@ import Observation
 @MainActor
 @Observable
 final class RecordLeaveModel {
+    struct Review: Equatable {
+        let record: TeamLeaveRecord
+        let stamp: LeaveDraft.ReviewStamp
+        let name: String
+    }
+
     let context: HRFeatureContext
     let draft: LeaveDraft
     private(set) var people = LiveLoad<TeamLeaveBalances>()
@@ -17,7 +23,7 @@ final class RecordLeaveModel {
 
     init(context: HRFeatureContext, today: LeaveDay = .today()) {
         self.context = context
-        draft = LeaveDraft(
+        let draft = LeaveDraft(
             context: context, today: today, limits: nil,
             count: { employee, start, end in
                 guard let employee else { return .failure(APIProblem(.invalid)) }
@@ -26,12 +32,27 @@ final class RecordLeaveModel {
                 )
             },
             balances: { employee, year in
-                await context.managementAPI.teamLeaveBalances(context.scope, year: year)
-                    .map { $0.balances(of: employee) }
+                guard let employee else { return .failure(APIProblem(.invalid)) }
+                return await context.managementAPI.teamLeaveBalances(context.scope, year: year)
+                    .flatMap { team in
+                        guard let balance = team.recordableBalances(of: employee) else {
+                            return .failure(APIProblem(.notAvailable))
+                        }
+                        return .success(balance)
+                    }
             }
         )
+        self.draft = draft
         write = SafeWrite { record, key in
-            await context.managementAPI.recordLeave(context.scope, key: key, record)
+            await context.managementAPI.recordLeave(context.scope, key: key, record) {
+                context.isCurrent() && draft.employeeID == record.employeeID
+                    && draft.typeID == record.leave.typeID && draft.start.key == record.leave.startDate
+                    && draft.end.key == record.leave.endDate
+            }
+        }
+        draft.onSelectionChanged = { [weak self] in
+            self?.overrideNote = ""
+            self?.clearRefusal()
         }
         context.onRetirement { [weak self] in self?.retire() }
     }
@@ -41,9 +62,7 @@ final class RecordLeaveModel {
         people = LiveLoad()
         types = LiveLoad()
         draft.employeeID = nil
-        draft.typeID = nil
-        draft.reason = ""
-        draft.balances.retire()
+        draft.retireDraft()
         overrideNote = ""
         scheduleChanged = false
     }
@@ -60,27 +79,49 @@ final class RecordLeaveModel {
         write.isSending || write.unconfirmedDraft != nil
     }
 
-    /// Nil until the form can be sent. More than is left needs a written reason.
+    private var selectedType: LeaveType? {
+        types.value?.first { $0.id == draft.typeID }
+    }
+
+    var balanceProblem: APIProblem? {
+        if let problem = draft.balances.problem { return problem }
+        if draft.hasCurrentBalances, selectedType?.paid == true, draft.balance == nil {
+            return APIProblem(.unreachable)
+        }
+        return nil
+    }
+
+    var isOverBalance: Bool {
+        selectedType?.paid == true && draft.hasCurrentBalances && draft.isOverBalance
+    }
+
+    /// Nil until the exact current workday quote and eligible colleague's balance are known.
+    /// Paid types require a matching balance; unpaid types legitimately have no balance line.
     var record: TeamLeaveRecord? {
-        guard context.isCurrent(), let employee = draft.employeeID, let type = draft.typeID, draft.dateProblem == nil,
+        guard context.isCurrent(), let employee = draft.employeeID, let type = selectedType, draft.dateProblem == nil,
               people.problem == nil, !people.isLoading, types.problem == nil, !types.isLoading,
               people.value?.recordable.contains(where: { $0.id == employee }) == true,
-              types.value?.contains(where: { $0.id == type }) == true,
+              draft.hasCurrentBalances, !type.paid || draft.balance != nil,
               let workdays = draft.workdays, workdays.workdays > 0, draft.reason.count <= LeaveDraft.reasonLimit
         else { return nil }
         let override = overrideNote.trimmingCharacters(in: .whitespacesAndNewlines)
-        if draft.isOverBalance, override.isEmpty || override.count > LeaveDraft.reasonLimit {
+        if isOverBalance, override.isEmpty || override.count > LeaveDraft.reasonLimit {
             return nil
         }
         let note = draft.reason.trimmingCharacters(in: .whitespacesAndNewlines)
         return TeamLeaveRecord(
             employeeID: employee,
             leave: LeaveSubmission(
-                typeID: type, startDate: draft.start.key, endDate: draft.end.key,
+                typeID: type.id, startDate: draft.start.key, endDate: draft.end.key,
                 reason: note.isEmpty ? nil : note, workdays: workdays.workdays, revision: workdays.revision
             ),
-            overrideNote: draft.isOverBalance ? override : nil
+            overrideNote: isOverBalance ? override : nil
         )
+    }
+
+    var review: Review? {
+        guard let record, let stamp = draft.reviewStamp else { return nil }
+        return Review(record: record, stamp: stamp, name: personName)
     }
 
     var personName: String {
@@ -97,8 +138,11 @@ final class RecordLeaveModel {
         draft.chooseDefaultType(types.value ?? [])
     }
 
-    func send() async {
+    func send(reviewed: Review? = nil) async {
         guard context.isCurrent(), let next = write.unconfirmedDraft ?? record else { return }
+        if let reviewed {
+            guard write.unconfirmedDraft == nil, review == reviewed else { return }
+        }
         scheduleChanged = false
         await write.send(next)
         guard case let .refused(problem) = write.phase else { return }

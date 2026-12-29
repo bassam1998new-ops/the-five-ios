@@ -60,6 +60,54 @@ struct PeopleAPITests {
         #expect(await api.people(me.scope, PeopleQuery(), limit: 50, offset: 0).problem?.kind == .unreachable)
     }
 
+    @Test func anUnkeyedInvitationNeverRepeatsAfterAnUnauthorizedReply() async throws {
+        let me = try await SignedIn(.owner)
+        let newcomer = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000250"))
+        await me.server.failNext("/invite", .refused(status: 401, code: "signed_out"))
+        let result = await me.api.invitePerson(me.scope, id: newcomer, .email)
+        #expect(result.problem?.kind == .signedOut)
+        let posts = await me.server.requests.count { $0.hasPrefix("POST") && $0.hasSuffix("/invite") }
+        #expect(posts == 1)
+        #expect(await me.server.writeKeys.isEmpty)
+    }
+
+    @Test func invitationStatusAndReceiptMustBelongToTheCurrentOrganizationAndPerson() async throws {
+        let me = try await SignedIn(.owner)
+        let person = try #require(UUID(uuidString: id))
+        let organization = me.scope.organizationID
+        let foreign = "00000000-0000-4000-8000-000000009999"
+        let can = #""status":"invited_pending","can":{"invite":true,"resetSignIn":false,"removeAccess":true}"#
+        let same = me.answeringPeople(#"{"orgId":"\#(organization)","employeeId":"\#(id)",\#(can)}"#)
+        #expect(try await same.personSignIn(me.scope, id: person).get().status == .invited)
+        let wrongOrg = me.answeringPeople(#"{"orgId":"\#(foreign)","employeeId":"\#(id)",\#(can)}"#)
+        #expect(await wrongOrg.personSignIn(me.scope, id: person).problem?.kind == .unreachable)
+        let wrongPerson = me.answeringPeople(#"{"orgId":"\#(organization)","employeeId":"\#(foreign)",\#(can)}"#)
+        #expect(await wrongPerson.personSignIn(me.scope, id: person).problem?.kind == .unreachable)
+        let wrongReceipt = me.answeringPeople(#"{"orgId":"\#(foreign)","email":"sent"}"#)
+        #expect(await wrongReceipt.invitePerson(me.scope, id: person, .email).problem?.kind == .unreachable)
+    }
+
+    @Test(arguments: [
+        "/invite/sample", "fivehr://invite/sample", "http://example.invalid/invite/sample",
+        "https:///invite/sample", "https://user:password@example.invalid/invite/sample",
+    ])
+    func aNonHTTPSOrCredentialBearingInvitationLinkIsNotShareable(link: String) async throws {
+        let me = try await SignedIn(.owner)
+        let person = try #require(UUID(uuidString: id))
+        let org = me.scope.organizationID
+        let api = me.answeringPeople(#"{"orgId":"\#(org)","link":"\#(link)"}"#)
+        #expect(await api.invitePerson(me.scope, id: person, .link).problem?.kind == .unreachable)
+    }
+
+    @Test func aValidHTTPSInvitationLinkCanBeShared() async throws {
+        let me = try await SignedIn(.owner)
+        let person = try #require(UUID(uuidString: id))
+        let org = me.scope.organizationID
+        let link = try #require(URL(string: "https://example.invalid/invite/sample"))
+        let api = me.answeringPeople(#"{"orgId":"\#(org)","link":"\#(link.absoluteString)"}"#)
+        #expect(try await api.invitePerson(me.scope, id: person, .link).get() == .link(link))
+    }
+
     @Test func anUnknownStatusIsKeptAndAnotherPersonsRecordIsRefused() async throws {
         let me = try await SignedIn(.owner)
         let record = #"{"id":"\#(id)","personId":"\#(id)","name":"A","email":" ","phone":null,"title":null,"#

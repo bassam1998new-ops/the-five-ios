@@ -33,13 +33,19 @@ final class CorrectionProofModel {
     @ObservationIgnored private let context: HRFeatureContext
     @ObservationIgnored private let reload: @MainActor () async -> Void
     @ObservationIgnored private let media: any ProofConverting
+    private let selections: ProofSelectionOwner
+    private let modelLease = UUID()
+    @ObservationIgnored private var consuming: UUID?
+    @ObservationIgnored private var conversionTask: Task<Result<Data, ProofFault>, Never>?
 
     init(
         context: HRFeatureContext, correction: UUID, askedAt: Date?, media: any ProofConverting,
+        selections: ProofSelectionOwner,
         current: @escaping @MainActor @Sendable () -> AttendanceCorrection?,
         reload: @escaping @MainActor () async -> Void
     ) {
         self.media = media
+        self.selections = selections
         self.context = context
         self.correction = correction
         self.askedAt = askedAt
@@ -77,6 +83,7 @@ final class CorrectionProofModel {
 
     func retire() {
         isRetired = true
+        invalidateSelection()
         location.retire()
         phase = .idle
         isLocating = false
@@ -92,7 +99,13 @@ final class CorrectionProofModel {
             && (proof != .location || context.checkin != nil)
     }
 
+    var selection: ProofSelection? {
+        guard selections.current?.modelLease == modelLease else { return nil }
+        return selections.current
+    }
+
     var isBusy: Bool {
+        if selection != nil { return true }
         switch phase {
         case .preparing, .sending: return true
         default: break
@@ -105,50 +118,7 @@ final class CorrectionProofModel {
         if case .unconfirmed = phase {
             return true
         }
-        return isBusy || location.unconfirmedDraft != nil
-    }
-
-    /// Takes a photo or video from the camera, Photos or Files, makes it fit, then sends it.
-    func choose(_ url: URL, for proof: ProofKind) async {
-        guard canSend(proof), !isBlocked, proof != .location else { return }
-        phase = .preparing(proof)
-        #if canImport(Darwin)
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer {
-            if scoped {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-        #endif
-        let isVideo = proof == .video
-        switch isVideo ? await media.mp4(at: url) : await media.jpeg(at: url) {
-        case let .success(data):
-            guard canSend(proof), !Task.isCancelled else { return }
-            phase = .idle
-            let file = isVideo
-                ? DocumentFile(name: "proof.mp4", contentType: "video/mp4", data: data)
-                : DocumentFile(name: "proof.jpg", contentType: "image/jpeg", data: data)
-            await send(file, for: proof)
-        case let .failure(fault):
-            guard isCurrentRequest, !Task.isCancelled else { return }
-            phase = .rejected(fault.rawValue)
-        }
-    }
-
-    func cameraRefused() {
-        phase = .rejected("proof.camera.denied")
-    }
-
-    func send(_ file: DocumentFile, for proof: ProofKind) async {
-        guard canSend(proof), !isBlocked else { return }
-        location.clear()
-        phase = .sending(proof)
-        let result = await api.uploadEvidence(context.scope, correction: correction, proof: proof, file)
-        guard isCurrentRequest, !Task.isCancelled else { return }
-        switch result {
-        case let .success(evidence): await finish(proof, evidence)
-        case let .failure(problem): await stop(problem)
-        }
+        return isBusy || selections.current != nil || location.unconfirmedDraft != nil
     }
 
     /// Reads first: the file is handed over again only when the records do not show this kind.
@@ -205,13 +175,27 @@ final class CorrectionProofModel {
         await reload()
     }
 
-    private func finish(_ proof: ProofKind, _ evidence: UUID) async {
-        guard isCurrentRequest else { return }
-        let result = await api.finishEvidence(context.scope, correction: correction, evidence: evidence)
-        guard isCurrentRequest, !Task.isCancelled else { return }
+    private func stillAdmitted(_ selected: ProofSelection?) -> Bool {
+        if let selected { return admits(selected) }
+        return isCurrentRequest
+    }
+
+    private func finish(_ proof: ProofKind, _ evidence: UUID, selected: ProofSelection? = nil) async {
+        guard stillAdmitted(selected) else { return }
+        let client = selected.map { selectedAPI($0) } ?? api
+        let result = await client.finishEvidence(context.scope, correction: correction, evidence: evidence)
+        guard stillAdmitted(selected), !Task.isCancelled else {
+            // A still-retained model may be waiting for a fresh record during this already
+            // dispatched hand-over. Keep only its exact recovery handle, never another selection.
+            if let selected, selection == selected, context.isCurrent(), !isRetired {
+                phase = .unconfirmed(proof, evidence: evidence)
+            }
+            return
+        }
         switch result {
         case .success:
             phase = .idle
+            if let selected { endSelection(selected) }
             await reload()
         case let .failure(problem) where problem.leavesWriteUnconfirmed:
             phase = .unconfirmed(proof, evidence: evidence)
@@ -231,5 +215,126 @@ final class CorrectionProofModel {
 
     private func note(_ problem: APIProblem) {
         context.noteEmployeeProblem(problem)
+    }
+}
+
+extension CorrectionProofModel {
+    /// Acquire before permission or presentation; even another correction card cannot begin now.
+    func beginSelection(_ proof: ProofKind, source: ProofSelection.Source) -> ProofSelection? {
+        guard canSend(proof), !isBlocked, proof != .location, let askedAt else { return nil }
+        phase = .idle
+        return selections.begin(
+            correction: correction, askedAt: askedAt, kind: proof, source: source, modelLease: modelLease
+        )
+    }
+
+    func admits(_ ticket: ProofSelection) -> Bool {
+        selection == ticket && ticket.correction == correction && ticket.askedAt == askedAt
+            && canSend(ticket.kind) && PrivateProofCopies.owner.isCurrent(ticket.files)
+    }
+
+    func mayPresent(_ ticket: ProofSelection) -> Bool {
+        admits(ticket) && phase == .idle
+    }
+
+    /// Exactly one native delegate can claim a presentation, before reading its selected input.
+    func claim(_ ticket: ProofSelection) -> Bool {
+        guard mayPresent(ticket) else { return false }
+        phase = .preparing(ticket.kind)
+        return true
+    }
+
+    func presentationEnded(_ ticket: ProofSelection) {
+        if selection == ticket, phase == .idle { endSelection(ticket) }
+    }
+
+    /// A refresh invalidates a picker or converter before the request is read again, not an already
+    /// dispatched upload/hand-over whose result still has to settle.
+    func invalidatePresentation() {
+        if case .sending = phase { return }
+        invalidateSelection()
+    }
+
+    private func invalidateSelection() {
+        if let selection { endSelection(selection) }
+    }
+
+    private func endSelection(_ ticket: ProofSelection) {
+        let wasCurrent = selection == ticket
+        if wasCurrent {
+            conversionTask?.cancel()
+            conversionTask = nil
+            consuming = nil
+        }
+        selections.end(ticket)
+        guard wasCurrent else { return }
+        switch phase {
+        case .preparing, .sending: phase = .idle
+        default: break
+        }
+    }
+
+    func cameraRefused(_ ticket: ProofSelection) {
+        guard admits(ticket), ticket.source == .camera, phase == .idle else { return }
+        phase = .rejected("proof.camera.denied")
+        endSelection(ticket)
+    }
+
+    /// A provider callback has only the immutable selection it started with.
+    func choose(_ input: Result<SelectedProofInput, ProofFault>, for ticket: ProofSelection) async {
+        guard selection == ticket else { selections.end(ticket); return }
+        guard phase == .preparing(ticket.kind), consuming == nil else { return }
+        defer { endSelection(ticket) }
+        guard admits(ticket), !Task.isCancelled else { return }
+        consuming = ticket.id
+        switch input {
+        case let .failure(fault):
+            phase = .rejected(fault.rawValue)
+        case let .success(file):
+            guard file.lease == ticket.files, PrivateProofCopies.owner.admits(file) else {
+                phase = .rejected(ProofFault.unreadable.rawValue)
+                return
+            }
+            await convert(file, for: ticket)
+        }
+    }
+
+    private func convert(_ input: SelectedProofInput, for ticket: ProofSelection) async {
+        let isVideo = ticket.kind == .video
+        let conversion = Task { [media] in
+            isVideo ? await media.mp4(at: input.url, using: ticket.files) : await media.jpeg(at: input.url)
+        }
+        conversionTask = conversion
+        let answer = await conversion.value
+        guard admits(ticket), !Task.isCancelled else { return }
+        conversionTask = nil
+        switch answer {
+        case let .success(data):
+            let file = isVideo
+                ? DocumentFile(name: "proof.mp4", contentType: "video/mp4", data: data)
+                : DocumentFile(name: "proof.jpg", contentType: "image/jpeg", data: data)
+            await sendPrepared(file, for: ticket)
+        case let .failure(fault):
+            phase = .rejected(fault.rawValue)
+        }
+    }
+
+    private func selectedAPI(_ ticket: ProofSelection) -> LiveAPI {
+        context.ownAPI(.attendance, requiring: [.correctionProof]) { [weak self] in self?.admits(ticket) == true }
+    }
+
+    func sendPrepared(_ file: DocumentFile, for ticket: ProofSelection) async {
+        guard admits(ticket), phase == .preparing(ticket.kind), !Task.isCancelled else { return }
+        defer { endSelection(ticket) }
+        location.clear()
+        phase = .sending(ticket.kind)
+        let result = await selectedAPI(ticket).uploadEvidence(
+            context.scope, correction: correction, proof: ticket.kind, file
+        )
+        guard admits(ticket), !Task.isCancelled else { return }
+        switch result {
+        case let .success(evidence): await finish(ticket.kind, evidence, selected: ticket)
+        case let .failure(problem): await stop(problem)
+        }
     }
 }

@@ -126,6 +126,9 @@ struct StageMoveSheet: View {
                     .accessibilityIdentifier("move-submit")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("move.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -170,11 +173,15 @@ struct CandidateRow: View {
     let copy: HiringCopy
 
     var body: some View {
-        HiringRowText(title: candidate.name, lines: [
-            candidate.title,
-            [candidate.company, candidate.city].compactMap(\.self).joined(separator: " · ").nilIfEmpty,
-            candidate.isWarm ? copy("candidate.warm") : nil,
-        ])
+        FiveRecordRow(
+            candidate.name, subtitle: candidate.title,
+            detail: [candidate.company, candidate.city].compactMap(\.self).joined(separator: " · ").nilIfEmpty,
+            leading: BoardRecordPresentation.leading(candidate.name), showsChevron: true
+        ) {
+            if candidate.isWarm {
+                FiveStatusBadge(accent: copy("candidate.warm"))
+            }
+        }
     }
 }
 

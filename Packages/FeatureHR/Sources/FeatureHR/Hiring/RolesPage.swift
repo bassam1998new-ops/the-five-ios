@@ -24,6 +24,8 @@ struct RolesPage: View {
             }
             results
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.query, prompt: copy("roles.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.questionChanged() }
@@ -44,17 +46,14 @@ struct RolesPage: View {
 
     private var controls: some View {
         Section {
-            Button(copy("roles.new")) {
+            FiveButton(copy("roles.new"), systemName: "plus") {
                 form = model.form(editing: nil)
             }
-            .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityIdentifier("role-new")
-            Picker(copy("roles.filter"), selection: $model.filter) {
-                ForEach(RolesModel.Filter.allCases, id: \.self) { filter in
-                    Text(copy("roles.filter.\(filter.rawValue)")).tag(filter)
-                }
-            }
-            .pickerStyle(.menu)
+            BoardMenuFilter(
+                title: copy("roles.filter"), selection: $model.filter, options: RolesModel.Filter.allCases,
+                name: { copy("roles.filter.\($0.rawValue)") }, showsTitle: true
+            )
             .accessibilityIdentifier("role-filter")
         }
     }
@@ -83,11 +82,11 @@ struct RolesPage: View {
         Button {
             selected = role.id
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                HiringRowText(title: role.title, lines: [
-                    [role.department, role.city].compactMap(\.self).joined(separator: " · "),
-                    copy.plural("openings", role.vacancies),
-                ].map { $0.isEmpty ? nil : $0 })
+            FiveRecordRow(
+                role.title,
+                subtitle: [role.department, role.city].compactMap(\.self).joined(separator: " · ").nilIfEmpty,
+                detail: copy.plural("openings", role.vacancies), leading: .symbol("briefcase"), showsChevron: true
+            ) {
                 FiveStatusBadge(kind: role.status.badge, label: copy.status(role.status))
             }
         }

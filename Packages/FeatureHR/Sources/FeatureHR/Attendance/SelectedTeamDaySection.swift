@@ -43,9 +43,12 @@ struct SelectedTeamDaySection: View {
     private func eligibility(_ evaluated: String) -> some View {
         switch model.eligibility.visibleSnapshot(on: evaluated) {
         case let .reviewFact(fact):
-            LabeledContent(copy("team.reviewEligibility"),
-                           value: copy(fact.reviewEligible ? "team.reviewEligible" : "team.reviewIneligible"))
-                .accessibilityIdentifier("team-manual-eligibility")
+            FiveMetricTile(
+                copy("team.reviewEligibility"), value: copy(
+                    fact.reviewEligible ? "team.reviewEligible" : "team.reviewIneligible"
+                )
+            )
+            .accessibilityIdentifier("team-manual-eligibility")
             Text(copy("team.reviewOnly"))
                 .font(Font.five.secondary)
                 .foregroundStyle(Color.five.inkSecondary)

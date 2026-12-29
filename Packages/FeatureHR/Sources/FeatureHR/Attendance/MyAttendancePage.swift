@@ -18,13 +18,19 @@ struct MyAttendancePage: View {
     var body: some View {
         List {
             Section {
-                Button {
-                    showsForm = true
-                } label: {
-                    Label(copy("request.button"), systemImage: "square.and.pencil")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
+                FiveButton(copy("request.button"), systemName: "square.and.pencil") { showsForm = true }
+                    .accessibilityIdentifier("attendance-request-correction")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            if model.workday.isAdmitted {
+                Section(copy("workday.title")) {
+                    EmployeeBoardCard {
+                        OwnWorkdayView(model: model.workday, copy: copy)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
-                .accessibilityIdentifier("attendance-request-correction")
             }
             Section(copy("list.title")) {
                 RecordRows(load: model.corrections, language: copy.language, retry: model.loadCorrections) { items in
@@ -34,6 +40,8 @@ struct MyAttendancePage: View {
                     }
                     ForEach(items) { item in
                         CorrectionRow(item: item, copy: copy, proof: model.proof(for: item.id))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -41,6 +49,7 @@ struct MyAttendancePage: View {
                 MonthSections(model: model, copy: copy) { openDay = $0 }
             }
         }
+        .fiveBoardList()
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(isPresented: $showsForm, onDismiss: model.closeForm) {
@@ -59,27 +68,48 @@ struct CorrectionRow: View {
     let proof: CorrectionProofModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text("\(copy.kind(item.kind)) · \(copy.day(item.day)) · \(copy.wallClock(item.time))")
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                Text(item.reason)
+        EmployeeBoardCard(accent: item.status == .rejected ? Color.five.destructive : nil) {
+            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: CGFloat.five.space8) {
+                        kind
+                        Spacer(minLength: CGFloat.five.space4)
+                        status
+                    }
+                    VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                        kind
+                        status
+                    }
+                }
+                Text("\(copy.day(item.day)) · \(copy.wallClock(item.time))")
                     .font(Font.five.secondary)
                     .foregroundStyle(Color.five.inkSecondary)
-                FiveStatusBadge(kind: badge, label: copy("status.\(item.status.rawValue)"))
+                Text(item.reason)
+                    .font(Font.five.body)
+                    .foregroundStyle(Color.five.ink)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("attendance-correction-row")
             if let evidence = item.evidence {
+                Divider()
                 CorrectionProofView(item: item, evidence: evidence, model: proof, copy: copy)
             }
             if let decision = item.decisionNote, !decision.isEmpty {
+                Divider()
                 note(copy("note.title"), decision)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, CGFloat.five.space4)
+    }
+
+    private var kind: some View {
+        Text(copy.kind(item.kind))
+            .font(Font.five.cardTitle)
+            .foregroundStyle(Color.five.ink)
+    }
+
+    private var status: some View {
+        FiveStatusBadge(kind: badge, label: copy("status.\(item.status.rawValue)"))
     }
 
     private var badge: FiveStatusKind {
@@ -91,13 +121,20 @@ struct CorrectionRow: View {
     }
 
     private func note(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(title)
-                .font(Font.five.secondary.weight(.semibold))
-            Text(text)
-                .font(Font.five.secondary)
+        HStack(alignment: .top, spacing: CGFloat.five.space8) {
+            Image(systemName: "text.bubble")
+                .foregroundStyle(Color.five.inkSecondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                Text(title)
+                    .font(Font.five.secondary.weight(.semibold))
+                    .foregroundStyle(Color.five.inkSecondary)
+                Text(text)
+                    .font(Font.five.body)
+                    .foregroundStyle(Color.five.ink)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .foregroundStyle(Color.five.ink)
         .accessibilityElement(children: .combine)
     }
 }

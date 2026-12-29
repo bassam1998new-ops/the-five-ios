@@ -66,7 +66,7 @@ struct ReportsPage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .toolbar {
             if charts.isPaidPayrollOffered {
                 ToolbarItem(placement: .primaryAction) {
@@ -88,19 +88,24 @@ struct ReportsPage: View {
     private func list(_ reports: [ReportEntry]) -> some View {
         let groups = ReportsModel.groups(reports)
         if groups.isEmpty {
-            EmployeeCard(title: nil) {
-                EmployeeNote(text: copy("empty"))
+            FiveSurface {
+                FiveEmptyRow(systemName: "chart.bar", text: copy("empty"))
                     .accessibilityIdentifier("reports-empty")
             }
         } else {
             ForEach(groups, id: \.category) { group in
-                EmployeeCard(title: copy("category.\(group.category.rawValue)")) {
-                    ForEach(group.entries) { entry in
-                        FinanceFact(
-                            label: copy("report.\(entry.key.rawValue)"),
-                            value: entry.records.map { "\($0)" } ?? copy("count.unknown")
-                        )
-                        .accessibilityIdentifier("reports-row")
+                FiveSurface {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        FiveSectionHeading(copy("category.\(group.category.rawValue)"))
+                        ForEach(group.entries) { entry in
+                            FinanceFact(
+                                label: copy("report.\(entry.key.rawValue)"),
+                                value: entry.records.map {
+                                    FiveLocale.formatInteger($0, locale: language.locale)
+                                } ?? copy("count.unknown")
+                            )
+                            .accessibilityIdentifier("reports-row")
+                        }
                     }
                 }
             }

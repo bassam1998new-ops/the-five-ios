@@ -82,7 +82,7 @@ struct NotificationsModelTests {
         let write = try #require(model.failedWrite)
         await write.retry()
         #expect(write.isSaved)
-        await model.confirmed(nil)
+        await model.confirmed(nil, target: .one(id: items[0].id), write: write)
         #expect(model.failedWrite == nil)
         #expect(model.unreadCount == 2)
         let keys = await me.server.writeKeys
@@ -92,6 +92,44 @@ struct NotificationsModelTests {
         #expect(model.unreadCount == 0)
         await model.choose(.unread)
         #expect(model.list.value?.items.isEmpty == true)
+    }
+
+    @Test func anotherFailedRowSurvivesAnOlderConfirmation() async throws {
+        let me = try await SignedIn(.employee)
+        let model = NotificationsModel(api: me.api, scope: me.scope) { _ in }
+        await model.load()
+        let items = try #require(model.list.value?.items)
+        let first = NotificationReadTarget.one(id: items[0].id)
+        let second = NotificationReadTarget.one(id: items[1].id)
+        await me.server.failNext("/v1/notifications/read", .answerLost)
+        await model.markRead(items[0])
+        let original = try #require(model.failedWrite)
+        #expect(model.failedTarget == first)
+        let hold = PreviewResponseHold()
+        await me.server.failNext("/v1/notifications/read", .held(hold))
+        let checking = Task { await original.retry() }
+        defer {
+            checking.cancel()
+            Task { await hold.release() }
+        }
+        #expect(await hold.waitForArrival())
+        await me.server.failNext("/v1/notifications/read", .answerLost)
+        await model.markRead(items[1])
+        let other = try #require(model.failedWrite)
+        #expect(model.failedTarget == second && original !== other)
+
+        // The callback for the held older notice arrives after the later failed mark.
+        await hold.release()
+        let receipt = await checking.value
+        #expect(original.isSaved)
+        await model.confirmed(receipt, target: first, write: original)
+        #expect(model.failedTarget == second && model.failedWrite === other)
+        #expect(other.unconfirmedDraft == second)
+        let otherReceipt = await other.retry()
+        await model.confirmed(otherReceipt, target: second, write: other)
+        #expect(model.failedWrite == nil && model.failedTarget == nil)
+        let keys = await me.server.writeKeys
+        #expect(keys.count == 4 && keys[0] == keys[1] && keys[2] == keys[3] && keys[0] != keys[2])
     }
 
     @Test(arguments: ["Account", "Notifications"])

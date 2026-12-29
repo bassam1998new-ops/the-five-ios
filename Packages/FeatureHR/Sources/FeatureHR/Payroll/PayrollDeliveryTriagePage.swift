@@ -119,6 +119,8 @@ struct PayrollDeliveryTriagePage: View {
                 Button(copy("refresh")) { Task { await reload() } }
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy.payroll("delivery.title"))
         .searchable(text: $search, prompt: copy("search"))
         .task { await reload() }

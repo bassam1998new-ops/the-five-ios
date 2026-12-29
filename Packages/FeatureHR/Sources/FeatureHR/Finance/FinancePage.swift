@@ -132,7 +132,7 @@ struct FinancePage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .navigationTitle(copy("paid.title"))
         .toolbar {
             if model.isOffered {
@@ -146,34 +146,38 @@ struct FinancePage: View {
 
     @ViewBuilder
     private func current(_ summary: PaidPayrollFinanceSnapshot) -> some View {
-        EmployeeCard(title: copy("paid.title")) {
-            FinanceFact(label: copy("paid.month"), value: amounts.month(summary.period))
-            EmployeeNote(text: copy("paid.cairo"))
+        FiveSurface {
+            FiveRecordRow(
+                amounts.month(summary.period), subtitle: copy("paid.month"), detail: copy("paid.cairo"),
+                leading: .symbol("calendar")
+            )
         }
         if privacy.isHidden {
-            EmployeeCard(title: nil) {
-                EmployeeNote(text: copy("paid.hidden"))
+            FiveSurface {
+                FiveEmptyRow(systemName: "eye.slash", text: copy("paid.hidden"))
             }
             .accessibilityIdentifier("finance-payroll-hidden")
         } else if summary.rows.isEmpty {
-            EmployeeCard(title: nil) {
-                EmployeeNote(text: copy("paid.empty"))
+            FiveSurface {
+                FiveEmptyRow(systemName: "banknote", text: copy("paid.empty"))
             }
             .accessibilityIdentifier("finance-payroll-empty")
         } else {
             ForEach(summary.rows) { row in
-                EmployeeCard(title: row.currency) {
-                    FinanceFact(
-                        label: copy("paid.payslips"),
-                        value: FiveLocale.formatInteger(row.payslips, locale: language.locale)
-                    )
-                    AmountRow(label: copy("paid.net"), amount: row.net, currency: row.currency, copy: amounts)
-                    AmountRow(
-                        label: copy("paid.employerCost"),
-                        amount: row.employerCost,
-                        currency: row.currency,
-                        copy: amounts
-                    )
+                FiveSurface {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        FiveSectionHeading(row.currency)
+                        EmployeeNote(text: copy("paid.net"))
+                        AmountText(amount: row.net, currency: row.currency, copy: amounts, font: .five.largeTitle)
+                        FinanceFact(
+                            label: copy("paid.payslips"),
+                            value: FiveLocale.formatInteger(row.payslips, locale: language.locale)
+                        )
+                        AmountRow(
+                            label: copy("paid.employerCost"), amount: row.employerCost,
+                            currency: row.currency, copy: amounts
+                        )
+                    }
                 }
                 .privacySensitive()
                 .accessibilityIdentifier("finance-payroll-currency")

@@ -40,6 +40,7 @@ struct ApprovalsPage: View {
             filters
             results
         }
+        .fiveBoardList()
         .searchable(text: $model.query, prompt: copy("search"))
         .refreshable { await model.reload() }
         .task(id: context.managementRequestArrival) { await openArrival() }
@@ -115,23 +116,26 @@ struct ApprovalsPage: View {
                 Button {
                     showsAway = true
                 } label: {
-                    Label(copy("away.title"), systemImage: "person.badge.clock")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
+                    FiveRecordRow(copy("away.title"), leading: .symbol("person.badge.clock"), showsChevron: true)
                 }
                 .accessibilityIdentifier("team-leave-away")
                 if context.has(.leaveTeam) {
                     Button {
                         recordsLeave = true
                     } label: {
-                        Label(LeaveCopy(language: language).text("record.button"), systemImage: "plus")
-                            .frame(minHeight: CGFloat.five.minTapTarget)
+                        FiveRecordRow(
+                            LeaveCopy(language: language).text("record.button"), leading: .symbol("plus"),
+                            showsChevron: true
+                        )
                     }
                     .accessibilityIdentifier("team-leave-record")
                     Button {
                         showsBalances = true
                     } label: {
-                        Label(LeaveCopy(language: language).text("team.balances"), systemImage: "chart.bar")
-                            .frame(minHeight: CGFloat.five.minTapTarget)
+                        FiveRecordRow(
+                            LeaveCopy(language: language).text("team.balances"), leading: .symbol("chart.bar"),
+                            showsChevron: true
+                        )
                     }
                     .accessibilityIdentifier("team-leave-balances")
                 }

@@ -17,7 +17,9 @@ public struct FiveFilterChip: View {
                 .font(Font.five.secondary.weight(.semibold))
                 .foregroundStyle(isActive ? Color.five.onPrimaryAction : Color.five.ink)
                 .padding(.horizontal, CGFloat.five.space12)
-                .frame(minHeight: 36)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, CGFloat.five.space4)
+                .frame(minHeight: CGFloat.five.minTapTarget)
                 .background(isActive ? Color.five.primaryAction : Color.five.surface, in: Capsule())
                 .overlay {
                     if !isActive {

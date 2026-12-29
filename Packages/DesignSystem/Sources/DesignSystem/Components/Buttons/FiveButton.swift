@@ -13,6 +13,8 @@ public struct FiveButton: View {
     private let isLoading: Bool
     private let isDisabled: Bool
     private let minimumHeight: CGFloat?
+    private let systemName: String?
+    private let fillsWidth: Bool
     private let action: () -> Void
 
     public init(
@@ -21,6 +23,8 @@ public struct FiveButton: View {
         isLoading: Bool = false,
         isDisabled: Bool = false,
         minimumHeight: CGFloat? = nil,
+        systemName: String? = nil,
+        fillsWidth: Bool = true,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -29,26 +33,35 @@ public struct FiveButton: View {
         self.isDisabled = isDisabled
         self.action = action
         self.minimumHeight = minimumHeight
+        self.systemName = systemName
+        self.fillsWidth = fillsWidth
     }
 
     public var body: some View {
         Button(action: action) {
             ZStack {
-                Text(title)
-                    .font(Font.five.button)
-                    .opacity(isLoading ? 0 : 1)
+                HStack(spacing: CGFloat.five.space8) {
+                    if let systemName {
+                        FiveSymbolImage(name: systemName)
+                    }
+                    Text(title)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(fillsWidth ? Font.five.button : Font.five.secondary.weight(.semibold))
+                .opacity(isLoading ? 0 : 1)
                 if isLoading {
                     ProgressView()
                         .tint(foreground)
                 }
             }
             .foregroundStyle(foreground)
-            .frame(maxWidth: .infinity, minHeight: height)
             .padding(.horizontal, CGFloat.five.space16)
-            .background(background, in: Capsule())
+            .padding(.vertical, CGFloat.five.space4)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
+            .background(background, in: FiveRadius.continuous(FiveRadius.chip))
             .overlay {
-                if role == .secondary || role == .ghost {
-                    Capsule().strokeBorder(border, lineWidth: 1)
+                if role == .secondary || role == .destructive {
+                    FiveRadius.continuous(FiveRadius.chip).strokeBorder(border, lineWidth: 1)
                 }
             }
         }
@@ -60,17 +73,20 @@ public struct FiveButton: View {
     }
 
     private var height: CGFloat {
-        max(minimumHeight ?? 0, role == .primary ? FiveButtonMetrics.primaryHeight : CGFloat.five.minTapTarget)
+        let normal = role == .primary && fillsWidth ? FiveButtonMetrics.primaryHeight : CGFloat.five.minTapTarget
+        return max(minimumHeight ?? 0, normal)
     }
 
     private var foreground: Color {
         if isDisabled {
-            return Color.five.inkTertiary
+            return Color.five.inkSecondary
         }
         switch role {
         case .primary:
             return Color.five.onPrimaryAction
-        case .secondary, .ghost:
+        case .secondary:
+            return Color.five.badgeAccentFg
+        case .ghost:
             return Color.five.ink
         case .destructive:
             return Color.five.destructive
@@ -89,11 +105,11 @@ public struct FiveButton: View {
         case .ghost:
             return Color.clear
         case .destructive:
-            return Color.five.destructiveTint
+            return Color.five.surface
         }
     }
 
     private var border: Color {
-        role == .ghost ? Color.clear : Color.five.hairline
+        role == .destructive ? Color.five.destructiveTint : Color.five.hairline
     }
 }

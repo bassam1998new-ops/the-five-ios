@@ -43,10 +43,17 @@ struct AssetDetailView: View {
                 if model.canManage {
                     actions(model.asset)
                 }
+                AssetCustodyHistorySection(model: model.history, copy: copy, refresh: model.reload)
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.isUnconfirmed ? "" : model.asset.name)
-        .task { await model.reload() }
+        .task {
+            model.openHistory()
+            await model.reload()
+        }
+        .onDisappear { model.closeHistory() }
         .refreshable { await model.reload() }
         .onChange(of: model.isArchived) { _, archived in
             if archived {
@@ -90,11 +97,14 @@ struct AssetDetailView: View {
 
     private func details(_ asset: Asset) -> some View {
         Section {
-            Text(asset.name)
-                .font(Font.five.headline)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("asset-name")
-            LabeledContent(copy("filter"), value: AssetStatusText.name(asset.status, copy))
+            FiveRecordRow(asset.name, leading: .symbol("shippingbox")) {
+                BoardRecordBadge(
+                    title: AssetStatusText.name(asset.status, copy),
+                    tone: BoardRecordPresentation.assetTone(asset.status)
+                )
+            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("asset-name")
             if asset.holderID != nil {
                 LabeledContent(
                     copy("holder"), value: asset.holderID.flatMap { model.names[$0] } ?? copy("holder.unnamed")

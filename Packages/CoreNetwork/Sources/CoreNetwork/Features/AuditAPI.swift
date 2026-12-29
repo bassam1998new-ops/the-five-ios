@@ -33,7 +33,7 @@ public struct AuditPage: Sendable, Equatable {
 }
 
 public extension LiveAPI {
-    /// Newest first. `offset` counts the entries already shown.
+    /// Newest first. `offset` counts the entries consumed from the server.
     func auditTrail(
         _ scope: SessionScope, filter: AuditFilter = .init(), offset: Int = 0, limit: Int = 50
     ) async -> Result<AuditPage, APIProblem> {
@@ -42,16 +42,27 @@ public extension LiveAPI {
                 limit: limit, offset: offset, action: filter.action, entity: filter.entity
             )).ok.body.json
             let data = response.data
-            guard response.ok, data.offset == offset, data.items.count <= limit,
-                  !data.hasMore || !data.items.isEmpty
+            guard response.ok, (1 ... 100).contains(limit), offset >= 0,
+                  data.limit == limit, data.offset == offset, data.items.count <= limit,
+                  !data.hasMore || data.items.count == limit
             else { throw APIProblem(.unreachable) }
+            let action = filter.action?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let entity = filter.entity?.trimmingCharacters(in: .whitespacesAndNewlines)
             let entries = try data.items.map { row in
-                try AuditEntry(
-                    id: employeeText(row.id), action: employeeText(row.action), entity: row.entity,
+                guard action == nil || action == "" || row.action == action,
+                      entity == nil || entity == "" || row.entity == entity
+                else { throw APIProblem(.unreachable) }
+                _ = try row.actorId.map(employeeUUID)
+                _ = try row.entityId.map(employeeUUID)
+                return try AuditEntry(
+                    id: employeeUUID(row.id).uuidString.lowercased(), action: employeeText(row.action),
+                    entity: row.entity,
                     hasActor: row.actorId != nil, summary: row.summary, at: employeeInstant(row.at)
                 )
             }
-            guard Set(entries.map(\.id)).count == entries.count else { throw APIProblem(.unreachable) }
+            guard Set(entries.map(\.id)).count == entries.count,
+                  zip(entries, entries.dropFirst()).allSatisfy({ $0.at >= $1.at })
+            else { throw APIProblem(.unreachable) }
             return AuditPage(entries: entries, hasMore: data.hasMore)
         }
     }

@@ -12,6 +12,7 @@ struct ApprovalDetailView: View {
     @State private var asking = false
     @State private var withdrawing = false
     @State private var proof: ProofReviewModel
+    @Environment(\.dynamicTypeSize) private var textSize
 
     init(model: ApprovalsModel, id: ApprovalItem.ID, language: FiveAppLanguage) {
         self.model = model
@@ -32,6 +33,7 @@ struct ApprovalDetailView: View {
         List {
             ApprovalNotices(model: model, language: language)
             if let item = model.item(id) {
+                subject(item)
                 facts(item)
                 ApprovalExchange(item: item, language: language)
                 if let requested {
@@ -56,6 +58,7 @@ struct ApprovalDetailView: View {
                 }
             }
         }
+        .fiveBoardList()
         .accessibilityIdentifier("approval-detail")
         .navigationTitle(copy("detail.title"))
         .sheet(item: Binding(get: { proof.shown }, set: {
@@ -105,11 +108,22 @@ struct ApprovalDetailView: View {
         }
     }
 
+    private func subject(_ item: ApprovalItem) -> some View {
+        Section {
+            FiveRecordRow(
+                copy.name(item), subtitle: copy.kind(item), detail: FiveLocalization.isolateLTR(item.number),
+                leading: .initials(ManagementRecordPresentation.initials(copy.name(item)))
+            ) {
+                if case let .leave(request) = item {
+                    FiveStatusBadge(kind: request.status.badge, label: copy.status(request.status))
+                }
+            }
+            .accessibilityAddTraits(.isHeader)
+        }
+    }
+
     private func facts(_ item: ApprovalItem) -> some View {
         Section {
-            fact("detail.person", copy.name(item))
-            fact("detail.type", copy.kind(item))
-            fact("detail.number", FiveLocalization.isolateLTR(item.number))
             switch item {
             case let .leave(request):
                 fact("detail.status", copy.status(request.status))
@@ -231,20 +245,25 @@ struct ApprovalDetailView: View {
             ProgressView(copy("busy.\(model.sent[id]?.rawValue ?? "approve")"))
                 .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
         } else {
-            FiveButton(copy(approveKey), isDisabled: item.needsWitness) {
-                confirmingApproval = true
+            let layout = textSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CGFloat.five.space8))
+                : AnyLayout(HStackLayout(spacing: CGFloat.five.space8))
+            layout {
+                FiveButton(copy("action.reject"), role: .destructive) {
+                    rejecting = true
+                }
+                .accessibilityIdentifier("approval-reject")
+                FiveButton(copy(approveKey), isDisabled: item.needsWitness) {
+                    confirmingApproval = true
+                }
+                .accessibilityIdentifier("approval-approve")
             }
-            .accessibilityIdentifier("approval-approve")
             if id.kind.canAsk {
                 FiveButton(copy("ask.action"), role: .secondary) {
                     asking = true
                 }
                 .accessibilityIdentifier("approval-ask")
             }
-            FiveButton(copy("action.reject"), role: .destructive) {
-                rejecting = true
-            }
-            .accessibilityIdentifier("approval-reject")
         }
     }
 }
@@ -258,13 +277,27 @@ private extension ApprovalDetailView {
     }
 
     func fact(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(copy(key))
-                .font(Font.five.secondary)
-                .foregroundStyle(Color.five.inkSecondary)
-            Text(value)
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.ink)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: CGFloat.five.space12) {
+                Text(copy(key))
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+                    .fixedSize()
+                Spacer(minLength: CGFloat.five.space8)
+                Text(value)
+                    .font(Font.five.body)
+                    .foregroundStyle(Color.five.ink)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize()
+            }
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                Text(copy(key))
+                    .font(Font.five.secondary)
+                    .foregroundStyle(Color.five.inkSecondary)
+                Text(value)
+                    .font(Font.five.body)
+                    .foregroundStyle(Color.five.ink)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)

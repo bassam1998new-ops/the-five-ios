@@ -68,6 +68,7 @@ struct TeamAttendancePage: View {
                 TeamPeopleSection(model: model, copy: copy) { opened = OpenedPerson(person: $0, day: nil) }
             }
         }
+        .fiveBoardList()
         .searchable(text: $model.search, prompt: copy("team.search"))
         .refreshable { await model.load() }
     }
@@ -76,8 +77,7 @@ struct TeamAttendancePage: View {
         Button {
             schedule = page
         } label: {
-            Label(copy(title), systemImage: symbol)
-                .frame(minHeight: CGFloat.five.minTapTarget)
+            FiveRecordRow(copy(title), leading: .symbol(symbol), showsChevron: true)
         }
         .accessibilityIdentifier(id)
     }
@@ -88,6 +88,7 @@ struct TeamDaySections: View {
     let copy: AttendanceCopy
     let evaluatedForCairoDate: String
     let open: (TeamPerson) -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         Section {
@@ -116,12 +117,20 @@ struct TeamDaySections: View {
     private func numbers(_ value: TeamDayNumbers?) -> some View {
         Section(copy("summary.title")) {
             if let value {
-                LabeledContent(copy("summary.present"), value: copy.number(value.present))
-                LabeledContent(copy("summary.late"), value: copy.number(value.late))
-                LabeledContent(copy("summary.absent"), value: copy.number(value.absent))
-                LabeledContent(copy("summary.leave"), value: copy.number(value.onLeave))
-                LabeledContent(copy("summary.pending"), value: copy.number(value.pending))
-                    .accessibilityIdentifier("team-attendance-pending")
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: CGFloat.five.space8),
+                        count: textSize.isAccessibilitySize ? 1 : 2
+                    ),
+                    spacing: CGFloat.five.space8
+                ) {
+                    FiveMetricTile(copy("summary.present"), value: copy.number(value.present))
+                    FiveMetricTile(copy("summary.late"), value: copy.number(value.late))
+                    FiveMetricTile(copy("summary.absent"), value: copy.number(value.absent))
+                    FiveMetricTile(copy("summary.leave"), value: copy.number(value.onLeave))
+                    FiveMetricTile(copy("summary.pending"), value: copy.number(value.pending))
+                        .accessibilityIdentifier("team-attendance-pending")
+                }
             } else {
                 Text(copy("team.numbersUnknown"))
                     .foregroundStyle(Color.five.inkSecondary)
@@ -149,8 +158,9 @@ struct TeamDaySections: View {
                 Button {
                     open(TeamPerson(id: row.id, name: row.name))
                 } label: {
-                    TeamDayRowView(row: row, copy: copy)
+                    TeamDayRowView(row: row, copy: copy, showsChevron: true)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("team-attendance-row")
             }
         }
@@ -173,17 +183,11 @@ struct TeamPeopleSection: View {
                     Button {
                         open(person)
                     } label: {
-                        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                            Text(person.name)
-                                .font(Font.five.headline)
-                                .foregroundStyle(Color.five.ink)
-                            if let position = person.position, !position.isEmpty {
-                                Text(position)
-                                    .font(Font.five.secondary)
-                                    .foregroundStyle(Color.five.inkSecondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+                        FiveRecordRow(
+                            person.name, subtitle: person.position,
+                            leading: .initials(ManagementRecordPresentation.initials(person.name)),
+                            showsChevron: true
+                        )
                     }
                     .accessibilityIdentifier("team-person-row")
                 }

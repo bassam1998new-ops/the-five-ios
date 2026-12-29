@@ -22,12 +22,33 @@ struct PayrollRunChange: Equatable, Sendable {
     /// The run as it was when the person asked.
     let status: PayrollStatus
     let calculation: Int?
+    let inputVersion: Int
+    let calculationState: String
+    let calculatedAt: Date?
 
     func isDone(in run: PayrollRunDetail) -> Bool {
+        guard run.id == runID else { return false }
         switch kind {
-        case .calculate: run.status == .draft && run.calculationVersion != calculation
-        case .reopen: run.status == .draft
+        case .calculate:
+            guard run.status == .draft, run.hasCurrentCalculation,
+                  run.inputVersion >= inputVersion, let currentVersion = run.calculationVersion,
+                  calculation.map({ currentVersion >= $0 }) ?? true else { return false }
+            // Recalculating unchanged inputs can keep the same version. Accept only new valid
+            // version evidence or a genuinely advancing calculation timestamp.
+            let newerVersion = calculation.map { currentVersion > $0 } ?? true
+            let newerTime = run.calculatedAt.map { current in
+                calculatedAt.map { current > $0 } ?? true
+            } ?? false
+            return newerVersion || newerTime
+        case .reopen:
+            return run.status == .draft
         }
+    }
+
+    func isUnchanged(in run: PayrollRunDetail) -> Bool {
+        run.id == runID && run.status == status && run.inputVersion == inputVersion
+            && run.calculationVersion == calculation && run.calculationState == calculationState
+            && run.calculatedAt == calculatedAt
     }
 }
 
@@ -89,10 +110,16 @@ final class PayrollSession {
     private var payItemWrites: [PayItemSubject: SafeWrite<PayItemIntent, Int>] = [:]
     private var callbacks: [@MainActor () -> Void] = []
 
-    var isCurrent: Bool { fence.active && context.has(.payroll) }
+    var isCurrent: Bool {
+        fence.active && context.has(.payroll)
+    }
 
     func follow(_ action: @escaping @MainActor () -> Void) {
-        if isCurrent { callbacks.append(action) } else { action() }
+        if isCurrent {
+            callbacks.append(action)
+        } else {
+            action()
+        }
     }
 
     func readPayItems(_ subject: PayItemSubject) async -> Result<PayrollPayItems, APIProblem> {
@@ -107,7 +134,9 @@ final class PayrollSession {
             guard intent.subject == subject else { return .failure(APIProblem(.invalid)) }
             return await payItems.changePayItem(key: key, intent)
         }
-        if isCurrent { payItemWrites[subject] = write }
+        if isCurrent {
+            payItemWrites[subject] = write
+        }
         return write
     }
 
@@ -143,17 +172,23 @@ final class PayrollSession {
     }
 
     func action(on runID: UUID) -> ActionWrite {
-        if let write = actions[runID] { return write }
+        if let write = actions[runID] {
+            return write
+        }
         let write = ActionWrite { [read] step, key in
             guard step.runID == runID else { return .failure(APIProblem(.invalid)) }
             return await read.action(key: key, id: step.runID, step.action, calculation: step.calculation)
         }
-        if isCurrent { actions[runID] = write }
+        if isCurrent {
+            actions[runID] = write
+        }
         return write
     }
 
     func change(on runID: UUID) -> ChangeWrite {
-        if let write = changes[runID] { return write }
+        if let write = changes[runID] {
+            return write
+        }
         let write = ChangeWrite { [weak self, calculations, reopening] draft, key in
             guard draft.runID == runID, self?.isCurrent == true else { return .failure(APIProblem(.notAvailable)) }
             self?.changeKinds[draft.runID] = draft.kind
@@ -163,7 +198,9 @@ final class PayrollSession {
             }
             return result.map { _ in true }
         }
-        if isCurrent { changes[runID] = write }
+        if isCurrent {
+            changes[runID] = write
+        }
         return write
     }
 

@@ -24,6 +24,8 @@ struct RoleCandidateComparisonPage: View {
                 })
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("compare.title"))
         .task { await model.load() }
         .refreshable { await model.load() }

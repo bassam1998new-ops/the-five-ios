@@ -298,3 +298,99 @@ struct AppJourney {
         test.add(attachment)
     }
 }
+
+extension AppJourney {
+    /// Home lays out the requests button before the asynchronous list and dashboard settle.
+    /// Do not query hittability on the transient invalid frame or use an unbound fallback element.
+    @MainActor
+    static func openLoadedManagementRequests(_ journey: AppJourney) -> Bool {
+        let app = journey.app
+        let buttons = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@", "management-open-requests", "See all requests"
+        ))
+        let deadline = Date().addingTimeInterval(30)
+        var scrolled = false
+        var lastObservation = "No settled Management Home viewport"
+        while Date() < deadline {
+            if let viewport = loadedManagementViewport(journey, requireCount: !scrolled) {
+                let matches = buttons.allElementsBoundByAccessibilityElement
+                lastObservation = "Exact button candidates: \(matches.count), viewport: \(viewport)"
+                if matches.count == 1, let button = matches.first, button.exists {
+                    let frame = button.frame
+                    lastObservation += ", frame: \(frame)"
+                    if usable(frame), viewport.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                        // A real qualified frame can arrive at the deadline after slow AX queries.
+                        // Confirm it once now instead of requiring another full polling iteration.
+                        if let confirmed = confirmLoadedManagementRequests(
+                            journey, buttons: buttons, frame: frame, requireCount: !scrolled
+                        ) {
+                            confirmed.tap()
+                            return true
+                        }
+                        lastObservation += ", second exact visible/hittable frame not established"
+                    } else if usable(frame), frame.midY >= viewport.maxY, !scrolled {
+                        app.swipeUp(velocity: .slow)
+                        scrolled = true
+                    }
+                } else if matches.isEmpty, !scrolled {
+                    app.swipeUp(velocity: .slow)
+                    scrolled = true
+                }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTFail(
+            "The loaded Management Home must expose one visible, hittable See all requests button. \(lastObservation)"
+        )
+        return false
+    }
+
+    @MainActor
+    private static func confirmLoadedManagementRequests(
+        _ journey: AppJourney, buttons: XCUIElementQuery, frame: CGRect, requireCount: Bool
+    ) -> XCUIElement? {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        // Re-establish the same loaded/selected Home and exact unique button, never a fallback.
+        guard let viewport = loadedManagementViewport(journey, requireCount: requireCount) else { return nil }
+        let matches = buttons.allElementsBoundByAccessibilityElement
+        guard matches.count == 1, let button = matches.first, button.exists else { return nil }
+        let currentFrame = button.frame
+        guard usable(currentFrame), currentFrame == frame,
+              viewport.contains(CGPoint(x: currentFrame.midX, y: currentFrame.midY)),
+              button.isHittable else { return nil }
+        return button
+    }
+
+    @MainActor
+    private static func loadedManagementViewport(_ journey: AppJourney, requireCount: Bool) -> CGRect? {
+        let app = journey.app
+        // After the single scroll, the already-observed count may be virtualized offscreen.
+        guard journey.element("management-home").exists,
+              !requireCount || journey.element("management-needs-you-count").exists,
+              !journey.element("live-loading").exists, !journey.element("live-problem").exists else { return nil }
+        let navs = app.navigationBars.matching(identifier: "Home").allElementsBoundByAccessibilityElement
+        let bars = app.tabBars.allElementsBoundByAccessibilityElement
+        guard navs.count == 1, let nav = navs.first, bars.count == 1, let bar = bars.first else { return nil }
+        let home = bar.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "house", "Home"))
+            .allElementsBoundByAccessibilityElement
+        guard home.count == 1, home.first?.isSelected == true else { return nil }
+        let screen = app.frame
+        let navFrame = nav.frame
+        let barFrame = bar.frame
+        guard usable(screen), usable(navFrame), usable(barFrame), screen.intersects(navFrame),
+              screen.intersects(barFrame) else { return nil }
+        let top = max(screen.minY, navFrame.maxY)
+        var bottom = min(screen.maxY, barFrame.minY - 20)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists, usable(keyboard.frame) {
+            bottom = min(bottom, keyboard.frame.minY - 44)
+        }
+        let viewport = CGRect(x: screen.minX, y: top, width: screen.width, height: max(0, bottom - top))
+        return usable(viewport) ? viewport : nil
+    }
+
+    private static func usable(_ frame: CGRect) -> Bool {
+        !frame.isNull && !frame.isInfinite && !frame.isEmpty &&
+            frame.minX.isFinite && frame.minY.isFinite && frame.maxX.isFinite && frame.maxY.isFinite
+    }
+}

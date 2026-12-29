@@ -57,6 +57,66 @@ extension AppModelTests {
         #expect(allowed.features.contains(.tasks) && !model.isCurrentWorkspace(before))
     }
 
+    @Test func changedComputedGrantsRetireTheSameRevisionAndCannotResurrect() async throws {
+        let server = PreviewServer(enabling: ["documents", "uploads"])
+        let model = try app(server, person: .owner)
+        await model.activate()
+        #expect(await wait { model.workspace != nil })
+        let before = try #require(model.workspace)
+        let toolbar = try #require(model.featureRetirement(in: before, space: .management))
+        #expect(model.destinations(in: before, space: .management).contains(.management(.documents)))
+        #expect(model.capabilities(in: before).contains(.uploadEmployeeDocuments))
+        await server.setReach("documents", "none", for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { model.workspace?.id != before.id && model.workspace != nil })
+        let denied = try #require(model.workspace)
+        #expect(denied.scope.userID == before.scope.userID && denied.scope.sessionID == before.scope.sessionID)
+        #expect(denied.scope.organizationID == before.scope.organizationID && denied.scope.personID == before.scope
+            .personID)
+        #expect(denied.scope.generation != before.scope.generation && denied.authorityRevision == before
+            .authorityRevision)
+        #expect(denied.features == before.features && toolbar.isRetired)
+        #expect(!model.destinations(in: denied, space: .management).contains(.management(.documents)))
+        #expect(!model.capabilities(in: denied).contains(.uploadEmployeeDocuments))
+        #expect(!model.isCurrentWorkspace(before))
+        await server.setReach("documents", "all", for: .owner)
+        await model.confirmAccess()
+        #expect(await wait { model.workspace?.id != denied.id && model.workspace != nil })
+        let restored = try #require(model.workspace)
+        #expect(restored.id != before.id && restored.authorityRevision == before.authorityRevision)
+        #expect(restored.scope.generation != denied.scope.generation && restored.scope.generation != before.scope
+            .generation)
+        #expect(model.capabilities(in: restored).contains(.uploadEmployeeDocuments))
+        #expect(!model.isCurrentWorkspace(before) && toolbar.isRetired)
+    }
+
+    @Test func sameScopeDefensiveContentComparisonIgnoresOnlyExpiry() {
+        let scope = SessionScope(
+            userID: "sample-user", sessionID: "sample-session", organizationID: "sample-org",
+            personID: "sample-person", generation: UUID()
+        )
+        let features: Set<HRServerFeature> = [.documents, .uploads]
+        let time = Date(timeIntervalSince1970: 1_800_000_000)
+        func authority(_ reach: SectionReach) -> SessionAuthority {
+            SessionAuthority(
+                organizationName: "Sample", employeeID: nil, sections: ["home", "documents"],
+                reaches: ["home": .all, "documents": reach], revision: 7,
+                hrSpaces: HRSpaceAdmission(managementHome: true, employee: .none)
+            )
+        }
+        let original = Workspace.admitted(scope: scope, record: authority(.all), features: features,
+                                          validUntil: time.addingTimeInterval(60))
+        let renewed = Workspace.admitted(scope: scope, record: authority(.all), features: features,
+                                         validUntil: time.addingTimeInterval(120))
+        let denied = Workspace.admitted(scope: scope, record: authority(.none), features: features,
+                                        validUntil: time.addingTimeInterval(120))
+        #expect(original.scope == denied.scope && original.authorityRevision == denied.authorityRevision)
+        #expect(original.entitlements.can(HRCapability.uploadEmployeeDocuments.rawValue, at: time))
+        #expect(!denied.entitlements.can(HRCapability.uploadEmployeeDocuments.rawValue, at: time))
+        #expect(original.hasSameAuthority(as: renewed))
+        #expect(!original.hasSameAuthority(as: denied))
+    }
+
     @Test func routeAndSpaceABANeverReviveTheOldPageOrToolbarLease() async throws {
         let model = try app(person: .owner)
         await model.activate()

@@ -13,17 +13,41 @@ struct PersonAccessCard: View {
 
     var body: some View {
         if let signIn = model.signIn.value {
-            EmployeeCard(title: copy.text("access.title")) {
-                FiveStatusBadge(kind: badge(signIn.status), label: copy.text("access.status.\(signIn.status.rawValue)"))
+            FiveSurface {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    FiveSectionHeading(copy.text("access.title"))
+                    FiveStatusBadge(
+                        kind: badge(signIn.status), label: copy.text("access.status.\(signIn.status.rawValue)")
+                    )
                     .accessibilityIdentifier("person-access-status")
-                if signIn.canInvite {
-                    buttons(signIn.status)
+                    if signIn.canInvite {
+                        buttons(signIn.status)
+                    }
+                    if model.invitationUnconfirmed {
+                        reviewInvitation
+                    } else {
+                        OnceWriteNotice(write: model.write, language: model.context.language)
+                        outcome
+                    }
+                    PersonAccessChanges(model: model, name: person.name)
                 }
-                OnceWriteNotice(write: model.write, language: model.context.language)
-                outcome
-                PersonAccessChanges(model: model, name: person.name)
             }
         }
+    }
+
+    private var reviewInvitation: some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+            note("access.invitationUnconfirmed")
+            if model.signIn.problem != nil { note("access.statusUnavailable") }
+            FiveButton(
+                copy.text("access.checkStatus"), role: .secondary,
+                isDisabled: model.isInvitationSending || model.signIn.isLoading
+            ) {
+                Task { await model.checkInvitationStatus() }
+            }
+            .accessibilityIdentifier("person-invite-check-status")
+        }
+        .accessibilityIdentifier("write-unconfirmed")
     }
 
     @ViewBuilder
@@ -33,12 +57,12 @@ struct PersonAccessCard: View {
         } else {
             FiveButton(
                 copy.text(status == .invited ? "access.resend" : "access.send"),
-                isDisabled: model.write.isSending
+                isDisabled: !model.canStartInvitation
             ) {
                 Task { await model.send(.email) }
             }
             .accessibilityIdentifier("person-invite-email")
-            FiveButton(copy.text("access.link"), role: .secondary, isDisabled: model.write.isSending) {
+            FiveButton(copy.text("access.link"), role: .secondary, isDisabled: !model.canStartInvitation) {
                 Task { await model.send(.link) }
             }
             .accessibilityIdentifier("person-invite-link")
@@ -51,7 +75,7 @@ struct PersonAccessCard: View {
     private var newLink: some View {
         PersonConfirmButton(
             title: copy.text("access.newLink"), message: copy.text("access.newLink.body"),
-            back: copy.text("confirm.back"), role: .secondary, isDisabled: model.write.isSending
+            back: copy.text("confirm.back"), role: .secondary, isDisabled: !model.canStartInvitation
         ) {
             await model.send(.newLink)
         }

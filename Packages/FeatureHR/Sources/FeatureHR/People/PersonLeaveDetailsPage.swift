@@ -31,7 +31,7 @@ struct PersonLeaveDetailsPage: View {
                             EmployeeNote(text: copy.text("balances.empty"))
                         }
                         ForEach(value.items) { balance in
-                            LabeledContent(balance.typeName, value: copy.days(balance.remaining))
+                            FiveMetricTile(balance.typeName, value: copy.days(balance.remaining))
                                 .accessibilityIdentifier("person-leave-balance-\(balance.id.uuidString.lowercased())")
                         }
                     case .notReturned:
@@ -46,6 +46,7 @@ struct PersonLeaveDetailsPage: View {
                 }
             }
         }
+        .fiveBoardList()
         .task { await model.load() }
         .refreshable { await model.load() }
     }

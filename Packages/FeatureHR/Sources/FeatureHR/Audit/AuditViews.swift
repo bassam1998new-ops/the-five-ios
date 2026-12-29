@@ -9,17 +9,10 @@ struct AuditRow: View {
 
     var body: some View {
         Button(action: open) {
-            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
-                Text(copy.title(entry))
-                    .font(Font.five.rowTitle)
-                    .foregroundStyle(Color.five.ink)
-                if let summary = entry.summary {
-                    EmployeeNote(text: summary)
-                }
-                EmployeeNote(text: "\(copy.actor(entry)) · \(copy.time(entry.at))")
-            }
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .contentShape(Rectangle())
+            FiveRecordRow(
+                copy.title(entry), subtitle: entry.summary, detail: "\(copy.actor(entry)) · \(copy.time(entry.at))",
+                leading: .symbol("clock.arrow.circlepath"), showsChevron: true
+            )
         }
         .buttonStyle(.plain)
         .privacySensitive()
@@ -53,6 +46,8 @@ struct AuditEntryView: View {
                     .accessibilityIdentifier("audit-filter-action")
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .privacySensitive()
         .navigationTitle(copy.title(entry))
     }

@@ -39,6 +39,8 @@ struct ApplicationInterviewDetailPage: View {
                 ProgressView(copy("applicationInterview.loading"))
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("interview.title"))
         .onAppear { isVisible = true }
         .task(id: isVisible && scenePhase != .background) {

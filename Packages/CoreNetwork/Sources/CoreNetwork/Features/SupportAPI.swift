@@ -66,18 +66,21 @@ public extension LiveAPI {
             let data = response.data
             guard response.ok, offset >= 0, data.tickets.count <= 50,
                   let reporter = UUID(uuidString: scope.userID) else { throw APIProblem(.unreachable) }
-            if !data.canViewAll {
-                guard data.tickets.allSatisfy({ $0.reporterId.flatMap(UUID.init(uuidString:)) == reporter })
-                else { throw APIProblem(.unreachable) }
-            }
             let tickets = try data.tickets.map { item in
-                try SupportTicket(
-                    id: AttendanceWire.id(item.id), subject: item.subject, body: item.body, kind: item.kind,
-                    severity: item.severity, status: item.status,
+                let rowReporter = try item.reporterId.map(employeeUUID)
+                guard data.canViewAll || rowReporter == reporter else { throw APIProblem(.unreachable) }
+                _ = try item.assigneeId.map(employeeUUID)
+                _ = try employeeInstant(item.updatedAt)
+                return try SupportTicket(
+                    id: AttendanceWire.id(item.id), subject: employeeText(item.subject), body: item.body,
+                    kind: employeeText(item.kind), severity: employeeText(item.severity),
+                    status: employeeText(item.status),
                     createdAt: AttendanceWire.instant(item.createdAt)
                 )
             }
-            guard Set(tickets.map(\.id)).count == tickets.count else { throw APIProblem(.unreachable) }
+            guard Set(tickets.map(\.id)).count == tickets.count,
+                  zip(tickets, tickets.dropFirst()).allSatisfy({ $0.createdAt >= $1.createdAt })
+            else { throw APIProblem(.unreachable) }
             return SupportTicketPage(tickets: tickets, canViewAll: data.canViewAll, hasMore: tickets.count == 50)
         }
     }
@@ -91,19 +94,25 @@ public extension LiveAPI {
             let item = data.ticket
             guard response.ok, try AttendanceWire.id(item.id) == id,
                   let reporter = UUID(uuidString: scope.userID),
-                  item.reporterId.flatMap(UUID.init(uuidString:)) == reporter
+                  try item.reporterId.map(employeeUUID) == reporter, data.messages.count <= 5000
+            else { throw APIProblem(.unreachable) }
+            _ = try item.assigneeId.map(employeeUUID)
+            _ = try employeeInstant(item.updatedAt)
+            let messageIDs = try data.messages.map { try employeeUUID($0.id) }
+            let messages = try data.messages.map {
+                try SupportMessage(isMine: $0.from == .you, text: $0.body, sentAt: employeeInstant($0.createdAt))
+            }
+            guard Set(messageIDs).count == messageIDs.count,
+                  zip(messages, messages.dropFirst()).allSatisfy({ $0.sentAt <= $1.sentAt })
             else { throw APIProblem(.unreachable) }
             return try SupportThread(
                 ticket: SupportTicket(
-                    id: AttendanceWire.id(item.id), subject: item.subject, body: item.body, kind: item.kind,
-                    severity: item.severity, status: item.status,
+                    id: id, subject: employeeText(item.subject), body: item.body,
+                    kind: employeeText(item.kind), severity: employeeText(item.severity),
+                    status: employeeText(item.status),
                     createdAt: AttendanceWire.instant(item.createdAt)
                 ),
-                messages: data.messages.map {
-                    try SupportMessage(
-                        isMine: $0.from == .you, text: $0.body, sentAt: AttendanceWire.instant($0.createdAt)
-                    )
-                }
+                messages: messages
             )
         }
     }
@@ -119,15 +128,24 @@ public extension LiveAPI {
         }
     }
 
-    func createSupportTicket(_ scope: SessionScope, _ request: SupportRequest) async -> Result<UUID, APIProblem> {
-        await writeOnce(scope) { client, key in
-            let data = try await client.createSupportTicket(
-                headers: .init(Idempotency_hyphen_Key: key),
+    func createSupportTicket(
+        _ scope: SessionScope, key: UUID, _ request: SupportRequest
+    ) async -> Result<UUID, APIProblem> {
+        await write(scope, key: key) { client, header in
+            let response = try await client.createSupportTicket(
+                headers: .init(Idempotency_hyphen_Key: header),
                 body: .json(.init(
                     subject: request.subject, body: request.body, kind: request.kind.rawValue,
                     severity: request.severity.rawValue
                 ))
-            ).created.body.json.data
+            ).created.body.json
+            let data = response.data
+            // A full creation receipt must describe this exact submitted ticket, not another visible case.
+            guard response.ok, let reporter = UUID(uuidString: scope.userID),
+                  try data.reporterId.map(employeeUUID) == reporter,
+                  data.subject == request.subject, data.body == request.body,
+                  data.kind == request.kind.rawValue, data.severity == request.severity.rawValue
+            else { throw APIProblem(.outcomeUnknown) }
             return try AttendanceWire.id(data.id)
         }
     }

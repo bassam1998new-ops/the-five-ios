@@ -49,7 +49,7 @@ final class DinaChatModel {
     private(set) var isRetired = false
     var draft = ""
 
-    @ObservationIgnored var accessLost: @MainActor () -> Void = {}
+    @ObservationIgnored var accessLost: @MainActor (APIProblem) -> Void = { _ in }
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var current: (entry: UUID, run: UUID?)?
     @ObservationIgnored private let context: HRFeatureContext
@@ -96,6 +96,27 @@ final class DinaChatModel {
     var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isTooLong && !isAnswering
             && isHistoryReady && limits?.isReached != true
+    }
+
+    var canChooseStarter: Bool {
+        admitted && isHistoryReady && entries.isEmpty && conversationID == nil && !isAnswering
+            && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && limits?.isReached != true
+    }
+
+    /// Tapping a visible starter is an explicit question. Never overwrite an entered draft.
+    func chooseStarter(_ starter: DinaStarter) async {
+        guard canChooseStarter else { return }
+        let prompt = copy(starter.promptKey)
+        guard !prompt.isEmpty, prompt.utf16.count <= Self.promptLimit else { return }
+        await start(prompt)
+    }
+
+    /// Resolve a rendered answer at the instant Copy is tapped. A displaced or retired turn,
+    /// a changed answer, a person's prompt, and an answer still running can never be copied.
+    func copyableText(_ reviewed: Entry) -> String? {
+        guard admitted, !reviewed.mine, !reviewed.text.isEmpty, reviewed.state?.isRunning != true,
+              entries.contains(reviewed) else { return nil }
+        return reviewed.text
     }
 
     /// Only the latest answer that broke off or never arrived can be asked for again.
@@ -272,7 +293,7 @@ final class DinaChatModel {
     private func note(_ problem: APIProblem) {
         guard [.signedOut, .denied, .updateRequired, .notAvailable].contains(problem.kind) else { return }
         forget()
-        accessLost()
+        accessLost(problem)
         context.report(problem)
     }
 }

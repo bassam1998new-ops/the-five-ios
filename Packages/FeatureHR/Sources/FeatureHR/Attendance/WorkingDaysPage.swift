@@ -17,6 +17,7 @@ struct WorkingDaysPage: View {
                 coming(value.coming)
             }
         }
+        .fiveBoardList()
         .navigationTitle(copy("week.title"))
         .task { await model.load() }
         .refreshable { await model.load() }

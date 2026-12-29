@@ -17,6 +17,10 @@ struct LayoutAndTypeTests {
             #expect(FiveSpacing.isOnGrid(value))
         }
         #expect(FiveSpacing.isOnGrid(CGFloat.five.screenMargin))
+        #expect(CGFloat.five.screenMargin == 16)
+        #expect(CGFloat.five.cardPadding == 16)
+        #expect(FiveRadius.card == 20)
+        #expect(FiveRadius.groupedCard == 20)
         #expect(FiveSpacing.isOnGrid(CGFloat.five.space16))
         #expect(CGFloat.five.minTapTarget >= 44)
         #expect(CGFloat.five.scrollBottomInset == 110)

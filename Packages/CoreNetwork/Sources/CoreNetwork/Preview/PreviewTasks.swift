@@ -16,6 +16,10 @@ enum PreviewTasks {
         switch (call.method, pieces.count) {
         case ("GET", 0):
             return list(call, rows.filter { mine($0) && $0["archived"] != true })
+        case ("GET", 2) where pieces[1] == "links":
+            guard let row = rows.first(where: { $0["id"].text == pieces[0] && $0["archived"] != true }),
+                  mine(row) else { return PreviewWork.missing }
+            return links(row, person, &state)
         case ("POST", 0):
             return create(call, person, &state)
         case ("PATCH", 1), ("DELETE", 1):
@@ -33,6 +37,32 @@ enum PreviewTasks {
         let offset = Int(call.query["offset"] ?? "") ?? 0
         let limit = Int(call.query["limit"] ?? "") ?? 100
         return .success(["tasks": .array(Array(matching.dropFirst(offset).prefix(limit)))])
+    }
+
+    private static func links(
+        _ task: PreviewJSON, _ person: PreviewPerson, _ state: inout PreviewState
+    ) -> PreviewReply {
+        var entity: PreviewJSON = ["state": "none"]
+        var people: [PreviewJSON] = []
+        // Separate synthetic link fixtures, not inferred from the task owner, title or current list.
+        switch task["id"].text {
+        case PreviewClock.id(7101):
+            let canReadPeople = PreviewWork.reach("people", person, state) == "all"
+            let candidateRow = canReadPeople
+                ? PreviewPeople.rows(&state).first(where: { $0["id"].text == PreviewClock.id(201) }) : nil
+            if let row = candidateRow {
+                entity = ["state": "visible", "kind": "employee", "id": row["id"]]
+                people = [["employeeId": row["id"], "name": row["name"]]]
+            } else { entity = ["state": "unavailable"] }
+        case PreviewClock.id(7102), PreviewClock.id(7105): entity = ["state": "unavailable"]
+        default: break
+        }
+        return .success([
+            "taskId": task["id"],
+            "taskVersion": task["version"],
+            "entity": entity,
+            "people": .array(people),
+        ])
     }
 
     private static func create(

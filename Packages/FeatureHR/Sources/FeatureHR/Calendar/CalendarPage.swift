@@ -29,6 +29,8 @@ struct CalendarPage: View {
                     .accessibilityIdentifier("live-loading")
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .task(id: model.question) { await model.load() }
         .task(id: model.dayQuestion) { await model.loadSelectedDay() }
         .refreshable { await model.load() }
@@ -198,24 +200,14 @@ struct CalendarPage: View {
             model.write.clear()
             selected = CalendarRoute(id: event.id)
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(event.title)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                if let times = CalendarText.times(event, copy) {
-                    Text(times)
-                }
-                Text(CalendarText.kind(event.kind, copy))
+            FiveRecordRow(
+                event.title, subtitle: CalendarText.times(event, copy),
+                detail: CalendarText.kind(event.kind, copy), leading: .symbol("calendar"), showsChevron: true
+            ) {
                 if event.status != .booked {
-                    Text(CalendarText.status(event.status, copy))
+                    FiveStatusBadge(kind: .draft, label: CalendarText.status(event.status, copy))
                 }
             }
-            .font(Font.five.secondary)
-            .foregroundStyle(Color.five.inkSecondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("calendar-row")
     }

@@ -33,6 +33,7 @@ struct AccessWaitingPage: View {
                 }
             }
         }
+        .fiveBoardList()
         .navigationTitle(copy.text("waiting.title"))
         .task { await model.load() }
         .refreshable { await model.load() }

@@ -88,6 +88,8 @@ struct PayrollPayItemsPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("items.title"))
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .task { await model.load() }

@@ -71,7 +71,7 @@ public struct LiveLaunchConfiguration: LaunchConfigurationProviding {
     public func load() async -> MobileLaunchConfiguration {
         do {
             let client = network.generatedClient(serverURL: serverURL, transport: transport)
-            let output = try await client.getMobileConfig(.init(query: .init(platform: "ios")))
+            let output = try await client.getMobileConfig(.init(query: .init(platform: .ios)))
             return try MobileConfigProjection.configuration(
                 response: output.ok.body.json, installedBuild: installedBuild
             )

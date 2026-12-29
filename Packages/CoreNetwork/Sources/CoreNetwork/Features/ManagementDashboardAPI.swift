@@ -18,15 +18,20 @@ public struct ManagementDashboard: Equatable, Sendable {
     public let pendingApprovals: Int?
     public let unreadNotifications: Int
     public let activity: [Activity]
+    public let overview: ManagementHomeOverview?
 }
 
 public extension LiveAPI {
-    func managementDashboard(_ scope: SessionScope) async -> Result<ManagementDashboard, APIProblem> {
-        await read(scope) { client in
+    func managementDashboard(
+        _ scope: SessionScope, employeeID: UUID?, authorityRevision: Int, on day: String
+    ) async -> Result<ManagementDashboard, APIProblem> {
+        guard authorityRevision >= 0, ServerDate.isDay(day) else { return .failure(APIProblem(.unreachable)) }
+        return await read(scope) { client in
             let response = try await client.getHomeDashboard().ok.body.json
             guard response.ok,
                   response.data.viewer.userId.lowercased() == scope.userID.lowercased(),
-                  response.data.viewer.orgId.lowercased() == scope.organizationID.lowercased()
+                  response.data.viewer.orgId.lowercased() == scope.organizationID.lowercased(),
+                  try response.data.viewer.employeeId.map(AttendanceWire.id) == employeeID
             else { throw APIProblem(.unreachable) }
             let data = response.data
             let week = data.weekSummary
@@ -41,11 +46,13 @@ public extension LiveAPI {
                 else { throw APIProblem(.unreachable) }
                 return ManagementDashboard.Activity(id: row.id, title: row.title, occurredAt: date)
             }
+            let overview = try ManagementHomeProjection.overview(data, revision: authorityRevision, day: day)
             return ManagementDashboard(
-                weekNotCounted: data.weekNotCounted == true,
-                daysPresent: week?.daysPresent, daysLate: week?.daysLate,
-                pendingApprovals: data.pendingApprovalsCount,
-                unreadNotifications: data.unreadNotificationsCount, activity: activity
+                weekNotCounted: overview != nil && data.weekNotCounted == true,
+                daysPresent: overview == nil ? nil : week?.daysPresent,
+                daysLate: overview == nil ? nil : week?.daysLate,
+                pendingApprovals: overview == nil ? nil : data.pendingApprovalsCount,
+                unreadNotifications: data.unreadNotificationsCount, activity: activity, overview: overview
             )
         }
     }

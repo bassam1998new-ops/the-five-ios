@@ -92,6 +92,12 @@ public struct EntitlementSession: Equatable, Sendable {
         }
     }
 
+    /// The same computed authority content, ignoring only a renewed expiration deadline.
+    public func hasSameGrants(as other: Self) -> Bool {
+        scope == other.scope && products == other.products && capabilities == other.capabilities
+            && hrSpaceGrants == other.hrSpaceGrants && valid == other.valid
+    }
+
     public func isValid(at now: Date = .now) -> Bool {
         valid && (validUntil.map { now < $0 } ?? false)
     }

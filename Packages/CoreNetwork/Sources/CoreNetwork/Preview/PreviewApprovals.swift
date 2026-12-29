@@ -207,7 +207,7 @@ enum PreviewApprovals {
         ]
         var figures: [String: PreviewJSON] = [
             "todayAttendance": today(person, state),
-            "pendingApprovalsCount": 3, "unreadNotificationsCount": 2,
+            "unreadNotificationsCount": 2,
             "recentActivity": [activity],
             "viewer": [
                 "userId": .string(person.userID), "orgId": .string(PreviewAccounts.organizationID),
@@ -215,6 +215,14 @@ enum PreviewApprovals {
                 "employeeId": person.employeeID.map(PreviewJSON.string) ?? .null,
             ],
         ]
+        if let overview = PreviewManagementHome.overview(person, state) {
+            figures["managementOverview"] = overview
+            let queues = overview["mobileApprovals"]
+            let counts = [queues["leave"], queues["attendanceCorrection"]]
+            figures["pendingApprovalsCount"] = counts
+                .allSatisfy { $0["state"] == "loaded" || $0["state"] == "not_admitted" }
+                ? .number(counts.compactMap { $0["count"].double }.reduce(0, +)) : nil
+        }
         // As the server: only whoever may open everyone's attendance has a week, and an approved
         // correction inside it leaves no honest number.
         if reach("fingerprint", person, state) == "all" {

@@ -24,6 +24,7 @@ private enum MemoryReview: Identifiable {
 struct DinaMemoryPage: View {
     @State private var model: DinaMemoryModel
     @State private var review: MemoryReview?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(context: HRFeatureContext) {
         _model = State(initialValue: DinaMemoryModel(context: context))
@@ -41,6 +42,7 @@ struct DinaMemoryPage: View {
             }
             memories
         }
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.query, prompt: copy("memory.search"))
         .scrollDismissesKeyboard(.interactively)
         .task { await model.load() }
@@ -174,18 +176,16 @@ struct DinaMemoryPage: View {
                     Text(value.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("dina-memory-reviewed-text")
-                    confirm(value)
+                    if case .forget = value {
+                        Text(copy("memory.forget.body"))
+                    }
+                    reviewActions(value)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(CGFloat.five.space16)
             }
             .navigationTitle(reviewTitle(value))
             .accountInlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(copy("cancel")) { review = nil }
-                }
-            }
         }
         .environment(\.layoutDirection, copy.language.layoutDirection)
     }
@@ -198,24 +198,52 @@ struct DinaMemoryPage: View {
     }
 
     @ViewBuilder
+    private func reviewActions(_ value: MemoryReview) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                cancelReview
+                confirm(value)
+            }
+        } else {
+            HStack(spacing: 8) {
+                cancelReview
+                confirm(value)
+            }
+        }
+    }
+
+    private var cancelReview: some View {
+        Button { review = nil } label: {
+            Text(copy("cancel"))
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    @ViewBuilder
     private func confirm(_ value: MemoryReview) -> some View {
         switch value {
         case let .add(text):
-            Button(copy("memory.add")) {
+            Button {
                 review = nil
                 Task { await model.add(text) }
+            } label: {
+                Text(copy("memory.add")).frame(maxWidth: .infinity, minHeight: 44)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.five.primaryAction)
             .disabled(!model.canAdd || model.text != text)
-            .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityIdentifier("dina-memory-add-confirm")
         case let .forget(memory):
-            Text(copy("memory.forget.body"))
-            Button(copy("memory.forget"), role: .destructive) {
+            Button(role: .destructive) {
                 review = nil
                 Task { await model.forget(memory) }
+            } label: {
+                Text(copy("memory.forget")).frame(maxWidth: .infinity, minHeight: 44)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.five.destructive)
             .disabled(!model.canForget(memory))
-            .frame(minHeight: CGFloat.five.minTapTarget)
             .accessibilityIdentifier("dina-memory-forget-confirm")
         }
     }

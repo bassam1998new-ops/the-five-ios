@@ -25,7 +25,7 @@ struct LeaveRequestDetailView: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .navigationTitle(copy.text("detail.title"))
         .refreshable { await model.refresh() }
         // A check of an unconfirmed withdrawal can also end in a refusal.
@@ -50,12 +50,16 @@ struct LeaveRequestDetailView: View {
     }
 
     private func summary(_ request: LeaveRequest) -> some View {
-        EmployeeCard(title: copy.typeName(request)) {
+        EmployeeBoardCard(title: copy.typeName(request), symbol: "calendar", accent: Color.five.primaryAction) {
             FiveStatusBadge(kind: copy.badge(request.status), label: copy.status(request.status))
             Text(copy.range(request.startDate, request.endDate))
-                .font(Font.five.rowTitle)
+                .font(Font.five.cardTitle)
                 .foregroundStyle(Color.five.ink)
-            EmployeeNote(text: copy.days(request.workdays))
+            Text(copy.days(request.workdays))
+                .font(Font.five.title2)
+                .monospacedDigit()
+                .foregroundStyle(Color.five.ink)
+            Divider()
             EmployeeNote(text: copy.text("detail.sent", copy.day(of: request.createdAt)))
             EmployeeNote(text: copy.text(request.status == .approved ? "detail.balanceCounted" : balanceKey(request)))
         }
@@ -69,28 +73,37 @@ struct LeaveRequestDetailView: View {
     @ViewBuilder
     private func notes(_ request: LeaveRequest) -> some View {
         if let reason = request.reason {
-            EmployeeCard(title: copy.text("detail.yourNote")) {
+            EmployeeBoardCard(title: copy.text("detail.yourNote"), symbol: "text.bubble") {
                 EmployeeNote(text: reason)
             }
         }
         if request.status == .rejected {
-            EmployeeCard(title: copy.text("detail.rejectionReason")) {
+            EmployeeBoardCard(
+                title: copy.text("detail.rejectionReason"),
+                symbol: "text.bubble",
+                accent: Color.five.destructive
+            ) {
                 EmployeeNote(text: request.decisionNote ?? copy.text("detail.noReason"))
             }
         } else if let note = request.decisionNote {
-            EmployeeCard(title: copy.text("detail.decisionNote")) {
+            EmployeeBoardCard(title: copy.text("detail.decisionNote"), symbol: "text.bubble") {
                 EmployeeNote(text: note)
             }
         }
     }
 
     private func activity(_ request: LeaveRequest) -> some View {
-        EmployeeCard(title: copy.text("detail.activity")) {
-            EmployeeNote(text: "\(copy.text("activity.sent")) · \(copy.day(of: request.createdAt))")
+        EmployeeBoardCard(title: copy.text("detail.activity"), symbol: "clock") {
+            activityRow(copy.text("activity.sent"), date: request.createdAt, symbol: "paperplane")
             if let decided = request.decidedAt, !request.status.isOpen {
-                EmployeeNote(text: "\(copy.text("activity.\(request.status.rawValue)")) · \(copy.day(of: decided))")
+                Divider()
+                activityRow(copy.text("activity.\(request.status.rawValue)"), date: decided, symbol: "clock")
             }
         }
+    }
+
+    private func activityRow(_ title: String, date: Date, symbol: String) -> some View {
+        FiveRecordRow(title, subtitle: copy.day(of: date), leading: .symbol(symbol))
     }
 
     @ViewBuilder

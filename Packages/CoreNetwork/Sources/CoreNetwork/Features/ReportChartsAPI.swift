@@ -123,17 +123,67 @@ private func reportMonth(_ value: String) throws -> String {
     return value
 }
 
+/// The published count contract fits exactly in a JavaScript safe integer.
+private func reportVisibleCount(_ value: Int) throws -> Int {
+    guard (0 ... 9_007_199_254_740_991).contains(value) else { throw APIProblem(.unreachable) }
+    return value
+}
+
 private func reportAttendance(
     _ data: Components.Schemas.GetReportsChartsResponse.dataPayload
 ) throws -> [ReportCharts.Day]? {
-    try data.attendance?.days.map { day in
-        guard ServerDate.isDay(day.date) else { throw APIProblem(.unreachable) }
+    guard let report = data.attendance else { return nil }
+    guard ServerDate.isMonth(report.month) else { throw APIProblem(.unreachable) }
+    let days = try report.days.map { day in
+        guard ServerDate.isDay(day.date), day.date.hasPrefix(report.month + "-") else {
+            throw APIProblem(.unreachable)
+        }
         return try ReportCharts.Day(
-            date: day.date, present: reportCount(day.present), late: reportCount(day.late),
-            missingCheckout: reportCount(day.missingCheckout), onLeave: reportCount(day.onLeave),
-            expected: day.expected.map(reportCount)
+            date: day.date, present: reportVisibleCount(day.present), late: reportVisibleCount(day.late),
+            missingCheckout: reportVisibleCount(day.missingCheckout), onLeave: reportVisibleCount(day.onLeave),
+            expected: day.expected.map(reportVisibleCount)
         )
     }
+    guard Set(days.map(\.date)).count == days.count else { throw APIProblem(.unreachable) }
+    return days
+}
+
+private func reportHiringFunnel(
+    _ data: Components.Schemas.GetReportsChartsResponse.dataPayload
+) throws -> [ReportCharts.Stage]? {
+    guard let report = data.hiringFunnel else { return nil }
+    let stages = try report.stages.map { stage in
+        try ReportCharts.Stage(
+            key: employeeText(stage.key), label: employeeText(stage.label), count: reportVisibleCount(stage.count)
+        )
+    }
+    guard Set(stages.map(\.key)).count == stages.count else { throw APIProblem(.unreachable) }
+    return stages
+}
+
+private func reportOpenRoles(
+    _ data: Components.Schemas.GetReportsChartsResponse.dataPayload
+) throws -> ReportCharts.OpenRoles? {
+    guard let report = data.openRoles else { return nil }
+    let total = try reportVisibleCount(report.total)
+    let recruiters = try report.recruiters?.map { row in
+        try ReportCharts.Recruiter(
+            id: employeeUUID(row.id).uuidString.lowercased(), name: row.name,
+            openRoles: reportVisibleCount(row.openRoles)
+        )
+    }
+    if let recruiters {
+        guard Set(recruiters.map(\.id)).count == recruiters.count else { throw APIProblem(.unreachable) }
+        // The canonical total sums exactly these owned open-role counts when the board is returned.
+        // Subtraction after the bound check also refuses overflow without inventing a total.
+        var remaining = total
+        for recruiter in recruiters {
+            guard recruiter.openRoles <= remaining else { throw APIProblem(.unreachable) }
+            remaining -= recruiter.openRoles
+        }
+        guard remaining == 0 else { throw APIProblem(.unreachable) }
+    }
+    return ReportCharts.OpenRoles(total: total, recruiters: recruiters)
 }
 
 private func reportData(
@@ -150,7 +200,6 @@ public extension LiveAPI {
         await read(scope) { client in
             let payload = try await client.getReportsCharts().ok.body.json
             let data = try reportData(payload)
-            let attendance = try reportAttendance(data)
             let unavailable = Set(data.unavailable.compactMap { raw -> ReportCharts.Kind? in
                 guard let kind = ReportCharts.Kind(rawValue: raw.rawValue),
                       includePaidPayroll || kind != .paidPayroll else { return nil }
@@ -177,17 +226,11 @@ public extension LiveAPI {
             } else {
                 nil
             }
-            let hiringFunnel = try data.hiringFunnel?.stages.map { stage in
-                try ReportCharts.Stage(key: stage.key, label: stage.label, count: reportCount(stage.count))
-            }
-            let openRoles = try data.openRoles.map { report in
-                try ReportCharts.OpenRoles(
-                    total: reportCount(report.total),
-                    recruiters: report.recruiters?.map { row in
-                        try ReportCharts.Recruiter(id: row.id, name: row.name, openRoles: reportCount(row.openRoles))
-                    }
-                )
-            }
+            // A refusal for any part overrides even a contradictory returned payload for that part.
+            // The other independently admitted parts remain usable.
+            let attendance = try (unavailable.contains(.attendance) ? nil : reportAttendance(data))
+            let hiringFunnel = try (unavailable.contains(.hiringFunnel) ? nil : reportHiringFunnel(data))
+            let openRoles = try (unavailable.contains(.openRoles) ? nil : reportOpenRoles(data))
             // The generated policy and its component statuses are optional. Never retain a
             // policy for a missing, unavailable or total-only report.
             let policy = reportHiringExportPolicy(

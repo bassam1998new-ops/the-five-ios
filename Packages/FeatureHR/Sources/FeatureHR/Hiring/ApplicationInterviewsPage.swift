@@ -30,6 +30,8 @@ struct ApplicationInterviewsPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("interviews.title"))
         .onAppear { isVisible = true }
         .task(id: isVisible && scenePhase != .background) {

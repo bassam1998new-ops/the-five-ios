@@ -34,6 +34,8 @@ struct PipelinePage: View {
                 stageRows
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .refreshable { await reload() }
         .task(id: model.roleFilter) {
             // Coming back from a candidate does not read every stage again.
@@ -64,15 +66,25 @@ struct PipelinePage: View {
     private var controls: some View {
         Section {
             InterviewsLink(model: model, copy: copy) { showsInterviews = true }
-            RoleFilterPicker(model: model, copy: copy)
-            Picker(copy("candidates.stage"), selection: $model.boardStage) {
-                ForEach(model.stages, id: \.self) { stage in
-                    Text(title(stage)).tag(stage)
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CGFloat.five.space8) { filters }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) { filters }
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("pipeline-stage-picker")
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
         }
+    }
+
+    @ViewBuilder
+    private var filters: some View {
+        RoleFilterPicker(model: model, copy: copy)
+        BoardMenuFilter(
+            title: copy("candidates.stage"), selection: $model.boardStage,
+            options: model.stages, name: title
+        )
+        .accessibilityIdentifier("pipeline-stage-picker")
     }
 
     private func title(_ stage: HiringStage) -> String {
@@ -98,7 +110,7 @@ struct PipelinePage: View {
                 }
             }
         } header: {
-            Text(copy.stage(model.boardStage))
+            FiveSectionHeading(copy.stage(model.boardStage))
         }
     }
 
@@ -107,10 +119,11 @@ struct PipelinePage: View {
         Button {
             selected = entry.candidate.id
         } label: {
-            HiringRowText(title: entry.candidate.name, lines: [
-                model.roleTitle(entry.application.roleID),
-                copy.format("candidate.inStage", copy.date(entry.application.enteredStageAt)),
-            ])
+            FiveRecordRow(
+                entry.candidate.name, subtitle: model.roleTitle(entry.application.roleID),
+                detail: copy.format("candidate.inStage", copy.date(entry.application.enteredStageAt)),
+                leading: BoardRecordPresentation.leading(entry.candidate.name), showsChevron: true
+            )
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("pipeline-row")

@@ -96,13 +96,13 @@ struct NotificationsSheet: View {
 
     @ViewBuilder
     private var failedMark: some View {
-        if let write = model.failedWrite {
+        if let target = model.failedTarget, let write = model.failedWrite {
             Section {
                 Text(copy("readFailed"))
                     .font(Font.five.secondary)
                     .accessibilityIdentifier("notifications-read-failed")
                 LiveWriteNotice(write, language: language) { receipt in
-                    Task { await model.confirmed(receipt) }
+                    Task { await model.confirmed(receipt, target: target, write: write) }
                 }
             }
         }

@@ -19,12 +19,11 @@ public struct LeaveView: View {
         ScrollView {
             VStack(spacing: CGFloat.five.space16) {
                 balancesCard
-                askButton
                 requestsCard
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $opened) { id in
@@ -36,7 +35,7 @@ public struct LeaveView: View {
     }
 
     private var balancesCard: some View {
-        EmployeeCard(title: copy.text("balances.title")) {
+        EmployeeBoardCard(title: copy.text("balances.title"), symbol: "calendar") {
             Picker(copy.text("balances.year"), selection: yearSelection) {
                 ForEach(model.yearChoices, id: \.self) { year in
                     Text(String(year)).tag(year)
@@ -46,8 +45,9 @@ public struct LeaveView: View {
             .accessibilityIdentifier("leave-year")
             LiveStateView(
                 model.balances, language: model.context.language, retry: { await model.loadBalances() },
-                content: { LeaveBalanceList(balances: $0.items, copy: copy) }
+                content: { LeaveBalanceList(balances: $0.items, copy: copy, focusesRemaining: true) }
             )
+            askButton
         }
     }
 
@@ -61,7 +61,7 @@ public struct LeaveView: View {
             if types.isEmpty {
                 EmployeeNote(text: copy.text("types.none"))
             } else {
-                FiveButton(copy.text("request.action")) { isAsking = true }
+                FiveButton(copy.text("request.action"), systemName: "plus") { isAsking = true }
                     .accessibilityIdentifier("leave-request-open")
             }
         } else if let problem = model.types.problem {
@@ -70,7 +70,7 @@ public struct LeaveView: View {
     }
 
     private var requestsCard: some View {
-        EmployeeCard(title: copy.text("requests.title")) {
+        EmployeeBoardCard(title: copy.text("requests.title"), symbol: "tray") {
             Picker(copy.text("requests.filter"), selection: $model.filter) {
                 Text(copy.text("requests.filter.all")).tag(LeaveStatus?.none)
                 ForEach(LeaveStatus.allCases, id: \.self) { status in

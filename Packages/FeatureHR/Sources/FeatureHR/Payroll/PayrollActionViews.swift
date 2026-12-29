@@ -161,6 +161,9 @@ struct PayrollConfirmView: View {
                     .accessibilityIdentifier("payroll-confirm")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy("cancel")) { model.asking = nil }

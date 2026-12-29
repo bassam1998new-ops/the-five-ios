@@ -17,8 +17,8 @@ public extension Font {
         public static let caption2 = Font.caption2
         public static let tabLabel = Font.caption2.weight(.semibold)
 
-        public static let screenTitle = largeTitle
-        public static let sectionTitle = title2
+        public static let screenTitle = title
+        public static let sectionTitle = title3
         public static let sheetTitle = title3
         public static let cardTitle = title3
         public static let rowTitle = headline

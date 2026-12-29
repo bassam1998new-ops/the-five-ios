@@ -76,7 +76,7 @@ struct ProfileSections: View {
             .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
             Text(profile.name)
-                .font(Font.five.headline)
+                .font(context.space == .employee ? Font.five.cardTitle : Font.five.headline)
                 .foregroundStyle(Color.five.ink)
             let detail = [profile.position, profile.department].compactMap(\.self).joined(separator: " · ")
             if !detail.isEmpty {
@@ -89,14 +89,48 @@ struct ProfileSections: View {
 
     private func contact(_ profile: AccountProfile) -> some View {
         Section(copy("contact.title")) {
-            row("contact.phone", profile.phone.map(FiveLocalization.isolateLTR) ?? copy("contact.empty"))
-            editButton(profile.phone == nil ? "contact.add" : "contact.edit", id: "profile-edit-phone") {
-                model.edit(.phone)
+            if context.space == .employee {
+                employeePhone(profile)
+            } else {
+                row("contact.phone", profile.phone.map(FiveLocalization.isolateLTR) ?? copy("contact.empty"))
+                editPhone(profile)
             }
-            .disabled(!model.canEdit(.phone))
             pending(.phone)
             row("contact.email", profile.email.map(FiveLocalization.isolateLTR))
         }
+    }
+
+    private func employeePhone(_ profile: AccountProfile) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: CGFloat.five.space12) {
+                phoneFacts(profile)
+                Spacer(minLength: CGFloat.five.space4)
+                editPhone(profile).buttonStyle(.borderless)
+            }
+            VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                phoneFacts(profile)
+                editPhone(profile).buttonStyle(.borderless)
+            }
+        }
+    }
+
+    private func phoneFacts(_ profile: AccountProfile) -> some View {
+        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+            Text(copy("contact.phone"))
+                .font(Font.five.secondary)
+                .foregroundStyle(Color.five.inkSecondary)
+            Text(profile.phone.map(FiveLocalization.isolateLTR) ?? copy("contact.empty"))
+                .font(Font.five.rowTitle)
+                .foregroundStyle(Color.five.ink)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func editPhone(_ profile: AccountProfile) -> some View {
+        editButton(profile.phone == nil ? "contact.add" : "contact.edit", id: "profile-edit-phone") {
+            model.edit(.phone)
+        }
+        .disabled(!model.canEdit(.phone))
     }
 
     private func emergency(_ profile: AccountProfile) -> some View {

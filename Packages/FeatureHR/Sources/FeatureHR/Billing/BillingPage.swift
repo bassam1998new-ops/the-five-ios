@@ -24,6 +24,8 @@ struct BillingPage: View {
                 RecordRows(load: model.invoices, language: copy.language, retry: model.load) { invoices($0) }
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("title"))
         .task(id: scenePhase == .background) {
             guard scenePhase != .background else { return }
@@ -51,9 +53,13 @@ struct BillingPage: View {
 
     private func summary(_ value: BillingSummary) -> some View {
         Section {
-            LabeledContent(copy("plan"), value: value.planName)
-                .accessibilityIdentifier("billing-plan")
-            LabeledContent(copy("status"), value: BillingText.status(value.status, copy))
+            FiveRecordRow(
+                value.planName, subtitle: copy("plan"), leading: .symbol("creditcard")
+            ) {
+                BoardRecordBadge(title: BillingText.status(value.status, copy), tone: BillingText.tone(value.status))
+            }
+            .accessibilityIdentifier("billing-plan")
+            .accessibilityAddTraits(.isHeader)
             if let price = value.price, let currency = value.currency {
                 LabeledContent(copy("price"), value: priceText(price, currency, value.interval))
             }
@@ -144,12 +150,14 @@ struct InvoiceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
             VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(invoice.number.map { copy("invoice.number", FiveLocalization.isolateLTR($0)) }
-                    ?? copy("invoice"))
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                Text(BillingText.status(invoice.status, copy))
-                Text(copy("issued", copy.day(invoice.issuedDay)))
+                FiveRecordRow(
+                    invoice.number.map { copy("invoice.number", FiveLocalization.isolateLTR($0)) } ?? copy("invoice"),
+                    subtitle: copy("issued", copy.day(invoice.issuedDay)), leading: .symbol("doc.text")
+                ) {
+                    BoardRecordBadge(
+                        title: BillingText.status(invoice.status, copy), tone: BillingText.tone(invoice.status)
+                    )
+                }
                 if let start = invoice.periodStartDay, let end = invoice.periodEndDay {
                     Text(copy("period").replacingOccurrences(of: "%1", with: copy.day(start))
                         .replacingOccurrences(of: "%2", with: copy.day(end)))
@@ -167,10 +175,7 @@ struct InvoiceRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("billing-invoice")
             if invoice.hasPDF {
-                Button(copy(isOpening ? "opening" : "open"), action: open)
-                    .buttonStyle(.borderless)
-                    .frame(minHeight: CGFloat.five.minTapTarget)
-                    .disabled(!canOpen)
+                FiveButton(copy(isOpening ? "opening" : "open"), role: .secondary, isDisabled: !canOpen, action: open)
                     .accessibilityHint(copy("open.hint"))
                     .accessibilityIdentifier("billing-pdf")
             }
@@ -193,6 +198,8 @@ struct InvoiceRow: View {
             amount("tax", invoice.tax)
         }
         amount("total", invoice.total)
+            .font(Font.five.headline)
+            .foregroundStyle(Color.five.ink)
     }
 
     private func amount(_ key: String, _ value: Decimal) -> some View {
@@ -207,6 +214,16 @@ enum BillingText {
 
     static func status(_ status: String, _ copy: WorkCopy) -> String {
         copy(statuses.contains(status) ? "status.\(status)" : "status.other")
+    }
+
+    static func tone(_ status: String) -> FiveStatusKind? {
+        switch status {
+        case "active", "trialing": nil
+        case "paid": .approved
+        case "open", "past_due": .pending
+        case "uncollectible": .rejected
+        default: .draft
+        }
     }
 
     static func money(_ amount: Decimal, _ currency: String, _ copy: WorkCopy) -> String {

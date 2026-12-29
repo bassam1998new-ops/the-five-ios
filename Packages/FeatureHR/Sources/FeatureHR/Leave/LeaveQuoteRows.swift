@@ -8,6 +8,7 @@ struct LeaveQuoteRows: View {
     let copy: LeaveCopy
     /// The words for asking for more than is left.
     var overKey = "quote.over"
+    var prominent = false
     let retry: () -> Void
 
     var body: some View {
@@ -35,10 +36,18 @@ struct LeaveQuoteRows: View {
 
     @ViewBuilder
     private func ready(_ quote: LeaveWorkdays) -> some View {
-        Text(line(quote))
-            .font(Font.five.rowTitle)
-            .foregroundStyle(Color.five.ink)
-            .accessibilityIdentifier("leave-quote")
+        if prominent {
+            Text(line(quote))
+                .font(Font.five.title3)
+                .foregroundStyle(Color.five.primaryAction)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("leave-quote")
+        } else {
+            Text(line(quote))
+                .font(Font.five.rowTitle)
+                .foregroundStyle(Color.five.ink)
+                .accessibilityIdentifier("leave-quote")
+        }
         if quote.workdays == 0 {
             warning(copy.text("quote.zero"))
         }

@@ -276,6 +276,8 @@ struct PayrollEmployeesListPage: View {
                 profiles(page)
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("title"))
         .searchable(text: $model.search, prompt: copy("search"))
         .modifier(PayrollPrivacyToolbar(copy: copy.payroll))
@@ -289,11 +291,11 @@ struct PayrollEmployeesListPage: View {
 
     private func filters(_ page: PayrollEmployeesPage) -> some View {
         Section {
-            Picker(copy("filter"), selection: $model.filter) {
-                ForEach(PayrollRosterFilter.allCases, id: \.self) { filter in
-                    Text(copy("filter." + filter.rawValue)).tag(filter)
-                }
-            }.accessibilityIdentifier("payroll-roster-filter")
+            BoardMenuFilter(
+                title: copy("filter"), selection: $model.filter, options: PayrollRosterFilter.allCases,
+                name: { copy("filter." + $0.rawValue) }, showsTitle: true
+            )
+            .accessibilityIdentifier("payroll-roster-filter")
             FinanceFact(label: copy("loaded"), value: copy.count(page))
             if page.hasMore || model.namesUnavailable { EmployeeNote(text: copy("partial")) }
             if !model.canName {
@@ -336,13 +338,14 @@ struct PayrollEmployeesListPage: View {
 
     private func row(_ employee: PayrollEmployee) -> some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(model.names[employee.employeeID] ?? copy.payroll("name.unknown"))
-                .font(Font.five.rowTitle).foregroundStyle(Color.five.ink)
+            let name = model.names[employee.employeeID]
+            FiveRecordRow(
+                name ?? copy.payroll("name.unknown"), subtitle: copy.status(employee),
+                leading: BoardRecordPresentation.leading(name), showsChevron: true
+            )
             AmountRow(label: copy("recordedBase"), amount: employee.baseSalary, currency: employee.currency,
                       copy: copy.payroll.amounts)
             FinanceFact(label: copy.payroll("person.method"), value: copy.payroll.method(employee.method))
-            Text(copy.status(employee))
-                .font(Font.five.secondary).foregroundStyle(Color.five.inkSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
         .accessibilityElement(children: .combine)

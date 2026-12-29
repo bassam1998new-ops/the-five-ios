@@ -29,21 +29,34 @@ struct TeamReadings: View {
 struct TeamDayRowView: View {
     let row: TeamDayRow
     let copy: AttendanceCopy
+    var showsChevron = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(row.name)
-                .font(Font.five.headline)
-                .foregroundStyle(Color.five.ink)
-            TeamReadings(
-                state: row.state, firstIn: row.firstIn, lastOut: row.lastOut, lateMinutes: row.lateMinutes,
-                copy: copy
-            )
+        HStack(alignment: .top, spacing: CGFloat.five.space12) {
+            FiveAvatar(initials: ManagementRecordPresentation.initials(row.name))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
+                Text(row.name)
+                    .font(Font.five.rowTitle)
+                    .foregroundStyle(Color.five.ink)
+                TeamReadings(
+                    state: row.state, firstIn: row.firstIn, lastOut: row.lastOut, lateMinutes: row.lateMinutes,
+                    copy: copy
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if showsChevron {
+                Image(systemName: "chevron.forward")
+                    .font(Font.five.hint.weight(.semibold))
+                    .foregroundStyle(Color.five.chevron)
+                    .accessibilityHidden(true)
+            }
         }
         .font(Font.five.secondary)
         .foregroundStyle(Color.five.inkSecondary)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

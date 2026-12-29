@@ -97,6 +97,35 @@ struct PayrollAPITests {
         #expect(refusal(short) == .unreachable)
     }
 
+    @Test func onlyACurrentMatchingCalculationIsAReceipt() async throws {
+        let me = try await owner()
+        let id = try #require(UUID(uuidString: PreviewClock.id(799)))
+        func answer(version: String, input: Int = 7, state: String, status: String = "draft") -> FixedPayrollAnswer {
+            FixedPayrollAnswer(data: """
+            {"id":"\(id.uuidString.lowercased())","period":"2026-03","status":"\(status)","currency":"EGP",
+            "createdBy":null,"reviewedBy":null,"reviewedAt":null,"approvedBy":null,"approvedAt":null,"paidAt":null,
+            "inputVersion":\(input),"calculationVersion":\(version),"calculationState":"\(state)","calculatedAt":null,
+            "totals":{"itemCount":0,"grossMinor":0,"incomeTaxMinor":0,"employeeInsuranceMinor":0,
+            "employerInsuranceMinor":0,"martyrsFundMinor":0,"totalDeductionsMinor":0,"netMinor":0,
+            "employerCostMinor":0},"items":[]}
+            """)
+        }
+        for invalid in [
+            answer(version: "null", state: "current"),
+            answer(version: "0", input: 0, state: "current"),
+            answer(version: "6", state: "current"),
+            answer(version: "7", state: "stale"),
+            answer(version: "7", state: "failed"),
+            answer(version: "7", state: "current", status: "reviewed"),
+        ] {
+            let result = await me.answering(invalid).calculatePayrollRun(me.scope, key: UUID(), id: id)
+            #expect(refusal(result) == .unreachable)
+        }
+        let valid = await me.answering(answer(version: "7", state: "current"))
+            .calculatePayrollRun(me.scope, key: UUID(), id: id)
+        #expect(try valid.get() == 7)
+    }
+
     @Test func payrollNeedsCompanyWideAccessAndTheFeature() async throws {
         let employee = try await SignedIn(.employee, server: PreviewServer(enabling: ["payroll"]))
         #expect(await refusal(employee.api.payrollHub(employee.scope)) == .denied)

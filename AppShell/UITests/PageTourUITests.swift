@@ -45,7 +45,6 @@ private extension PageTourUITests {
         }
     }
 
-    /// Read the exact full native identities and identify the unique live button before any tap.
     func tabTarget(
         _ tab: TourTab, among tabs: [TourTab], journey: AppJourney, management: Bool
     ) -> AppJourney.NativeTabTarget? {
@@ -62,7 +61,6 @@ private extension PageTourUITests {
         return ready(tab.root, tab: tab, journey: journey, management: management)
     }
 
-    /// The expected catalogue rows are independent of which lazy list rows the first snapshot creates.
     func openRows(_ tab: TourTab, journey: AppJourney, prefix: String, management: Bool) -> Bool {
         for page in tab.pages {
             guard openRow(page, journey: journey),
@@ -87,10 +85,25 @@ private extension PageTourUITests {
     }
 
     func goBack(from page: TourPage, to root: TourPage, journey: AppJourney) -> Bool {
-        guard let nav = navigationBar(page, journey: journey),
-              let back = uniqueButton(nav.buttons.matching(identifier: "BackButton"), note: "back from \(page.name)")
-        else { return false }
-        back.tap()
+        if page.name == "dina" {
+            guard let back = uniqueButton(journey.app.buttons.matching(identifier: "dina-back-to-hr"),
+                                          note: "Dina's back to HR") else { return false }
+            back.tap()
+            guard let original = TourTab.management.first(where: { $0.root.name == root.name }),
+                  let target = tabTarget(original, among: TourTab.management, journey: journey, management: true),
+                  target.button.isSelected
+            else {
+                XCTFail("HR's original native tab did not restore selected")
+                return false
+            }
+        } else {
+            guard let nav = navigationBar(page, journey: journey),
+                  let back = uniqueButton(
+                      nav.buttons.matching(identifier: "BackButton"), note: "back from \(page.name)"
+                  )
+            else { return false }
+            back.tap()
+        }
         guard exists(navigationQuery(root, journey: journey).firstMatch, "back to \(root.name)"),
               navigationBar(root, journey: journey) != nil else { return false }
         return exists(journey.button(page.rowID), "back to \(page.name) row")
@@ -116,7 +129,6 @@ private extension PageTourUITests {
     }
 
     func navigationBar(_ page: TourPage, journey: AppJourney) -> XCUIElement? {
-        // Inspect all current visible native bars, including those whose title does not match.
         let bars = visibleElements(journey.app.navigationBars, in: journey.app.frame)
         guard bars.count == 1, let nav = bars.first, page.navigationTitles(journey.language).contains(nav.identifier)
         else {
@@ -126,16 +138,29 @@ private extension PageTourUITests {
         return nav
     }
 
-    /// Wait for actual content before the old loading/problem gate; validate the active page afterward.
     func ready(_ page: TourPage, tab: TourTab, journey: AppJourney, management: Bool) -> Bool {
+        if page.name == "dina" {
+            return DinaTourValidation.ready(journey, title: page.title(journey.language))
+        }
         guard exists(navigationQuery(page, journey: journey).firstMatch, "navigation to \(page.name)") else {
             return false
         }
         let content = journey.app.descendants(matching: .any).matching(page.anchor.predicate(journey.language))
-        guard exists(content.firstMatch, "content on \(page.name)"),
-              settled(page, journey: journey) else { return false }
-        // A first-match wait is not acceptance: check the actual active view now.
-        guard let bars = activeBars(page, tab: tab, journey: journey, management: management) else { return false }
+        let employeeAttendance = !management && page.key == "space.route.attendance"
+        if employeeAttendance, journey.app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXXXL") {
+            guard let bars = activeBars(page, tab: tab, journey: journey, management: false),
+                  let list = oneHittable(journey.app.collectionViews.allElementsBoundByAccessibilityElement,
+                                         note: "Attendance list"),
+                  exists(list.buttons["attendance-request-correction"], "correction controls in Attendance list")
+            else { return false }
+            let viewport = pageViewport(nav: bars.nav, bar: bars.bar, journey: journey)
+            for _ in 0 ..< 8 where visibleElements(content, in: viewport).isEmpty {
+                list.swipeUp(velocity: .slow)
+            }
+        }
+        guard exists(content.firstMatch, "content on \(page.name)"), settled(page, journey: journey),
+              let bars = activeBars(page, tab: tab, journey: journey, management: management)
+        else { return false }
         if management, page.key == "space.route.attendance", tab.symbol == "person.2" {
             // The actual EN capture shows the fifth summary row behind the glass tab bar.
             // AR found that same loaded row but it was outside the viewport. Reveal the existing
@@ -362,8 +387,8 @@ private struct TourTab: Sendable {
         ], visible: ["report-attendance", "report-funnel", "report-open-roles", "reports-row", "reports-empty"])),
         .init("space.route.audit", "Audit log", "سجل التدقيق", .ids(["audit-row", "audit-empty"])),
         .init("space.route.dina", "Dina", "دينا", .ids([
-            "dina-chat-row", "dina-chats-empty",
-        ], visible: ["dina-new-chat"])),
+            "dina-chat-empty",
+        ], visible: ["dina-new-chat", "dina-input"])),
         .init("space.route.automations", "Automations", "الأتمتة", .ids([
             "automations-pause", "automations-empty", "automations-read-only",
         ])),

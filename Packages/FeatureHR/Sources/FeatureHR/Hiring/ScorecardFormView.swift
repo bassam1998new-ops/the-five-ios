@@ -37,6 +37,9 @@ struct ScorecardFormView: View {
                 }
                 sendSection
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("scorecard.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

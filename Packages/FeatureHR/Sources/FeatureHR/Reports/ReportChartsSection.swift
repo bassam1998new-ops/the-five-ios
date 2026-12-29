@@ -33,10 +33,16 @@ struct ReportChartsSection: View {
             .accessibilityIdentifier("report-funnel")
         }
         if let openRoles = charts.openRoles {
-            EmployeeCard(title: copy.text("chart.openRoles")) {
-                FinanceFact(label: copy.text("chart.openRoles.total"), value: "\(openRoles.total)")
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                FiveMetricTile(
+                    copy.text("chart.openRoles.total"),
+                    value: FiveLocale.formatInteger(openRoles.total, locale: model.context.language.locale),
+                    symbol: "briefcase", detail: copy.text("chart.openRoles")
+                )
                 if let recruiters = openRoles.recruiters, !recruiters.isEmpty {
-                    FiveBarChart(copy.recruiters(recruiters), numbersTitle: copy.text("chart.numbers"))
+                    FiveSurface {
+                        FiveBarChart(copy.recruiters(recruiters), numbersTitle: copy.text("chart.numbers"))
+                    }
                 }
             }
             .accessibilityIdentifier("report-open-roles")
@@ -46,8 +52,11 @@ struct ReportChartsSection: View {
         }
         ForEach([ReportCharts.Kind.attendance, .hiringFunnel, .openRoles], id: \.self) { kind in
             if charts.unavailable.contains(kind) {
-                EmployeeCard(title: copy.text("chart.\(kind.rawValue)")) {
-                    EmployeeNote(text: copy.text("chart.unavailable"))
+                FiveSurface {
+                    VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                        FiveSectionHeading(copy.text("chart.\(kind.rawValue)"))
+                        EmployeeNote(text: copy.text("chart.unavailable"))
+                    }
                 }
             }
         }

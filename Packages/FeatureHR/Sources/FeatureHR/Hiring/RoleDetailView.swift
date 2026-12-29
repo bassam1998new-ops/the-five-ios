@@ -48,6 +48,8 @@ struct RoleDetailView: View {
                 actions(detail.role)
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("role.title"))
         .task {
             await model.open(id)
@@ -114,10 +116,10 @@ struct RoleDetailView: View {
     private func facts(_ detail: HiringRoleDetail) -> some View {
         let role = detail.role
         return Section {
-            Text(role.title)
-                .font(Font.five.headline)
-                .accessibilityAddTraits(.isHeader)
-            FiveStatusBadge(kind: role.status.badge, label: copy.status(role.status))
+            FiveRecordRow(role.title, leading: .symbol("briefcase")) {
+                FiveStatusBadge(kind: role.status.badge, label: copy.status(role.status))
+            }
+            .accessibilityAddTraits(.isHeader)
             HiringFact(copy("role.applications"), copy.plural("applications", detail.applicationCount))
             HiringFact(copy("form.department"), role.department)
             HiringFact(copy("form.city"), role.city)

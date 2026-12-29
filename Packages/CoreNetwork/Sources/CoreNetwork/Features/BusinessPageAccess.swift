@@ -39,8 +39,8 @@ public struct BusinessPageAccess: Sendable {
         await api.supportThread(scope, id: id)
     }
 
-    public func createSupportTicket(_ request: SupportRequest) async -> Result<UUID, APIProblem> {
-        await api.createSupportTicket(scope, request)
+    public func createSupportTicket(key: UUID, _ request: SupportRequest) async -> Result<UUID, APIProblem> {
+        await api.createSupportTicket(scope, key: key, request)
     }
 
     public func replyToSupport(key: UUID, id: UUID, text: String) async -> Result<UUID, APIProblem> {

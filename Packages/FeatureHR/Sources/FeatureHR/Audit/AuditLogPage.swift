@@ -31,7 +31,7 @@ struct AuditLogPage: View {
             }
             .padding(CGFloat.five.screenMargin)
         }
-        .background(Color.five.grouped)
+        .background(Color.five.canvas)
         // Coming back from an entry must not throw away the older pages already shown.
         .task {
             if model.log.value == nil {
@@ -64,21 +64,20 @@ struct AuditLogPage: View {
     }
 
     private var filters: some View {
-        EmployeeCard(title: nil) {
-            EmployeeNote(text: copy.text("appendOnly"))
-            Picker(copy.text("filter.entity"), selection: entityChoice) {
-                Text(copy.text("filter.all")).tag(String?.none)
-                ForEach(AuditCopy.entities, id: \.self) { code in
-                    Text(copy.entity(code)).tag(String?.some(code))
-                }
-            }
-            .pickerStyle(.menu)
-            .frame(minHeight: CGFloat.five.minTapTarget)
-            .accessibilityIdentifier("audit-entity-filter")
-            if model.filter.action != nil {
-                EmployeeNote(text: copy.text("filter.action.on"))
-                button("filter.action.clear", identifier: "audit-action-clear") {
-                    await model.apply(AuditFilter(entity: model.filter.entity))
+        FiveSurface {
+            VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                EmployeeNote(text: copy.text("appendOnly"))
+                BoardMenuFilter(
+                    title: copy.text("filter.entity"), selection: entityChoice,
+                    options: [nil] + AuditCopy.entities.map(Optional.some),
+                    name: { $0.map(copy.entity) ?? copy.text("filter.all") }, showsTitle: true
+                )
+                .accessibilityIdentifier("audit-entity-filter")
+                if model.filter.action != nil {
+                    EmployeeNote(text: copy.text("filter.action.on"))
+                    button("filter.action.clear", identifier: "audit-action-clear") {
+                        await model.apply(AuditFilter(entity: model.filter.entity))
+                    }
                 }
             }
         }
@@ -110,7 +109,7 @@ struct AuditLogPage: View {
             }
         } else {
             ForEach(shown) { entry in
-                EmployeeCard(title: nil) {
+                FiveSurface {
                     AuditRow(entry: entry, copy: copy) {
                         if model.entry(entry.id) != nil { opened = entry.id }
                     }

@@ -12,7 +12,7 @@ struct CheckinStatusCard: View {
         if model.isAvailable {
             status
         } else {
-            EmployeeCard(title: copy("stopped.title")) {
+            EmployeeBoardCard(title: copy("stopped.title"), symbol: "exclamationmark.circle") {
                 Text(copy.message(.reason("not_available")))
                     .accessibilityIdentifier("checkin-feature-unavailable")
                 if model.flow.hasUnresolvedAttempt {
@@ -30,7 +30,7 @@ struct CheckinStatusCard: View {
         case .ready, .scanning, .faceCheck:
             EmptyView()
         case let .busy(busy):
-            EmployeeCard {
+            EmployeeBoardCard {
                 ProgressView(copy(key(busy)))
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("checkin-busy")
@@ -40,7 +40,7 @@ struct CheckinStatusCard: View {
         case .waitingHR:
             result("waiting", symbol: "clock", tint: Color.five.warning)
         case let .unsettled(reason):
-            EmployeeCard(title: copy("unsettled.title")) {
+            EmployeeBoardCard(title: copy("unsettled.title"), symbol: "clock", accent: Color.five.warning) {
                 EmployeeNote(text: copy(reason == .noAnswer ? "unsettled.noAnswer" : "unsettled.processing"))
                 if model.canCheckAgain {
                     FiveButton(copy("unsettled.check")) {
@@ -54,7 +54,7 @@ struct CheckinStatusCard: View {
                 }
             }
         case let .stopped(notice):
-            EmployeeCard(title: copy("stopped.title")) {
+            EmployeeBoardCard(title: copy("stopped.title"), symbol: "exclamationmark.circle") {
                 Text(copy.message(notice))
                     .font(Font.five.body)
                     .foregroundStyle(Color.five.ink)
@@ -66,13 +66,27 @@ struct CheckinStatusCard: View {
     }
 
     private func result(_ key: String, symbol: String, tint: Color) -> some View {
-        EmployeeCard {
-            Label(copy("\(key).title", model.kind), systemImage: symbol)
-                .font(Font.five.headline)
-                .foregroundStyle(tint)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("checkin-\(key)")
-            EmployeeNote(text: copy("\(key).note"))
+        EmployeeBoardCard(accent: tint) {
+            HStack(alignment: .top, spacing: CGFloat.five.space12) {
+                Image(systemName: symbol)
+                    .font(Font.five.title)
+                    .foregroundStyle(tint)
+                    .padding(CGFloat.five.space12)
+                    .background(
+                        key == "done" ? Color.five.badgeApprovedBg : Color.five.badgePendingBg,
+                        in: FiveRadius.continuous(FiveRadius.chip)
+                    )
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CGFloat.five.space8) {
+                    Text(copy("\(key).title", model.kind))
+                        .font(Font.five.cardTitle)
+                        .foregroundStyle(Color.five.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("checkin-\(key)")
+                    EmployeeNote(text: copy("\(key).note"))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

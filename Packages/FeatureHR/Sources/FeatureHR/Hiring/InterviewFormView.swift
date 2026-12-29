@@ -27,6 +27,9 @@ struct InterviewFormView: View {
                     sendSection
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy(form.original == nil ? "interview.schedule" : "interview.action.reschedule"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

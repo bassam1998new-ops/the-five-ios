@@ -22,16 +22,13 @@ struct WorkFormSheet<Fields: View>: View {
                     Section {
                         OnceWriteNotice(write: write, language: copy.language)
                         if write.phase != .unconfirmed, !write.savedEarlier {
-                            Button(copy.shared(write.isSending ? "saving" : "save")) {
+                            FiveButton(copy.shared(write.isSending ? "saving" : "save"), isDisabled: write.isSending) {
                                 Task {
                                     if await save() {
                                         close()
                                     }
                                 }
                             }
-                            .font(Font.five.button)
-                            .frame(minHeight: CGFloat.five.minTapTarget)
-                            .disabled(write.isSending)
                             .accessibilityIdentifier("\(identifier)-save")
                         }
                     }
@@ -39,6 +36,9 @@ struct WorkFormSheet<Fields: View>: View {
                     Text(LiveCopy.title(APIProblem(.denied), language: copy.language))
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

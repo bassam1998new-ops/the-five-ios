@@ -60,17 +60,23 @@ final class AccountModel {
     @ObservationIgnored private let api: LiveAPI
     @ObservationIgnored private let scope: SessionScope
     @ObservationIgnored private let report: @MainActor (APIProblem) -> Void
+    @ObservationIgnored private let pageCurrent: @MainActor @Sendable () -> Bool
 
     init(
-        api: LiveAPI, scope: SessionScope, linkedEmployeeID: UUID?, report: @escaping @MainActor (APIProblem) -> Void
+        api: LiveAPI, scope: SessionScope, linkedEmployeeID: UUID?,
+        pageCurrent: @escaping @MainActor @Sendable () -> Bool = { true },
+        report: @escaping @MainActor (APIProblem) -> Void
     ) {
         self.linkedEmployeeID = linkedEmployeeID
-        self.api = api
+        self.pageCurrent = pageCurrent
+        let admittedAPI = api.employeeFeature { pageCurrent() && linkedEmployeeID != nil }
+        self.api = admittedAPI
         self.scope = scope
-        self.report = report
+        self.report = { problem in if pageCurrent() { report(problem) } }
         let write: @MainActor (ProfileChange, UUID) async -> Result<ProfileReceipt, APIProblem> = { change, key in
-            let result = await api.updateProfile(scope, key: key, change: change)
-            if case let .failure(problem) = result, problem.affectsAccount {
+            guard pageCurrent(), linkedEmployeeID != nil else { return .failure(APIProblem(.signedOut)) }
+            let result = await admittedAPI.updateProfile(scope, key: key, change: change)
+            if pageCurrent(), case let .failure(problem) = result, problem.affectsAccount {
                 report(problem)
             }
             return result
@@ -80,8 +86,18 @@ final class AccountModel {
         detailsWrite = SafeWrite(write)
     }
 
+    /// The same Personal Me grant may be used from the Management profile; its original page
+    /// lifetime still guards each read, refresh and PATCH. Limited Work keeps its account settings.
+    convenience init(context: HRFeatureContext) {
+        self.init(
+            api: context.api, scope: context.scope, linkedEmployeeID: context.personalProfileEmployeeID,
+            pageCurrent: { context.isCurrent() }, report: context.report
+        )
+        _ = context.onRetirement { [weak self] in self?.retire() }
+    }
+
     var linked: AccountProfile? {
-        if case let .linked(value) = profile.value {
+        if pageCurrent(), case let .linked(value) = profile.value {
             return value
         }
         return nil
@@ -108,17 +124,18 @@ final class AccountModel {
     }
 
     func canEdit(_ target: ProfileEditor) -> Bool {
-        linked != nil && profile.problem == nil && !profile.isLoading && !isReviewing && !isWriting
+        pageCurrent() && linked != nil && profile.problem == nil && !profile.isLoading && !isReviewing && !isWriting
             && (!writes.contains { $0.unconfirmedDraft != nil } || write(for: target).unconfirmedDraft != nil)
     }
 
     func load() async {
-        guard !isReviewing, !isWriting else { return }
+        guard pageCurrent(), !isReviewing, !isWriting else { return }
         _ = await refreshProfile()
     }
 
     /// An admitted limited Work Space has no employee link. It never asks for personal records.
     private func refreshProfile() async -> Bool {
+        guard pageCurrent() else { return false }
         guard linkedEmployeeID != nil else {
             retireEdits()
             profile.replace(.unlinked)
@@ -133,6 +150,7 @@ final class AccountModel {
             case let .failure(problem): .failure(problem)
             }
         }
+        guard pageCurrent(), !Task.isCancelled else { return false }
         if let problem, problem.affectsAccount {
             retireEdits()
             if problem.kind == .updateRequired {
@@ -165,7 +183,7 @@ final class AccountModel {
     /// Review fresh server values before a new PATCH. An unedited field is never sent,
     /// even if it changed elsewhere since the sheet opened.
     private func save(_ target: ProfileEditor) async {
-        guard editor == target, linkedEmployeeID != nil, !isBusy,
+        guard pageCurrent(), editor == target, linkedEmployeeID != nil, !isBusy,
               !writes.contains(where: { $0.unconfirmedDraft != nil }),
               conflictValues.isEmpty, valid(target)
         else { return }
@@ -188,7 +206,7 @@ final class AccountModel {
 
     /// A lost response is checked only with the original payload/key after a current access read.
     func retry(_ target: ProfileEditor) async {
-        guard write(for: target).unconfirmedDraft != nil, !isBusy else { return }
+        guard pageCurrent(), write(for: target).unconfirmedDraft != nil, !isBusy else { return }
         isReviewing = true
         defer { isReviewing = false }
         guard await refreshProfile(), write(for: target).unconfirmedDraft != nil else { return }
@@ -197,7 +215,7 @@ final class AccountModel {
     }
 
     func resolve(_ field: ProfileField, keepMine: Bool) {
-        guard !isBusy, let editor, let current = conflictValues[field] else { return }
+        guard pageCurrent(), !isBusy, let editor, let current = conflictValues[field] else { return }
         if !keepMine {
             var values = draft(for: editor)
             values[field] = current
@@ -248,8 +266,11 @@ final class AccountModel {
     }
 
     private func finish(_ target: ProfileEditor) async {
+        guard pageCurrent(), !Task.isCancelled else { return }
         let write = write(for: target)
-        guard await api.accountScopeIsCurrent(scope) else {
+        let currentScope = await api.accountScopeIsCurrent(scope)
+        guard pageCurrent(), !Task.isCancelled else { return }
+        guard currentScope else {
             retireEdits()
             if !Task.isCancelled {
                 await profile.load(fresh: true) { .failure(APIProblem(.signedOut)) }
@@ -266,13 +287,21 @@ final class AccountModel {
 
     /// The confirmed receipt and current account, not a stale draft, decide the notice.
     func saved(_ noticeKey: String) async {
+        guard pageCurrent(), !Task.isCancelled else { return }
         editor = nil
         conflictValues = [:]
         baseline = [:]
         _ = await refreshProfile()
-        if await api.accountScopeIsCurrent(scope), linked != nil, profile.problem?.affectsAccount != true {
-            notice = noticeKey
-        }
+        guard pageCurrent(), await api.accountScopeIsCurrent(scope), pageCurrent(),
+              linked != nil, profile.problem?.affectsAccount != true
+        else { return }
+        notice = noticeKey
+    }
+
+    private func retire() {
+        profile.retire()
+        retireEdits()
+        isReviewing = false
     }
 
     private func retireEdits() {

@@ -22,7 +22,11 @@ final class NotificationsModel {
     private(set) var unreadCount = 0
     private(set) var filter = NotificationFilter.all
     /// The row whose "read" mark was not confirmed or was refused.
-    private(set) var failedTarget: NotificationReadTarget?
+    private var failedTargets: [NotificationReadTarget] = []
+    var failedTarget: NotificationReadTarget? {
+        failedTargets.last
+    }
+
     /// The last tapped row led to a page this person may not see.
     private(set) var isPageRefused = false
     /// Counts refused taps, so the message is brought back into view for each one.
@@ -121,30 +125,29 @@ final class NotificationsModel {
         await mark(.all)
     }
 
-    /// Also the end of a later check that came back confirmed.
-    func confirmed(_ receipt: NotificationReadReceipt?) async {
-        if let failedTarget {
-            writes[failedTarget] = nil
-        }
-        failedTarget = nil
-        // Without a receipt, the reload brings the count.
+    /// A notice callback belongs to the target/write captured when that notice was drawn.
+    func confirmed(
+        _ receipt: NotificationReadReceipt?, target: NotificationReadTarget,
+        write: SafeWrite<NotificationReadTarget, NotificationReadReceipt>
+    ) async {
+        guard writes[target] === write, write.isSaved else { return }
+        writes[target] = nil
+        failedTargets.removeAll { $0 == target }
+        // Only this original action is settled; a reload brings the authoritative current count.
         unreadCount = receipt?.unreadCount ?? unreadCount
-        await load()
+        await load(fresh: true)
     }
 
     private func mark(_ target: NotificationReadTarget) async {
         let write = writes[target] ?? makeWrite()
         writes[target] = write
         let receipt = await write.send(target)
+        guard writes[target] === write else { return }
         if write.isSaved {
-            writes[target] = nil
-            if failedTarget == target {
-                failedTarget = nil
-            }
-            unreadCount = receipt?.unreadCount ?? unreadCount
-            await load()
+            await confirmed(receipt, target: target, write: write)
         } else if let problem = write.problem {
-            failedTarget = target
+            failedTargets.removeAll { $0 == target }
+            failedTargets.append(target)
             if problem.affectsAccount {
                 report(problem)
             }

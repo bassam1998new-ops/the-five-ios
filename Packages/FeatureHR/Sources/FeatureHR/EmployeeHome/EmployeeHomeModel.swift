@@ -10,6 +10,7 @@ public final class EmployeeHomeModel {
     public let context: HRFeatureContext
     public let leave: LeaveModel
     public let payslips: PayslipsModel
+    let workday: OwnWorkdayModel
 
     public private(set) var recordedDay = LiveLoad<AttendanceDayDetail>()
 
@@ -17,6 +18,7 @@ public final class EmployeeHomeModel {
         self.context = context
         leave = LeaveModel(context: context, today: today)
         payslips = PayslipsModel(context: context)
+        workday = OwnWorkdayModel(context: context)
         self.today = today
         _ = context.onRetirement { [weak self] in self?.recordedDay = LiveLoad() }
     }
@@ -66,7 +68,8 @@ public final class EmployeeHomeModel {
         async let leave: Void = loadLeave()
         async let payslips: Void = loadPayslips()
         async let today: Void = loadToday()
-        _ = await (leave, payslips, today)
+        async let schedule: Void = workday.load()
+        _ = await (leave, payslips, today, schedule)
     }
 
     func loadToday() async {

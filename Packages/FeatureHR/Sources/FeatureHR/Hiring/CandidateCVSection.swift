@@ -24,6 +24,8 @@ struct CandidateCVSection: View {
             }
             if model.rights.problem != nil {
                 HiringNote(copy("cv.rightsFailed"))
+            }
+            if model.rights.problem != nil || model.needsRightsRefresh {
                 Button(copy("recheck.action")) { Task { await model.activate() } }
                     .disabled(model.isBusy)
                     .accessibilityIdentifier("candidate-cv-rights-retry")

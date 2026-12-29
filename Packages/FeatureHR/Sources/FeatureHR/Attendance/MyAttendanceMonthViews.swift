@@ -16,11 +16,7 @@ struct MonthSections: View {
                 Task { await model.moveMonth(delta) }
             }
             RecordRows(load: model.month, language: copy.language, retry: reload) { value in
-                LabeledContent(copy("summary.present"), value: copy.number(value.present))
-                LabeledContent(copy("summary.late"), value: copy.number(value.late))
-                LabeledContent(copy("summary.absent"), value: copy.number(value.absent))
-                LabeledContent(copy("summary.leave"), value: copy.number(value.leave))
-                LabeledContent(copy("summary.worked"), value: copy.duration(minutes: value.totalMinutes))
+                MonthPersonalSummary(value: value, copy: copy)
             }
         }
         if let value = model.month.value {
@@ -33,13 +29,11 @@ struct MonthSections: View {
                     Button {
                         open(day.day)
                     } label: {
-                        VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                            Text(copy.day(day.day))
-                                .font(Font.five.headline)
-                                .foregroundStyle(Color.five.ink)
-                            Text(copy.state(day.state))
-                                .font(Font.five.secondary)
-                                .foregroundStyle(Color.five.inkSecondary)
+                        FiveRecordRow(copy.day(day.day), leading: .symbol("calendar"), showsChevron: true) {
+                            FiveStatusBadge(
+                                kind: EmployeeRecordTone.attendance(day.state),
+                                label: copy.state(day.state)
+                            )
                         }
                         .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
                     }
@@ -68,6 +62,7 @@ struct MyAttendanceDayView: View {
                 }
             }
         }
+        .fiveBoardList()
         .navigationTitle(copy.day(day))
         .task { await reload() }
         .refreshable { await reload() }
@@ -79,7 +74,11 @@ struct MyAttendanceDayView: View {
 
     private func summary(_ detail: AttendanceDayDetail) -> some View {
         Section {
-            LabeledContent(copy("day.status"), value: copy.state(detail.day.state))
+            LabeledContent(copy("day.status")) {
+                FiveStatusBadge(
+                    kind: EmployeeRecordTone.attendance(detail.day.state), label: copy.state(detail.day.state)
+                )
+            }
             LabeledContent(copy("day.checkIn"), value: copy.time(detail.day.checkInAt))
             LabeledContent(copy("day.checkOut"), value: copy.time(detail.day.checkOutAt))
             LabeledContent(copy("summary.worked"), value: copy.duration(minutes: detail.day.workedMinutes))

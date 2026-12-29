@@ -24,6 +24,51 @@ struct DocumentsPage: View {
     }
 
     var body: some View {
+        styledList
+            .searchable(text: $model.search, prompt: copy(model.names.isEmpty ? "search" : "search.people"))
+            .task { await model.load() }
+            .refreshable { await model.load() }
+            .task(id: requestedDocument?.id) {
+                guard let document = requestedDocument else { return }
+                await model.open(document)
+                if !Task.isCancelled {
+                    requestedDocument = nil
+                }
+            }
+            .onDisappear {
+                requestedDocument = nil
+                if model.preview.url == nil { model.retireDossier() }
+            }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .background, model.audience == .mine {
+                    requestedDocument = nil
+                    model.backgroundOwn()
+                }
+            }
+            .task(id: scenePhase == .active) {
+                if scenePhase == .active { await model.activateOwn() }
+            }
+            .quickLookPreview(Bindable(model.preview).url)
+            .sheet(isPresented: $showsUpload, onDismiss: closeUpload) {
+                if let upload {
+                    DocumentUploadSheet(
+                        model: upload, copy: copy, uploaded: model.load, close: { showsUpload = false }
+                    )
+                    .environment(\.layoutDirection, copy.language.layoutDirection)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var styledList: some View {
+        if model.audience == .mine {
+            documentList.fiveBoardList()
+        } else {
+            documentList
+        }
+    }
+
+    private var documentList: some View {
         List {
             if let person, let record = person.record.value, record.id == model.personID {
                 Section {
@@ -38,14 +83,18 @@ struct DocumentsPage: View {
             }
             if model.canUpload, model.documents.value != nil {
                 Section {
-                    Button {
-                        upload = upload ?? DocumentUploadModel(context: model.context)
-                        showsUpload = true
-                    } label: {
-                        Label(copy("upload.button"), systemImage: "arrow.up.doc")
-                            .frame(minHeight: CGFloat.five.minTapTarget)
+                    if model.audience == .mine {
+                        FiveButton(copy("upload.button"), systemName: "arrow.up.doc", action: openUpload)
+                            .accessibilityIdentifier("documents-upload")
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    } else {
+                        Button(action: openUpload) {
+                            Label(copy("upload.button"), systemImage: "arrow.up.doc")
+                                .frame(minHeight: CGFloat.five.minTapTarget)
+                        }
+                        .accessibilityIdentifier("documents-upload")
                     }
-                    .accessibilityIdentifier("documents-upload")
                 }
             }
             if model.documents.value?.isEmpty == false {
@@ -74,38 +123,11 @@ struct DocumentsPage: View {
                 }
             }
         }
-        .searchable(text: $model.search, prompt: copy(model.names.isEmpty ? "search" : "search.people"))
-        .task { await model.load() }
-        .refreshable { await model.load() }
-        .task(id: requestedDocument?.id) {
-            guard let document = requestedDocument else { return }
-            await model.open(document)
-            if !Task.isCancelled {
-                requestedDocument = nil
-            }
-        }
-        .onDisappear {
-            requestedDocument = nil
-            if model.preview.url == nil { model.retireDossier() }
-        }
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .background, model.audience == .mine {
-                requestedDocument = nil
-                model.backgroundOwn()
-            }
-        }
-        .task(id: scenePhase == .active) {
-            if scenePhase == .active { await model.activateOwn() }
-        }
-        .quickLookPreview(Bindable(model.preview).url)
-        .sheet(isPresented: $showsUpload, onDismiss: closeUpload) {
-            if let upload {
-                DocumentUploadSheet(
-                    model: upload, copy: copy, uploaded: model.load, close: { showsUpload = false }
-                )
-                .environment(\.layoutDirection, copy.language.layoutDirection)
-            }
-        }
+    }
+
+    private func openUpload() {
+        upload = upload ?? DocumentUploadModel(context: model.context)
+        showsUpload = true
     }
 
     private func closeUpload() {
@@ -140,10 +162,17 @@ struct DocumentsPage: View {
         return Button {
             requestedDocument = document
         } label: {
-            DocumentRow(
-                document: document, owner: model.names[document.employeeID], expiry: expiry,
-                isOpening: model.preview.openingID == document.id, copy: copy
-            )
+            if model.audience == .mine {
+                OwnDocumentRow(
+                    document: document, owner: model.names[document.employeeID], expiry: expiry,
+                    isOpening: model.preview.openingID == document.id, copy: copy
+                )
+            } else {
+                DocumentRow(
+                    document: document, owner: model.names[document.employeeID], expiry: expiry,
+                    isOpening: model.preview.openingID == document.id, copy: copy
+                )
+            }
         }
         .disabled(requestedDocument != nil || model.preview.openingID != nil)
         .accessibilityHint(copy("open"))

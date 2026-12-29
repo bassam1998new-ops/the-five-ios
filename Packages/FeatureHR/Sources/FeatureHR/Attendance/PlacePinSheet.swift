@@ -44,6 +44,8 @@ struct PlacePinSheet: View {
                     .accessibilityIdentifier("place-pin-save")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(model.place?.name ?? "")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

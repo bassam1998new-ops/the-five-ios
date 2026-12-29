@@ -40,14 +40,17 @@ public struct HRAccessRequestsCard: View {
 
     public var body: some View {
         if !model.isHidden {
-            EmployeeCard(title: copy.text("card.title")) {
-                LiveStateView(
-                    model.pending, language: model.context.language, retry: { await model.load() },
-                    content: { rows($0) }
-                )
-                if model.pending.value != nil, !model.choices.isEmpty || model.isLocked {
-                    FiveButton(copy.text("ask.action"), role: .secondary) { isAsking = true }
-                        .accessibilityIdentifier("access-ask")
+            FiveSurface {
+                VStack(alignment: .leading, spacing: CGFloat.five.space12) {
+                    FiveSectionHeading(copy.text("card.title"))
+                    LiveStateView(
+                        model.pending, language: model.context.language, retry: { await model.load() },
+                        content: { rows($0) }
+                    )
+                    if model.pending.value != nil, !model.choices.isEmpty || model.isLocked {
+                        FiveButton(copy.text("ask.action"), role: .secondary) { isAsking = true }
+                            .accessibilityIdentifier("access-ask")
+                    }
                 }
             }
             .task { await model.load() }

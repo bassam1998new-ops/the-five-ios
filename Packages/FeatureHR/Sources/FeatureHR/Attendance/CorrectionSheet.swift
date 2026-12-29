@@ -17,7 +17,9 @@ struct CorrectionSheet: View {
                     actions
                 }
             }
+            .fiveBoardList()
             .navigationTitle(copy("request.title"))
+            .accountInlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy("request.close"), action: close)

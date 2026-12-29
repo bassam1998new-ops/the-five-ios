@@ -13,13 +13,15 @@ struct AccessRequestSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let receipt = model.receipt {
-                    sent(receipt)
+                if model.write.isSaved {
+                    sent(model.receipt)
                 } else {
                     fields
                     sendSection
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy.text("ask.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -73,15 +75,17 @@ struct AccessRequestSheet: View {
         }
     }
 
-    private func sent(_ receipt: AccessRequestReceipt) -> some View {
+    private func sent(_ receipt: AccessRequestReceipt?) -> some View {
         Section {
             Label(copy.text("ask.sent"), systemImage: "checkmark.circle")
                 .font(Font.five.headline)
                 .foregroundStyle(Color.five.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("access-receipt")
-            EmployeeNote(text: copy.section(receipt.section))
-            EmployeeNote(text: copy.text("card.deciders", String(receipt.grantorCount)))
+            if let receipt {
+                EmployeeNote(text: copy.section(receipt.section))
+                EmployeeNote(text: copy.text("card.deciders", String(receipt.grantorCount)))
+            }
             FiveButton(copy.text("ask.done")) { dismiss() }
                 .accessibilityIdentifier("access-done")
         }

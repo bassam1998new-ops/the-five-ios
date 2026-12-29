@@ -10,19 +10,20 @@ public struct FiveSegmented: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
+        FiveAdaptiveStack(horizontalSpacing: 0, verticalSpacing: CGFloat.five.space4) {
             ForEach(options, id: \.self) { option in
                 Button {
                     selection = option
                 } label: {
                     Text(option)
                         .font(Font.five.secondary.weight(.semibold))
-                        .foregroundStyle(selection == option ? Color.five.ink : Color.five.inkSecondary)
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(selection == option ? Color.five.onPrimaryAction : Color.five.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, CGFloat.five.space4)
+                        .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget)
                         .background {
                             if selection == option {
-                                Capsule().fill(Color.five.elevated)
-                                    .fiveElevation(.card)
+                                Capsule().fill(Color.five.primaryAction)
                             }
                         }
                 }

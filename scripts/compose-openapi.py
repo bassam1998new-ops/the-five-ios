@@ -71,6 +71,33 @@ def reference_name(content):
     return reference[len(REF):] if reference.startswith(REF) else None
 
 
+def preserve_record_timestamps(schemas):
+    """The two new recorded-history reads need the original PostgREST timestamp text.
+
+    Keep the wire pattern and required fields. The asset revision is an opaque exact
+    string; the event adapters parse either fractional or whole-second instants.
+    Do not change other date schemas or the global generated Date transcoder.
+    """
+    data = ("properties", "data", "properties")
+    event_time = (*data, "events", "items", "properties", "at")
+    fields = {
+        "GetAssetsIdEventsResponse": [(*data, "assetUpdatedAt"), event_time],
+        "GetHiringApplicationsIdStageeventsResponse": [event_time],
+    }
+    for name, paths in fields.items():
+        if name not in schemas:
+            continue
+        for path in paths:
+            value = schemas[name]
+            for key in path:
+                value = value.get(key) if isinstance(value, dict) else None
+            if (not isinstance(value, dict) or value.get("type") != "string"
+                    or not isinstance(value.get("pattern"), str)
+                    or value.get("format") not in (None, "date-time")):
+                raise SystemExit(f"Unexpected record timestamp schema: {name} / {' / '.join(path)}")
+            value.pop("format", None)
+
+
 class Composer:
     def __init__(self, live, previous):
         self.live = soften(copy.deepcopy(live))
@@ -156,6 +183,7 @@ class Composer:
                     typed["responses"][status] = unavailable["responses"][status]
             self.add_references(typed, self.previous)
             paths.setdefault(path, {})[method] = typed
+        preserve_record_timestamps(self.schemas)
         components = dict(self.live["components"])
         components["schemas"] = {name: self.schemas[name] for name in sorted(self.schemas)}
         return {

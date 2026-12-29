@@ -12,13 +12,13 @@ public extension CGFloat {
         public static let space32: CGFloat = 32
         public static let space40: CGFloat = 40
 
-        public static let screenMargin: CGFloat = 20
-        public static let hubMargin: CGFloat = 26
-        public static let cardPadding: CGFloat = 18
-        public static let sectionGap: CGFloat = 24
+        public static let screenMargin: CGFloat = 16
+        public static let hubMargin: CGFloat = 16
+        public static let cardPadding: CGFloat = 16
+        public static let sectionGap: CGFloat = 16
         public static let rowMinHeight: CGFloat = 56
         public static let rowSubtitleMinHeight: CGFloat = 64
-        public static let hubGutter: CGFloat = 18
+        public static let hubGutter: CGFloat = 12
 
         public static let compactWidth: CGFloat = 375
         public static let compactMargin: CGFloat = 16

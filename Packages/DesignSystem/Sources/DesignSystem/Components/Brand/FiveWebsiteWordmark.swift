@@ -61,7 +61,7 @@ public struct FiveWebsiteWordmark: View {
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(Color.five.ink)
+        .foregroundStyle(Color.five.identityInk)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: product?.spokenName ?? "The Five"))
@@ -82,7 +82,7 @@ public struct FiveWebsiteCompactMark: View {
             .resizable()
             .scaledToFit()
             .frame(width: width)
-            .foregroundStyle(Color.five.ink)
+            .foregroundStyle(Color.five.identityInk)
             .accessibilityLabel(Text(verbatim: "The Five"))
     }
 }

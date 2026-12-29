@@ -32,9 +32,9 @@ private struct FiveElevationModifier: ViewModifier {
                         .strokeBorder(cardBorder, lineWidth: hairline)
                 )
                 .shadow(
-                    color: Color.black.opacity(colorScheme == .dark ? 0.24 : 0.035),
-                    radius: 18,
-                    y: 6
+                    color: Color.black.opacity(colorScheme == .dark ? 0.24 : 0.05),
+                    radius: 6,
+                    y: 2
                 )
         case .floatingGlass:
             content
@@ -62,7 +62,7 @@ private struct FiveElevationModifier: ViewModifier {
         if contrast == .increased {
             return Color.five.increaseContrastHairline
         }
-        return colorScheme == .dark ? Color.five.hairline : Color.black.opacity(0.05)
+        return Color.five.hairline
     }
 }
 

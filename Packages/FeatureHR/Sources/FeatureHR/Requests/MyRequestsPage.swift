@@ -51,6 +51,8 @@ struct MyRequestsPage: View {
                         DetailsRequestRow(item: item, copy: copy, isBusy: model.cancellationLocked) {
                             await model.cancel(item)
                         }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -65,10 +67,13 @@ struct MyRequestsPage: View {
                             access: model.proofAccess(item), stillCurrent: { model.canOpenProof(item) },
                             cancel: { await model.cancel(item) }
                         )
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 }
             }
         }
+        .fiveBoardList()
         .quickLookPreview(Bindable(model.proof).url)
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -96,11 +101,10 @@ struct MyRequestsPage: View {
     }
 
     private func ask(_ key: String, _ symbol: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(copy(key), systemImage: symbol)
-                .frame(minHeight: CGFloat.five.minTapTarget)
-        }
-        .accessibilityIdentifier(identifier)
+        FiveButton(copy(key), role: .secondary, systemName: symbol, action: action)
+            .accessibilityIdentifier(identifier)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 
     private func empty(_ identifier: String) -> some View {

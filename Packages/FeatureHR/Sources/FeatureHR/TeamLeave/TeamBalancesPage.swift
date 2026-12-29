@@ -28,11 +28,12 @@ struct TeamBalancesPage: View {
                 ForEach(value.people) { row($0) }
             }
         }
+        .fiveBoardList()
         .navigationTitle(copy.text("team.balances"))
         .task {
             if !registeredRetirement {
                 registeredRetirement = true
-                context.onRetirement { [weak team] in team?.retire() }
+                context.onRetirement { [weak team = team] in team?.retire() }
             }
             await load()
         }
@@ -57,16 +58,12 @@ struct TeamBalancesPage: View {
         Button {
             selected = person.id
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(person.name)
-                    .font(Font.five.rowTitle)
-                    .foregroundStyle(Color.five.ink)
-                ForEach(person.balances) { balance in
-                    EmployeeNote(text: copy.text("team.left", balance.typeName, copy.days(balance.remaining)))
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .contentShape(Rectangle())
+            FiveRecordRow(
+                person.name,
+                detail: person.balances.map { copy.text("team.left", $0.typeName, copy.days($0.remaining)) }
+                    .joined(separator: "\n"),
+                leading: .initials(ManagementRecordPresentation.initials(person.name)), showsChevron: true
+            )
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

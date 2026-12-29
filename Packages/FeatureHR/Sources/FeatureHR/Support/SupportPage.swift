@@ -15,14 +15,19 @@ struct SupportPage: View {
         WorkCopy(language: model.context.language, table: "Support")
     }
 
+    private var addTitle: String {
+        if model.isSendingTicket { return copy.shared("saving") }
+        return model.hasUnconfirmedTicket ? copy.shared("write.retrySame") : copy("add")
+    }
+
     var body: some View {
         List {
             Section {
-                Button {
-                    form = SupportFormModel(context: model.context, reload: model.load)
-                } label: {
-                    Label(copy("add"), systemImage: "plus")
-                        .frame(minHeight: CGFloat.five.minTapTarget)
+                FiveButton(
+                    addTitle, isDisabled: model.isSendingTicket || !model.context.has(.support),
+                    systemName: model.hasUnconfirmedTicket ? "arrow.clockwise" : "plus"
+                ) {
+                    form = model.formForNewTicket()
                 }
                 .accessibilityIdentifier("support-add")
             }
@@ -46,13 +51,19 @@ struct SupportPage: View {
                 }
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { id in
             SupportTicketView(model: model.threadModel(id: id), copy: copy)
         }
-        .sheet(item: $form) { form in
-            SupportFormSheet(model: form, copy: copy) { self.form = nil }
+        .sheet(item: $form) { shown in
+            SupportFormSheet(model: shown, copy: copy) {
+                guard form === shown else { return }
+                model.dismissForm(shown)
+                form = nil
+            }
         }
     }
 
@@ -60,19 +71,15 @@ struct SupportPage: View {
         Button {
             selected = ticket.id
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(ticket.subject)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                Text(SupportText.status(ticket.status, copy))
-                Text(copy("sent", copy.day(of: ticket.createdAt)))
+            FiveRecordRow(
+                ticket.subject, subtitle: copy("sent", copy.day(of: ticket.createdAt)),
+                leading: .symbol("bubble.left"), showsChevron: true
+            ) {
+                BoardRecordBadge(
+                    title: SupportText.status(ticket.status, copy),
+                    tone: BoardRecordPresentation.supportTone(ticket.status)
+                )
             }
-            .font(Font.five.secondary)
-            .foregroundStyle(Color.five.inkSecondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("support-row")
     }

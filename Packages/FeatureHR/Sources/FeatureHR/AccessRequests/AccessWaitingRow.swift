@@ -7,6 +7,7 @@ struct AccessWaitingRow: View {
     let model: AccessWaitingModel
     let request: WaitingAccessRequest
     @State private var asked: Bool?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var copy: AccessCopy {
         AccessCopy(language: model.context.language)
@@ -48,12 +49,10 @@ struct AccessWaitingRow: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-            Text(request.requesterName)
-                .font(Font.five.rowTitle)
-                .foregroundStyle(Color.five.ink)
-            Text(copy.text("waiting.wants", copy.section(request.section)))
-                .font(Font.five.body)
-                .foregroundStyle(Color.five.ink)
+            FiveRecordRow(
+                request.requesterName, subtitle: copy.text("waiting.wants", copy.section(request.section)),
+                leading: .initials(ManagementRecordPresentation.initials(request.requesterName))
+            )
             if let reason = request.reason {
                 EmployeeNote(text: reason)
             }
@@ -64,11 +63,11 @@ struct AccessWaitingRow: View {
     }
 
     private var buttons: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CGFloat.five.space12) { answers }
-            VStack(spacing: CGFloat.five.space8) { answers }
-        }
-        .disabled(write?.isSending == true)
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CGFloat.five.space8))
+            : AnyLayout(HStackLayout(spacing: CGFloat.five.space12))
+        return layout { answers }
+            .disabled(write?.isSending == true)
     }
 
     @ViewBuilder

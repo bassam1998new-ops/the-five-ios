@@ -7,8 +7,8 @@ struct DinaFilesPage: View {
     @State private var model: DinaFilesModel
     @Environment(\.scenePhase) private var scenePhase
 
-    init(context: HRFeatureContext) {
-        _model = State(initialValue: DinaFilesModel(context: context))
+    init(model: DinaFilesModel) {
+        _model = State(initialValue: model)
     }
 
     private var copy: DinaCopy {
@@ -18,6 +18,8 @@ struct DinaFilesPage: View {
     var body: some View {
         List {
             Section {
+                DinaSearchField(text: $model.query, prompt: copy("files.search"))
+                    .accessibilityIdentifier("dina-files-search")
                 Text(copy("files.attachmentNote"))
                     .font(Font.five.secondary)
                     .foregroundStyle(Color.five.inkSecondary)
@@ -46,7 +48,8 @@ struct DinaFilesPage: View {
                 if all.count == 100 { Text(copy("files.bound")).font(Font.five.secondary) }
             }
         }
-        .searchable(text: $model.query, prompt: copy("files.search"))
+        .fiveInsetGroupedListStyle()
+        .scrollDismissesKeyboard(.interactively)
         .task { await model.load() }
         .refreshable { await model.load() }
         .quickLookPreview($model.previewURL)

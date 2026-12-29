@@ -80,28 +80,38 @@ public enum FiveStatusKind: String, CaseIterable, Sendable {
 }
 
 public struct FiveStatusBadge: View {
-    private let kind: FiveStatusKind
+    private let foreground: Color
+    private let background: Color
     private let label: String
 
     public init(kind: FiveStatusKind, label: String) {
-        self.kind = kind
+        foreground = kind.foreground
+        background = kind.background
+        self.label = label
+    }
+
+    /// A visual accent for an existing non-decision label, not an additional business status.
+    public init(accent label: String) {
+        foreground = Color.five.badgeAccentFg
+        background = Color.five.badgeAccentBg
         self.label = label
     }
 
     public var body: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(kind.foreground)
+                .fill(foreground)
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             Text(label)
                 .font(Font.five.badge)
-                .foregroundStyle(kind.foreground)
-                .lineLimit(1)
+                .foregroundStyle(foreground)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
+        .padding(.vertical, CGFloat.five.space4)
         .frame(minHeight: 26)
-        .background(kind.background, in: Capsule())
+        .background(background, in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
     }

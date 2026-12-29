@@ -8,7 +8,7 @@ struct CheckinPlaceCard: View {
     let copy: CheckinCopy
 
     var body: some View {
-        EmployeeCard(title: copy("place.title")) {
+        EmployeeBoardCard(title: copy("place.title"), symbol: "location") {
             if model.isLocating {
                 ProgressView(copy("busy.locating"))
             } else if let place = model.place {
@@ -27,7 +27,13 @@ struct CheckinPlaceCard: View {
     private func summary(_ place: CheckinPlace) -> some View {
         Label(copy(key(place.state)), systemImage: symbol(place.state))
             .font(Font.five.rowTitle)
-            .foregroundStyle(place.state == .inside ? Color.five.success : Color.five.warning)
+            .foregroundStyle(place.state == .inside ? Color.five.badgeApprovedFg : Color.five.badgePendingFg)
+            .padding(CGFloat.five.space12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                place.state == .inside ? Color.five.badgeApprovedBg : Color.five.badgePendingBg,
+                in: FiveRadius.continuous(FiveRadius.chip)
+            )
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("checkin-place-state")
         if place.state == .outside, let distance = place.distanceMeters {

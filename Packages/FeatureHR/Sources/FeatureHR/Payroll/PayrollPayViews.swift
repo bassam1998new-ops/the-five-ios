@@ -99,6 +99,8 @@ struct PayrollPersonView: View {
                 }
             }
         }
+        .fiveBoardList()
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.line(lineID).map { $0.name ?? copy("name.unknown") } ?? "")
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .accessibilityIdentifier("payroll-person")
@@ -169,6 +171,9 @@ struct PayrollShareView: View {
                 }
                 .accessibilityIdentifier("payroll-share")
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("export.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

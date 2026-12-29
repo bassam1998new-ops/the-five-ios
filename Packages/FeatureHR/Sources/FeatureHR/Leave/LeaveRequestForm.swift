@@ -27,6 +27,7 @@ struct LeaveRequestForm: View {
                 }
             }
             .navigationTitle(copy.text("request.title"))
+            .accountInlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy.text("request.close"), action: close)
@@ -45,21 +46,39 @@ struct LeaveRequestForm: View {
     }
 
     private var draft: some View {
-        Form {
-            Section {
-                LeaveTypeRow(draft: form, types: model.types, problems: problems) { await model.loadTypes() }
-                LeaveDateFields(draft: form, problems: problems)
+        ScrollView {
+            VStack(spacing: CGFloat.five.space16) {
+                EmployeeBoardCard {
+                    LeaveTypeRow(draft: form, types: model.types, problems: problems) { await model.loadTypes() }
+                        .pickerStyle(.menu)
+                    Divider()
+                    LeaveDateFields(draft: form, problems: problems, ownLayout: true)
+                }
+                .disabled(form.isLocked)
+                EmployeeBoardCard(
+                    title: copy.text("request.workdays"), symbol: "calendar", accent: Color.five.primaryAction
+                ) {
+                    LeaveQuoteRows(form: form, copy: copy, prominent: true) { quoteAttempt += 1 }
+                }
+                EmployeeBoardCard {
+                    LeaveNoteField(draft: form, problems: problems, isLocked: form.isLocked)
+                }
+                EmployeeNote(text: copy.text("request.footer"))
+                sendNotices
             }
-            .disabled(form.isLocked)
-            Section(copy.text("request.workdays")) {
-                LeaveQuoteRows(form: form, copy: copy) { quoteAttempt += 1 }
+            .padding(CGFloat.five.screenMargin)
+        }
+        .background(Color.five.canvas)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if form.write.unconfirmedDraft == nil {
+                VStack(spacing: 0) {
+                    Divider()
+                    sendButton
+                        .padding(.horizontal, CGFloat.five.screenMargin)
+                        .padding(.vertical, CGFloat.five.space12)
+                }
+                .background(Color.five.surface)
             }
-            Section {
-                LeaveNoteField(draft: form, problems: problems, isLocked: form.isLocked)
-            } footer: {
-                Text(copy.text("request.footer"))
-            }
-            sendSection
         }
         .task(id: "\(form.start.key) \(form.end.key) \(quoteAttempt)") { await form.loadQuote() }
         .task(id: form.start.year) { await form.loadBalances() }
@@ -69,33 +88,29 @@ struct LeaveRequestForm: View {
         .onChange(of: LeaveDraftStamp(form)) { _, _ in form.clearRefusal() }
     }
 
-    private var sendSection: some View {
-        Section {
-            if form.scheduleChanged {
-                LeaveWarning(message: copy.text("request.scheduleChanged"))
-                    .accessibilityIdentifier("leave-schedule-changed")
-            }
-            LiveWriteNotice(form.write, language: model.context.language) { _ in
+    @ViewBuilder
+    private var sendNotices: some View {
+        if form.scheduleChanged {
+            LeaveWarning(message: copy.text("request.scheduleChanged"))
+                .accessibilityIdentifier("leave-schedule-changed")
+        }
+        LiveWriteNotice(form.write, language: model.context.language) { _ in
+            Task { await model.refresh() }
+        }
+        if case let .refused(problem) = form.write.phase, problem.kind == .keyReused {
+            Button(copy.text("request.openExisting")) {
+                form.clearRefusal()
                 Task { await model.refresh() }
+                dismiss()
             }
-            if case let .refused(problem) = form.write.phase, problem.kind == .keyReused {
-                Button(copy.text("request.openExisting")) {
-                    form.clearRefusal()
-                    Task { await model.refresh() }
-                    dismiss()
-                }
-                .accessibilityIdentifier("leave-open-existing")
-            }
-            if form.write.unconfirmedDraft == nil {
-                sendButton
-            }
+            .accessibilityIdentifier("leave-open-existing")
         }
     }
 
     private var sendButton: some View {
         FiveButton(
             copy.text(form.write.isSending ? "request.busy" : "request.send"),
-            isDisabled: form.submission == nil || form.write.isSending
+            isDisabled: form.submission == nil || form.write.isSending, systemName: "arrow.forward"
         ) {
             isConfirming = true
         }

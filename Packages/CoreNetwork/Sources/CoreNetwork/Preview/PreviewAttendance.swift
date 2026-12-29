@@ -7,6 +7,9 @@ enum PreviewAttendance {
     @Sendable
     static func handle(_ call: PreviewRequest, _ state: inout PreviewState) -> PreviewReply? {
         guard let pieces = call.pieces(after: "/v1/attendance"), let person = call.person else { return nil }
+        if call.method == "GET", call.path == "/v1/attendance/me/workday" {
+            return workday(call, person, state)
+        }
         if isOwnCorrection(call) {
             return corrections(call, person, &state)
         }
@@ -97,6 +100,26 @@ enum PreviewAttendance {
                 "createdAt": .string(PreviewClock.instant(-8)),
             ],
         ]
+    }
+
+    /// A synthetic current schedule, never a punch or timer. This is independent of the month flag.
+    private static func workday(
+        _ call: PreviewRequest, _ person: PreviewPerson, _ state: PreviewState
+    ) -> PreviewReply {
+        guard call.query.isEmpty else { return .refusal(400, "validation_error") }
+        let section = person == .owner || person == .lead ? "me" : "home"
+        guard person.employeeID != nil, state.features.contains("checkin"),
+              state.reachChanges[person]?[section] != "none"
+        else {
+            return .refusal(403, "workspace_denied", "Access to this workspace is denied.")
+        }
+        return .success([
+            "date": .string(PreviewClock.day(0)),
+            "schedule": [
+                "state": "working", "source": "person_shift", "name": "Sample shift",
+                "hours": ["start": "09:00", "end": "17:00", "dailyHours": 8],
+            ],
+        ])
     }
 
     // MARK: Own month and day

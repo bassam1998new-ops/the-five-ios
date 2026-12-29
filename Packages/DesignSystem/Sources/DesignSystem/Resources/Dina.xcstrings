@@ -256,6 +256,40 @@
         }
       }
     },
+    "answer.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم نسخ الإجابة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer copied"
+          }
+        }
+      }
+    },
+    "answer.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ الإجابة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy answer"
+          }
+        }
+      }
+    },
     "automations.active": {
       "extractionState": "manual",
       "localizations": {
@@ -715,6 +749,23 @@
         }
       }
     },
+    "capabilities.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متاح في هذا التطبيق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available in this app"
+          }
+        }
+      }
+    },
     "chat.archive.changed": {
       "extractionState": "manual",
       "localizations": {
@@ -813,6 +864,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archive not confirmed. Check the same chat before making another change."
+          }
+        }
+      }
+    },
+    "chat.availableHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنا للأسئلة العامة فقط. المحادثة لا تقرأ سجلات الموارد البشرية الحية أو تجري تغييرات؛ استخدم الموقع."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General questions only here. Chat can't read live HR records or make changes; use the website."
           }
         }
       }
@@ -953,6 +1021,23 @@
         }
       }
     },
+    "chat.jump": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الانتقال إلى أحدث رسالة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jump to latest"
+          }
+        }
+      }
+    },
     "chat.retry.body": {
       "extractionState": "manual",
       "localizations": {
@@ -1068,6 +1153,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "No chats yet."
+          }
+        }
+      }
+    },
+    "chrome.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العودة للموارد البشرية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to HR"
+          }
+        }
+      }
+    },
+    "chrome.chats": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح المحادثات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open chats"
+          }
+        }
+      }
+    },
+    "chrome.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
           }
         }
       }
@@ -1578,6 +1714,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dina can't change anything from this app. To carry out a suggestion, do it on the website. AI can make mistakes, so check important details."
+          }
+        }
+      }
+    },
+    "hero.dinaV180Cheer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يلا نستفيد من النهارده"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let’s make today count"
+          }
+        }
+      }
+    },
+    "hero.dinaV180Coffee": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جاهز نبدأ الشغل؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to get some work done?"
+          }
+        }
+      }
+    },
+    "hero.dinaV180Owl": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بومة الشركة في الخدمة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Company owl, reporting in"
+          }
+        }
+      }
+    },
+    "hero.dinaV180Think": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيه على قائمة الموارد البشرية النهارده؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What’s on the HR list today?"
+          }
+        }
+      }
+    },
+    "hero.dinaV180Wave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أهلًا بعودتك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome back"
           }
         }
       }
@@ -2279,6 +2500,74 @@
         }
       }
     },
+    "starter.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب رسالة مهنية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft a professional message"
+          }
+        }
+      }
+    },
+    "starter.message.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ساعدني في كتابة رسالة مهنية واضحة دون استخدام بيانات مساحة العمل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help me draft a clear, professional message without using workspace data."
+          }
+        }
+      }
+    },
+    "starter.topic": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشرح موضوعًا في الموارد البشرية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain an HR topic"
+          }
+        }
+      }
+    },
+    "starter.topic.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشرح موضوعًا عامًا في الموارد البشرية بلغة بسيطة دون استخدام بيانات مساحة العمل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain a general HR topic in plain language without using workspace data."
+          }
+        }
+      }
+    },
     "state.answering": {
       "extractionState": "manual",
       "localizations": {
@@ -2411,6 +2700,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dina is thinking"
+          }
+        }
+      }
+    },
+    "surface.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملفات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        }
+      }
+    },
+    "surface.home": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرئيسية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
+          }
+        }
+      }
+    },
+    "surface.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المزيد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        }
+      }
+    },
+    "usage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاستخدام"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage"
           }
         }
       }

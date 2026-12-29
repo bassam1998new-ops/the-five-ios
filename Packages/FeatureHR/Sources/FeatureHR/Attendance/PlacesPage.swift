@@ -19,11 +19,8 @@ struct PlacesPage: View {
         List {
             if model.places.value != nil {
                 Section {
-                    Button {
+                    FiveButton(copy("places.add"), systemName: "plus") {
                         showsForm = true
-                    } label: {
-                        Label(copy("places.add"), systemImage: "plus")
-                            .frame(minHeight: CGFloat.five.minTapTarget)
                     }
                     .accessibilityIdentifier("places-add")
                 }
@@ -38,6 +35,7 @@ struct PlacesPage: View {
                 }
             }
         }
+        .fiveBoardList()
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(isPresented: $showsForm, onDismiss: model.closeForm) {
@@ -53,18 +51,12 @@ struct PlacesPage: View {
         Button {
             opened = place
         } label: {
-            VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                Text(place.name)
-                    .font(Font.five.headline)
-                    .foregroundStyle(Color.five.ink)
-                Text(copy(place.pins.isEmpty ? "places.noPin" : "places.pinned"))
-                    .font(Font.five.secondary)
-                    .foregroundStyle(Color.five.inkSecondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CGFloat.five.minTapTarget, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            FiveRecordRow(
+                place.name, subtitle: copy(place.pins.isEmpty ? "places.noPin" : "places.pinned"),
+                leading: .symbol("location"), showsChevron: true
+            )
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("places-row")
     }
 }

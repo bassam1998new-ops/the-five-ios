@@ -50,6 +50,8 @@ final class ManagementJourneyUITests: XCTestCase {
         let journey = open("ar", tab: Self.moreTab, page: "dina")
         journey.tap("dina-new-chat")
         journey.type("How many people are on leave today?", into: "dina-input")
+        XCTAssertTrue(journey.app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(journey.button("dina-tab-home").exists, "The dock hides while the actual keyboard is open")
         journey.tap("dina-send")
         journey.expect(journey.element("dina-message-answer"))
         journey.capture("dina-answer")
@@ -66,6 +68,7 @@ final class ManagementJourneyUITests: XCTestCase {
     @MainActor
     private func memoryCenter(_ language: String) {
         let journey = open(language, tab: Self.moreTab, page: "dina")
+        journey.tap("dina-tab-more")
         journey.tap("dina-memory-link")
         journey.settle("Dina memories")
         journey.tap("dina-memory-scope")

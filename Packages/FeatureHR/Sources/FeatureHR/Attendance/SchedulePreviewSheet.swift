@@ -26,6 +26,8 @@ struct SchedulePreviewSheet: View {
                     ProgressView(copy("schedule.previewing"))
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.canvas)
             .navigationTitle(copy("schedule.preview"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -67,13 +69,10 @@ struct SchedulePreviewSheet: View {
     private func people(_ preview: SchedulePreview) -> some View {
         Section(copy("team.people")) {
             ForEach(preview.people) { person in
-                VStack(alignment: .leading, spacing: CGFloat.five.space4) {
-                    Text(person.name)
-                    Text(copy(person.changes ? "schedule.changes" : "schedule.unchanged"))
-                        .font(Font.five.secondary)
-                        .foregroundStyle(Color.five.inkSecondary)
-                }
-                .accessibilityElement(children: .combine)
+                FiveRecordRow(
+                    person.name, subtitle: copy(person.changes ? "schedule.changes" : "schedule.unchanged"),
+                    leading: .initials(ManagementRecordPresentation.initials(person.name))
+                )
             }
             if preview.targetCount > preview.people.count {
                 Text(copy("schedule.more").replacingOccurrences(

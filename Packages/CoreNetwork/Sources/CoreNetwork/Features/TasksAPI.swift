@@ -83,6 +83,28 @@ public enum TaskListStatus: String, Sendable {
     case open, done
 }
 
+public enum TaskLinkedEntity: Sendable, Equatable {
+    public enum Kind: String, Sendable, Equatable {
+        case employee, candidate, role, application
+    }
+
+    case none, unavailable
+    case visible(kind: Kind, id: UUID)
+}
+
+public struct TaskLinkedPerson: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let name: String
+}
+
+/// Only the links returned for the exact caller-visible version of a task.
+public struct TaskLinkRecord: Sendable, Equatable {
+    public let taskID: UUID
+    public let version: Int
+    public let entity: TaskLinkedEntity
+    public let people: [TaskLinkedPerson]
+}
+
 public struct TaskReadPage: Sendable, Equatable {
     public let tasks: [WorkTask]
     /// The server gives no total. A full page means another explicit answer is needed.
@@ -116,6 +138,35 @@ public extension LiveAPI {
                 throw APIProblem(.unreachable)
             }
             return TaskReadPage(tasks: tasks, nextOffset: tasks.count == 100 ? offset + 100 : nil)
+        }
+    }
+
+    func taskLinks(_ scope: SessionScope, for task: WorkTask) async -> Result<TaskLinkRecord, APIProblem> {
+        guard (0 ... 9_007_199_254_740_991).contains(task.version) else { return .failure(APIProblem(.invalid)) }
+        return await read(scope) { client in
+            let response = try await client.getTasksIdLinks(path: .init(id: task.id.uuidString.lowercased())).ok.body
+                .json
+            let data = response.data
+            guard response.ok, try AttendanceWire.id(data.taskId) == task.id, data.people.count <= 100 else {
+                throw APIProblem(.unreachable)
+            }
+            guard data.taskVersion == task.version else { throw APIProblem(.conflict) }
+            let entity: TaskLinkedEntity
+            switch data.entity {
+            case .case1: entity = .none
+            case .case2: entity = .unavailable
+            case let .case3(value):
+                guard let kind = TaskLinkedEntity.Kind(rawValue: value.kind.rawValue) else {
+                    throw APIProblem(.unreachable)
+                }
+                entity = try .visible(kind: kind, id: AttendanceWire.id(value.id))
+            }
+            let people = try data.people.map { person in
+                guard WorkToolsWire.text(person.name) != nil else { throw APIProblem(.unreachable) }
+                return try TaskLinkedPerson(id: AttendanceWire.id(person.employeeId), name: person.name)
+            }
+            guard Set(people.map(\.id)).count == people.count else { throw APIProblem(.unreachable) }
+            return TaskLinkRecord(taskID: task.id, version: task.version, entity: entity, people: people)
         }
     }
 

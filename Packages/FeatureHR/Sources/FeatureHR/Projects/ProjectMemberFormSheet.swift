@@ -24,6 +24,9 @@ struct ProjectMemberFormSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.five.grouped)
+            .tint(Color.five.primaryAction)
             .navigationTitle(copy("member.add"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

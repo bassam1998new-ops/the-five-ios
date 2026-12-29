@@ -49,3 +49,58 @@ enum DinaText {
         text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
     }
 }
+
+/// A display-only, bounded Markdown block projection. It never treats model text as a command,
+/// downloads images, or fabricates citations, workflow cards or tool activity.
+struct DinaRichLine: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        case paragraph, heading, list(String), quote, code, space
+    }
+
+    let kind: Kind
+    let text: String
+}
+
+extension DinaText {
+    static func richLines(_ text: String) -> [DinaRichLine] {
+        var inCode = false
+        var lines: [DinaRichLine] = []
+        for line in text.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                inCode.toggle()
+                continue
+            }
+            if inCode {
+                lines.append(.init(kind: .code, text: line))
+            } else if trimmed.isEmpty {
+                if !lines.isEmpty, lines.last?.kind != .space {
+                    lines.append(.init(kind: .space, text: ""))
+                }
+            } else {
+                lines.append(richLine(trimmed))
+            }
+        }
+        if lines.last?.kind == .space { lines.removeLast() }
+        if lines.isEmpty, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return [.init(kind: .paragraph, text: text)]
+        }
+        return lines
+    }
+
+    private static func richLine(_ text: String) -> DinaRichLine {
+        if let match = text.firstMatch(of: /^(#{1,6})\s+(.+)$/) {
+            return .init(kind: .heading, text: String(match.output.2))
+        }
+        if let match = text.firstMatch(of: /^[-*+]\s+(.+)$/) {
+            return .init(kind: .list("•"), text: String(match.output.1))
+        }
+        if let match = text.firstMatch(of: /^(\d{1,9}[.)])\s+(.+)$/) {
+            return .init(kind: .list(String(match.output.1)), text: String(match.output.2))
+        }
+        if let match = text.firstMatch(of: /^>\s+(.+)$/) {
+            return .init(kind: .quote, text: String(match.output.1))
+        }
+        return .init(kind: .paragraph, text: text)
+    }
+}

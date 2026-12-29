@@ -12,6 +12,8 @@ struct ContrastTests {
         try assertContrast("onPrimaryAction", on: "primaryAction", dark: true, minimum: 4.5)
         try assertContrast("brandMark", on: "surface", dark: false, minimum: 4.5)
         try assertContrast("brandMark", on: "surface", dark: true, minimum: 4.5)
+        try assertContrast("identityInk", on: "surface", dark: false, minimum: 4.5)
+        try assertContrast("identityInk", on: "surface", dark: true, minimum: 4.5)
         try assertContrast("destructive", on: "surface", dark: false, minimum: 4.5)
         try assertContrast("destructive", on: "surface", dark: true, minimum: 4.5)
     }
@@ -23,15 +25,16 @@ struct ContrastTests {
             ("badgeRejectedFg", "badgeRejectedBg"),
             ("badgeDraftFg", "badgeDraftBg"),
             ("badgeOverdueFg", "badgeOverdueBg"),
+            ("badgeAccentFg", "badgeAccentBg"),
         ]
         for (foreground, background) in pairs {
             try assertContrast(foreground, on: background, dark: false, minimum: 4.5)
             try assertContrast(foreground, on: background, dark: true, minimum: 4.5)
         }
         let pending = try AssetCatalog.appearances(named: "badgePendingFg").light
-        #expect(pending.red == 0x8F)
-        #expect(pending.green == 0x56)
-        #expect(pending.blue == 0x06)
+        #expect(pending.red == 0x8A)
+        #expect(pending.green == 0x5A)
+        #expect(pending.blue == 0x00)
     }
 
     @Test func moduleAccentsMeetIconContrastOnWhite() throws {

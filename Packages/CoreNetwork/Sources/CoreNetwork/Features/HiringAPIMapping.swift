@@ -124,19 +124,20 @@ extension HiringCandidate {
             currentSalary: HiringWire.amount(row.currentSalary),
             expectedSalary: HiringWire.amount(row.expectedSalary),
             noticePeriod: HiringWire.text(row.noticePeriod), isWarm: row.warm, isTalentPool: row.talentPool,
-            isArchived: row.archivedAt != nil, updatedAt: AttendanceWire.instant(row.updatedAt)
+            isArchived: row.archivedAt != nil, updatedAt: AttendanceWire.instant(row.updatedAt), stamp: row.updatedAt
         )
     }
 }
 
 extension HiringApplication {
     init(_ row: Components.Schemas.HiringCandidateDetailResponse.dataPayload.applicationsPayloadPayload) throws {
+        guard ServerDate.instant(row.updatedAt) != nil else { throw APIProblem(.unreachable) }
         try self.init(
             id: AttendanceWire.id(row.id), roleID: AttendanceWire.id(row.roleId), stage: HiringStage(row.stageKey),
             matchScore: HiringWire.amount(row.matchScore), sourceChannel: HiringWire.text(row.sourceChannel),
             enteredStageAt: AttendanceWire.instant(row.enteredStageAt),
             createdAt: AttendanceWire.instant(row.createdAt), isArchived: row.archivedAt != nil,
-            canScore: row.canScore
+            stamp: row.updatedAt, canScore: row.canScore
         )
     }
 }

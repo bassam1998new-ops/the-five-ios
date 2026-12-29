@@ -9,6 +9,7 @@ final class MyAttendanceModel {
     static let daysBack = 60
 
     let context: HRFeatureContext
+    let workday: OwnWorkdayModel
     private(set) var corrections = LiveLoad<[AttendanceCorrection]>()
     private(set) var month = LiveLoad<AttendanceMonth>()
     private(set) var dayDetail = LiveLoad<AttendanceDayDetail>()
@@ -23,6 +24,7 @@ final class MyAttendanceModel {
     private let now: () -> Date
     @ObservationIgnored private let media: any ProofConverting
     @ObservationIgnored private var proofs: [UUID: CorrectionProofModel] = [:]
+    private let proofSelections = ProofSelectionOwner()
 
     init(
         context: HRFeatureContext, now: @escaping () -> Date = Date.init, media: any ProofConverting = ProofMedia.phone
@@ -30,6 +32,7 @@ final class MyAttendanceModel {
         self.media = media
         self.context = context
         self.now = now
+        workday = OwnWorkdayModel(context: context, now: now)
         let today = WorkplaceTime.day(of: now())
         shownMonth = String(today.prefix(7))
         let noon = WorkplaceTime.noon(of: today) ?? now()
@@ -89,7 +92,7 @@ final class MyAttendanceModel {
         if let model = proofs[correction], model.askedAt == askedAt { return model }
         proofs[correction]?.retire()
         let model = CorrectionProofModel(
-            context: context, correction: correction, askedAt: askedAt, media: media,
+            context: context, correction: correction, askedAt: askedAt, media: media, selections: proofSelections,
             current: { [weak self] in
                 guard let self, isAdmitted, corrections.problem == nil, !corrections.isLoading else { return nil }
                 return corrections.value?.first { $0.id == correction }
@@ -103,14 +106,18 @@ final class MyAttendanceModel {
     }
 
     func load() async {
+        async let schedule: Void = workday.load()
         await loadCorrections()
         if showsMonth {
             await loadMonth()
         }
+        await schedule
     }
 
     func loadCorrections() async {
         guard isAdmitted else { return }
+        // An in-flight picker must not gain admission again across a suspended record read.
+        proofs.values.forEach { $0.invalidatePresentation() }
         let load = corrections
         let api = context.ownAPI(.attendance)
         let problem = await load.load { await api.myCorrections(context.scope) }

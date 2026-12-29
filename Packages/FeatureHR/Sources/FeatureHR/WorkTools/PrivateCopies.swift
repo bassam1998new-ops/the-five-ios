@@ -7,6 +7,8 @@ public enum PrivateCopies {
         PayrollExportFile.remove()
         PayslipFileCopy.remove()
         ProofVideoCopy.remove()
+        PrivateProofCopies.removeAll()
         DocumentPreviewFile.removeAll()
+        CandidateCVLegacyCopies.removeAll()
     }
 }
