@@ -146,21 +146,21 @@ private extension PageTourUITests {
             return false
         }
         let content = journey.app.descendants(matching: .any).matching(page.anchor.predicate(journey.language))
-        if !management, page.key == "space.route.attendance",
-           journey.app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXXXL") {
+        let employeeAttendance = !management && page.key == "space.route.attendance"
+        if employeeAttendance, journey.app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXXXL") {
             guard let bars = activeBars(page, tab: tab, journey: journey, management: false),
                   let list = oneHittable(journey.app.collectionViews.allElementsBoundByAccessibilityElement,
                                          note: "Attendance list"),
                   exists(list.buttons["attendance-request-correction"], "correction controls in Attendance list")
             else { return false }
             let viewport = pageViewport(nav: bars.nav, bar: bars.bar, journey: journey)
-            for _ in 0..<8 where visibleElements(content, in: viewport).isEmpty {
+            for _ in 0 ..< 8 where visibleElements(content, in: viewport).isEmpty {
                 list.swipeUp(velocity: .slow)
             }
         }
-        guard exists(content.firstMatch, "content on \(page.name)"),
-              settled(page, journey: journey) else { return false }
-        guard let bars = activeBars(page, tab: tab, journey: journey, management: management) else { return false }
+        guard exists(content.firstMatch, "content on \(page.name)"), settled(page, journey: journey),
+              let bars = activeBars(page, tab: tab, journey: journey, management: management)
+        else { return false }
         if management, page.key == "space.route.attendance", tab.symbol == "person.2" {
             // The actual EN capture shows the fifth summary row behind the glass tab bar.
             // AR found that same loaded row but it was outside the viewport. Reveal the existing
