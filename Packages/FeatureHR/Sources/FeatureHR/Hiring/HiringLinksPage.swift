@@ -38,7 +38,7 @@ struct HiringLinksPage: View {
             results
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.query, prompt: copy("links.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.reload() }

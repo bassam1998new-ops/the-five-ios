@@ -31,7 +31,7 @@ struct ApplicationInterviewsPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("interviews.title"))
         .onAppear { isVisible = true }
         .task(id: isVisible && scenePhase != .background) {

@@ -232,4 +232,13 @@ public extension View {
             .scrollContentBackground(.hidden)
             .background(Color.five.canvas)
     }
+
+    /// Keeps the native grouped list style on iOS and the inset list style on macOS.
+    func fiveInsetGroupedListStyle() -> some View {
+        #if os(iOS)
+        listStyle(.insetGrouped)
+        #else
+        listStyle(.inset)
+        #endif
+    }
 }

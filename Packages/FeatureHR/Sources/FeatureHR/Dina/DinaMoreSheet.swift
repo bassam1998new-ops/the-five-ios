@@ -46,7 +46,7 @@ struct DinaMoreSheet: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             }
-            .listStyle(.insetGrouped)
+            .fiveInsetGroupedListStyle()
             .navigationTitle(copy("surface.more"))
             .accountInlineTitle()
             .toolbar {

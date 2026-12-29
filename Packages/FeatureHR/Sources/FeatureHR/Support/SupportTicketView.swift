@@ -26,7 +26,7 @@ struct SupportTicketView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("title"))
         .task(id: model.ticketID) { await model.load() }
         .refreshable { await model.load() }

@@ -35,7 +35,7 @@ struct ApplicationStageHistoryPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("stageHistory.title"))
         .onAppear { visible = true }
         .task(id: active) {

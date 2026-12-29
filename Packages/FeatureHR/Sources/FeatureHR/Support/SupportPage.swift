@@ -44,7 +44,7 @@ struct SupportPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .task { await model.load() }
         .refreshable { await model.load() }
         .navigationDestination(item: $selected) { id in

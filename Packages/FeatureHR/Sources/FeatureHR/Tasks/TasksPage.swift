@@ -43,7 +43,7 @@ struct TasksPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .task(id: model.view) { await model.load() }
         .refreshable { await model.load() }
         .sheet(item: $form) { form in

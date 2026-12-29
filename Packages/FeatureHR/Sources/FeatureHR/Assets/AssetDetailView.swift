@@ -47,7 +47,7 @@ struct AssetDetailView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.isUnconfirmed ? "" : model.asset.name)
         .task {
             model.openHistory()

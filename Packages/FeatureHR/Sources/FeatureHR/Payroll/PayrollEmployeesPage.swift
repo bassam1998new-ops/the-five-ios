@@ -277,7 +277,7 @@ struct PayrollEmployeesListPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("title"))
         .searchable(text: $model.search, prompt: copy("search"))
         .modifier(PayrollPrivacyToolbar(copy: copy.payroll))

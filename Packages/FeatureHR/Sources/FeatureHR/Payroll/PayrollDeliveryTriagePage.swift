@@ -120,7 +120,7 @@ struct PayrollDeliveryTriagePage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy.payroll("delivery.title"))
         .searchable(text: $search, prompt: copy("search"))
         .task { await reload() }

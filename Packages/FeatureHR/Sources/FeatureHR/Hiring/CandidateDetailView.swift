@@ -58,7 +58,7 @@ struct CandidateDetailView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("candidate.title"))
         .task {
             await model.open(id)

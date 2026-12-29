@@ -29,7 +29,7 @@ struct CandidatesPage: View {
             results
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.query, prompt: copy("candidates.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.questionChanged() }

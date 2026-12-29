@@ -26,7 +26,7 @@ struct DinaHistorySheet: View {
                 }
                 chats
             }
-            .listStyle(.insetGrouped)
+            .fiveInsetGroupedListStyle()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(copy("chats"))
             .accountInlineTitle()

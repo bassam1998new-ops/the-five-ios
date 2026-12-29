@@ -100,7 +100,7 @@ struct PayrollPersonView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.line(lineID).map { $0.name ?? copy("name.unknown") } ?? "")
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .accessibilityIdentifier("payroll-person")

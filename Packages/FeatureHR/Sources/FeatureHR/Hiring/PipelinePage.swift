@@ -35,7 +35,7 @@ struct PipelinePage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .refreshable { await reload() }
         .task(id: model.roleFilter) {
             // Coming back from a candidate does not read every stage again.

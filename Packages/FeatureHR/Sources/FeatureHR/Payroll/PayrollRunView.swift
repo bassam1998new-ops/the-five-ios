@@ -33,7 +33,7 @@ struct PayrollRunView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.detail.value.map { copy.format("run.title", copy.month($0.period)) } ?? "")
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .searchable(text: $model.search, prompt: copy("run.search"))

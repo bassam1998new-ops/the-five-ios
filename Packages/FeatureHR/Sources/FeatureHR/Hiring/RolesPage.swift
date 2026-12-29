@@ -25,7 +25,7 @@ struct RolesPage: View {
             results
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.query, prompt: copy("roles.search"))
         .refreshable { await model.reload() }
         .task(id: model.question) { await model.questionChanged() }

@@ -34,7 +34,7 @@ struct ReleaseNotesPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .task(id: context.language) { await load() }
         .refreshable { await load() }
     }

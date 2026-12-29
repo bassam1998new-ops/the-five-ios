@@ -23,7 +23,7 @@ struct PayrollRunsListPage: View {
             results
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .task { await model.load() }
         .refreshable { await model.load() }

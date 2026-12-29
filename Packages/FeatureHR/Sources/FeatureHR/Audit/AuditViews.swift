@@ -47,7 +47,7 @@ struct AuditEntryView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .privacySensitive()
         .navigationTitle(copy.title(entry))
     }

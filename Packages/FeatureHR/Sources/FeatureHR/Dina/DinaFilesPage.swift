@@ -48,7 +48,7 @@ struct DinaFilesPage: View {
                 if all.count == 100 { Text(copy("files.bound")).font(Font.five.secondary) }
             }
         }
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .scrollDismissesKeyboard(.interactively)
         .task { await model.load() }
         .refreshable { await model.load() }

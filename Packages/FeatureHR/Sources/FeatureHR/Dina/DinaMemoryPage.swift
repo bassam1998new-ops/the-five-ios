@@ -42,7 +42,7 @@ struct DinaMemoryPage: View {
             }
             memories
         }
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.query, prompt: copy("memory.search"))
         .scrollDismissesKeyboard(.interactively)
         .task { await model.load() }

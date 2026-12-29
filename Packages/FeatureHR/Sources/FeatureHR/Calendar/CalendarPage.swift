@@ -30,7 +30,7 @@ struct CalendarPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .task(id: model.question) { await model.load() }
         .task(id: model.dayQuestion) { await model.loadSelectedDay() }
         .refreshable { await model.load() }

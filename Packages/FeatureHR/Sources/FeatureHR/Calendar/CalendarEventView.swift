@@ -46,7 +46,7 @@ struct CalendarEventView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.event(id)?.title ?? "")
         .refreshable { await model.load() }
         .sheet(item: $form) { form in

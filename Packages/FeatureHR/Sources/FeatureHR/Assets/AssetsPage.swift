@@ -37,7 +37,7 @@ struct AssetsPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.search, prompt: copy("search"))
         .task(id: model.question) { await model.load() }
         .refreshable { await model.load() }

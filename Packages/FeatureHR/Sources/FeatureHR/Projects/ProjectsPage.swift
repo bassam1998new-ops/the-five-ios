@@ -52,7 +52,7 @@ struct ProjectsPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .searchable(text: $model.search, prompt: copy("search"))
         .task(id: model.filter) { await model.load() }
         .refreshable { await model.load() }

@@ -56,7 +56,7 @@ struct PayrollOverviewPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .modifier(PayrollPrivacyToolbar(copy: copy))
         .task { await model.load() }
         .refreshable { await model.load() }

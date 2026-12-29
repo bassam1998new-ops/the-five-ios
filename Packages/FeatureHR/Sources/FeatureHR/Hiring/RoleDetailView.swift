@@ -49,7 +49,7 @@ struct RoleDetailView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("role.title"))
         .task {
             await model.open(id)

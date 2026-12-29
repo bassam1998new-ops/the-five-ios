@@ -38,7 +38,7 @@ struct ProjectDetailView: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(model.detail.value?.project.name ?? "")
         .task { await model.load() }
         .refreshable { await model.load() }

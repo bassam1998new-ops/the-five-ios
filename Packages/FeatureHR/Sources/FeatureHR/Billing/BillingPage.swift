@@ -25,7 +25,7 @@ struct BillingPage: View {
             }
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
         .navigationTitle(copy("title"))
         .task(id: scenePhase == .background) {
             guard scenePhase != .background else { return }

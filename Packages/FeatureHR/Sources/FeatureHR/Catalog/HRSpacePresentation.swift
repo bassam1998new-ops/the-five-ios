@@ -35,7 +35,7 @@ public struct HRSpaceDirectory: View {
             .listRowBackground(Color.five.surface)
         }
         .fiveBoardList()
-        .listStyle(.insetGrouped)
+        .fiveInsetGroupedListStyle()
     }
 
     private var columns: [GridItem] {
